@@ -91,8 +91,9 @@ namespace MUD.Core.Administration
 
         public AdminApi(IAdminHost host, IPlayerRepository players, IRoomRepository rooms, IAdminQueries queries, IAuditStore audit,
             AdminSessions sessions, IClock clock, Action<string> log, Func<int, int> random = null, IModuleControl modules = null,
-            ILibraryStore library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Areas.IAreaStore areas = null, MUD.Core.ItemTemplates.IItemTemplateStore itemTemplates = null, MUD.Core.NpcTemplates.INpcTemplateStore npcTemplates = null)
+            ILibraryStore library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Areas.IAreaStore areas = null, MUD.Core.ItemTemplates.IItemTemplateStore itemTemplates = null, MUD.Core.NpcTemplates.INpcTemplateStore npcTemplates = null, MUD.Core.Generation.ISeedMapStore seedMaps = null)
         {
+            _seedMaps = seedMaps;
             _areas = areas;
             _itemTemplates = itemTemplates;
             _npcTemplates = npcTemplates;

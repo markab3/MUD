@@ -21,6 +21,7 @@ namespace MUD.Core.Commands
         private readonly IAuditStore _audit;
         private readonly WorldSettings _settings;
         private readonly Func<ILibrary> _library;
+        private IMapSource _maps;
 
         public abstract string[] CommandKeywords { get; }
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
@@ -31,6 +32,8 @@ namespace MUD.Core.Commands
         protected GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database)
             : this(rooms, settings, new MongoAuditStore(database), MongoLibrary(database))
         {
+            // The seed_map collection first, the content directory only for a map without a record.
+            _maps = new StoreMapSource(new MongoSeedMapStore(database), new FileMapSource(settings.ContentDirectory));
         }
 
         // Test seam: the audit store and library source are supplied instead of built from a database.
@@ -103,7 +106,7 @@ namespace MUD.Core.Commands
             }
 
             var store = new RoomRepositoryImportStore(_rooms);
-            var service = new GenerationService(store, _library, _settings.ContentDirectory, entries => BeginAudit(commandIssuer, entries));
+            var service = new GenerationService(store, _library, _maps ?? new FileMapSource(_settings.ContentDirectory), entries => BeginAudit(commandIssuer, entries));
             GenerationReport report;
             try
             {

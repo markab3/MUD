@@ -136,6 +136,18 @@ namespace MUD.Core.Administration
 
         public override Task<TerrainColorsReply> ListTerrainColors(TokenRequest request, ServerCallContext context) { return Run(() => _api.ListTerrainColors(request)); }
 
+        public override Task<ListSeedMapsReply> ListSeedMaps(ListSeedMapsRequest request, ServerCallContext context) { return Run(() => _api.ListSeedMaps(request)); }
+
+        public override Task<GetSeedMapReply> GetSeedMap(SeedMapNameRequest request, ServerCallContext context) { return Run(() => _api.GetSeedMap(request)); }
+
+        public override Task<SeedMapEditReply> CreateSeedMap(SaveSeedMapRequest request, ServerCallContext context) { return Run(() => _api.CreateSeedMap(request)); }
+
+        public override Task<SeedMapEditReply> UpdateSeedMap(SaveSeedMapRequest request, ServerCallContext context) { return Run(() => _api.UpdateSeedMap(request)); }
+
+        public override Task<SeedMapEditReply> DeleteSeedMap(SeedMapNameRequest request, ServerCallContext context) { return Run(() => _api.DeleteSeedMap(request)); }
+
+        public override Task<ValidateSeedMapReply> ValidateSeedMap(ValidateSeedMapRequest request, ServerCallContext context) { return Run(() => _api.ValidateSeedMap(request)); }
+
         public override Task<ExportAreaReply> ExportArea(ExportAreaRequest request, ServerCallContext context) { return Run(() => _api.ExportArea(request)); }
 
         public override Task<ListAuditReply> ListAudit(ListAuditRequest request, ServerCallContext context) { return Run(() => _api.ListAudit(request)); }

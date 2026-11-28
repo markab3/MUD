@@ -49,14 +49,18 @@ namespace MUD.Core.Generation.Terrains
         // files is read once (the first file wins).
         public static List<MapAreaInfo> ReadDirectory(string contentDirectory)
         {
+            return ReadSource(new FileMapSource(contentDirectory));
+        }
+
+        // The same over any map source (the seed_map collection with the file directory as fallback in production), ordered by map name.
+        public static List<MapAreaInfo> ReadSource(IMapSource maps)
+        {
             var result = new List<MapAreaInfo>();
-            if (string.IsNullOrWhiteSpace(contentDirectory)) { return result; }
-            string dir = Path.Combine(contentDirectory, MapFileService.MapSubdirectory);
-            if (!Directory.Exists(dir)) { return result; }
-            foreach (string path in Directory.GetFiles(dir, "*.map.yaml").OrderBy(p => p, StringComparer.Ordinal))
+            if (maps == null) { return result; }
+            foreach (string name in maps.Names())
             {
                 MapAreaInfo info;
-                try { info = Read(File.ReadAllText(path, Encoding.UTF8)); }
+                try { info = Read(maps.ReadText(name)); }
                 catch (IOException) { continue; }
                 catch (UnauthorizedAccessException) { continue; }
                 if (info != null && result.All(r => r.Prefix != info.Prefix)) { result.Add(info); }

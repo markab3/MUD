@@ -374,6 +374,47 @@ Rules for the file: specs/ROOM_FILES.md section 4.1 "What an area export contain
 - Tests: `MUD.Tests/AreaExportRpcTests.cs` (header with and without a record, scope, no runtime state, round trip, every rpc branch and role).
 - Not verified against a real MongoDB (none in the authoring sandbox); the tests use in-memory stores.
 
+## Seed maps (`ListSeedMaps`, `GetSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `ValidateSeedMap`)
+
+The generator's ASCII map files, stored in MongoDB so website edits survive a deploy (entity, seeding and the one map source: `specs/TERRAIN_GENERATORS.md` "Seed maps").
+Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; storage seam `ISeedMapStore` (`MongoSeedMapStore` in production, an in-memory fake in tests) in
+`MUD.Core/Generation/SeedMapStore.cs`. Built from the Areas pattern (touch points: `admin.proto`, `AdminApi.SeedMaps.cs`, `AdminService.cs`, the `AdminApi` constructor
+(`seedMaps`) and `World.CreateAdminApi`, and the web client `IAdminClient` / `GrpcAdminClient` / `FakeAdminClient`).
+
+- **Roles.** All six calls: creator or admin (token checked per call). Create, update and delete run on the game thread via `Mutate`, audit first, entity `seed_map`,
+  `entity_id` = the name. `ValidateSeedMap` and the reads write and audit nothing.
+- **Contract.** `SeedMapRecord { name, area, yaml, version, source, width, height, room_count, legend[ {glyph, terrain, color} ], generated_count, updated_by, updated_at_unix }`
+  (`area`, `version`, `source` are read-only: core fills them). `ListSeedMaps(ListSeedMapsRequest { token, area })` (ordered by name; empty `area` = all; **no yaml**;
+  `generated_count` = rooms whose `gen.map` is the name, -1 when the area has too many rooms to count) -> `ListSeedMapsReply`. `GetSeedMap(SeedMapNameRequest) ->
+  GetSeedMapReply { found, seed_map (with yaml), generated_keys (sorted, at most 200) }`. `CreateSeedMap` / `UpdateSeedMap(SaveSeedMapRequest { token, name, yaml }) -> SeedMapEditReply
+  { result, problems[ {message, line} ], message, seed_map (without yaml) }`, `DeleteSeedMap(SeedMapNameRequest) -> SeedMapEditReply`.
+  `ValidateSeedMap(ValidateSeedMapRequest { token, name, area, yaml }) -> ValidateSeedMapReply { valid, problems, warnings, room_count, prefix, preview, legend }`; `preview` is the grid as the
+  generator trims it (rows joined by `\n`), `area` (optional) is the page's area and is checked against the prefix.
+- **Validation** (create, update and validate, in this order): name `^[a-z0-9_]+$` at most 64; text at most 200 KB (`MaxYamlBytes`); then `MapGenerator.Generate(yaml, name, library)` with the
+  current terrain library; its error messages are returned **verbatim** as `problems` (`line` is the number parsed out of a "line N" in the message, else 0); then the prefix must have an
+  area record ("There is no area with that prefix. Create the area first.") and, on update, equal the record's area (an area change is not an operation, a rename is not an operation).
+  Without a library, create and update answer `REFUSED` (a map that cannot be checked is not stored); `ValidateSeedMap` checks without the library and says so in `warnings`.
+- **Results** (`SeedMapEditReply.result`; nothing is audited for a refusal or a no-change):
+
+  | result | when |
+  |---|---|
+  | `OK` | written; `seed_map` is the record as stored (version 1 on create, +1 on update, `source` web) |
+  | `NO_CHANGE` | update with text identical to the stored one (no bump) |
+  | `INVALID` | name, size, generator errors (verbatim), unknown area, prefix differing from the record's area |
+  | `NOT_FOUND` | update or delete of an unknown name (also when it vanished between the check and the write) |
+  | `ALREADY_EXISTS` | create of a taken name (also on a race) |
+  | `REFUSED` | delete while generated rooms exist (message: "2 generated rooms still exist from this seed map. Delete those rooms first. Nothing was changed."); or no store, area store or library |
+  | `AUDIT_FAILED` | the audit rows could not be written; nothing changed |
+  | `FAILED` | the database read or write failed (generic message, audit rows marked rejected) |
+
+- **Audit.** Create: one `*create*` row, new = the document (yaml included). Update: a `yaml` row (old and new text) and a `version` row. Delete: one `*delete*` row, old = the whole document.
+- **Reads** answer from the stored records; with no store the list is empty and `GetSeedMap` says not found; a database failure answers gRPC `Unavailable`.
+- **Related changes.** `TerrainColor` gained `area` (the map's generator prefix); `ListTerrainColors` now reads the same source (collection first, files as fallback) and answers `Unavailable` on a database failure instead of an empty list.
+  `RegenerateMap` / `RegenerateRooms` / `UpdateRooms` read the map text from the same source. The web client gained `RegenerateMapAsync(token, map, dryRun)` (the rpc already existed).
+- **Web.** `IAdminClient` has `ListSeedMapsAsync(token, area?)`, `GetSeedMapAsync` (null for an unknown name), `CreateSeedMapAsync`, `UpdateSeedMapAsync`, `DeleteSeedMapAsync`, `ValidateSeedMapAsync`, `RegenerateMapAsync`;
+  `FakeAdminClient` (MUD.Web.Tests) implements them (`AddSeedMap`, `SeedMapResult`, `ValidateResult`, `RegenMapResult`).
+- **Not verified here:** `MongoSeedMapStore` and the startup seeding were not run against a real MongoDB (no database in the authoring sandbox); the fakes cover every branch.
+
 ## Not verified here
 
 NPC templates: `MongoNpcTemplateStore` (the collection, duplicate-key handling, the area filter, `CountDocuments`) and its wiring in `World.CreateAdminApi` were

@@ -17,10 +17,22 @@ namespace MUD.Core.Generation
 
         private readonly string _contentDirectory;
         private readonly Func<ILibrary> _libraryProvider;
+        private readonly IMapSource _maps;
 
+        // Reads the map texts from the file directory only (no seed_map collection).
         public MapFileService(string contentDirectory)
         {
             _contentDirectory = contentDirectory;
+            _maps = new FileMapSource(contentDirectory);
+        }
+
+        // Reads the map texts from `maps` (the seed_map collection with the file directory as fallback in production). The generated area file is
+        // still written to <contentDirectory>/<prefix>.yaml.
+        public MapFileService(string contentDirectory, IMapSource maps, Func<ILibrary> libraryProvider)
+        {
+            _contentDirectory = contentDirectory;
+            _maps = maps ?? new FileMapSource(contentDirectory);
+            _libraryProvider = libraryProvider;
         }
 
         // libraryProvider is called once per run and must return a current snapshot of the terrain library, or null when
@@ -30,6 +42,7 @@ namespace MUD.Core.Generation
         {
             _libraryProvider = libraryProvider;
         }
+
 
         public bool IsConfigured { get { return !string.IsNullOrWhiteSpace(_contentDirectory); } }
 
@@ -43,13 +56,19 @@ namespace MUD.Core.Generation
                 return lines;
             }
 
-            var mapPath = Path.Combine(_contentDirectory, MapSubdirectory, mapName + ".map.yaml");
-            if (!File.Exists(mapPath)) { lines.Add("No such map file: " + mapPath); return lines; }
+            string mapText;
+            try { mapText = _maps.ReadText(mapName); }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                lines.Add(mapName + ": the maps could not be read (" + ex.GetType().Name + "), nothing written.");
+                return lines;
+            }
+            if (mapText == null) { lines.Add("No such map file: " + Path.Combine(_contentDirectory, MapSubdirectory, mapName + ".map.yaml")); return lines; }
 
             GenerateResult result;
             if (_libraryProvider == null)
             {
-                result = MapGenerator.Generate(File.ReadAllText(mapPath, Encoding.UTF8));
+                result = MapGenerator.Generate(mapText);
             }
             else
             {
@@ -65,7 +84,7 @@ namespace MUD.Core.Generation
                     lines.Add(mapName + ": the terrain library is not available, nothing written.");
                     return lines;
                 }
-                result = MapGenerator.Generate(File.ReadAllText(mapPath, Encoding.UTF8), mapName, library);
+                result = MapGenerator.Generate(mapText, mapName, library);
             }
             if (!result.Success)
             {

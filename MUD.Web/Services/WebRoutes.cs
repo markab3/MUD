@@ -72,6 +72,13 @@ public static class WebRoutes
     public static string TerrainNewTypeFor(string area) => Terrain + "?area=" + Uri.EscapeDataString(area) + "&new=1";
     public static string TerrainTypesFor(string area) => TerrainTypes + "?area=" + Uri.EscapeDataString(area);
     public const string SeedMaps = Prefix + "/creator/seed-maps";
+    public const string SeedMapEditPage = SeedMaps + "/edit";
+    // The edit page: a name opens that seed map; with no name and an area it starts a new seed map of that area.
+    // The area is carried along for an existing map too, so the side menu keeps the area open.
+    public static string SeedMapEdit(string? name = null, string? area = null) =>
+        SeedMapEditPage + (!string.IsNullOrEmpty(name)
+            ? "?name=" + Uri.EscapeDataString(name) + (string.IsNullOrEmpty(area) ? string.Empty : "&area=" + Uri.EscapeDataString(area))
+            : !string.IsNullOrEmpty(area) ? "?area=" + Uri.EscapeDataString(area) : string.Empty);
     public static string SeedMapsFor(string area) => SeedMaps + "?area=" + Uri.EscapeDataString(area);
     public static string NpcTemplatesFor(string area) => NpcTemplates + "?area=" + Uri.EscapeDataString(area);
     public const string ItemTemplates = Prefix + "/creator/items";

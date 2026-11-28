@@ -132,16 +132,22 @@ namespace MUD.Core.Generation
         private readonly IRoomImportStore _store;
         private readonly AreaImporter _importer;
         private readonly Func<ILibrary> _library;
-        private readonly string _contentDirectory;
+        private readonly IMapSource _maps;
         private readonly GenAuditBegin _audit;
 
         // library: returns a current snapshot, or null when there is none; may throw when the database is down.
         public GenerationService(IRoomImportStore store, Func<ILibrary> library, string contentDirectory, GenAuditBegin audit)
+            : this(store, library, new FileMapSource(contentDirectory), audit)
+        {
+        }
+
+        // maps: where the map texts come from (the seed_map collection with the file directory as fallback in production).
+        public GenerationService(IRoomImportStore store, Func<ILibrary> library, IMapSource maps, GenAuditBegin audit)
         {
             _store = store ?? throw new ArgumentNullException("store");
             _importer = new AreaImporter(_store);
             _library = library;
-            _contentDirectory = contentDirectory;
+            _maps = maps ?? throw new ArgumentNullException("maps");
             _audit = audit ?? (entries => (applied => { }));
         }
 
@@ -159,12 +165,12 @@ namespace MUD.Core.Generation
         public List<string> GeneratedKeysOfMap(string map)
         {
             var prefix = map;
-            var path = MapPath(map);
-            if (path != null && File.Exists(path))
+            var text = ValidMapName(map) ? _maps.ReadText(map) : null;
+            if (text != null)
             {
                 // Only the generator block is read: a full library-less generation fails for maps whose terrains need library text, and the
                 // prefix may differ from the file name (sample_land.map.yaml has prefix `default`).
-                var info = MUD.Core.Generation.Terrains.MapAreaReader.Read(File.ReadAllText(path, Encoding.UTF8));
+                var info = MUD.Core.Generation.Terrains.MapAreaReader.Read(text);
                 if (info != null) { prefix = info.Prefix; }
             }
             return _store.FindIdsByArea(prefix ?? "")
@@ -181,11 +187,11 @@ namespace MUD.Core.Generation
             var report = new GenerationReport { DryRun = dryRun };
             var library = OpenLibrary(report);
             if (library == null) { return report; }
-            var path = MapPath(map);
-            if (path == null) { report.Errors.Add("Invalid map name. Use the file name without extension."); return report; }
-            if (!File.Exists(path)) { report.Errors.Add("No such map: " + map); return report; }
+            if (!ValidMapName(map)) { report.Errors.Add("Invalid map name. Use the file name without extension."); return report; }
+            var mapText = _maps.ReadText(map);
+            if (mapText == null) { report.Errors.Add("No such map: " + map); return report; }
 
-            var generated = MapGenerator.Generate(File.ReadAllText(path, Encoding.UTF8), map, library, null, string.IsNullOrEmpty(newSeed) ? null : newSeed);
+            var generated = MapGenerator.Generate(mapText, map, library, null, string.IsNullOrEmpty(newSeed) ? null : newSeed);
             if (!generated.Success) { report.Errors.AddRange(generated.Errors); return report; }
 
             var dry = _importer.Import(generated.Yaml, new ImportOptions { ReplaceGenerated = true, DryRun = true });
@@ -217,7 +223,7 @@ namespace MUD.Core.Generation
                 if (gen == null) { report.Rooms.Add(new RoomGenLine { Key = key, Outcome = RoomGenOutcome.NotGenerated }); continue; }
                 var map = Str(gen, "map");
                 var seed = string.IsNullOrEmpty(newSeed) ? Str(gen, "seed") : newSeed;
-                if (map == null || MapPath(map) == null || !File.Exists(MapPath(map)))
+                if (map == null || !ValidMapName(map) || _maps.ReadText(map) == null)
                 {
                     report.Rooms.Add(new RoomGenLine { Key = key, Outcome = RoomGenOutcome.MapNotFound, Detail = map });
                     continue;
@@ -231,7 +237,7 @@ namespace MUD.Core.Generation
             foreach (var group in groups)
             {
                 var map = group.Key.Item1;
-                var generated = MapGenerator.Generate(File.ReadAllText(MapPath(map), Encoding.UTF8), map, library, null, group.Key.Item2);
+                var generated = MapGenerator.Generate(_maps.ReadText(map), map, library, null, group.Key.Item2);
                 if (!generated.Success)
                 {
                     foreach (var key in group.Value) { report.Rooms.Add(new RoomGenLine { Key = key, Outcome = RoomGenOutcome.Error, Detail = "the map has errors: " + generated.Errors.First() }); }
@@ -398,10 +404,9 @@ namespace MUD.Core.Generation
             }
         }
 
-        private string MapPath(string map)
+        private static bool ValidMapName(string map)
         {
-            if (string.IsNullOrWhiteSpace(_contentDirectory) || string.IsNullOrWhiteSpace(map) || !AreaParser.PrefixPattern.IsMatch(map)) { return null; }
-            return Path.Combine(_contentDirectory, MapFileService.MapSubdirectory, map + ".map.yaml");
+            return !string.IsNullOrWhiteSpace(map) && AreaParser.PrefixPattern.IsMatch(map);
         }
 
         private static RoomGenLine LineFor(RoomImportPlan plan, ImportResult dry, string detail)

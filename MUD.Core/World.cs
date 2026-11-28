@@ -481,6 +481,22 @@ namespace MUD.Core
                 Console.WriteLine("The area records are not available (" + ex.GetType().Name + ").");
                 areaStore = null;
             }
+            // Seed maps (specs/TERRAIN_GENERATORS.md): the generator's map files live in the seed_map collection so website edits survive a deploy.
+            // Every <content>/maps/*.map.yaml without a record is inserted (its area is created when missing); an existing record is NEVER overwritten.
+            MUD.Core.Generation.MongoSeedMapStore seedMapStore = null;
+            MUD.Core.Generation.IMapSource mapSource = new MUD.Core.Generation.FileMapSource(_settings.ContentDirectory);
+            try
+            {
+                seedMapStore = new MUD.Core.Generation.MongoSeedMapStore(database);
+                if (areaStore != null) { MUD.Core.Generation.SeedMapSeeder.Run(seedMapStore, areaStore, mapSource, Console.WriteLine); }
+                mapSource = new MUD.Core.Generation.StoreMapSource(seedMapStore, mapSource);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                Console.WriteLine("The seed maps are not available (" + ex.GetType().Name + ").");
+                seedMapStore = null;
+                mapSource = new MUD.Core.Generation.FileMapSource(_settings.ContentDirectory);
+            }
             // The terrain library (specs/TERRAIN_GENERATORS.md section 6): seeded from the embedded YAML on a fresh install only.
             // If the database or the seed fails, the Admin service still starts without a library (library calls answer REFUSED).
             // One look text per feature: merge any stored detail into long (rooms' embedded features and terrain feature templates) BEFORE the
@@ -497,7 +513,7 @@ namespace MUD.Core
                 foreach (string error in seeded.Errors) { Console.WriteLine("Terrain library seed: " + error); }
                 if (seeded.Seeded) { Console.WriteLine(string.Format("Terrain library seeded: {0} terrain types, {1} fragments, {2} features, {3} neighbour phrases.", seeded.TerrainTypes, seeded.Fragments, seeded.Features, seeded.Phrases)); }
                 // Existing databases: move legacy entries (a `terrains` list, no `terrain`) onto terrain types of the areas whose map files use them. Idempotent.
-                MUD.Core.Generation.Terrains.LibraryMigration.Run(libraryStore, areaStore, MUD.Core.Generation.Terrains.MapAreaReader.ReadDirectory(_settings.ContentDirectory), Console.WriteLine);
+                MUD.Core.Generation.Terrains.LibraryMigration.Run(libraryStore, areaStore, MUD.Core.Generation.Terrains.MapAreaReader.ReadSource(mapSource), Console.WriteLine);
                 libraryCache = new MUD.Core.Generation.Terrains.StoreLibrary(libraryStore);
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
@@ -524,7 +540,8 @@ namespace MUD.Core
                 _settings.ContentDirectory,
                 areaStore,
                 itemTemplateStore,
-                npcTemplateStore);
+                npcTemplateStore,
+                seedMapStore);
         }
 
         // Runs work on the game thread and waits for it, at most ApiCallTimeout. Called on the game thread itself the

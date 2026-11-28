@@ -62,6 +62,24 @@ public interface IAdminClient
     // Legend colours by map and terrain, for the map view only. Empty when there are none.
     Task<IReadOnlyList<TerrainColor>> ListTerrainColorsAsync(string token, CancellationToken cancellation = default);
 
+    // Seed maps (creator or admin; specs/ADMIN_API.md "Seed maps"). Same exceptions as the room calls. List takes an optional area (null or empty =
+    // all) and carries no yaml. Get returns null for an unknown name and carries the yaml and the keys of the generated rooms. Create, update and delete
+    // answer in the reply's result (Ok, NoChange, Invalid, NotFound, AlreadyExists, Refused, AuditFailed, Failed); Invalid carries the generator's
+    // messages verbatim. Validate is read-only. RegenerateMap regenerates every generated room of the map (dryRun reports without writing).
+    Task<IReadOnlyList<SeedMapRecord>> ListSeedMapsAsync(string token, string? area = null, CancellationToken cancellation = default);
+
+    Task<GetSeedMapReply?> GetSeedMapAsync(string token, string name, CancellationToken cancellation = default);
+
+    Task<SeedMapEditReply> CreateSeedMapAsync(string token, string name, string yaml, CancellationToken cancellation = default);
+
+    Task<SeedMapEditReply> UpdateSeedMapAsync(string token, string name, string yaml, CancellationToken cancellation = default);
+
+    Task<SeedMapEditReply> DeleteSeedMapAsync(string token, string name, CancellationToken cancellation = default);
+
+    Task<ValidateSeedMapReply> ValidateSeedMapAsync(string token, string? name, string? area, string yaml, CancellationToken cancellation = default);
+
+    Task<GenerationReply> RegenerateMapAsync(string token, string map, bool dryRun, CancellationToken cancellation = default);
+
     // One area as an area file (read-only, creator or admin). Found is false for an unknown or empty area; Errors holds the exporter's refusal (Yaml is then empty).
     Task<ExportAreaReply> ExportAreaAsync(string token, string area, CancellationToken cancellation = default);
 
@@ -352,6 +370,30 @@ public sealed class GrpcAdminClient : IAdminClient
 
     public async Task<IReadOnlyList<TerrainColor>> ListTerrainColorsAsync(string token, CancellationToken cancellation = default) =>
         (await Call(() => _client.ListTerrainColorsAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation))).Colors.ToList();
+
+    public async Task<IReadOnlyList<SeedMapRecord>> ListSeedMapsAsync(string token, string? area = null, CancellationToken cancellation = default) =>
+        (await Call(() => _client.ListSeedMapsAsync(new ListSeedMapsRequest { Token = token ?? string.Empty, Area = area ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation))).SeedMaps.ToList();
+
+    public async Task<GetSeedMapReply?> GetSeedMapAsync(string token, string name, CancellationToken cancellation = default)
+    {
+        var reply = await Call(() => _client.GetSeedMapAsync(new SeedMapNameRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation));
+        return reply.Found ? reply : null;
+    }
+
+    public Task<SeedMapEditReply> CreateSeedMapAsync(string token, string name, string yaml, CancellationToken cancellation = default) =>
+        Call(() => _client.CreateSeedMapAsync(new SaveSeedMapRequest { Token = token ?? string.Empty, Name = name ?? string.Empty, Yaml = yaml ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation));
+
+    public Task<SeedMapEditReply> UpdateSeedMapAsync(string token, string name, string yaml, CancellationToken cancellation = default) =>
+        Call(() => _client.UpdateSeedMapAsync(new SaveSeedMapRequest { Token = token ?? string.Empty, Name = name ?? string.Empty, Yaml = yaml ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation));
+
+    public Task<SeedMapEditReply> DeleteSeedMapAsync(string token, string name, CancellationToken cancellation = default) =>
+        Call(() => _client.DeleteSeedMapAsync(new SeedMapNameRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation));
+
+    public Task<ValidateSeedMapReply> ValidateSeedMapAsync(string token, string? name, string? area, string yaml, CancellationToken cancellation = default) =>
+        Call(() => _client.ValidateSeedMapAsync(new ValidateSeedMapRequest { Token = token ?? string.Empty, Name = name ?? string.Empty, Area = area ?? string.Empty, Yaml = yaml ?? string.Empty }, deadline: Deadline(), cancellationToken: cancellation));
+
+    public Task<GenerationReply> RegenerateMapAsync(string token, string map, bool dryRun, CancellationToken cancellation = default) =>
+        Call(() => _client.RegenerateMapAsync(new RegenerateMapRequest { Token = token ?? string.Empty, Map = map ?? string.Empty, DryRun = dryRun }, deadline: Deadline(), cancellationToken: cancellation));
 
     public Task<ModuleActionReply> StartModuleAsync(string token, string name, CancellationToken cancellation = default) =>
         Call(() => _client.StartModuleAsync(new ModuleRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));

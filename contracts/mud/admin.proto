@@ -108,6 +108,15 @@ service Admin {
   // map file and terrain that has a legend `color`; files that are not maps, and terrains without a valid colour, are left out. Read-only.
   rpc ListTerrainColors(TokenRequest) returns (TerrainColorsReply);
 
+  // Seed maps (creator or admin; specs/ADMIN_API.md "Seed maps"): the generator's ASCII map files, stored in MongoDB (collection seed_map).
+  // Writes are audited first (entity seed_map); ValidateSeedMap is read-only (no audit, nothing written).
+  rpc ListSeedMaps(ListSeedMapsRequest) returns (ListSeedMapsReply);
+  rpc GetSeedMap(SeedMapNameRequest) returns (GetSeedMapReply);
+  rpc CreateSeedMap(SaveSeedMapRequest) returns (SeedMapEditReply);
+  rpc UpdateSeedMap(SaveSeedMapRequest) returns (SeedMapEditReply);
+  rpc DeleteSeedMap(SeedMapNameRequest) returns (SeedMapEditReply);
+  rpc ValidateSeedMap(ValidateSeedMapRequest) returns (ValidateSeedMapReply);
+
   // One area as an area file (the text `export area <prefix>` writes), for the website's Export YAML button. Creator or admin. READ-ONLY:
   // no audit row, nothing written, no file on the server. Runs on the game thread. found=false for an unknown or empty area. When the
   // exporter refuses (for example a room without a long description) `errors` holds its messages and `yaml` is empty. A file over 3 MB is
@@ -711,7 +720,68 @@ message NpcTemplateEditReply {
 // new_seed is optional: empty keeps the stored seed (the same library gives the same output), a value rerolls.
 message RegenerateMapRequest { string token = 1; string map = 2; bool dry_run = 3; string new_seed = 4; }
 message RegenerateRoomsRequest { string token = 1; repeated string keys = 2; bool dry_run = 3; string new_seed = 4; }
-message TerrainColor { string map = 1; string terrain = 2; string color = 3; }
+// ---- Seed maps (specs/ADMIN_API.md "Seed maps") ----
+
+// name is the map name (^[a-z0-9_]+$, at most 64) and never changes. area is the map's generator.prefix (read-only: core fills it from the text).
+// yaml is empty in a list. version is 1 on create and +1 on every edit that changes the text (ignored on input). source is "file" (seeded from a
+// repository file, never edited) or "web" (read-only). legend lists the legend terrains of the map. room_count is the number of grid cells that
+// become rooms; generated_count the rooms stored with provenance naming this map (-1 when it could not be counted).
+message SeedMapLegendEntry { string glyph = 1; string terrain = 2; string color = 3; }
+
+message SeedMapRecord {
+  string name = 1;
+  string area = 2;
+  string yaml = 3;
+  int32 version = 4;
+  string source = 5;
+  int32 width = 6;
+  int32 height = 7;
+  int32 room_count = 8;
+  repeated SeedMapLegendEntry legend = 9;
+  int32 generated_count = 10;
+  string updated_by = 11;
+  int64 updated_at_unix = 12;
+}
+
+// area is an optional filter (empty = all areas).
+message ListSeedMapsRequest { string token = 1; string area = 2; }
+message ListSeedMapsReply { repeated SeedMapRecord seed_maps = 1; }
+message SeedMapNameRequest { string token = 1; string name = 2; }
+// found=false for an unknown name. generated_keys lists the keys of the rooms generated from this map (sorted, at most 200; generated_count has
+// the full count).
+message GetSeedMapReply { bool found = 1; SeedMapRecord seed_map = 2; repeated string generated_keys = 3; }
+message SaveSeedMapRequest { string token = 1; string name = 2; string yaml = 3; }
+
+// One problem found by the generator, verbatim. line is the 1-based line of the text when the generator names one, else 0.
+message SeedMapProblem { string message = 1; int32 line = 2; }
+
+// result: OK; NO_CHANGE (update with identical text); INVALID (problems: the generator's messages verbatim, or the name / size / prefix rules;
+// an area with no record, or an update whose prefix differs from the record's area, is INVALID too); NOT_FOUND (update/delete: unknown name);
+// ALREADY_EXISTS (create: the name is taken); REFUSED (delete: generated rooms still exist, the message names the count; or no store / library is
+// available); AUDIT_FAILED; FAILED (the database read or write failed). seed_map is the record as stored (without yaml) after a create or update.
+message SeedMapEditReply {
+  AdminResult result = 1;
+  repeated SeedMapProblem problems = 2;
+  // A fixed sentence. Never contains stored values (a count is the only number it may carry).
+  string message = 3;
+  SeedMapRecord seed_map = 4;
+}
+
+// Read-only check: nothing written, nothing audited. name and area are optional context (area: the page's area, checked against the prefix).
+message ValidateSeedMapRequest { string token = 1; string name = 2; string area = 3; string yaml = 4; }
+// valid=false when problems is not empty. preview is the grid as the generator reads it (rows joined with \n). legend carries the colours.
+message ValidateSeedMapReply {
+  bool valid = 1;
+  repeated SeedMapProblem problems = 2;
+  repeated string warnings = 3;
+  int32 room_count = 4;
+  string prefix = 5;
+  string preview = 6;
+  repeated SeedMapLegendEntry legend = 7;
+}
+
+// area is the map's generator.prefix (the area the map belongs to); map is the map name (the seed map).
+message TerrainColor { string map = 1; string terrain = 2; string color = 3; string area = 4; }
 message TerrainColorsReply { repeated TerrainColor colors = 1; }
 message ExportAreaRequest { string token = 1; string area = 2; }
 message ExportAreaReply {
