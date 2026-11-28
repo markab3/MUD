@@ -1,0 +1,14 @@
+@* The "Area: <name>" line of every area-scoped page, with a link back to the areas hub. An unknown or missing area gets the "Unknown area" notice
+   instead (the page itself still answers 200). *@
+@if (Scope.IsKnown)
+{
+    <p class="mud-arealine" id="area-line">Area: <strong>@Scope.Name</strong>@if (Scope.Name != Scope.Area!.Id) { <span class="mud-muted"> (@Scope.Area.Id)</span> } <span aria-hidden="true">&nbsp;</span><a href="@WebRoutes.Areas">All areas</a></p>
+}
+else
+{
+    <p role="status" class="mud-hint" id="area-unknown">@AreaScope.UnknownText@(Scope.Requested_ ? ": " + Scope.Requested : ". Open a page from an area in the menu.") <a href="@WebRoutes.Areas">Back to areas</a></p>
+}
+
+@code {
+    [Parameter, EditorRequired] public AreaScope Scope { get; set; } = default!;
+}

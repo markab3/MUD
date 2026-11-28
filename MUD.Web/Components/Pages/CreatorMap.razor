@@ -1,10 +1,10 @@
-@page "/creator/map"
+@page "/creator/world"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
 @inject IAdminClient Core
 @inject NavigationManager Navigation
 @inject NoticeService Notices
-<PageTitle>Room map - Planar Realms</PageTitle>
-<h1>Room map</h1>
+<PageTitle>World - Planar Realms</PageTitle>
+<h1>World</h1>
 @if (_notice != null) { <p role="status" class="mud-ok">@_notice</p> }
 @if (MapExportEndpoint.NoticeFor(Export) is { } exportNotice)
 {
@@ -68,7 +68,7 @@ else
         {
             var roomCount = _presenter.RoomCountOf(_presenter.Area);
             <div class="mud-field mud-map-export">
-                <a id="map-export" class="mud-btn" href="@WebRoutes.MapExportFor(_presenter.Area)" data-enhance-nav="false"
+                <a id="map-export" class="mud-btn" href="@WebRoutes.WorldExportFor(_presenter.Area)" data-enhance-nav="false"
                    title="@(roomCount.HasValue ? "Export " + roomCount.Value + " room(s) of " + _presenter.Area + " as " + _presenter.Area + ".yaml" : "Export " + _presenter.Area + " as " + _presenter.Area + ".yaml")">Export YAML</a>
             </div>
         }
@@ -81,10 +81,10 @@ else
         A line between two rooms shows an arrowhead at the end of each exit that exists. Click an arrowhead to remove that exit (no confirmation, no undo);
         click a plain end to add the exit that leads to that room, from the other room. One exit changes per click. Dashed warning lines (direction mismatches)
         cannot be changed here.
-        Around each room: a black arrow follows an exit that is not drawn as a line (to another level or area, off the map or to a missing room; remove those on the room's edit page),
+        Around each room: a black arrow follows an exit that is not drawn as a line (to another level or area, off the world page or to a missing room; remove those on the room's edit page),
         a gray arrow next to an existing room links to it (one direction only; click the plain end of its line to make it two-way),
         and a gray arrow with no room there opens Create room for that spot.
-        The up and down arrows inside a room switch the map to another level.</p>
+        The up and down arrows inside a room switch the world to another level.</p>
     @if (map.Rects.Count == 0)
     {
         <p>No placed rooms on this level.</p>
@@ -183,8 +183,8 @@ else
         finally { _busy = false; }
     }
 
-    private void OnAreaChanged(ChangeEventArgs e) => Navigation.NavigateTo(WebRoutes.MapFor(e.Value?.ToString() ?? string.Empty, null));
+    private void OnAreaChanged(ChangeEventArgs e) => Navigation.NavigateTo(WebRoutes.WorldFor(e.Value?.ToString() ?? string.Empty, null));
 
     private void OnLevelChanged(ChangeEventArgs e) =>
-        Navigation.NavigateTo(WebRoutes.MapFor(_presenter!.Area ?? string.Empty, int.TryParse(e.Value?.ToString(), out var z) ? z : 0));
+        Navigation.NavigateTo(WebRoutes.WorldFor(_presenter!.Area ?? string.Empty, int.TryParse(e.Value?.ToString(), out var z) ? z : 0));
 }

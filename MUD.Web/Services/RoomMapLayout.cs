@@ -309,7 +309,7 @@ public class RoomMapLayout
             ? "Go " + name + " to level " + destZ + " from " + a.Short
             : "Show level " + destZ + " (" + name + ") from " + a.Short;
         return new MapArrow(a.Key, name, MapArrowKind.Level, exit != null, up ? -90 : 90, x, y, label,
-            WebRoutes.MapFor(destArea, destZ, a.X, a.Y), exit?.To);
+            WebRoutes.WorldFor(destArea, destZ, a.X, a.Y), exit?.To);
     }
 
     // A black arrow leads to the target's edit page when it is on this map level (or cannot be placed on any), else to the map of its level.
@@ -317,6 +317,6 @@ public class RoomMapLayout
     {
         if (target == null) { return null; }
         if (onGrid.ContainsKey(target.Key) || !IsPlaced(target)) { return WebRoutes.RoomEdit(target.Key); }
-        return WebRoutes.MapFor(AreaOf(target), LevelOf(target), null, null, target.Key);
+        return WebRoutes.WorldFor(AreaOf(target), LevelOf(target), null, null, target.Key);
     }
 }

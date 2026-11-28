@@ -5,13 +5,13 @@
 @inject AssetVersions Assets
 @* The SVG from the unchanged RoomMapLayout, rendered by the server. Room squares are real links, so a tap navigates even if the script
    fails. roommap.js does pan, pinch, wheel and double-tap zoom by editing the viewBox in the browser; no event goes to the server during a gesture. *@
-<div class="mud-map" @ref="_host" id="@_id" data-center="@Center" tabindex="0" aria-label="Room map. Arrow keys pan, plus and minus zoom.">
+<div class="mud-map" @ref="_host" id="@_id" data-center="@Center" tabindex="0" aria-label="World. Arrow keys pan, plus and minus zoom.">
     <div class="mud-map-tools">
         <button type="button" class="mud-btn" data-map="in" aria-label="Zoom in">+</button>
         <button type="button" class="mud-btn" data-map="out" aria-label="Zoom out">&minus;</button>
-        <button type="button" class="mud-btn" data-map="fit" aria-label="Fit map">Fit</button>
+        <button type="button" class="mud-btn" data-map="fit" aria-label="Fit world">Fit</button>
     </div>
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 @N(Map.Width) @N(Map.Height)" data-w="@N(Map.Width)" data-h="@N(Map.Height)" role="img" aria-label="Room map">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 @N(Map.Width) @N(Map.Height)" data-w="@N(Map.Width)" data-h="@N(Map.Height)" role="img" aria-label="World">
         <defs>
             <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="@N(RoomMapLayout.ArrowSize / RoomMapLayout.LineStroke)" markerHeight="@N(RoomMapLayout.ArrowSize / RoomMapLayout.LineStroke)" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke" /></marker>
         </defs>

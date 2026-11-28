@@ -71,7 +71,7 @@ else
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
-    // Prefill from the map's arrows: area, x, y, z only (never an exit).
+    // Prefill from the world's arrows: area, x, y, z only (never an exit).
     [SupplyParameterFromQuery(Name = "area")] public string? Area { get; set; }
     [SupplyParameterFromQuery(Name = "x")] public int? X { get; set; }
     [SupplyParameterFromQuery(Name = "y")] public int? Y { get; set; }

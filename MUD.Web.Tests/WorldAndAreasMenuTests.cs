@@ -1,0 +1,845 @@
+using System.Reflection;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.JSInterop;
+using MUD.Contracts;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Pages;
+using MUD.Web.Pages;
+using MUD.Web.Services;
+using Xunit;
+
+namespace MUD.Web.Tests;
+
+// The World rename, the Areas section of the side menu, the area pages and the four area-scoped list pages (the worldnav card).
+// Pages and the shell are rendered with HtmlRenderer over FakeAdminClient, as the other page tests do.
+internal static class Harness
+{
+    public const string Token = "token-1";
+
+    internal sealed class NoJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => default;
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => default;
+    }
+
+    internal sealed class TestNav : NavigationManager
+    {
+        public List<string> Visited { get; } = new();
+        public TestNav() { Initialize("http://localhost/", "http://localhost/creator"); }
+        public void Go(string path) => Uri = "http://localhost" + path;
+        protected override void NavigateToCore(string uri, NavigationOptions options) { Visited.Add(uri); }
+    }
+
+    internal sealed class Host<T> : ComponentBase where T : IComponent
+    {
+        [Parameter] public Dictionary<string, object?> Parameters { get; set; } = new();
+        [Parameter] public Action<T>? Capture { get; set; }
+        [Parameter] public AccountRole Role { get; set; } = AccountRole.Creator;
+
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder b)
+        {
+            var claims = new List<Claim> { new(ClaimTypes.Name, "creator"), new(SessionAuthentication.TokenClaim, Token), new(ClaimTypes.Role, Role.ToString()) };
+            var state = Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(claims, "test"))));
+            b.OpenComponent<CascadingValue<Task<AuthenticationState>>>(0);
+            b.AddAttribute(1, "Value", state);
+            b.AddAttribute(2, "ChildContent", (RenderFragment)(inner =>
+            {
+                inner.OpenComponent<T>(0);
+                var seq = 1;
+                foreach (var kv in Parameters) { inner.AddAttribute(seq++, kv.Key, kv.Value); }
+                inner.AddComponentReferenceCapture(seq, o => Capture?.Invoke((T)o));
+                inner.CloseComponent();
+            }));
+            b.CloseComponent();
+        }
+    }
+
+    internal sealed class Page<T> : IAsyncDisposable where T : ComponentBase
+    {
+        private readonly ServiceProvider _provider;
+        private readonly HtmlRenderer _renderer;
+        private readonly Func<string> _root;
+        public T Component { get; }
+        public TestNav Nav { get; }
+        public NoticeService Notices { get; }
+        public AreaNavService AreaNav { get; }
+
+        private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, T component)
+        {
+            _provider = provider; _renderer = renderer; _root = root; Component = component;
+            Nav = (TestNav)provider.GetRequiredService<NavigationManager>();
+            Notices = provider.GetRequiredService<NoticeService>();
+            AreaNav = provider.GetRequiredService<AreaNavService>();
+        }
+
+        public static async Task<Page<T>> OpenAsync(FakeAdminClient core, Dictionary<string, object?>? parameters = null, string? path = null, AccountRole role = AccountRole.Creator)
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton<IAdminClient>(core);
+            services.AddSingleton<IRoomCreationService>(new RoomCreationService(core));
+            services.AddSingleton<NavigationManager, TestNav>();
+            services.AddSingleton<NoticeService>();
+            services.AddSingleton<IJSRuntime>(new NoJs());
+            services.AddSingleton<DraftStore>();
+            services.AddSingleton<AreaNavService>();
+            services.AddScoped<RoomDirectory>();
+            services.AddSingleton(new AssetVersions(new Microsoft.Extensions.FileProviders.NullFileProvider()));
+            services.AddAuthorization(WebPolicies.Configure);
+            services.AddSupplyValueFromQueryProvider();
+            services.AddLogging();
+            var provider = services.BuildServiceProvider();
+            // Properties bound with SupplyParameterFromQuery come from the address, as the router supplies them.
+            var query = (parameters ?? new()).Where(kv => typeof(T).GetProperty(kv.Key)?.GetCustomAttribute<SupplyParameterFromQueryAttribute>() != null).ToList();
+            parameters = (parameters ?? new()).Where(kv => query.All(q => q.Key != kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            var qs = string.Join("&", query.Where(q => !string.IsNullOrEmpty(q.Value?.ToString())).Select(q => (typeof(T).GetProperty(q.Key)!.GetCustomAttribute<SupplyParameterFromQueryAttribute>()!.Name ?? q.Key) + "=" + Uri.EscapeDataString(q.Value!.ToString()!)));
+            if (path != null || qs.Length > 0) { ((TestNav)provider.GetRequiredService<NavigationManager>()).Go((path ?? "/creator/test") + (qs.Length > 0 ? "?" + qs : string.Empty)); }
+            var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);
+            T? captured = null;
+            var root = await renderer.Dispatcher.InvokeAsync(async () =>
+                await renderer.RenderComponentAsync<Host<T>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Parameters"] = parameters ?? new Dictionary<string, object?>(),
+                    ["Capture"] = (Action<T>)(c => captured = c),
+                    ["Role"] = role,
+                })));
+            return new Page<T>(provider, renderer, () => root.ToHtmlString(), captured!);
+        }
+
+        public Task<string> Html() => _renderer.Dispatcher.InvokeAsync(() => _root());
+
+        public Task Invoke(string method, params object?[] args) => _renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var m = typeof(T).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!;
+            if (m.Invoke(Component, args) is Task t) { await t; }
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Component, null);
+        });
+
+        public Task Run(Func<Task> action) => _renderer.Dispatcher.InvokeAsync(action);
+
+        public TPresenter Presenter<TPresenter>() => (TPresenter)typeof(T).GetField("_presenter", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Component)!;
+
+        public ValueTask DisposeAsync() => Dispose();
+        private async ValueTask Dispose() { await _renderer.DisposeAsync(); await _provider.DisposeAsync(); }
+    }
+
+    public static string Root()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "MUD.sln"))) { dir = dir.Parent; }
+        return dir!.FullName;
+    }
+
+    public static string Read(string relative) => File.ReadAllText(Path.Combine(Root(), relative.Replace('/', Path.DirectorySeparatorChar)));
+}
+
+public class AreaNavServiceTests
+{
+    private static (AreaNavService Service, FakeAdminClient Core, Func<DateTime> Clock, Action<TimeSpan> Advance) Make(FakeAdminClient? core = null)
+    {
+        core ??= new FakeAdminClient().AddArea("b", "Bee").AddArea("a", "Ay");
+        var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+        var service = new AreaNavService(core, () => now);
+        return (service, core, () => now, d => now += d);
+    }
+
+    [Fact]
+    public async Task FirstLoad_FetchesTheAreas_AndSendsTheToken()
+    {
+        var (s, core, _, _) = Make();
+        Assert.Equal(AreaNavStatus.NotLoaded, s.Status);
+        Assert.True(await s.LoadAsync("tok"));
+        Assert.Equal(AreaNavStatus.Ok, s.Status);
+        Assert.Equal(2, s.Areas.Count);
+        Assert.Equal(new[] { "tok" }, core.AreaTokens.Distinct());
+    }
+
+    [Fact]
+    public async Task ALoadWithinThirtySeconds_UsesTheCache_AfterThatItFetchesAgain_AndForceAlwaysFetches()
+    {
+        var (s, core, _, advance) = Make();
+        await s.LoadAsync("tok");
+        advance(TimeSpan.FromSeconds(29));
+        Assert.False(await s.LoadAsync("tok"));
+        Assert.Equal(1, s.LoadCount);
+        advance(TimeSpan.FromSeconds(2));
+        Assert.True(await s.LoadAsync("tok"));
+        Assert.Equal(2, s.LoadCount);
+        Assert.True(await s.LoadAsync("tok", force: true));
+        Assert.Equal(3, s.LoadCount);
+        Assert.Equal(3, core.AreaCalls.Count(c => c == "ListAreas"));
+    }
+
+    [Fact]
+    public async Task Invalidate_RaisesTheEvent_AndMakesTheNextLoadFetch()
+    {
+        var (s, core, _, _) = Make();
+        await s.LoadAsync("tok");
+        var raised = 0;
+        s.Invalidated += () => raised++;
+        core.AddArea("c", "Sea");
+        s.Invalidate();
+        Assert.Equal(1, raised);
+        Assert.True(s.IsStale);
+        Assert.True(await s.LoadAsync("tok"));
+        Assert.Equal(3, s.Areas.Count);
+    }
+
+    [Fact]
+    public async Task CoreDownOrRefused_IsUnavailable_NeverThrows_AndNoAreasIsEmpty()
+    {
+        var (down, _, _, _) = Make(new FakeAdminClient { Unavailable = true });
+        Assert.True(await down.LoadAsync("tok"));
+        Assert.Equal(AreaNavStatus.Unavailable, down.Status);
+        Assert.Empty(down.Areas);
+        var (refused, _, _, _) = Make(new FakeAdminClient { RefuseAreaCalls = true });
+        await refused.LoadAsync("tok");
+        Assert.Equal(AreaNavStatus.Unavailable, refused.Status);
+        var (crash, _, _, _) = Make(new FakeAdminClient { Crash = true });
+        await crash.LoadAsync("tok");
+        Assert.Equal(AreaNavStatus.Unavailable, crash.Status);
+        var (none, _, _, _) = Make(new FakeAdminClient());
+        await none.LoadAsync("tok");
+        Assert.Equal(AreaNavStatus.Empty, none.Status);
+    }
+
+    [Fact]
+    public void ExpandedState_IsPerArea_AndToggleReportsTheNewState()
+    {
+        var (s, _, _, _) = Make();
+        Assert.False(s.IsExpanded("a"));
+        Assert.True(s.Toggle("a"));
+        Assert.True(s.IsExpanded("a"));
+        Assert.False(s.IsExpanded("b"));
+        Assert.False(s.Toggle("a"));
+        s.Expand("b"); s.Expand("b");
+        Assert.True(s.IsExpanded("b"));
+    }
+}
+
+public class SideMenuRenderTests
+{
+    private static async Task<Harness.Page<NavShell>> Shell(FakeAdminClient core, string path = "/character", AccountRole role = AccountRole.Creator)
+    {
+        var page = await Harness.Page<NavShell>.OpenAsync(core, path: path, role: role);
+        return page;
+    }
+
+    private static FakeAdminClient Core() => new FakeAdminClient().AddArea("zed", "Zed Land").AddArea("alpha", "Alpha").AddArea("Mid", "The Middle");
+
+    [Fact]
+    public async Task TheSections_AreInOrder_PlayerCreatorAreasAdmin_AndLogOutIsLast()
+    {
+        await using var page = await Shell(Core(), role: AccountRole.Admin);
+        var html = await page.Html();
+        var heads = new[] { "mud-nav-player", "mud-nav-creator", "mud-nav-areas", "mud-nav-admin" }.Select(id => html.IndexOf("id=\"" + id + "\"", StringComparison.Ordinal)).ToArray();
+        Assert.All(heads, h => Assert.True(h > 0));
+        Assert.Equal(heads.OrderBy(h => h), heads);
+        Assert.True(html.IndexOf("mud-nav-logout", StringComparison.Ordinal) > heads[3]);
+    }
+
+    [Fact]
+    public async Task ACreator_SeesNoAdminSection_AndAPlayer_NeitherCreatorNorAreas()
+    {
+        await using var creator = await Shell(Core());
+        var html = await creator.Html();
+        Assert.Contains("id=\"mud-nav-areas\"", html);
+        Assert.DoesNotContain("id=\"mud-nav-admin\"", html);
+        await using var player = await Shell(Core(), role: AccountRole.Player);
+        html = await player.Html();
+        Assert.DoesNotContain("id=\"mud-nav-creator\"", html);
+        Assert.DoesNotContain("id=\"mud-nav-areas\"", html);
+        Assert.DoesNotContain("mud-nav-areabtn", html);
+    }
+
+    [Fact]
+    public async Task TheCreatorSection_ListsCreateRoomModulesWorld_AndNoOldLinks()
+    {
+        await using var page = await Shell(Core());
+        var html = await page.Html();
+        Assert.Contains(">World</a>", html);
+        Assert.Contains("href=\"/creator/world\"", html);
+        foreach (var gone in new[] { ">Map</a>", ">Terrain</a>", ">Items</a>", ">NPC templates</a>", "href=\"/creator/map\"" }) { Assert.DoesNotContain(gone, html); }
+        var creator = html.Substring(html.IndexOf("id=\"mud-nav-creator\"", StringComparison.Ordinal), html.IndexOf("id=\"mud-nav-areas\"", StringComparison.Ordinal) - html.IndexOf("id=\"mud-nav-creator\"", StringComparison.Ordinal));
+        Assert.True(creator.IndexOf("Create room", StringComparison.Ordinal) < creator.IndexOf("Modules", StringComparison.Ordinal));
+        Assert.True(creator.IndexOf("Modules", StringComparison.Ordinal) < creator.IndexOf("World", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheAreasHeadingRow_HasTheWordAsALink_AndAPlusLinkLabelledNewArea()
+    {
+        await using var page = await Shell(Core());
+        var html = await page.Html();
+        Assert.Matches("<h2 id=\"mud-nav-areas\" class=\"mud-nav-heading\"><a href=\"/creator/areas\"[^>]*>Areas</a></h2>", html);
+        Assert.Matches("<a class=\"mud-nav-plus\"[^>]*href=\"/creator/areas/new\"[^>]*aria-label=\"New area\"", html);
+        Assert.True(html.IndexOf("mud-nav-headrow", StringComparison.Ordinal) < html.IndexOf("mud-nav-plus", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AreasAreSortedById_CaseInsensitive_AllCollapsedByDefault_WithTheArrowRightAndAriaExpandedFalse()
+    {
+        await using var page = await Shell(Core());
+        var html = await page.Html();
+        var names = Regex.Matches(html, "<span class=\"mud-nav-areaname\">([^<]*)</span>").Select(m => m.Groups[1].Value).ToArray();
+        Assert.Equal(new[] { "Alpha", "The Middle", "Zed Land" }, names);   // alpha, Mid, zed
+        Assert.Equal(3, Regex.Matches(html, "<button type=\"button\" class=\"mud-nav-areabtn\" aria-expanded=\"false\" aria-controls=\"mud-area-").Count);
+        Assert.DoesNotContain("aria-expanded=\"true\" aria-controls=\"mud-area-", html);
+        Assert.DoesNotContain("mud-nav-arrow-open", html);
+        Assert.Equal(3, Regex.Matches(html, "<ul id=\"mud-area-[^\"]*\" class=\"mud-nav-arealinks\" hidden>").Count);
+        Assert.Contains("<span class=\"mud-nav-areaid\">(Mid)</span>", html);          // name differs from id: id shown
+        Assert.Contains("<span class=\"mud-nav-areaid\">(alpha)</span>", html);          // "Alpha" differs from "alpha": shown
+    }
+
+    [Fact]
+    public async Task ToggleExpands_ShowsTheFourLinksInTheOwnersOrder_AndDoesNotCloseTheDrawer()
+    {
+        await using var page = await Shell(Core());
+        await page.Invoke("ToggleArea", "alpha");
+        var html = await page.Html();
+        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-alpha\"", html);
+        Assert.Contains("mud-nav-arrow mud-nav-arrow-open", html);
+        var panel = html.Substring(html.IndexOf("<ul id=\"mud-area-alpha\"", StringComparison.Ordinal));
+        panel = panel.Substring(0, panel.IndexOf("</ul>", StringComparison.Ordinal));
+        Assert.DoesNotContain("hidden", panel.Substring(0, panel.IndexOf('>')));
+        var labels = Regex.Matches(panel, "<a href=\"([^\"]*)\"[^>]*>([^<]*)</a>").Select(m => (m.Groups[2].Value, m.Groups[1].Value)).ToArray();
+        Assert.Equal(new[]
+        {
+            ("Item Templates", "/creator/items?area=alpha"), ("NPC Templates", "/creator/npcs?area=alpha"),
+            ("Terrain Types", "/creator/terrain-types?area=alpha"), ("Seed Maps", "/creator/seed-maps?area=alpha"),
+        }, labels);
+        Assert.DoesNotContain("mud-drawer-wrap mud-open", html);   // the drawer was never opened by a toggle, and a toggle does not touch it
+        await page.Invoke("ToggleArea", "alpha");
+        Assert.Contains("aria-expanded=\"false\" aria-controls=\"mud-area-alpha\"", await page.Html());
+    }
+
+    [Fact]
+    public async Task ToggleKeepsTheDrawerOpen()
+    {
+        await using var page = await Shell(Core());
+        await page.Invoke("Toggle");                     // open the drawer
+        Assert.Contains("mud-drawer-wrap mud-open", await page.Html());
+        await page.Invoke("ToggleArea", "alpha");
+        var html = await page.Html();
+        Assert.Contains("mud-drawer-wrap mud-open", html);
+        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-alpha\"", html);
+        await page.Invoke("CloseForNavigation");          // a link click closes it
+        Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
+    }
+
+    [Fact]
+    public async Task ThePageOfAnArea_ExpandsThatArea_AndMarksItsCurrentLink()
+    {
+        await using var page = await Shell(Core(), "/creator/terrain-types?area=alpha");
+        var html = await page.Html();
+        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-alpha\"", html);
+        Assert.Equal(2, Regex.Matches(html, "aria-expanded=\"false\" aria-controls=\"mud-area-").Count);
+        Assert.Matches("<a href=\"/creator/terrain-types\\?area=alpha\" class=\"active\" aria-current=\"page\"[^>]*>Terrain Types</a>", html);
+        Assert.Equal(1, Regex.Matches(html, "aria-current=\"page\"").Count);
+    }
+
+    [Fact]
+    public async Task NavigatingToAnAreaScopedPage_ExpandsItsArea_AfterwardsTheStateIsKeptForTheCircuit()
+    {
+        await using var page = await Shell(Core());
+        Assert.DoesNotContain("aria-expanded=\"true\" aria-controls=\"mud-area-", await page.Html());
+        page.Nav.Go("/creator/items?area=zed");
+        await page.Invoke("Locate");
+        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-zed\"", await page.Html());
+        page.Nav.Go("/creator/world");
+        await page.Invoke("Locate");
+        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-zed\"", await page.Html());   // still expanded: per-area state is kept
+    }
+
+    [Fact]
+    public async Task WhenCoreIsDown_TheHeadingRowAndPlusStay_AndTheListSaysAreasUnavailable()
+    {
+        await using var page = await Shell(new FakeAdminClient { RefuseAreaCalls = true });
+        var html = await page.Html();
+        Assert.Contains("id=\"mud-nav-newarea\"", html);
+        Assert.Contains("<a href=\"/creator/areas\"", html);
+        Assert.Contains("<p class=\"mud-nav-note\" id=\"mud-areas-unavailable\">Areas unavailable</p>", html);
+        Assert.Contains("<div class=\"mud-nav-areas\" aria-live=\"polite\">", html);
+        Assert.DoesNotContain("mud-nav-areabtn", html);
+        Assert.Contains("href=\"/creator/world\"", html);   // nothing else broke
+    }
+
+    [Fact]
+    public async Task WithNoAreas_TheListSaysNoAreasYet_BesideThePlus()
+    {
+        await using var page = await Shell(new FakeAdminClient());
+        var html = await page.Html();
+        Assert.Contains("<p class=\"mud-nav-note\" id=\"mud-areas-none\">No areas yet</p>", html);
+        Assert.Contains("id=\"mud-nav-newarea\"", html);
+        Assert.DoesNotContain("Areas unavailable", html);
+    }
+
+    [Fact]
+    public async Task AnInvalidateEvent_ReloadsTheList_SoANewAreaAppears()
+    {
+        var core = Core();
+        await using var page = await Shell(core);
+        Assert.DoesNotContain("New Place", await page.Html());
+        core.AddArea("np", "New Place");
+        await page.Run(async () => { page.AreaNav.Invalidate(); await Task.Delay(100); });
+        Assert.Contains("New Place", await page.Html());
+    }
+
+    [Fact]
+    public void TheMarkup_UsesRealButtons_ADrawnArrow_AndPaletteCss_AndTheTrapIgnoresCollapsedLinks()
+    {
+        var nav = Harness.Read("MUD.Web/Components/Layout/NavShell.razor");
+        Assert.Contains("<button type=\"button\" class=\"mud-nav-areabtn\"", nav);
+        Assert.Contains("aria-controls=\"@panel\"", nav);
+        Assert.Contains("aria-expanded=\"@(open ? \"true\" : \"false\")\"", nav);
+        Assert.Contains("aria-label=\"@sec.Action.Label\"", nav);
+        var css = Harness.Read("MUD.Web/wwwroot/css/mobile.css");
+        var block = css.Substring(css.IndexOf("/* Areas section of the pull-out menu", StringComparison.Ordinal));
+        block = block.Substring(0, block.IndexOf("/* Item templates:", StringComparison.Ordinal));
+        Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}\\b", block);                    // palette variables only
+        Assert.Matches("\\.mud-nav-arrow \\{[^}]*border-left: 8px solid currentColor", block);   // a drawn triangle pointing right ...
+        Assert.Matches("\\.mud-nav-arrow-open \\{ transform: rotate\\(90deg\\)", block);          // ... and down when open
+        Assert.Matches("\\.mud-nav-areaname \\{[^}]*text-overflow: ellipsis[^}]*white-space: nowrap", block);
+        Assert.Matches("a\\.mud-nav-plus \\{[^}]*width: var\\(--mud-hit\\)", block);
+        Assert.DoesNotContain("content: \"\\25", block);                      // no font glyph arrows
+        var js = Harness.Read("MUD.Web/wwwroot/js/app.js");
+        Assert.Contains("closest('[hidden]')", js);                          // the Tab trap skips the links of collapsed areas
+        Assert.Contains("e.key !== 'Tab'", js);
+    }
+}
+
+public class WorldRenameTests
+{
+    [Fact]
+    public void TheWorldPage_IsOnTheWorldRoute_WithTheWorldHeadingAndTitle()
+    {
+        Assert.Equal("/creator/world", WebRoutes.World);
+        Assert.Equal("/creator/world/export", WebRoutes.WorldExport);
+        Assert.Equal("/creator/world?area=a&z=2", WebRoutes.WorldFor("a", 2));
+        var page = Harness.Read("MUD.Web/Components/Pages/CreatorMap.razor");
+        Assert.Contains("@page \"/creator/world\"", page);
+        Assert.Contains("<PageTitle>World - Planar Realms</PageTitle>", page);
+        Assert.Contains("<h1>World</h1>", page);
+    }
+
+    [Fact]
+    public void NoVisibleRoomMapOrBackToTheMapTextRemains_InComponentsOrMessages()
+    {
+        var files = Directory.EnumerateFiles(Path.Combine(Harness.Root(), "MUD.Web", "Components"), "*.razor", SearchOption.AllDirectories)
+            .Concat(new[] { Path.Combine(Harness.Root(), "MUD.Web", "Services", "Messages.cs") });
+        foreach (var f in files)
+        {
+            var text = File.ReadAllText(f);
+            Assert.DoesNotContain("Room map", text);
+            Assert.DoesNotContain("Back to the map", text);
+            Assert.DoesNotContain("the map was reloaded", text);
+            Assert.DoesNotContain(">Map<", text);
+        }
+        Assert.Contains("Back to the world", Harness.Read("MUD.Web/Components/Pages/RoomEdit.razor"));
+        Assert.Contains("the world was reloaded", Harness.Read("MUD.Web/Services/Messages.cs"));
+    }
+
+    [Fact]
+    public async Task RoomEdit_SaysSeedMap_ForTheGeneratorsMapFile()
+    {
+        var core = new FakeAdminClient().AddRoom("t.hall");
+        core.Rooms["t.hall"].Gen = new RoomGen { Map = "sample_land", Terrain = "t.grass" };
+        await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
+        var html = await page.Html();
+        Assert.Contains("seed map <code>sample_land</code>", html);
+        Assert.DoesNotContain("map generator", html);
+        Assert.Contains("Back to the world", html);
+    }
+
+    // ---- the redirects of the old addresses
+
+    private static async Task<(HttpResponseMessage Response, WebApplication App)> StartAndGet(string path)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        var app = builder.Build();
+        LegacyRedirects.Map(app);
+        await app.StartAsync();
+        var address = app.Urls.First();
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        return (await client.GetAsync(address + path), app);
+    }
+
+    [Theory]
+    [InlineData("/creator/map", "/creator/world")]
+    [InlineData("/creator/map?area=a&z=2&center=a.k&created=1&gx=1&gy=2", "/creator/world?area=a&z=2&center=a.k&created=1&gx=1&gy=2")]
+    [InlineData("/creator/map/export?area=a1", "/creator/world/export?area=a1")]
+    [InlineData("/creator/map?area=a&export=failed&errors=2&e=x%20y&e=z", "/creator/world?area=a&export=failed&errors=2&e=x%20y&e=z")]
+    public async Task TheOldAddresses_RedirectPermanently_KeepingTheQueryString(string from, string to)
+    {
+        var (response, app) = await StartAndGet(from);
+        await using (app)
+        {
+            Assert.Equal(System.Net.HttpStatusCode.PermanentRedirect, response.StatusCode);   // 308: permanent, method kept
+            Assert.Equal(to, response.Headers.Location!.OriginalString);
+        }
+    }
+
+    [Fact]
+    public void TheExportEndpoint_NowLivesOnTheWorldPath()
+    {
+        Assert.Equal("/creator/world/export?area=a1", WebRoutes.WorldExportFor("a1"));
+        Assert.StartsWith("/creator/world?area=", WebRoutes.WorldExportNotice("a1", "failed"));
+    }
+}
+
+public class AreaPagesTests
+{
+    private static FakeAdminClient Core() => new FakeAdminClient().AddArea("desert", "Desert", "Dunes.").AddArea("keep", "Keep");
+
+    // ---- the new-area page
+
+    [Fact]
+    public async Task NewAreaPage_HasTheFormWithATypedPrefix_ThePinnedSaveBar_AndAFullWidthBackLink_AndNoCancel()
+    {
+        await using var page = await Harness.Page<AreaNew>.OpenAsync(Core());
+        var html = await page.Html();
+        Assert.Contains("<h1>New area</h1>", html);
+        Assert.DoesNotContain("readonly", html.Substring(html.IndexOf("id=\"ar-id\"", StringComparison.Ordinal), 120));
+        Assert.Contains("<label for=\"ar-name\">Name</label>", html);
+        Assert.Contains("<label for=\"ar-desc\">Short description</label>", html);
+        Assert.Contains("maxlength=\"200\"", html);
+        Assert.Matches("<button type=\"submit\" form=\"ar-form\" class=\"mud-btn mud-btn-primary mud-btn-block mud-save\" id=\"ar-save\"", html);
+        Assert.Matches("<a class=\"mud-btn mud-btn-block\" id=\"ar-back\" href=\"/creator/areas\">Back to areas</a>", html);
+        Assert.Contains("class=\"mud-pinbar\"", html);
+        Assert.DoesNotContain("Cancel", html);
+    }
+
+    [Fact]
+    public async Task NewAreaPage_Save_CreatesTheArea_SetsTheNotice_RefreshesTheMenu_AndGoesToTheHub()
+    {
+        var core = new FakeAdminClient();
+        await using var page = await Harness.Page<AreaNew>.OpenAsync(core);
+        var raised = 0;
+        page.AreaNav.Invalidated += () => raised++;
+        var p = page.Presenter<AreaFormPresenter>();
+        p.FormId = "sample_area"; p.FormName = "Sample area"; p.FormDescription = "Tiny.";
+        await page.Invoke("SaveAsync");
+        Assert.Equal(("Sample area", "Tiny."), (core.Areas["sample_area"].Name, core.Areas["sample_area"].Description));
+        Assert.Contains("CreateArea", core.AreaCalls);
+        Assert.Equal(new[] { "http://localhost/creator/areas" }, page.Nav.Visited.Select(v => v.StartsWith("http") ? v : "http://localhost" + v));
+        Assert.Equal("Area created.", page.Notices.Take());
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public async Task NewAreaPage_Invalid_StaysOnThePage_ShowsCoresMessages_KeepsTheInput_AndDoesNotRefreshTheMenu()
+    {
+        var core = new FakeAdminClient { AreaResult = AdminResult.Invalid };
+        core.AreaErrors.Add(new FieldError { Field = "Name", Message = "Name is required." });
+        await using var page = await Harness.Page<AreaNew>.OpenAsync(core);
+        var raised = 0;
+        page.AreaNav.Invalidated += () => raised++;
+        page.Presenter<AreaFormPresenter>().FormId = "x";
+        await page.Invoke("SaveAsync");
+        var html = await page.Html();
+        Assert.Contains("Name: Name is required.", html);
+        Assert.Contains("value=\"x\"", html);
+        Assert.Empty(page.Nav.Visited);
+        Assert.Equal(0, raised);
+        Assert.Null(page.Notices.Take());
+    }
+
+    // ---- the edit-area page
+
+    [Fact]
+    public async Task EditAreaPage_ShowsAReadOnlyPrefix_NameAndDescription_ThePinnedBar_AndNoCancel()
+    {
+        await using var page = await Harness.Page<AreaEdit>.OpenAsync(Core(), new Dictionary<string, object?> { ["Id"] = "desert" });
+        var html = await page.Html();
+        Assert.Contains("<h1>Edit area</h1>", html);
+        var idInput = html.Substring(html.IndexOf("id=\"ar-id\"", StringComparison.Ordinal), 160);
+        Assert.Contains("readonly", idInput);
+        Assert.Contains("value=\"desert\"", idInput);
+        Assert.Contains("value=\"Desert\"", html);
+        Assert.Contains("value=\"Dunes.\"", html);
+        Assert.Contains("renaming an area means moving its rooms", html);
+        Assert.Contains("id=\"ar-save\"", html);
+        Assert.Contains("class=\"mud-pinbar\"", html);
+        Assert.DoesNotContain("Cancel", html);
+    }
+
+    [Fact]
+    public async Task EditAreaPage_Save_WritesTheOriginalId_RefreshesTheMenu_AndGoesToTheHubWithANotice()
+    {
+        var core = Core();
+        await using var page = await Harness.Page<AreaEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Id"] = "keep" });
+        var raised = 0;
+        page.AreaNav.Invalidated += () => raised++;
+        var p = page.Presenter<AreaFormPresenter>();
+        p.FormId = "renamed"; p.FormName = "New"; p.FormDescription = "new";   // the id typed here is never used
+        await page.Invoke("SaveAsync");
+        Assert.Equal(new[] { "desert", "keep" }, core.Areas.Keys.OrderBy(k => k));
+        Assert.Equal(("New", "new"), (core.Areas["keep"].Name, core.Areas["keep"].Description));
+        Assert.Contains("UpdateArea", core.AreaCalls);
+        Assert.Single(page.Nav.Visited);
+        Assert.Equal("Area saved.", page.Notices.Take());
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public async Task EditAreaPage_AnUnknownOrMissingId_SaysTheAreaDoesNotExist_WithABackLink()
+    {
+        await using var unknown = await Harness.Page<AreaEdit>.OpenAsync(Core(), new Dictionary<string, object?> { ["Id"] = "nope" });
+        var html = await unknown.Html();
+        Assert.Contains(AreaListPresenter.GoneError, html);
+        Assert.Contains("href=\"/creator/areas\">Back to areas</a>", html);
+        Assert.DoesNotContain("id=\"ar-save\"", html);
+        await using var none = await Harness.Page<AreaEdit>.OpenAsync(Core());
+        Assert.Contains(AreaListPresenter.GoneError, await none.Html());
+    }
+
+    [Fact]
+    public async Task AreaFormPresenter_NoChange_SaysSo_AndEveryOtherResultKeepsTheForm()
+    {
+        var p = new AreaFormPresenter(new FakeAdminClient { AreaResult = AdminResult.NoChange }.AddArea("a"), "t");
+        await p.LoadAsync("a");
+        Assert.Equal(AreaOutcome.Ok, await p.SaveAsync());
+        Assert.Equal("Nothing was changed.", p.Notice);
+        foreach (var (result, expected) in new[]
+        {
+            (AdminResult.AlreadyExists, AreaListPresenter.ExistsError), (AdminResult.NotFound, AreaListPresenter.GoneError), (AdminResult.Refused, AreaListPresenter.RefusedError),
+            (AdminResult.AuditFailed, AreaListPresenter.AuditFailedError), (AdminResult.Forbidden, AreaListPresenter.ForbiddenError), (AdminResult.Failed, AreaListPresenter.FailedError),
+            (AdminResult.Invalid, AreaListPresenter.FailedError),
+        })
+        {
+            var q = new AreaFormPresenter(new FakeAdminClient { AreaResult = result }, "t") { FormId = "a", FormName = "A" };
+            Assert.Equal(AreaOutcome.Failed, await q.SaveAsync());
+            Assert.Equal(expected, q.Error);
+        }
+        var down = new AreaFormPresenter(new FakeAdminClient { Unavailable = true }, "t");
+        await down.SaveAsync();
+        Assert.Equal(AreaListPresenter.UnavailableError, down.Error);
+        var refused = new AreaFormPresenter(new FakeAdminClient { RefuseAreaCalls = true }, "t");
+        await refused.SaveAsync();
+        Assert.Equal(AreaListPresenter.ForbiddenError, refused.Error);
+    }
+
+    // ---- the hub
+
+    [Fact]
+    public async Task TheHub_HasNoInlineForm_NewAreaIsALinkToTheNewPage_EditIsALinkToTheEditPage_DeleteStaysAConfirmedButton()
+    {
+        var core = Core();
+        await using var page = await Harness.Page<AreaList>.OpenAsync(core);
+        var html = await page.Html();
+        Assert.DoesNotContain("ar-form-h", html);
+        Assert.DoesNotContain("<form", html);
+        Assert.Contains("<a class=\"mud-btn mud-btn-primary mud-btn-block\" id=\"ar-new\" href=\"/creator/areas/new\">New area</a>", html);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/areas/edit\\?id=desert\">Edit</a>").Count);   // table and card
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/areas/edit\\?id=keep\">Edit</a>").Count);
+        await page.Invoke("Ask", core.Areas["desert"]);
+        Assert.Contains(AreaListPresenter.DeleteConfirm + " (desert)", await page.Html());
+    }
+
+    [Fact]
+    public async Task TheHub_LinksToTheFourPages_AndSeedMapsSaySoon()
+    {
+        var core = Core().AddTerrainType("desert.sand", "Sand").AddItemTemplate("desert.cup", "a cup", "desert");
+        await using var page = await Harness.Page<AreaList>.OpenAsync(core);
+        var html = await page.Html();
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/terrain-types\\?area=desert\">1 terrain type</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/items\\?area=desert\">1 item template</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/npcs\\?area=desert\">0 NPC templates</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/seed-maps\\?area=desert\">Seed maps \\(soon\\)</a>").Count);
+    }
+
+    [Fact]
+    public async Task TheHub_ADeleteRefreshesTheMenu_AFailedDeleteDoesNot_AndKeepsCoresRefusalVerbatim()
+    {
+        var core = Core();
+        await using var page = await Harness.Page<AreaList>.OpenAsync(core);
+        var raised = 0;
+        page.AreaNav.Invalidated += () => raised++;
+        await page.Invoke("Ask", core.Areas["desert"]);
+        await page.Invoke("ConfirmDeleteAsync");
+        Assert.Equal(1, raised);
+        Assert.DoesNotContain("<td>desert</td>", await page.Html());
+
+        var refusing = new FakeAdminClient { AreaResult = AdminResult.Refused, AreaMessage = "3 rooms still use this area. Move or delete them first. Nothing was changed." }.AddArea("t", "T", "", 3);
+        await using var page2 = await Harness.Page<AreaList>.OpenAsync(refusing);
+        var raised2 = 0;
+        page2.AreaNav.Invalidated += () => raised2++;
+        await page2.Invoke("Ask", refusing.Areas["t"]);
+        await page2.Invoke("ConfirmDeleteAsync");
+        Assert.Contains("3 rooms still use this area. Move or delete them first. Nothing was changed.", await page2.Html());
+        Assert.Equal(0, raised2);
+    }
+
+    [Fact]
+    public void TheRoutes_AreFixed_AndEachPageIsAuthorisedForCreatorOrAdmin()
+    {
+        Assert.Equal("/creator/areas/new", WebRoutes.AreaNew);
+        Assert.Equal("/creator/areas/edit?id=a%20b", WebRoutes.AreaEdit("a b"));
+        Assert.Equal("/creator/terrain-types", WebRoutes.TerrainTypes);
+        Assert.Equal("/creator/seed-maps", WebRoutes.SeedMaps);
+        Assert.Equal("/creator/terrain?area=a&new=1", WebRoutes.TerrainNewTypeFor("a"));
+        foreach (var (type, route) in new[] { (typeof(AreaNew), WebRoutes.AreaNew), (typeof(AreaEdit), WebRoutes.AreaEditPage), (typeof(TerrainTypeList), WebRoutes.TerrainTypes), (typeof(SeedMapList), WebRoutes.SeedMaps) })
+        {
+            Assert.Equal(route, type.GetCustomAttribute<RouteAttribute>()!.Template);
+            Assert.Equal(WebPolicies.CreatorOrAdmin, type.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+        }
+    }
+}
+
+public class AreaScopedPagesTests
+{
+    private static FakeAdminClient Core() => new FakeAdminClient().AddArea("a", "Alpha").AddArea("b", "Beta")
+        .AddItemTemplate("a.sword", "a sword", "a").AddItemTemplate("b.lamp", "a lamp", "b")
+        .AddNpcTemplate("a.guard", "a guard", "a").AddNpcTemplate("b.cook", "a cook", "b")
+        .AddTerrainType("a.sand", "Sand", "Dry.").AddTerrainType("a.rock", "Rock").AddTerrainType("b.sea", "Sea");
+
+    // ---- terrain types list
+
+    [Fact]
+    public async Task TerrainTypes_ListsOnlyTheAreasTypes_WithCounts_NewAndOpenLinks_AndTheAreaLine()
+    {
+        var core = Core();
+        core.Fragments.Add("a.f1", new FragmentRecord { Id = "a.f1", Terrain = "a.sand", Area = "a" });
+        core.Fragments.Add("a.f2", new FragmentRecord { Id = "a.f2", Terrain = "a.sand", Area = "a" });
+        core.Fragments.Add("b.f3", new FragmentRecord { Id = "b.f3", Terrain = "b.sea", Area = "b" });
+        await using var page = await Harness.Page<TerrainTypeList>.OpenAsync(core, new Dictionary<string, object?> { ["Area"] = "a" });
+        var html = await page.Html();
+        Assert.Contains("<h1>Terrain types</h1>", html);
+        Assert.Matches("(?s)Area: <strong>Alpha</strong>.*<a href=\"/creator/areas\">All areas</a>", html);
+        Assert.Contains("2 terrain types", html);
+        Assert.DoesNotContain("b.sea", html);
+        Assert.True(html.IndexOf("a.rock", StringComparison.Ordinal) < html.IndexOf("a.sand", StringComparison.Ordinal));   // id order
+        Assert.Matches("(?s)<dt>Id</dt><dd>a.sand</dd>.*<dt>Fragments</dt><dd>2</dd>\\s*<dt>Feature templates</dt><dd>0</dd>\\s*<dt>Neighbour phrases</dt><dd>0</dd>", html);
+        Assert.Contains("<a class=\"mud-btn mud-btn-primary mud-btn-block\" id=\"tt-new\" href=\"/creator/terrain?area=a&amp;new=1\">New terrain type</a>", html);
+        Assert.Contains("href=\"/creator/terrain?area=a&amp;terrain=a.sand\">Open a.sand</a>", html);
+    }
+
+    [Fact]
+    public async Task TerrainTypes_AnAreaWithNone_SaysSo_AndStillOffersNew()
+    {
+        var core = Core().AddArea("c", "Empty");
+        await using var page = await Harness.Page<TerrainTypeList>.OpenAsync(core, new Dictionary<string, object?> { ["Area"] = "c" });
+        var html = await page.Html();
+        Assert.Contains("No terrain types yet.", html);
+        Assert.Contains("id=\"tt-new\"", html);
+    }
+
+    [Fact]
+    public async Task TerrainTypes_CoreDown_ShowsTheFixedError()
+    {
+        await using var page = await Harness.Page<TerrainTypeList>.OpenAsync(new FakeAdminClient { Unavailable = true }, new Dictionary<string, object?> { ["Area"] = "a" });
+        Assert.Contains(TerrainLibrary.UnavailableError, await page.Html());
+    }
+
+    // ---- unknown area, on every area-scoped page
+
+    [Fact]
+    public async Task EveryAreaScopedPage_WithAMissingOrUnknownArea_Answers200WithAnUnknownAreaNoticeAndABackLink()
+    {
+        foreach (var area in new string?[] { null, "", "nope" })
+        {
+            var q = new Dictionary<string, object?> { ["Area"] = area };
+            await using var t = await Harness.Page<TerrainTypeList>.OpenAsync(Core(), q);
+            await using var s = await Harness.Page<SeedMapList>.OpenAsync(Core(), q);
+            foreach (var html in new[] { await t.Html(), await s.Html() })
+            {
+                Assert.Contains("Unknown area", html);
+                Assert.Contains("href=\"/creator/areas\">Back to areas</a>", html);
+                Assert.DoesNotContain("id=\"tt-new\"", html);
+            }
+        }
+        await using var items = await Harness.Page<ItemTemplateList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "nope" });
+        Assert.Contains("Unknown area: nope", await items.Html());
+        await using var npcs = await Harness.Page<NpcTemplateList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "nope" });
+        var npcHtml = await npcs.Html();
+        Assert.Contains("Unknown area: nope", npcHtml);
+        Assert.DoesNotContain("data-area=", npcHtml);   // no group of another area is shown
+    }
+
+    // ---- seed maps stub
+
+    [Fact]
+    public async Task SeedMaps_IsAPlaceholder_WithTheNotice_TheAreaAndAnEmptyList()
+    {
+        await using var page = await Harness.Page<SeedMapList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "a" });
+        var html = await page.Html();
+        Assert.Contains("<h1>Seed maps</h1>", html);
+        Assert.Contains("Seed maps are not available yet. This page is a placeholder.", html);
+        Assert.Contains("Area: <strong>Alpha</strong>", html);
+        Assert.Contains("There are no seed maps yet.", html);
+    }
+
+    // ---- items and NPC templates by area
+
+    [Fact]
+    public async Task Items_WithAnAreaParameter_HideOtherAreasGroups_ShowTheAreaLine_AndNewIsPrefilled()
+    {
+        await using var page = await Harness.Page<ItemTemplateList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "a" });
+        var html = await page.Html();
+        Assert.Contains("data-area=\"a\"", html);
+        Assert.DoesNotContain("data-area=\"b\"", html);
+        Assert.DoesNotContain("a lamp", html);
+        Assert.Contains("Area: <strong>Alpha</strong>", html);
+        Assert.Contains("id=\"it-new\" href=\"/creator/items/edit?area=a\"", html);
+        Assert.Contains("a sword", html);
+    }
+
+    [Fact]
+    public async Task Items_WithoutAnArea_ListsEveryAreasGroup()
+    {
+        await using var page = await Harness.Page<ItemTemplateList>.OpenAsync(Core());
+        var html = await page.Html();
+        Assert.Contains("data-area=\"a\"", html);
+        Assert.Contains("data-area=\"b\"", html);
+    }
+
+    [Fact]
+    public async Task Npcs_WithAnAreaParameter_ShowOnlyThatAreasGroup_KeepThePlaceholderNotice_AndTheCount()
+    {
+        await using var page = await Harness.Page<NpcTemplateList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "b" });
+        var html = await page.Html();
+        Assert.Contains(NpcTemplateListPresenter.Notice, html);
+        Assert.Contains("data-area=\"b\"", html);
+        Assert.DoesNotContain("data-area=\"a\"", html);
+        Assert.Contains("a cook", html);
+        Assert.DoesNotContain("a guard", html);
+        Assert.Contains("1 NPC template<", html);
+        Assert.Contains("Area: <strong>Beta</strong>", html);
+        Assert.DoesNotContain("New NPC", html);   // still a stub: no create or edit
+    }
+
+    [Fact]
+    public async Task Npcs_WithoutAnArea_ListsEveryAreasGroup()
+    {
+        await using var page = await Harness.Page<NpcTemplateList>.OpenAsync(Core());
+        var html = await page.Html();
+        Assert.Contains("data-area=\"a\"", html);
+        Assert.Contains("data-area=\"b\"", html);
+        Assert.Contains("2 NPC templates", html);
+    }
+
+    // ---- the terrain page
+
+    [Fact]
+    public async Task TerrainPage_NewParameter_OpensTheNewTerrainTypeSection_AndABackLinkEndsTheContent()
+    {
+        await using var closed = await Harness.Page<TerrainList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "a" });
+        var html = await closed.Html();
+        Assert.Matches("<details class=\"mud-section mud-collapse\" id=\"tl-newtype\">", html);
+        Assert.Matches("<a class=\"mud-btn mud-btn-block\" id=\"tl-back\" href=\"/creator/terrain-types\\?area=a\">Back to the terrain types</a>", html);
+
+        await using var open = await Harness.Page<TerrainList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "a", ["New"] = "1" });
+        Assert.Matches("<details class=\"mud-section mud-collapse\" id=\"tl-newtype\" open>", await open.Html());
+    }
+}

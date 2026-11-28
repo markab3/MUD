@@ -24,7 +24,7 @@ public static class Messages
     public const string CircuitLost = "This page's session was lost. Reload to continue.";
     public const string UnexpectedError = "Something went wrong. Reload the page.";
 
-    // Room pages (creator, room edit, map): moved verbatim from CreatorModel / RoomEditModel.
+    // Room pages (creator, room edit, world): moved verbatim from CreatorModel / RoomEditModel.
     public const string RoomKeyExists = "A room with that key already exists.";
     public const string RoomCreateFailed = "The room could not be created. Please try again later.";
     public const string RoomCreateForbidden = "You are not allowed to create rooms.";
@@ -37,9 +37,9 @@ public static class Messages
     public const string RoomSaved = "Saved. The running game has the change now.";
     public const string RoomNoChange = "Nothing was changed.";
     public const string RoomMoved = "Room moved.";
-    // Map: clicking a line end or a gray link arrow adds or removes one exit.
-    public const string MapExitChanged = "The exit or the room changed in the meantime. Nothing was changed; the map was reloaded.";
-    public const string MapDirectionTaken = "That direction is no longer free. Nothing was changed; the map was reloaded.";
+    // World: clicking a line end or a gray link arrow adds or removes one exit.
+    public const string MapExitChanged = "The exit or the room changed in the meantime. Nothing was changed; the world was reloaded.";
+    public const string MapDirectionTaken = "That direction is no longer free. Nothing was changed; the world was reloaded.";
     public const string MapExitInvalid = "Core did not accept that change (the target room key was rejected). Nothing was changed.";
     public const string RoomDeleted = "Room deleted. Anything that was inside has been moved.";
     public const string RegenWarning = "Regen replaces the description of this room, ALL features (including ones you added by hand) and properties with new generator output. Your hand edits to them are lost. Exits and occupants stay. Continue?";

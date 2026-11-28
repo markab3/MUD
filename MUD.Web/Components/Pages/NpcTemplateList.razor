@@ -11,6 +11,7 @@ else
 {
     var p = _presenter;
     <p class="mud-hint" id="npc-notice">@NpcTemplateListPresenter.Notice</p>
+    @if (p.AreaFiltering) { <AreaScopeLine Scope="@AreaScope.Resolve(p.Areas, p.AreaFilter)" /> }
     @if (p.Error != null) { <p role="alert" class="mud-error">@p.Error</p> }
     else
     {
@@ -52,12 +53,14 @@ else
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
+    [SupplyParameterFromQuery(Name = "area")] public string? Area { get; set; }
+
     private NpcTemplateListPresenter? _presenter;
 
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        var presenter = new NpcTemplateListPresenter(Core, token);
+        var presenter = new NpcTemplateListPresenter(Core, token) { AreaFilter = string.IsNullOrWhiteSpace(Area) ? null : Area.Trim() };
         await presenter.LoadAsync();
         _presenter = presenter;
     }

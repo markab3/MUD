@@ -346,7 +346,7 @@ public class BlazorShellTests
         Assert.Equal("/logout", WebRoutes.Logout);
         Assert.Equal("/character", WebRoutes.Character);
         Assert.Equal("/account/password", WebRoutes.Password);
-        Assert.Equal("/creator/map", WebRoutes.Map);
+        Assert.Equal("/creator/world", WebRoutes.World);
         Assert.Equal("/creator/players", WebRoutes.Players);
         Assert.Equal("/creator/modules", WebRoutes.Modules);
         Assert.Equal("/creator/terrain", WebRoutes.Terrain);
@@ -358,9 +358,9 @@ public class BlazorShellTests
     {
         var byRoute = Components().ToDictionary(c => c.Route, c => c.Type);
         Assert.Equal(new[] { WebRoutes.AccessDenied, WebRoutes.Character, WebRoutes.Home, WebRoutes.Login, WebRoutes.Password,
-                WebRoutes.Creator, WebRoutes.Map, WebRoutes.Prefix + "/creator/rooms/{Key}",
+                WebRoutes.Creator, WebRoutes.World, WebRoutes.Prefix + "/creator/rooms/{Key}",
                 WebRoutes.Players, WebRoutes.Prefix + "/creator/players/{NameKey}", WebRoutes.Modules,
-                WebRoutes.Terrain, WebRoutes.TerrainEditPage, WebRoutes.Areas, WebRoutes.ItemTemplates, WebRoutes.ItemTemplateEditPage, WebRoutes.NpcTemplates }.OrderBy(x => x),
+                WebRoutes.Terrain, WebRoutes.TerrainEditPage, WebRoutes.Areas, WebRoutes.AreaNew, WebRoutes.AreaEditPage, WebRoutes.TerrainTypes, WebRoutes.SeedMaps, WebRoutes.ItemTemplates, WebRoutes.ItemTemplateEditPage, WebRoutes.NpcTemplates }.OrderBy(x => x),
             byRoute.Keys.OrderBy(x => x));
         Assert.NotNull(byRoute[WebRoutes.Character].GetCustomAttribute<AuthorizeAttribute>());
         Assert.NotNull(byRoute[WebRoutes.Password].GetCustomAttribute<AuthorizeAttribute>());

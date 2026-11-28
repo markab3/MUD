@@ -17,7 +17,7 @@ using Xunit;
 
 namespace MUD.Web.Tests;
 
-// GET /creator/map/export and the Export YAML button (specs/WEB.md, WEB_BLAZOR.md "Room map").
+// GET /creator/world/export and the Export YAML button (specs/WEB.md, WEB_BLAZOR.md "Room map").
 public class MapExportEndpointTests
 {
     private static IAuthorizationService Authorization()
@@ -114,7 +114,7 @@ public class MapExportEndpointTests
         var core = new FakeAdminClient();
         var result = await Call(Http(AccountRole.Creator), core, area);
         var url = RedirectOf(result);
-        Assert.StartsWith(WebRoutes.Map + "?area=", url);
+        Assert.StartsWith(WebRoutes.World + "?area=", url);
         Assert.Contains("export=" + MapExportEndpoint.KindInvalid, url);
         Assert.DoesNotContain("\r", url);
         Assert.DoesNotContain("\n", url);
@@ -139,7 +139,7 @@ public class MapExportEndpointTests
         var result = await Call(http, new FakeAdminClient { ExportResult = reply }, "a1");
 
         var url = RedirectOf(result);
-        Assert.StartsWith(WebRoutes.Map + "?area=a1&export=failed&errors=8", url);
+        Assert.StartsWith(WebRoutes.World + "?area=a1&export=failed&errors=8", url);
         Assert.Equal(5, url.Split("&e=").Length - 1);
         Assert.Contains("a1.r5", Uri.UnescapeDataString(url));
         Assert.DoesNotContain("a1.r6", Uri.UnescapeDataString(url));
@@ -178,8 +178,8 @@ public class MapExportEndpointTests
     [Fact]
     public void TheRoute_IsMapped_AndFixed()
     {
-        Assert.Equal("/creator/map/export", WebRoutes.MapExport);
-        Assert.Equal("/creator/map/export?area=a1", WebRoutes.MapExportFor("a1"));
+        Assert.Equal("/creator/world/export", WebRoutes.WorldExport);
+        Assert.Equal("/creator/world/export?area=a1", WebRoutes.WorldExportFor("a1"));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class MapExportButtonTests
         }
     }
 
-    private sealed class Nav : NavigationManager { public Nav() { Initialize("http://localhost/", "http://localhost/creator/map"); } protected override void NavigateToCore(string uri, NavigationOptions options) { } }
+    private sealed class Nav : NavigationManager { public Nav() { Initialize("http://localhost/", "http://localhost/creator/world"); } protected override void NavigateToCore(string uri, NavigationOptions options) { } }
     private sealed class NoJs : IJSRuntime
     {
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => default;
@@ -262,7 +262,7 @@ public class MapExportButtonTests
         var core = new FakeAdminClient().AddArea("a1", "Alpha", rooms: 7).AddRoom("a1.x", "a1");
         var html = await Render(core);
         Assert.Contains("id=\"map-export\"", html);
-        Assert.Contains("href=\"/creator/map/export?area=a1\"", html);
+        Assert.Contains("href=\"/creator/world/export?area=a1\"", html);
         Assert.Contains(">Export YAML</a>", html);
         Assert.Contains("title=\"Export 7 room(s) of a1 as a1.yaml\"", html);
         Assert.Contains("data-enhance-nav=\"false\"", html);
@@ -278,8 +278,8 @@ public class MapExportButtonTests
     {
         var core = new FakeAdminClient().AddArea("a1", "Alpha").AddArea("b2", "Beta").AddRoom("a1.x", "a1").AddRoom("b2.x", "b2");
         var html = await Render(core, new Dictionary<string, object?> { ["Area"] = "b2" });
-        Assert.Contains("href=\"/creator/map/export?area=b2\"", html);
-        Assert.DoesNotContain("href=\"/creator/map/export?area=a1\"", html);
+        Assert.Contains("href=\"/creator/world/export?area=b2\"", html);
+        Assert.DoesNotContain("href=\"/creator/world/export?area=a1\"", html);
     }
 
     [Fact]

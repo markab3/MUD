@@ -35,16 +35,7 @@ public sealed class AreaListPresenter
     public string? Error { get; private set; }
     public string? Notice { get; set; }
 
-    // Core's field messages after an Invalid reply; the user's input stays in the form.
-    public List<string> Problems { get; } = new();
 
-    // The form. FormOpen false = closed. EditingId null with the form open = a new area (the prefix is typed); otherwise the area being edited.
-    public bool FormOpen { get; private set; }
-    public string? EditingId { get; private set; }
-    public bool IsNew => FormOpen && EditingId == null;
-    public string? FormId { get; set; }
-    public string? FormName { get; set; }
-    public string? FormDescription { get; set; }
 
     public async Task<AreaOutcome> LoadAsync(CancellationToken cancellation = default)
     {
@@ -94,87 +85,12 @@ public sealed class AreaListPresenter
         catch (Exception) { NpcTemplateCounts = null; }
     }
 
-    public static string RoomsUrl(string area) => WebRoutes.MapFor(area, null);
-    public static string TerrainTypesUrl(string area) => WebRoutes.TerrainFor(area);
+    public static string RoomsUrl(string area) => WebRoutes.WorldFor(area, null);
+    public static string TerrainTypesUrl(string area) => WebRoutes.TerrainTypesFor(area);
     public static string ItemTemplatesUrl(string area) => WebRoutes.ItemTemplatesFor(area);
-    // The NPC template page is a placeholder list of every area, so the link has no area filter.
-    public static string NpcTemplatesUrl(string area) => WebRoutes.NpcTemplates;
-
-    public void BeginNew()
-    {
-        FormOpen = true;
-        EditingId = null;
-        FormId = null;
-        FormName = null;
-        FormDescription = null;
-        Problems.Clear();
-    }
-
-    public bool BeginEdit(string id)
-    {
-        var area = Areas.FirstOrDefault(a => a.Id == id);
-        if (area == null) { return false; }
-        FormOpen = true;
-        EditingId = area.Id;
-        FormId = area.Id;
-        FormName = area.Name;
-        FormDescription = area.Description;
-        Problems.Clear();
-        return true;
-    }
-
-    public void CancelForm()
-    {
-        FormOpen = false;
-        EditingId = null;
-        Problems.Clear();
-    }
-
-    // Saves the open form. On Ok the form closes; otherwise it stays open with the input and the problems. An edit always writes the
-    // original id (EditingId), never FormId, so a form can never change which area is written.
-    public async Task<AreaOutcome> SaveAsync(CancellationToken cancellation = default)
-    {
-        Error = null;
-        Notice = null;
-        Problems.Clear();
-        if (!FormOpen) { return AreaOutcome.Failed; }
-        var creating = EditingId == null;
-        var record = new AreaRecord
-        {
-            Id = (creating ? FormId : EditingId) ?? string.Empty,
-            Name = FormName ?? string.Empty,
-            Description = FormDescription ?? string.Empty,
-        };
-        try
-        {
-            var reply = creating ? await _core.CreateAreaAsync(_token, record, cancellation) : await _core.UpdateAreaAsync(_token, record, cancellation);
-            switch (reply.Result)
-            {
-                case AdminResult.Ok:
-                    Notice = creating ? "Area created." : "Area saved.";
-                    CancelForm();
-                    return AreaOutcome.Ok;
-                case AdminResult.NoChange:
-                    Notice = "Nothing was changed.";
-                    CancelForm();
-                    return AreaOutcome.Ok;
-                case AdminResult.Invalid:
-                    foreach (var e in reply.Errors) { Problems.Add(string.IsNullOrEmpty(e.Field) ? e.Message : e.Field + ": " + e.Message); }
-                    if (Problems.Count == 0) { Error = FailedError; }
-                    break;
-                case AdminResult.AlreadyExists: Error = ExistsError; break;
-                case AdminResult.NotFound: Error = GoneError; break;
-                case AdminResult.Refused: Error = RefusedError; break;
-                case AdminResult.AuditFailed: Error = AuditFailedError; break;
-                case AdminResult.Forbidden: Error = ForbiddenError; break;
-                default: Error = FailedError; break;
-            }
-        }
-        catch (CoreUnavailableException) { Error = UnavailableError; }
-        catch (CoreRefusedException) { Error = ForbiddenError; }
-        catch (Exception) { Error = FailedError; }
-        return AreaOutcome.Failed;
-    }
+    // The NPC template page is a placeholder list; the area parameter limits it to one area.
+    public static string NpcTemplatesUrl(string area) => WebRoutes.NpcTemplatesFor(area);
+    public static string SeedMapsUrl(string area) => WebRoutes.SeedMapsFor(area);
 
     // Deletes one area. Core refuses while rooms still use it; its message (it names the count) becomes the notice. The caller reloads afterwards.
     public async Task<AreaOutcome> DeleteAsync(string? id, CancellationToken cancellation = default)

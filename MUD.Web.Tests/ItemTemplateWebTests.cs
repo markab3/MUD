@@ -711,14 +711,6 @@ public class ItemTemplatePageRenderTests
     // ---- routes and menu
 
     [Fact]
-    public void TheMenu_HasAnItemsLink_InTheCreatorSection_AndNotForAPlayer()
-    {
-        var creator = NavMenu.SectionsFor(creatorOrAdmin: true, admin: false).Single(s => s.Id == "creator");
-        Assert.Equal(WebRoutes.ItemTemplates, creator.Items.Single(i => i.Label == "Items").Href);
-        Assert.DoesNotContain(NavMenu.SectionsFor(false, false), s => s.Items.Any(i => i.Label == "Items"));
-    }
-
-    [Fact]
     public void TheRoutes_AreFixed_AndTheEditRouteEscapesTheId()
     {
         Assert.Equal("/creator/items", WebRoutes.ItemTemplates);

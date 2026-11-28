@@ -18,7 +18,7 @@ else
         <a class="mud-btn mud-btn-primary" id="it-new" href="@WebRoutes.ItemTemplateEdit(null, p.AreaFiltering ? p.AreaFilter : null)">New item template</a>
         @if (p.AreaFiltering) { <a class="mud-btn" id="it-allareas" href="@WebRoutes.ItemTemplates">Show all areas</a> }
     </div>
-    @if (p.AreaFiltering) { <p class="mud-hint">Only the area <strong>@p.AreaFilter</strong> is listed.</p> }
+    @if (p.AreaFiltering) { <AreaScopeLine Scope="@AreaScope.Resolve(p.Areas, p.AreaFilter)" /> }
     <div class="mud-filter">
         <LiveFilter Id="it-filter" Label="Filter" Value="@p.Filter" MaxLength="100" Apply="ApplyFilterAsync"
                     Hint="(matches the id, short description, handles and adjectives)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "item template")" />

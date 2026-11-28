@@ -43,11 +43,19 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/modules` | list: `CreatorOrAdmin`; start/stop/restart buttons: admin only | module list with state (see "Modules page") |
 | `/creator/terrain?area=&terrain=&tab=` | `CreatorOrAdmin` | terrain library by area and terrain type: dropdowns, collapsible sections (`tab` opens one), Delete (see "Terrain library pages") |
 | `/creator/terrain/edit?kind=&id=&area=&terrain=` | `CreatorOrAdmin` | create or edit one library entity (see "Terrain library pages") |
-| `/creator/areas` | `CreatorOrAdmin` | the areas hub: list, create, edit, delete, and what each area contains (see "Areas page") |
-| `/creator/items` | `CreatorOrAdmin` | item templates grouped by area, filter, delete (see "Item templates pages") |
+| `/creator/world?area=&z=` | `CreatorOrAdmin` | the live room map of the game world (see "Room map"); `/creator/map` and `/creator/map/export` redirect here (308, query kept) |
+| `/creator/areas` | `CreatorOrAdmin` | the areas hub: list, delete, and what each area contains (see "Areas page") |
+| `/creator/areas/new`, `/creator/areas/edit?id=` | `CreatorOrAdmin` | new-area and edit-area pages with the pinned Save bar (see "Areas page") |
+| `/creator/terrain-types?area=` | `CreatorOrAdmin` | the terrain types of one area with counts; New and Open (see "Areas page") |
+| `/creator/seed-maps?area=` | `CreatorOrAdmin` | seed maps of one area: a placeholder until the seed maps library card |
+| `/creator/items?area=` | `CreatorOrAdmin` | item templates grouped by area (with `area`: only that area), filter, delete (see "Item templates pages") |
 | `/creator/items/edit?id=&area=` | `CreatorOrAdmin` | create or edit one item template (see "Item templates pages") |
 
-The pull-out menu has three labelled sections, in this order, and a section with no visible links is not rendered: **Player** (every signed-in user): Change password, Character; **Creator** (the `CreatorOrAdmin` policy): Areas, Create room (`/creator`), Items, Map, Modules, NPC templates, Terrain; **Admin** (admins only): Players. Within each section the links are sorted by visible label, case-insensitive ordinal, in code (`NavMenu.Sorted`), so a new link lands in order by itself; the sections keep the order Player, Creator, Admin. Log out is a POST form after the sections. The Players link is shown to admins only, and the player pages and their core rpcs are admin only too (policy `AdminOnly`), so a creator who opens `/creator/players` by URL gets the access-denied page.
+The pull-out menu has four labelled sections, in this order: **Player** (every signed-in user): Change password, Character; **Creator** (the `CreatorOrAdmin` policy): Create room (`/creator`), Modules, World (`/creator/world`); **Areas** (`CreatorOrAdmin`): see "Areas menu section" below; **Admin** (admins only): Players. Within each fixed section the links are sorted by visible label, case-insensitive ordinal, in code (`NavMenu.Sorted`); the sections keep the order Player, Creator, Areas, Admin. A fixed section with no visible links is not rendered; the Areas section always is (its heading row shows even when core is down). Log out is a POST form after the sections. The Players link is shown to admins only, and the player pages and their core rpcs are admin only too (policy `AdminOnly`), so a creator who opens `/creator/players` by URL gets the access-denied page.
+
+The owner calls the live room map of the game world **World** and the generator ASCII map files **Seed maps**; in the UI "map" no longer names the room map. The code and the generator specs keep their names (`MapGenerator`, genmap, `RegenerateMap`, `x-gen.map`, "map file"). RoomEdit shows the x-gen map as "seed map <name>".
+
+
 
 ## Create room page (`/creator`, room creation)
 
@@ -115,7 +123,7 @@ Implements `specs/WEB_EDITING.md` for rooms. Policy `CreatorOrAdmin`; reached by
   or "No adjacent rooms to link.") is `aria-live`. Unsaved added rows are kept in the browser draft like any other exit edit and are lost
   on reload unless the draft is restored. The 32-row form limit applies; extra exits are reported, not added.
 - Save pinned, Back at the bottom (cards "Website: room edit Save at the bottom ..." and "Website: terrain page as collapsible sections, pinned
-  Save bar ..."): the page content ends with a full-width `Back to the map` link (`#re-back`, in the page flow, not pinned). The primary
+  Save bar ..."): the page content ends with a full-width `Back to the world` link (`#re-back`, in the page flow, not pinned). The primary
   `Save room` button (`#re-save`) is the shared **pinned Save bar** (`PinnedSave`, `.mud-pinbar`): fixed to the bottom of the viewport, as wide as the
   content column, full width, 44px, disabled while a write runs, last in the page. The form has `id="re-form"` and holds only Basics, Exits and Features; the Save button is
   outside it and joins it with `form="re-form"` (no script; Enter in a form text field still submits through it).
@@ -207,7 +215,7 @@ No MongoDB in the build sandbox: core's Mongo-backed player list, field update a
 and no signed-in browser render against a running core was done. The pages are tested over a fake `IAdminClient`; core's rules over
 in-memory fakes (`MUD.Tests/AdminApiTests.cs`).
 
-## Room map (`/creator/map`)
+## Room map, called World in the UI (`/creator/world`)
 
 Map of the rooms, protected by `CreatorOrAdmin` (anonymous -> `/login`, plain
 player -> `/access-denied`). Rooms come from `ListRooms` on the Admin service (via `IAdminClient`, with the session token),
@@ -267,7 +275,7 @@ placed rooms has two ends, one at each room, and each end acts on the exit that 
   `gx`/`gy` (the origin X,Y); if the destination level has no room there, a dashed ghost square "No room here" with a "Create room here"
   link (prefilled area, X, Y, Z) is drawn; the ghost is display only. The Level dropdown includes a level reached this way even with no
   rooms. These replace the old up/down badges; named non-compass exits keep their badge.
-- **After Create room** saves (every creation) the browser goes to `/creator/map?area=&z=&center=<key>&created=1`: the new room is centred
+- **After Create room** saves (every creation) the browser goes to `/creator/world?area=&z=&center=<key>&created=1`: the new room is centred
   by `roommap.js` and outlined until the next touch or key press, with the notice "Created <key>" and an "Edit room" link. A room without
   X and Y has no level in the link; the notice says it is not on the grid and is in the Unplaced list.
 - Create room reads `area`, `x`, `y`, `z` from the query string (area only if it is an existing area). If core
@@ -292,17 +300,17 @@ appears (its map is empty); when core cannot list the records the rooms alone gi
 - A compass exit to a missing room, another area, another level or an unplaced room is a short stub with
   the target key as a label (red when the room does not exist).
 - Rooms in the area with null X or Y are listed in the Unplaced panel and are still clickable.
-- The nav shows a `/creator/map` link under the same policy as the `/creator` link.
+- The nav shows a "World" link (`/creator/world`) under the same policy as the `/creator` link. The old `/creator/map` and `/creator/map/export` answer 308 to the new paths with the query string kept (`LegacyRedirects`).
 - **Export YAML.** A button beside the area and level dropdowns (a plain link, so it works without JavaScript; 44px high, palette variables
   only; under the dropdowns on a phone, beside them from 600px). It downloads `<area>.yaml` for the selected area's WHOLE state (every level,
   every room including unplaced ones; rooms only, no floor items or creatures). Its tooltip shows the area's room count from the area record.
   Help line under it: "Exports every room of this area as an area file (rooms, exits, features, searches). Items on the floor and creatures
   are not included." (A search reward is part of a room's definition and is exported.) The link goes to the plain GET endpoint
-  `/creator/map/export?area=<prefix>`: `CreatorOrAdmin` policy with the session cookie (anonymous -> login redirect, plain player -> 403), calls
+  `/creator/world/export?area=<prefix>`: `CreatorOrAdmin` policy with the session cookie (anonymous -> login redirect, plain player -> 403), calls
   core's `ExportArea` (read-only, so no antiforgery), answers `text/yaml; charset=utf-8` with `Content-Disposition: attachment` and
   `Cache-Control: no-store`. The file name is the area prefix and nothing else: anything that does not match the area prefix grammar is refused
   before core is called. On exporter errors, an unknown or empty area, core unavailable or refused, nothing is downloaded: the endpoint redirects
-  to `/creator/map?area=<prefix>&export=<kind>&errors=<n>&e=<line>...` and the page shows fixed text for the kind plus at most the first 5 error
+  to `/creator/world?area=<prefix>&export=<kind>&errors=<n>&e=<line>...` and the page shows fixed text for the kind plus at most the first 5 error
   lines and the count. Generated-room notes are not shown after a download (the browser leaves the page as it is); the core note is in the reply.
 - **Generated rooms are coloured by terrain.** A room with provenance (`RoomDetail.gen`: map and terrain) is filled with the `color` of its
   terrain from the legend of its map file (`MapRect` carries `GenMap`/`GenTerrain`; `CreatorMapModel.FillFor` picks the fill). The colours
@@ -348,17 +356,19 @@ Built (`Components/Pages/Modules.razor`, `ModulesPresenter`). Policy `CreatorOrA
 
 ## Areas page (`/creator/areas`)
 
-Built (`Components/Pages/AreaList.razor`, `AreaListPresenter`). Policy `CreatorOrAdmin`; Creator menu section, after Terrain. Everything goes
+Built (`Components/Pages/AreaList.razor`, `AreaListPresenter`). Policy `CreatorOrAdmin`; the heading of the Areas menu section links here. Everything goes
 through `IAdminClient` (`ListAreas`, `CreateArea`, `UpdateArea`, `DeleteArea`; backend in `specs/ADMIN_API.md` "Areas"). An area is an
 organisational label for the back end that usually lines up with a region of the game: prefix (its id), name, short description.
 
-- **Hub**: the page lists what an area contains TODAY, as links with counts: rooms (`ListAreas` room count, links to `/creator/map?area=<prefix>`), terrain types
+- **Hub**: the page lists what an area contains TODAY, as links with counts: rooms (`ListAreas` room count, links to `/creator/world?area=<prefix>`), terrain types
   (`ListTerrainTypes`, links to `/creator/terrain?area=<prefix>`) and item templates (`ListItemTemplates`, links to `/creator/items?area=<prefix>`, which lists only
   that area's group and has a "Show all areas" link). No new rpc: the three lists are already available. A count that could not be loaded shows "?" instead of a
-  wrong 0. NPC templates (`ListNpcTemplates`) are a fourth link with a count; it goes to `/creator/npcs` (the placeholder list of every area; no area filter yet).
+  wrong 0. NPC templates (`ListNpcTemplates`) are a fourth link with a count; it goes to `/creator/npcs?area=<prefix>`. Terrain types link to `/creator/terrain-types?area=<prefix>`; seed maps show "Seed maps (soon)" (no count until the seed maps library card) and link to `/creator/seed-maps?area=<prefix>`. The hub has no inline form: a full-width "New area" link goes to `/creator/areas/new`, each row's Edit is a link to `/creator/areas/edit?id=<prefix>`, Delete stays a button with `ConfirmDialog` (core's refusal text verbatim) and tells the menu to reload.
+- **New and edit pages**: `/creator/areas/new` (typed prefix, name, short description; same validators and messages as before) and `/creator/areas/edit?id=` (read-only prefix; the presenter writes the loaded id). Each has the pinned Save bar, a full-width "Back to areas" link and no Cancel button. Success goes to the hub with the notice ("Area created." / "Area saved." / "Nothing was changed.") and refreshes the menu list; a problem stays on the page with core's messages and the input. An unknown or missing id on the edit page says "That area does not exist." with the back link.
+- **Area-scoped list pages** (the four menu links; each shows "Area: <name>" with an "All areas" link, or an "Unknown area" notice with a back link and HTTP 200): items (`/creator/items?area=`, the existing page: only that group, New prefilled with the area); NPC templates (`/creator/npcs?area=`, still a read-only stub with the placeholder notice); terrain types (`/creator/terrain-types?area=`: one card per type with id, name, description and the fragment, feature template and phrase counts, "Open <id>" to `/creator/terrain?area=&terrain=<id>` and a full-width "New terrain type" to `/creator/terrain?area=&new=1`, which opens that section; the terrain page ends in a full-width "Back to the terrain types" link); seed maps (`/creator/seed-maps?area=`, a placeholder: heading "Seed maps", the notice "Seed maps are not available yet. This page is a placeholder.", an empty list; the seed maps library card replaces it).
 - **List**: one row per area (prefix, name, description, room count, the contents links), sorted by prefix, as a table from 600px and the same rows as stacked cards
   below (CSS shows one of them). Help text under the heading says the prefix is fixed once created and that renaming an area means moving its rooms.
-- **New area / Edit**: one inline form (prefix typed for a new area, `#ar-id`; name `#ar-name`, required, 100 characters; short description
+- **New area / Edit**: one form on each page (prefix typed for a new area, `#ar-id`; name `#ar-name`, required, 100 characters; short description
   `#ar-desc`, optional, 200 characters). On edit the prefix is read-only and the presenter writes the original id, so only name and description
   can change. Core validates and answers per field; the page shows core's messages and keeps the input.
 - **Delete**: Delete asks first in `ConfirmDialog` ("Delete this area? Rooms must be moved out of it first. (prefix)"). Core refuses while rooms use
@@ -399,7 +409,7 @@ the entity in `specs/ITEM_TEMPLATES.md`).
 ## NPC templates page (`/creator/npcs`)
 
 A placeholder (`Components/Pages/NpcTemplateList.razor`, `NpcTemplateListPresenter`). Policy `CreatorOrAdmin` (a plain player gets the access-denied page,
-an anonymous visitor the login page); Creator menu section, "NPC templates", between Modules and Terrain (sorted by code). Entity, deliberate gaps and open
+an anonymous visitor the login page); reached from each area's "NPC Templates" link in the Areas menu section (`?area=<prefix>` limits the list to that area). Entity, deliberate gaps and open
 questions: `specs/NPC_TEMPLATES.md`; backend: `specs/ADMIN_API.md` "NPC templates".
 
 - Heading "NPC templates"; the notice "NPC templates are not available yet. This page is a placeholder." (`#npc-notice`).

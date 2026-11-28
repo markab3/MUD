@@ -28,18 +28,35 @@ public class NavMenuTests
     }
 
     [Fact]
-    public void ACreator_GetsPlayerThenCreator_AndNoAdminSection()
+    public void ACreator_GetsPlayerCreatorAndAreas_AndNoAdminSection()
     {
-        Assert.Equal(new[] { "Player", "Creator" }, Headings(true, false));
-        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Areas", "Create room", "Items", "Map", "Modules", "NPC templates", "Terrain" } }, Labels(true, false));
+        Assert.Equal(new[] { "Player", "Creator", "Areas" }, Headings(true, false));
+        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Create room", "Modules", "World" }, Array.Empty<string>() }, Labels(true, false));
         Assert.DoesNotContain(NavMenu.SectionsFor(true, false).SelectMany(s => s.Items), i => i.Label == "Players");
     }
 
     [Fact]
-    public void AnAdmin_GetsPlayerCreatorAndAdminSections_InThatOrder()
+    public void AnAdmin_GetsPlayerCreatorAreasAndAdminSections_InThatOrder()
     {
-        Assert.Equal(new[] { "Player", "Creator", "Admin" }, Headings(true, true));
-        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Areas", "Create room", "Items", "Map", "Modules", "NPC templates", "Terrain" }, new[] { "Players" } }, Labels(true, true));
+        Assert.Equal(new[] { "Player", "Creator", "Areas", "Admin" }, Headings(true, true));
+        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Create room", "Modules", "World" }, Array.Empty<string>(), new[] { "Players" } }, Labels(true, true));
+    }
+
+    [Fact]
+    public void TheCreatorSection_NoLongerHoldsTerrainAreasItemsOrNpcTemplates_AndMapIsCalledWorld()
+    {
+        var all = NavMenu.SectionsFor(true, true).SelectMany(s => s.Items).Select(i => i.Label).ToList();
+        foreach (var gone in new[] { "Terrain", "Areas", "Items", "NPC templates", "Map" }) { Assert.DoesNotContain(gone, all); }
+        Assert.Contains("World", all);
+    }
+
+    [Fact]
+    public void TheAreasHeading_LinksToTheHub_AndThePlusButtonToTheNewAreaPage()
+    {
+        var areas = NavMenu.SectionsFor(true, false).Single(s => s.Id == "areas");
+        Assert.True(areas.IsAreas);
+        Assert.Equal("/creator/areas", areas.HeadingHref);
+        Assert.Equal(("New area", "/creator/areas/new"), (areas.Action!.Label, areas.Action.Href));
     }
 
     [Fact]
@@ -49,9 +66,9 @@ public class NavMenuTests
         Assert.Equal(WebRoutes.Creator, items["Create room"].Href);
         Assert.Equal("/creator", items["Create room"].Href);
         Assert.Equal(WebRoutes.Players, items["Players"].Href);
-        Assert.Equal(WebRoutes.Map, items["Map"].Href);
+        Assert.Equal(WebRoutes.World, items["World"].Href);
+        Assert.Equal("/creator/world", items["World"].Href);
         Assert.Equal(WebRoutes.Modules, items["Modules"].Href);
-        Assert.Equal(WebRoutes.Terrain, items["Terrain"].Href);
         Assert.Equal(WebRoutes.Character, items["Character"].Href);
         Assert.Equal(WebRoutes.Password, items["Change password"].Href);
         Assert.Equal(new[] { "Create room" }, items.Values.Where(i => i.ExactMatch).Select(i => i.Label).ToArray());
@@ -61,10 +78,10 @@ public class NavMenuTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public void NoSectionIsEmpty_AndSectionIdsAreUnique(bool creatorOrAdmin, bool admin)
+    public void NoFixedSectionIsEmpty_AndSectionIdsAreUnique(bool creatorOrAdmin, bool admin)
     {
         var sections = NavMenu.SectionsFor(creatorOrAdmin, admin);
-        Assert.All(sections, s => Assert.NotEmpty(s.Items));
+        Assert.All(sections.Where(s => !s.IsAreas), s => Assert.NotEmpty(s.Items));
         Assert.Equal(sections.Count, sections.Select(s => s.Id).Distinct().Count());
     }
 
@@ -76,7 +93,62 @@ public class NavMenuTests
     {
         var sections = NavMenu.SectionsFor(creatorOrAdmin, admin);
         Assert.All(sections, s => Assert.Equal(s.Items.Select(i => i.Label).OrderBy(l => l, StringComparer.OrdinalIgnoreCase).ToArray(), s.Items.Select(i => i.Label).ToArray()));
-        Assert.Equal(new[] { "player", "creator", "admin" }.Take(sections.Count), sections.Select(s => s.Id));
+        Assert.Equal(new[] { "player", "creator", "areas", "admin" }.Where(id => sections.Any(s => s.Id == id)), sections.Select(s => s.Id));
+    }
+
+    [Fact]
+    public void TheFourAreaLinks_AreInTheOwnersOrder_NotAlphabetical_AndScopedToTheArea()
+    {
+        var links = NavMenu.AreaLinks("a b");
+        Assert.Equal(new[] { "Item Templates", "NPC Templates", "Terrain Types", "Seed Maps" }, links.Select(l => l.Label));
+        Assert.Equal(new[] { "/creator/items?area=a%20b", "/creator/npcs?area=a%20b", "/creator/terrain-types?area=a%20b", "/creator/seed-maps?area=a%20b" }, links.Select(l => l.Href));
+    }
+
+    [Fact]
+    public void TheAreaEntries_AreSortedById_CaseInsensitive_ShowTheNameAndTheIdOnlyWhenTheyDiffer()
+    {
+        var entries = NavMenu.AreaEntries(new[]
+        {
+            new AreaRecord { Id = "zeta", Name = "Zeta" }, new AreaRecord { Id = "Beta", Name = "The Beta Lands" },
+            new AreaRecord { Id = "alpha", Name = "alpha" }, new AreaRecord { Id = "gamma", Name = "" },
+        });
+        Assert.Equal(new[] { "alpha", "Beta", "gamma", "zeta" }, entries.Select(e => e.Id));
+        Assert.Equal(new[] { false, true, false, true }, entries.Select(e => e.ShowId));   // Zeta != zeta
+        Assert.Equal("The Beta Lands", entries[1].Name);
+        Assert.Equal("gamma", entries[2].Name);   // no name: the id stands in
+        Assert.All(entries, e => Assert.Equal(4, e.Links.Count));
+    }
+
+    [Theory]
+    [InlineData("http://localhost/creator/items?area=a", "a", "/creator/items")]
+    [InlineData("/creator/npcs?area=b%20c", "b c", "/creator/npcs")]
+    [InlineData("/creator/terrain?area=a&terrain=a.x", "a", "/creator/terrain")]
+    [InlineData("/creator/terrain-types/?area=a", "a", "/creator/terrain-types")]
+    [InlineData("/creator/seed-maps?area=a", "a", "/creator/seed-maps")]
+    [InlineData("/creator/areas/edit?id=a", "a", "/creator/areas/edit")]
+    [InlineData("/creator/items/edit?area=a", "a", "/creator/items/edit")]
+    [InlineData("/creator/world?area=a", null, "/creator/world")]
+    [InlineData("/creator/areas", null, "/creator/areas")]
+    [InlineData("/creator/items", null, "/creator/items")]
+    public void ThePageTheUserIsOn_ExpandsItsArea_OnlyOnAreaScopedPages(string uri, string? area, string path)
+    {
+        Assert.Equal((area, path), NavMenu.Locate(uri));
+    }
+
+    [Fact]
+    public void TheCurrentLink_IsTheOneOfThePageKind_AndTheTerrainPageBelongsToTerrainTypes()
+    {
+        var links = NavMenu.AreaLinks("a");
+        string Current(string path) => string.Join(",", links.Where(l => NavMenu.IsCurrent(l, path)).Select(l => l.Label));
+        Assert.Equal("Item Templates", Current("/creator/items"));
+        Assert.Equal("Item Templates", Current("/creator/items/edit"));
+        Assert.Equal("NPC Templates", Current("/creator/npcs"));
+        Assert.Equal("Terrain Types", Current("/creator/terrain-types"));
+        Assert.Equal("Terrain Types", Current("/creator/terrain"));
+        Assert.Equal("Terrain Types", Current("/creator/terrain/edit"));
+        Assert.Equal("Seed Maps", Current("/creator/seed-maps"));
+        Assert.Equal(string.Empty, Current("/creator/areas"));
+        Assert.Equal(string.Empty, Current("/creator/world"));
     }
 
     [Fact]

@@ -72,7 +72,10 @@ document.addEventListener('submit', function (e) {
 window.mudMenu = (function () {
   var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
   var active = null;
-  function items(menu) { return Array.prototype.slice.call(menu.querySelectorAll(FOCUSABLE)); }
+  // Only what can take focus now: the links of a collapsed area (hidden) are not part of the Tab cycle.
+  function items(menu) {
+    return Array.prototype.slice.call(menu.querySelectorAll(FOCUSABLE)).filter(function (el) { return !el.closest('[hidden]') && el.getClientRects().length > 0; });
+  }
   function trap(e) {
     if (e.key !== 'Tab' || !active) return;
     var list = items(active);

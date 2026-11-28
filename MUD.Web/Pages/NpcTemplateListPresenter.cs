@@ -28,7 +28,12 @@ public sealed class NpcTemplateListPresenter
     }
 
     public string? Error { get; private set; }
-    public int Total => _items.Count;
+    public int Total => AreaFiltering ? _items.Count(i => i.Area == AreaFilter) : _items.Count;
+    public IReadOnlyList<AreaRecord> Areas => _areas;
+
+    // ?area=<prefix> (the Areas menu links here): only that area's group is listed. Empty = every area.
+    public string? AreaFilter { get; set; }
+    public bool AreaFiltering => !string.IsNullOrWhiteSpace(AreaFilter);
 
     // Areas in id order; every area is listed (an empty one says so). A template whose area has no record gets a group named by its id.
     public IReadOnlyList<NpcTemplateGroup> Groups
@@ -46,7 +51,7 @@ public sealed class NpcTemplateListPresenter
             {
                 groups.Add(new NpcTemplateGroup(orphan.Key, orphan.Key, string.Empty, orphan.ToList()));
             }
-            return groups.OrderBy(g => g.AreaId, StringComparer.Ordinal).ToList();
+            return groups.Where(g => !AreaFiltering || g.AreaId == AreaFilter).OrderBy(g => g.AreaId, StringComparer.Ordinal).ToList();
         }
     }
 

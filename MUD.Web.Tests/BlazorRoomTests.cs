@@ -795,7 +795,7 @@ public class CreatorMapPresenterTests
     public void RoomLinks_PointAtTheBlazorEditPage()
     {
         Assert.Equal("/creator/rooms/castle.hall", WebRoutes.RoomEdit("castle.hall"));
-        Assert.Equal("/creator/map?area=a%20b&z=2", WebRoutes.MapFor("a b", 2));
+        Assert.Equal("/creator/world?area=a%20b&z=2", WebRoutes.WorldFor("a b", 2));
     }
 
     private static FakeAdminClient Coloured()
@@ -879,7 +879,7 @@ public class RoomComponentGuardTests
 
     [Theory]
     [InlineData("Creator", "/creator")]
-    [InlineData("CreatorMap", "/creator/map")]
+    [InlineData("CreatorMap", "/creator/world")]
     [InlineData("RoomEdit", "/creator/rooms/{Key}")]
     public void TheRoomPages_RequireTheCreatorOrAdminPolicy_OnTheirRoutes(string name, string route)
     {
@@ -902,7 +902,7 @@ public class RoomComponentGuardTests
     public void RouteConstants_MatchThePageRoutes()
     {
         Assert.Equal(WebRoutes.Creator, Component("Creator").GetCustomAttribute<RouteAttribute>()!.Template);
-        Assert.Equal(WebRoutes.Map, Component("CreatorMap").GetCustomAttribute<RouteAttribute>()!.Template);
+        Assert.Equal(WebRoutes.World, Component("CreatorMap").GetCustomAttribute<RouteAttribute>()!.Template);
         Assert.Equal(WebRoutes.RoomEdit("{Key}").Replace("%7BKey%7D", "{Key}"), Component("RoomEdit").GetCustomAttribute<RouteAttribute>()!.Template);
     }
 
