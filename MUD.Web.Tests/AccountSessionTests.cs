@@ -358,6 +358,35 @@ public class FakeAdminClient : IAdminClient
         return Task.FromResult(ModuleReply(name));
     }
 
+    // Update page. Tests set UpdateStatus (what GetUpdateStatus answers) or queue replies/failures in UpdateScript (one entry per call, then the last one repeats).
+    public UpdateStatusReply UpdateStatus { get; set; } = new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, ConfiguredRef = "hermes", PlayersOnline = 0 };
+    public Queue<object> UpdateScript { get; } = new();   // UpdateStatusReply, or an Exception to throw
+    public StartUpdateReply StartUpdateResult { get; set; } = new StartUpdateReply { Result = AdminResult.Ok, Message = "The update has started." };
+    public List<string> UpdateStatusCalls { get; } = new();
+    public List<string> StartUpdateCalls { get; } = new();
+
+    public Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default)
+    {
+        UpdateStatusCalls.Add(token);
+        if (UpdateScript.Count > 0)
+        {
+            var next = UpdateScript.Count > 1 ? UpdateScript.Dequeue() : UpdateScript.Peek();
+            if (next is Exception ex) { throw ex; }
+            return Task.FromResult((UpdateStatusReply)next);
+        }
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(UpdateStatus);
+    }
+
+    public Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default)
+    {
+        StartUpdateCalls.Add(token);
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(StartUpdateResult);
+    }
+
     private ModuleActionReply ModuleReply(string name)
     {
         var reply = new ModuleActionReply { Result = ModuleActionResult, Message = ModuleActionMessage };

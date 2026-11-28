@@ -317,3 +317,6 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-swatch { display: inline-block; width: 1.15rem; height: 1.15rem; border: 1px solid var(--mud-border); border-radius: 4px; box-sizing: border-box; }
 .mud-swatch-none { background: var(--mud-surface); border-style: dashed; }
 .mud-keylist { margin: 4px 0 8px; padding-left: 20px; }
+
+/* Update page: the log tail is monospace and scrolls inside its own box (no page-wide horizontal scroll at 360px). Palette variables only. */
+.mud-updatelog { font-family: monospace; font-size: 0.85rem; white-space: pre; overflow: auto; max-width: 100%; max-height: 24rem; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; color: var(--mud-text); }

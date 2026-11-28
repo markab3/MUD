@@ -648,3 +648,11 @@ Standing rules for every page under `MUD.Web/Components`. `UiGuidelinesTests` fa
 6. **Palette CSS variables only** (no hard-coded colour in new rules); **44px targets**; no horizontal scroll at 360px.
 
 Terrain page as built: see `specs/WEB.md` "Terrain library pages". `TerrainTypeForm.razor` is removed (its fields are inline in `TerrainList.razor`); `TerrainListPresenter` keeps `Tab` (the section to open, or null), `RowsOf(kind)`, `CountLabel(kind)`, `TypeName`/`TypeDescription` (current type form, `SaveCurrentTypeAsync`) and `FormLocal`/`FormName`/`FormDescription` (new type, `SaveTypeAsync`). **Not verified**: a real touch device, the on-screen keyboard, a real core and Mongo (see the card's PR for the headless-browser checks).
+
+## Appendix F. Update page as built (card t_140934dd)
+
+`/admin/update` (`Update.razor`, `UpdatePresenter`, `AdminOnly`); menu item Update in Admin. Sections Status, Update now, Log as `<details class="mud-section mud-collapse" open>`; the button is
+`mud-btn mud-btn-danger mud-btn-block` with `data-mutating`, and opens `ConfirmDialog` (its Cancel is the only Cancel). The log is a `<pre class="mud-updatelog">` that scrolls inside its own
+box (palette variables only, no horizontal scroll of the page at 360px). Polling: a `PeriodicTimer` of 3 seconds owned by the component and cancelled on dispose; the circuit is expected to
+drop while the game and website restart, so the presenter treats an unreachable core as "Restarting" once an update was running or started, and a new circuit starts from `GetUpdateStatus`.
+Behaviour spec: specs/WEB.md "Update page". Not verified here: layout at 360px, touch targets, reconnect in a real browser (no browser in the sandbox).

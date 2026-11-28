@@ -12,6 +12,8 @@
 #   MUD_TELNET_SERVICE telnet host unit name   (default: planar-realms-telnet)
 #   MUD_KEEP_RELEASES releases to retain       (default: 5, minimum 2)
 #   MUD_REPO_URL      remote to fetch from     (default: origin of the repo holding this script)
+#
+# Only one deploy runs at a time (flock on $MUD_DEPLOY_ROOT/deploy.lock); when another is running this exits 75.
 set -euo pipefail
 
 DEPLOY_ROOT="${MUD_DEPLOY_ROOT:-$HOME/.local/share/mud}"
@@ -78,14 +80,27 @@ rollback() {
     echo "Rolled back to $(basename "$prev"). Previous (bad) release kept at $cur."
 }
 
+# One deploy (or rollback) at a time, whoever starts it: the website's Update button, the auto-deploy job or a person. Non-blocking flock on
+# <deploy root>/deploy.lock; when it is held this exits 75 (EX_TEMPFAIL) without touching anything. The lock is released when this script exits.
+take_deploy_lock() {
+    mkdir -p "$DEPLOY_ROOT"
+    exec 9>"$DEPLOY_ROOT/deploy.lock"
+    if ! flock -n 9; then
+        echo "deploy: another deploy is running" >&2
+        exit 75
+    fi
+}
+
 if [ "${1:-}" = "--rollback" ]; then
+    take_deploy_lock
     rollback
     exit 0
 fi
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-    sed -n '2,15p' "$0"
+    sed -n '2,16p' "$0"
     exit 0
 fi
+take_deploy_lock
 
 REF="${1:-hermes}"
 command -v dotnet >/dev/null 2>&1 || die "dotnet SDK not found in PATH"
@@ -111,13 +126,13 @@ RELEASE_DIR="$RELEASES/$RELEASE_ID"
 echo "Publishing $SHA"
 # MUD.PlanarRealms is not referenced by MUD.Main, so it is published too; its DLL must sit
 # next to MUD.Main for the content scan (see specs/CONFIGURATION.md).
-dotnet publish "$BUILD_DIR/MUD.Main/MUD.Main.csproj" -c Release -o "$RELEASE_DIR.partial"
-dotnet publish "$BUILD_DIR/MUD.PlanarRealms/MUD.PlanarRealms.csproj" -c Release -o "$RELEASE_DIR.partial"
+dotnet publish "$BUILD_DIR/MUD.Main/MUD.Main.csproj" -c Release -o "$RELEASE_DIR.partial" 9>&-
+dotnet publish "$BUILD_DIR/MUD.PlanarRealms/MUD.PlanarRealms.csproj" -c Release -o "$RELEASE_DIR.partial" 9>&-
 # The website goes in the web/ subdirectory: it has its own dependency set, which must not
 # mix with the game's files at the release root (the game unit runs current/MUD.Main).
-dotnet publish "$BUILD_DIR/MUD.Web/MUD.Web.csproj" -c Release -o "$RELEASE_DIR.partial/web"
+dotnet publish "$BUILD_DIR/MUD.Web/MUD.Web.csproj" -c Release -o "$RELEASE_DIR.partial/web" 9>&-
 # The telnet host (phase 7) goes in the telnet/ subdirectory for the same reason: the planar-realms-telnet unit runs current/telnet/MUD.Telnet.Host.
-dotnet publish "$BUILD_DIR/MUD.Telnet.Host/MUD.Telnet.Host.csproj" -c Release -o "$RELEASE_DIR.partial/telnet"
+dotnet publish "$BUILD_DIR/MUD.Telnet.Host/MUD.Telnet.Host.csproj" -c Release -o "$RELEASE_DIR.partial/telnet" 9>&-
 [ -x "$RELEASE_DIR.partial/MUD.Main" ] || [ -f "$RELEASE_DIR.partial/MUD.Main.dll" ] \
     || die "publish produced no MUD.Main"
 [ -f "$RELEASE_DIR.partial/MUD.PlanarRealms.dll" ] || die "publish produced no MUD.PlanarRealms.dll"

@@ -254,6 +254,73 @@ ln -sfn ~/.local/share/mud/releases/<id> ~/.local/share/mud/current
 systemctl --user restart planar-realms planar-realms-web
 ```
 
+## One deploy at a time
+
+`scripts/deploy.sh` (and `--rollback`) takes a non-blocking `flock` on `<deploy root>/deploy.lock` before it does anything. When another deploy
+holds it, the script prints `deploy: another deploy is running` and exits **75** without touching anything. So the website's Update button, the
+`kanban-auto-deploy` cron job and a person can never overlap. The lock is released when the script exits (the `dotnet publish` children do not
+inherit it). Anything that runs `deploy.sh` must treat 75 as "not now", not as a failed deploy: `~/.hermes/scripts/kanban_auto_deploy.py` still
+sees any non-zero exit as a failed attempt, so it needs a small follow-up by its owner (retry later on 75).
+
+## Updating from the website (Admin > Update)
+
+An admin opens `/admin/update` and presses **Update now** (after a confirmation). Core, not the website, does the work. The website only asks core
+(`GetUpdateStatus`, `StartUpdate`, specs/ADMIN_API.md "Update").
+
+**Configuration** (core, `WorldSettings:Update`, see specs/CONFIGURATION.md): `Enabled` (default **false**), `RepoPath` (default `~/Repos/MUD`), `Ref`
+(default `hermes`), `DeployRoot` (default `~/.local/share/mud`). The shipped `appsettings.json` has it disabled. To turn it on, the owner edits the
+host: the release's `appsettings.json` is replaced by every deploy, so use the unit's environment. Core reads environment variables with the `MUD_` prefix, so
+a drop-in `~/.config/systemd/user/planar-realms.service.d/update.conf` holding `[Service]` and `Environment=MUD_WorldSettings__Update__Enabled=true`, then
+`systemctl --user daemon-reload` and a restart of `planar-realms`, turns it on. Nothing in a request names a path, command
+or ref. The ref must match `^[A-Za-z0-9._/-]+$` with no leading dash and no `..`, paths must be absolute and made of safe characters, else the feature
+is "not configured". Not configured, or `scripts/update-run.sh` / `scripts/deploy.sh` missing under `RepoPath`: both rpcs answer REFUSED with
+"Updating from the website is not configured on this host." and the page shows that sentence instead of a button.
+
+**What happens on Start.** In this order: role check (admin) on the game thread; refuse if an update is running or one started in the last 2 minutes
+(in-process reservation plus `update-status.json`; a "running" status whose unit no longer exists, or that is older than 60 minutes, counts as
+failed); **audit row** (entity `deployment`, field `update`, new value `<ref> by <admin name>`; if it cannot be written nothing starts); write
+`update-status.json` as running; start the transient unit:
+
+```
+systemd-run --user --collect --quiet --unit=planar-realms-update-<yyyymmdd-HHMMSS> --property=RuntimeMaxSec=3600 \
+    --setenv=MUD_DEPLOY_ROOT=<deploy root> <RepoPath>/scripts/update-run.sh <ref> <stamp>
+```
+
+It is an argv, never a shell string. **Why a transient unit:** the deploy restarts `planar-realms` and `planar-realms-web`; a process started by either
+would die with its unit's cgroup. The transient unit is its own cgroup under the user manager, so it survives the restarts it causes. It has no extra
+privileges (no sudo, no Mongo credentials: the wrapper never reads `mongo.env`; the environment is the user manager's plus `MUD_DEPLOY_ROOT`).
+
+**`scripts/update-run.sh <ref> <stamp>`**: validates its arguments (exit 64), takes `<deploy root>/update.lock` (`flock`, non-blocking, exit 75), exports
+`DOTNET_ROOT` (resolved from `/usr/local/bin/dotnet` like `kanban_auto_deploy.py`, default `/usr/share/dotnet`) and `PATH`, writes `update-status.json` (running),
+runs `scripts/deploy.sh <ref>` with all output to `<deploy root>/update-logs/<stamp>.log`, waits 15 s for the restarts, then checks: the three units active,
+`http://127.0.0.1:5080/login` answers 200, the telnet banner on `127.0.0.1:7680` says "Planar Realms". It writes the final state `ok` or `failed` with the
+problems. It never rolls back by itself (`deploy.sh` already restores the previous release when a restart fails; a failed health check is only reported).
+If the unit is stopped or killed the state becomes `failed` ("The update was interrupted."). The last 10 logs are kept. The status file, log files and lock are
+mode 600 in the owner's deploy root.
+
+`update-status.json`: `{state: running|ok|failed, ref, startedAt, finishedAt, fromRelease, toRelease, exitCode, logPath, unit, problems[]}`.
+
+**What the page shows.** Status (live release from `current/RELEASE`, the remote head from `git ls-remote origin <ref>` with a 5 s timeout, empty on failure;
+"up to date" or "a newer commit is available", last result and time), the Update now button, and the log tail: the last 60 lines of the log, at most 12000
+characters and 300 per line, newest lines win. Filtering before anything leaves core: control and escape sequences are removed; a `mongodb://` URI, `user:password@`
+in a URL, `name=value` / `name: value` where the name contains token, secret, password, api key, authorization, bearer, credential or mongo (including a `Bearer`
+value), and any other run of 32 or more letters, digits and `_-+/=` (token-looking text; a full 40-character commit sha is kept) become `[hidden]`. Environment
+values are never read or returned. Only a plain `*.log` file name inside `update-logs/` is ever opened.
+
+**Recovery and reading the log.** `scripts/deploy.sh --rollback` switches back to the previous release (also from the shell if the website is down). The log of every run is
+`<deploy root>/update-logs/<stamp>.log` (also `journalctl --user -u planar-realms-update-<stamp>` while the transient unit exists). A failed update with
+"The deploy failed (exit N)" means `deploy.sh` stopped; the previous release is restored if a restart failed. "Another deploy is running" means the lock was held
+(exit 75): nothing was changed.
+
+**User bus.** `systemd-run --user` needs `XDG_RUNTIME_DIR` and the user bus. Verified on this host by reading `/proc/<pid>/environ` of the running `planar-realms`
+unit: `XDG_RUNTIME_DIR=/run/user/1000` is set and `/run/user/1000/bus` exists (mode 666 socket), and a transient unit started from another transient unit works.
+If a host's unit has no bus, the smallest alternative is a path-activated oneshot unit shipped in the repo (core touches a file, systemd starts
+`update-run.sh`); that is not built.
+
+**Tests** (nothing in them runs `deploy.sh`, `systemd-run` or git for real): `MUD.Tests/UpdateTests.cs` (core, with a fake runner),
+`MUD.Web.Tests/UpdatePageTests.cs` (presenter with a fake client that goes Unavailable then Ok, page, menu), and
+`scripts/tests/update-scripts-test.sh` (the wrapper and the `deploy.sh` lock against a temp deploy root with fake `systemctl`, `curl` and `dotnet` on `PATH`).
+
 ## Triggering deploys after merges to `hermes`
 
 Deploys are never automatic on merge; something has to run the script.

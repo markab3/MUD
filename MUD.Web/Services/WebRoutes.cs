@@ -61,6 +61,7 @@ public static class WebRoutes
 
     public const string Players = Prefix + "/creator/players";
     public const string Modules = Prefix + "/creator/modules";
+    public const string Update = Prefix + "/admin/update";
     public const string Areas = Prefix + "/creator/areas";
     public const string AreaNew = Areas + "/new";
     public const string AreaEditPage = Areas + "/edit";
