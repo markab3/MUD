@@ -167,13 +167,12 @@ public class BehaviorsPageTests
     }
 
     [Fact]
-    public async Task TheBanner_SaysHowToAddOneToday()
+    public async Task TheAddBanner_IsOff_NowThatTheEditorCanAddBehaviors()
     {
         await using var page = await Open(Core());
         var html = WebUtility.HtmlDecode(await page.Html());
-        Assert.Contains("id=\"bh-banner\"", html);
-        Assert.Contains("`behavior` creator command", html);
-        Assert.Contains("adding from the website is coming", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("id=\"bh-banner\"", html);
+        Assert.DoesNotContain("is coming", html, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

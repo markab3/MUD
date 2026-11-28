@@ -70,6 +70,13 @@ public sealed class RoomEditPresenter
     public IReadOnlyList<SearchRow> Searches { get; private set; } = Array.Empty<SearchRow>();
     // The (module, type) pairs core or a module provides, for the catalogue links on the behaviors. Null when the catalogue could not be read: the links are then plain.
     public HashSet<(string Module, string Type)>? Provided { get; private set; }
+    // The catalogue the behaviors editor works from, read whenever the page loads. Null when it could not be read: the section is then the
+    // read-only list, and a save leaves the room's behaviors alone (behaviors_set stays false), so nothing stored is lost.
+    public ListBehaviorsReply? Catalogue { get; private set; }
+    // The editable rows (the same entries as Behaviors, as stored until the user changes them).
+    public List<BehaviorEditRow> BehaviorEdits { get; set; } = new();
+    // Core's notes after the last save (a behavior that also needs a second entry).
+    public IReadOnlyList<string> Warnings { get; private set; } = Array.Empty<string>();
 
     public bool IsMissing => Missing != RoomEditMissing.None;
 
@@ -90,8 +97,12 @@ public sealed class RoomEditPresenter
     // Best effort: the room page never fails because the catalogue could not be read.
     private async Task<HashSet<(string Module, string Type)>?> LoadProvidedAsync(CancellationToken cancellation)
     {
-        try { return BehaviorsPresenter.ProvidedKeys(await _core.ListBehaviorsAsync(_token, cancellation)); }
-        catch (Exception) { return null; }
+        try
+        {
+            Catalogue = await _core.ListBehaviorsAsync(_token, cancellation);
+            return BehaviorsPresenter.ProvidedKeys(Catalogue);
+        }
+        catch (Exception) { Catalogue = null; return null; }
     }
 
     public async Task<RoomEditOutcome> SaveAsync(CancellationToken cancellation = default)
@@ -99,6 +110,18 @@ public sealed class RoomEditPresenter
         Reset();
         TrimExits();
         TrimFeatures();
+        // JSON that does not parse blocks the save and names the entry; everything else is core's to judge.
+        if (Catalogue != null)
+        {
+            foreach (var (index, message) in BehaviorEditorModel.JsonProblems(BehaviorEdits))
+            {
+                Problems.Add(message);
+                ProblemFields.Add("Behaviors[" + index + "].Config");
+                BehaviorEdits[index].Problem = message;
+                BehaviorEdits[index].Generation++;
+            }
+            if (Problems.Count > 0) { return RoomEditOutcome.Problem; }
+        }
         try
         {
             var request = new RoomEditRequest
@@ -116,6 +139,12 @@ public sealed class RoomEditPresenter
             // The whole list in page order: core replaces the Features and keeps the behavior config of those matched by short.
             request.FeaturesPresent = true;
             request.Features.AddRange(Features.Select(ToFeature));
+            // The whole list in page order, only when the editor could work from the catalogue (otherwise the stored entries stay as they are).
+            if (Catalogue != null)
+            {
+                request.BehaviorsSet = true;
+                request.Behaviors.AddRange(BehaviorEditorModel.ToWire(BehaviorEdits));
+            }
 
             var reply = await _core.UpdateRoomAsync(_token, request, cancellation);
             switch (reply.Result)
@@ -123,6 +152,7 @@ public sealed class RoomEditPresenter
                 case AdminResult.Ok:
                     if (reply.Room != null) { Load(reply.Room); }
                     Notice = Messages.RoomSaved;
+                    Warnings = reply.Warnings.ToList();
                     return RoomEditOutcome.Ok;
                 case AdminResult.NoChange:
                     if (reply.Room != null) { Load(reply.Room); }
@@ -130,6 +160,7 @@ public sealed class RoomEditPresenter
                     return RoomEditOutcome.Ok;
                 case AdminResult.Invalid:
                     foreach (var e in reply.Errors) { Problems.Add(FeatureErrorText(e)); ProblemFields.Add(e.Field ?? string.Empty); }
+                    BehaviorEditorModel.MarkProblems(BehaviorEdits, reply.Errors);
                     return RoomEditOutcome.Problem;
                 case AdminResult.NotFound:
                     return NotFoundPage();
@@ -384,6 +415,7 @@ public sealed class RoomEditPresenter
         Error = null;
         Notice = null;
         NewKey = null;
+        Warnings = Array.Empty<string>();
         Problems.Clear();
         ProblemFields.Clear();
     }
@@ -454,6 +486,7 @@ public sealed class RoomEditPresenter
     private void Load(RoomDetail room)
     {
         Behaviors = room.Behaviors.Select(b => new BehaviorRow(b.Hook, b.Module, b.Type, b.Priority, PrettyJson(b.ConfigJson))).ToList();
+        BehaviorEdits = BehaviorEditorModel.FromWire(room.Behaviors);
         Searches = room.Searches.Select(x => new SearchRow(x.Id, x.Target, x.RefreshMs, x.RewardShort, x.Discovery == null ? null : new SearchDiscoveryRow(x.Discovery.Id, x.Discovery.Found, x.Discovery.Again))).ToList();
         var dot = room.Key.IndexOf('.');
         NewArea ??= dot > 0 ? room.Key.Substring(0, dot) : room.Area;

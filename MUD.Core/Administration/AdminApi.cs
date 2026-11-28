@@ -272,6 +272,13 @@ namespace MUD.Core.Administration
                 checkedRoom.Errors.AddRange(checkedFeatures.Errors);
                 newFeatures = checkedFeatures.Features;
             }
+            // Behaviors are touched only when the caller says it sent them (behaviors_set); an older caller leaves them alone.
+            List<MUD.Core.Components.BehaviorRef> newBehaviors = null;
+            var behaviorWarnings = new List<string>();
+            if (request.BehaviorsSet)
+            {
+                newBehaviors = CheckSentBehaviors(MUD.Core.Behaviors.BehaviorKinds.Room, request.Behaviors, live.Behaviors, MaxRoomBehaviors, checkedRoom.Errors, behaviorWarnings);
+            }
             if (checkedRoom.Errors.Count > 0) { return RoomReply(AdminResult.Invalid, RoomFrom(live), checkedRoom.Errors); }
             FieldError dangling = DanglingError(checkedRoom, request.ConfirmDangling);
             if (dangling != null) { return RoomReply(AdminResult.Invalid, RoomFrom(live), new[] { dangling }); }
@@ -300,7 +307,21 @@ namespace MUD.Core.Administration
                     rows.Add(new AuditChange("Features", oldFeatures, newFeaturesBson));
                 }
             }
-            if (rows.Count == 0) { return RoomReply(AdminResult.NoChange, RoomFrom(live)); }
+            bool behaviorsChanged = false;
+            if (newBehaviors != null)
+            {
+                // An entry sent back as stored keeps the stored object (its schema version stays).
+                List<MUD.Core.Components.BehaviorRef> stored = live.Behaviors.Where(b => b != null).ToList();
+                newBehaviors = newBehaviors.Select(n => stored.FirstOrDefault(s => MUD.Core.Behaviors.BehaviorValidator.SameEntry(s, n)) ?? n).ToList();
+                List<AuditChange> behaviorRows = BehaviorAuditRows(stored, newBehaviors);
+                if (behaviorRows.Count > 0 || stored.Count != newBehaviors.Count)
+                {
+                    behaviorsChanged = true;
+                    rows.AddRange(behaviorRows);
+                    set["behaviors"] = new BsonArray(newBehaviors.Select(b => (BsonValue)b.ToBsonDocument()));
+                }
+            }
+            if (rows.Count == 0) { return RoomReplyWith(RoomReply(AdminResult.NoChange, RoomFrom(live)), behaviorWarnings); }
 
             List<AuditRecord> entries = BuildEntries(actor, "room", key, key, rows);
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed, RoomFrom(live)); }
@@ -317,11 +338,27 @@ namespace MUD.Core.Administration
                 live.Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList();
                 live.RebuildExitCommands();
                 if (featuresChanged) { ApplyFeatures(live, newFeatures); }
+                if (behaviorsChanged) { ApplyBehaviors(live, newBehaviors); }
             });
             Finish(entries, saved);
             if (!saved) { return RoomReply(AdminResult.Failed, RoomFrom(live)); }
             live.TellRoom(RoomUpdatedMessage);
-            return RoomReply(AdminResult.Ok, RoomFrom(live));
+            return RoomReplyWith(RoomReply(AdminResult.Ok, RoomFrom(live)), behaviorWarnings);
+        }
+
+        private static RoomEditReply RoomReplyWith(RoomEditReply reply, List<string> warnings)
+        {
+            if (warnings != null) { reply.Warnings.AddRange(warnings); }
+            return reply;
+        }
+
+        // The live room takes the new list; a heartbeat entry puts it in the heartbeat index (D56). One that lost its last heartbeat entry
+        // drops out of the index the next time the heartbeat reaches it.
+        private static void ApplyBehaviors(Room room, List<MUD.Core.Components.BehaviorRef> wanted)
+        {
+            room.Behaviors = wanted.Select(b => b).ToList();
+            MUD.Core.Events.EventDispatcher dispatcher = MUD.Core.Events.EventDispatcher.Current;
+            if (dispatcher != null) { dispatcher.Heartbeats.Track(room); }
         }
 
         public RoomEditReply CreateRoom(RoomEditRequest request)

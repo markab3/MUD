@@ -7,15 +7,6 @@ namespace MUD.Web.Pages;
 public enum ItemTemplateEditOutcome { Ok, NoChange, Invalid, Failed, Missing }
 public enum ItemTemplateMissing { None, NotFound, Unavailable, Forbidden }
 
-// One row of the behaviors editor. Config is JSON text; empty means {}.
-public sealed class BehaviorEditRow
-{
-    public string Hook { get; set; } = string.Empty;
-    public string Module { get; set; } = string.Empty;
-    public string Type { get; set; } = string.Empty;
-    public int Priority { get; set; }
-    public string Config { get; set; } = string.Empty;
-}
 
 // The item template create/edit logic (/creator/items/edit), free of HttpContext, ModelState and IActionResult (WEB_BLAZOR.md 4.1). The id
 // comes from the address only and has no setter, so a form can never change which template is written; a new template takes its area from
@@ -59,6 +50,11 @@ public sealed class ItemTemplateEditPresenter
     public List<BehaviorEditRow> Behaviors { get; set; } = new();
     // The (module, type) pairs core or a module provides, for the catalogue link under each behavior. Null when the catalogue could not be read.
     public HashSet<(string Module, string Type)>? Provided { get; private set; }
+    // The catalogue the behaviors editor works from, read whenever the page loads. Null when it could not be read: the section is then the
+    // read-only list (core refuses nothing it cannot judge, but the page does not offer edits it cannot check).
+    public ListBehaviorsReply? Catalogue { get; private set; }
+    // Core's notes after the last save (a behavior that also needs a second entry).
+    public IReadOnlyList<string> Warnings { get; private set; } = Array.Empty<string>();
 
     public int Version { get; private set; }
     public IReadOnlyList<AreaRecord> Areas { get; private set; } = Array.Empty<AreaRecord>();
@@ -117,8 +113,37 @@ public sealed class ItemTemplateEditPresenter
 
     private async Task<HashSet<(string Module, string Type)>?> LoadProvidedAsync(CancellationToken cancellation)
     {
-        try { return BehaviorsPresenter.ProvidedKeys(await _core.ListBehaviorsAsync(_token, cancellation)); }
-        catch (Exception) { return null; }
+        try
+        {
+            Catalogue = await _core.ListBehaviorsAsync(_token, cancellation);
+            return BehaviorsPresenter.ProvidedKeys(Catalogue);
+        }
+        catch (Exception) { Catalogue = null; return null; }
+    }
+
+    // ---- component data of a behavior that manages a component (food.servings, wand.charges)
+
+    // True when the component data JSON has "<module>": { "<name>": {...} } for the full name.
+    public bool HasComponent(string fullName)
+    {
+        var dot = fullName.IndexOf('.');
+        if (dot <= 0) { return false; }
+        var data = BehaviorConfigForm.Parse(Components, out _);
+        return data != null && data[fullName[..dot]] is System.Text.Json.Nodes.JsonObject module && module.ContainsKey(fullName[(dot + 1)..]);
+    }
+
+    // Puts the starting data of a component into the component data text (the form only; saved with the page's Save). An existing one is kept.
+    public bool AddComponent(string fullName)
+    {
+        var dot = fullName.IndexOf('.');
+        var data = BehaviorConfigForm.Parse(Components, out _);
+        if (dot <= 0 || data == null || HasComponent(fullName)) { return false; }
+        var start = System.Text.Json.Nodes.JsonNode.Parse(BehaviorCatalogueView.ComponentStart(fullName));
+        var moduleName = fullName[..dot];
+        if (data[moduleName] is not System.Text.Json.Nodes.JsonObject module) { module = new System.Text.Json.Nodes.JsonObject(); data[moduleName] = module; }
+        module[fullName[(dot + 1)..]] = start;
+        Components = BehaviorConfigForm.Format(data);
+        return true;
     }
 
     public async Task<ItemTemplateEditOutcome> LoadAsync(CancellationToken cancellation = default)
@@ -133,6 +158,8 @@ public sealed class ItemTemplateEditPresenter
             {
                 // The default area unless a link supplied one (the page sets NewArea from the query string after this load).
                 if (string.IsNullOrEmpty(NewArea) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId)) { NewArea = MUD.Data.AreaRules.DefaultId; }
+                // A new template can be given behaviors too: the editor needs the catalogue.
+                Provided = await LoadProvidedAsync(cancellation);
                 return ItemTemplateEditOutcome.Ok;
             }
             var item = await _core.GetItemTemplateAsync(_token, OriginalId!, cancellation);
@@ -199,7 +226,8 @@ public sealed class ItemTemplateEditPresenter
         for (var i = 0; i < Behaviors.Count; i++)
         {
             var configProblem = ItemTemplateWords.CheckJsonObject(Behaviors[i].Config);
-            if (configProblem != null) { Problems.Add("Behavior " + (i + 1) + " config: " + configProblem); }
+            if (configProblem != null) { Problems.Add("Behavior " + (i + 1) + " config: " + configProblem); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
+            foreach (var p in Behaviors[i].FieldProblems) { Problems.Add("Behavior " + (i + 1) + " " + p.Key + " " + p.Value); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
         }
         if (Problems.Count > 0) { return ItemTemplateEditOutcome.Invalid; }
 
@@ -211,14 +239,7 @@ public sealed class ItemTemplateEditPresenter
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));
         record.Plurals.AddRange(ItemTemplateWords.Split(Plurals));
-        foreach (var b in Behaviors)
-        {
-            record.Behaviors.Add(new RoomBehavior
-            {
-                Hook = (b.Hook ?? string.Empty).Trim(), Module = (b.Module ?? string.Empty).Trim(), Type = (b.Type ?? string.Empty).Trim(),
-                Priority = b.Priority, ConfigJson = (b.Config ?? string.Empty).Trim(),
-            });
-        }
+        record.Behaviors.AddRange(BehaviorEditorModel.ToWire(Behaviors));
 
         try
         {
@@ -227,6 +248,7 @@ public sealed class ItemTemplateEditPresenter
             {
                 case AdminResult.Ok:
                     Notice = IsNew ? "Item template created." : "Item template saved.";
+                    Warnings = reply.Warnings.ToList();
                     if (!IsNew && reply.Template != null) { Fill(reply.Template); }
                     return ItemTemplateEditOutcome.Ok;
                 case AdminResult.NoChange:
@@ -234,6 +256,7 @@ public sealed class ItemTemplateEditPresenter
                     return ItemTemplateEditOutcome.NoChange;
                 case AdminResult.Invalid:
                     foreach (var e in reply.Errors) { Problems.Add(string.IsNullOrEmpty(e.Field) ? e.Message : e.Field + ": " + e.Message); }
+                    BehaviorEditorModel.MarkProblems(Behaviors, reply.Errors);
                     if (Problems.Count == 0) { Error = ItemTemplateListPresenter.FailedError; }
                     return ItemTemplateEditOutcome.Invalid;
                 case AdminResult.AlreadyExists: Error = ExistsError; return ItemTemplateEditOutcome.Failed;

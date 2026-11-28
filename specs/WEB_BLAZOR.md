@@ -445,6 +445,8 @@ and Features; the other sections stay outside it. `_backUrl` is set by `Remember
 `NoticeService.Take()` shows the notice once. `#re-area` is an `<output>`. Tests: `RoomEditSectionsTests` (button order, form attribute, back
 target, Ok/NoChange/Problem/Delete navigation, no editable area text input in any component). Not verified: real touch, Mongo.
 
+**Behaviors editor (card t_970c5e48).** `Shared/BehaviorEditor.razor` (rows, catalogue, kind) is used by `RoomEdit` and `ItemTemplateEdit`; it follows the Website UI guidelines (pinned Save carries the rows; Add behavior, Remove and "Add the <hook> entry too" are full-width buttons; no Cancel; the confirmation dialog keeps its Cancel; each row and the section are `<details>`; the add choice is a native select; palette variables only; 44px targets; config fields stack and long names wrap). The catalogue is read by the presenter's load on every page open (`ListBehaviors`), so it is as fresh as the page; no separate cache. Tests: `BehaviorEditorTests` in MUD.Web.Tests (model, presenters, page renders) and `BehaviorEditorTests` in MUD.Tests (validator and the two Admin calls). The `RoomBehaviors.razor` list remains as the read-only fallback and for search entries. The text below describes the original read-only version.
+
 **Room behaviors (card t_031d5843).** `RoomEdit.razor` shows `Shared/RoomBehaviors.razor` in a section after the form (outside it, so nothing is saved
 from it). `RoomEditPresenter` exposes `Behaviors` (`BehaviorRow`: hook, module, type, priority, config pretty-printed by `PrettyJson`; text that is not
 JSON is shown as it came) and `Searches` (`SearchRow`), both read-only, refilled on every load and empty when core sends none. Layout: one card per entry

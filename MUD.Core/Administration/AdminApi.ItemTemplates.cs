@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
+using MUD.Core.Behaviors;
 using MUD.Core.ItemTemplates;
 using MUD.Data;
 
@@ -122,6 +123,20 @@ namespace MUD.Core.Administration
             if (create && stored != null) { return ItemTemplateReply(AdminResult.AlreadyExists, ItemTemplateAlreadyExistsMessage); }
             if (!create && stored == null) { return ItemTemplateReply(AdminResult.NotFound, ItemTemplateNotFoundMessage); }
 
+            // The catalogue check (specs/BEHAVIOR_CATALOGUE.md "The editor"): an entry sent back as stored is kept as it is, anything new or changed is checked.
+            var warnings = new List<string>();
+            BehaviorCheck behaviorCheck = BehaviorValidator.Check(BehaviorKinds.Item, stored == null ? null : stored.Behaviors, entry.Behaviors, BehaviorLookup());
+            if (behaviorCheck.Problems.Count > 0)
+            {
+                return ItemTemplateReply(AdminResult.Invalid, null, behaviorCheck.Problems.Select(p => AdminPlayerValidator.Error(p.Field, p.Message)));
+            }
+            warnings.AddRange(behaviorCheck.Warnings);
+            if (stored != null)
+            {
+                // An entry sent back as stored keeps the stored object (its schema version stays).
+                entry.Behaviors = entry.Behaviors.Select(n => stored.Behaviors.FirstOrDefault(s => s != null && BehaviorValidator.SameEntry(s, n)) ?? n).ToList();
+            }
+
             var rows = new List<AuditChange>();
             if (create)
             {
@@ -132,13 +147,18 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = ItemTemplateDocuments.ToDocument(stored);
                 BsonDocument after = ItemTemplateDocuments.ToDocument(entry);
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "behaviors" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
                     if (!old.Equals(now)) { rows.Add(new AuditChange(field, old, now)); }
                 }
-                if (rows.Count == 0) { return ItemTemplateReply(AdminResult.NoChange, ItemTemplateNothingChangedMessage, null, stored); }
+                // Behaviors: one row per entry added, removed or changed (a pure reorder is stored but has no row of its own).
+                List<AuditChange> behaviorRows = BehaviorAuditRows(stored.Behaviors, entry.Behaviors);
+                rows.AddRange(behaviorRows);
+                bool reordered = behaviorRows.Count == 0 && !before.GetValue("behaviors", BsonNull.Value).Equals(after.GetValue("behaviors", BsonNull.Value));
+                if (rows.Count == 0 && !reordered) { return WithWarnings(ItemTemplateReply(AdminResult.NoChange, ItemTemplateNothingChangedMessage, null, stored), warnings); }
+                if (reordered) { rows.Add(new AuditChange("behaviors", before.GetValue("behaviors", BsonNull.Value), after.GetValue("behaviors", BsonNull.Value))); }
                 entry.Version = stored.Version + 1;
                 rows.Add(new AuditChange("version", stored.Version, entry.Version));
             }
@@ -156,7 +176,13 @@ namespace MUD.Core.Administration
             Finish(entries, written);
             // Someone else created or removed the id between our read and our write.
             if (!written) { return create ? ItemTemplateReply(AdminResult.AlreadyExists, ItemTemplateAlreadyExistsMessage) : ItemTemplateReply(AdminResult.NotFound, ItemTemplateNotFoundMessage); }
-            return ItemTemplateReply(AdminResult.Ok, null, null, entry);
+            return WithWarnings(ItemTemplateReply(AdminResult.Ok, null, null, entry), warnings);
+        }
+
+        private static ItemTemplateEditReply WithWarnings(ItemTemplateEditReply reply, List<string> warnings)
+        {
+            reply.Warnings.AddRange(warnings);
+            return reply;
         }
 
         // Normalizes the record into an entry and lists every broken rule (fixed sentences, nothing echoed). Null lists count as empty.

@@ -159,6 +159,18 @@ public class FakeAdminClient : IAdminClient
                 current.Features.Clear();
                 current.Features.AddRange(request.Features);
             }
+            // Behaviors change only when the caller says it sent them (behaviors_set), as in core.
+            if (request.BehaviorsSet)
+            {
+                current.Behaviors.Clear();
+                // Core stores the config as a document and answers it as compact JSON ("{}" when empty).
+                foreach (var b in request.Behaviors)
+                {
+                    var stored = b.Clone();
+                    stored.ConfigJson = string.IsNullOrWhiteSpace(b.ConfigJson) ? "{}" : System.Text.Json.Nodes.JsonNode.Parse(b.ConfigJson)!.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+                    current.Behaviors.Add(stored);
+                }
+            }
             Rooms[request.Key] = current;
         }
         else if (Rooms.TryGetValue(request.Key, out var unchanged))

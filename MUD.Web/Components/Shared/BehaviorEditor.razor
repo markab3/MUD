@@ -1,0 +1,276 @@
+@* The behaviors editor of a room or an item template (specs/BEHAVIOR_CATALOGUE.md "The editor", WEB_BLAZOR.md). It changes the page's rows only; nothing is
+   written until the page's pinned Save. A behavior in the catalogue gets a form generated from its config schema plus a Raw JSON box (one text, two views);
+   one that is not in the catalogue (dormant) is listed with its raw config shown read-only and can only be removed. Without a catalogue the whole
+   section falls back to the read-only list (RoomBehaviors) so nothing stored is ever lost. *@
+@using System.Text.Json.Nodes
+@using MUD.Web.Pages
+@using MUD.Contracts
+@if (Catalogue == null)
+{
+    <p class="mud-hint" role="status" id="@(IdPrefix + "-fallback")">@BehaviorEditorText.CatalogueDown</p>
+    <RoomBehaviors Behaviors="StoredRows" Searches="Searches" Provided="null" />
+}
+else
+{
+    var view = _view!;
+    var model = _model!;
+    <p class="mud-hint">A behavior entry binds a hook to code in the game or in a module. Choose what to add from the list; the form follows the behavior's settings. Nothing is saved until you press Save.</p>
+    @if (Rows.Count == 0) { <p class="mud-empty" id="@(IdPrefix + "-empty")">No behaviors attached.</p> }
+    <ol class="mud-behaviors mud-bh-edit" id="@(IdPrefix + "-list")">
+        @for (var n = 0; n < Rows.Count; n++)
+        {
+            var index = n;
+            var row = Rows[index];
+            var info = view.Find(row.Module, row.Type);
+            // Provided but with no schema (a module that sent names only): keep or remove, no form.
+            var bare = info == null ? view.Provided(row.Module, row.Type) : null;
+            var shown = info ?? bare;
+            var rid = IdPrefix + "-" + index;
+            var rawProblem = BehaviorEditorModel.RawProblem(row);
+            <li class="mud-behavior mud-bh-row@(row.Problem != null ? " mud-bh-bad" : string.Empty)" data-row="@index" data-state="@(info == null ? "dormant" : "catalogue")">
+                <details class="mud-collapse" open="@(row.IsNew || row.Problem != null)" @key="@(row.Id + ":" + row.Generation)">
+                    <summary>
+                        <span class="mud-bh-head">
+                            <strong class="mud-bh-title">@(shown == null ? row.Type : (string.IsNullOrEmpty(shown.Title) ? shown.Type : shown.Title))</strong>
+                            <code class="mud-bh-id">@row.Module.@row.Type</code>
+                            <span class="mud-label mud-label-hook">@row.Hook</span>
+                            @if (shown == null) { <span class="mud-badge mud-badge-warn">Dormant</span> }
+                            else { <span class="@BehaviorsPresenter.StateClass(shown.State)">@BehaviorsPresenter.StateText(shown.State)</span> }
+                            @if (row.IsNew) { <span class="mud-label">new</span> }
+                        </span>
+                    </summary>
+                    <div class="mud-section-body">
+                        @if (row.Problem != null) { <p role="alert" class="mud-error" id="@(rid + "-problem")">@row.Problem</p> }
+                        @if (info == null)
+                        {
+                            @if (bare != null)
+                            {
+                                <p class="mud-hint">@BehaviorsPresenter.NoMetadata <a class="mud-bh-link" href="@WebRoutes.BehaviorEntry(row.Module, row.Type)">@(row.Module + "." + row.Type)</a>. Its settings are not described, so it can be kept or removed here, not changed.</p>
+                            }
+                            else
+                            {
+                                <p class="mud-hint"><span class="mud-bh-dormant">not in the catalogue (dormant)</span>. It can be kept or removed here, not changed. It is skipped when the game runs.</p>
+                            }
+                            <details class="mud-config"><summary>Config (read-only)</summary><pre>@(string.IsNullOrWhiteSpace(row.Config) ? "{}" : row.Config)</pre></details>
+                        }
+                        else
+                        {
+                            <p class="mud-hint">@info.Summary <a class="mud-bh-link" href="@WebRoutes.BehaviorEntry(row.Module, row.Type)">@(row.Module + "." + row.Type)</a></p>
+                            @if (BehaviorCatalogueView.IsDormantUntilRuns(info)) { <p class="mud-hint mud-bh-stopped" id="@(rid + "-stopped")">@BehaviorCatalogueView.StoppedHint</p> }
+                            @foreach (var field in info.Config)
+                            {
+                                @FieldView(model, row, field, rid)
+                            }
+                            @if (info.Config.Count == 0) { <p class="mud-hint">This behavior has no settings.</p> }
+                            @foreach (var hook in BehaviorCatalogueView.MissingCompanionHooks(info, Rows))
+                            {
+                                var companion = hook;
+                                <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block mud-bh-companion" id="@(rid + "-companion-" + companion)" @onclick="() => AddCompanion(row, companion)">Add the @companion entry too</button></div>
+                                <p class="mud-hint">@(info.Hooks.First(h => h.Hook == companion).Note)</p>
+                            }
+                            @if (OfferComponents)
+                            {
+                                foreach (var component in BehaviorCatalogueView.ComponentsNamed(info))
+                                {
+                                    var comp = component;
+                                    <p class="mud-hint" id="@(rid + "-component-" + comp)">@BehaviorEditorText.ComponentHelp(comp, HasComponent?.Invoke(comp) ?? false)</p>
+                                    @if (!(HasComponent?.Invoke(comp) ?? false))
+                                    {
+                                        <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="@(rid + "-addcomponent-" + comp)" @onclick="() => AddComponent(comp)">Add starting data for @comp to the component data</button></div>
+                                    }
+                                }
+                            }
+                            else if (BehaviorCatalogueView.ComponentsNamed(info).Count > 0)
+                            {
+                                <p class="mud-hint">@BehaviorEditorText.NeedsComponentElsewhere(BehaviorCatalogueView.ComponentsNamed(info))</p>
+                            }
+                            <details class="mud-config mud-bh-raw">
+                                <summary>Raw JSON</summary>
+                                <div class="mud-field"><label for="@(rid + "-raw")">Config (whole text)</label>
+                                    <textarea id="@(rid + "-raw")" class="mud-code" value="@row.Config" @oninput="e => OnRaw(row, e.Value?.ToString())" rows="6" spellcheck="false" autocapitalize="none"></textarea>
+                                    @if (rawProblem != null) { <span role="alert" class="mud-error" id="@(rid + "-rawproblem")">The config @rawProblem</span> }
+                                    else { <span class="mud-hint">(a JSON object; the form above shows the same text)</span> }
+                                </div>
+                            </details>
+                        }
+                        @if (row.ConfirmingRemove)
+                        {
+                            <ConfirmDialog Label="Confirm remove behavior" Text="@model.RemoveText(row)" ConfirmText="Remove" OnConfirm="() => ConfirmRemove(row)" OnCancel="() => { row.ConfirmingRemove = false; }" />
+                        }
+                        else
+                        {
+                            <div class="mud-actions"><button type="button" class="mud-btn mud-btn-danger mud-btn-block" id="@(rid + "-remove")" @onclick="() => { row.ConfirmingRemove = true; }">Remove @(shown == null ? row.Type : (string.IsNullOrEmpty(shown.Title) ? shown.Type : shown.Title))</button></div>
+                        }
+                    </div>
+                </details>
+            </li>
+        }
+    </ol>
+
+    @if (_adding)
+    {
+        <div class="mud-field"><label for="@(IdPrefix + "-add-select")">Behavior to add</label>
+            <select id="@(IdPrefix + "-add-select")" @onchange="OnPick">
+                <option value="" selected="selected">Choose a behavior...</option>
+                @foreach (var group in view.Addable(Kind).GroupBy(b => b.Source))
+                {
+                    <optgroup label="@view.SourceLabel(group.Key)">
+                        @foreach (var b in group) { <option value="@(b.Module + "\n" + b.Type)">@BehaviorCatalogueView.AddLabel(b)@(BehaviorCatalogueView.IsDormantUntilRuns(b) ? " - " + BehaviorsPresenter.StateText(b.State) : string.Empty)</option> }
+                    </optgroup>
+                }
+            </select>
+            @if (view.Addable(Kind).Count == 0) { <span class="mud-hint">No behavior in the catalogue can be attached to this.</span> }
+        </div>
+    }
+    else
+    {
+        <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="@(IdPrefix + "-add")" @onclick="() => { _adding = true; }">Add behavior</button></div>
+    }
+    @if (Warnings.Count > 0)
+    {
+        <ul class="mud-hint mud-bh-warnings" id="@(IdPrefix + "-warnings")" role="status">
+            @foreach (var w in Warnings) { <li>@w</li> }
+        </ul>
+    }
+}
+
+@code {
+    // The page's rows (the page owns them: it saves them, keeps them in its draft and marks them after a refused save).
+    [Parameter, EditorRequired] public List<BehaviorEditRow> Rows { get; set; } = new();
+    // "room" or "item": which behaviors may be added.
+    [Parameter, EditorRequired] public string Kind { get; set; } = "room";
+    // The catalogue; null when it could not be read (read-only fallback).
+    [Parameter] public ListBehaviorsReply? Catalogue { get; set; }
+    [Parameter] public string IdPrefix { get; set; } = "bh";
+    // Called after every change of the rows (the page stores its draft).
+    [Parameter] public EventCallback Changed { get; set; }
+    // Item templates: offer the starting data of the component a behavior manages. HasComponent says whether the page's component data has it.
+    [Parameter] public bool OfferComponents { get; set; }
+    [Parameter] public Func<string, bool>? HasComponent { get; set; }
+    [Parameter] public EventCallback<string> OnAddComponent { get; set; }
+    // Notes core sent with the last save (a behavior that also needs a second entry).
+    [Parameter] public IReadOnlyList<string> Warnings { get; set; } = Array.Empty<string>();
+    // Rooms: the read-only views for the fallback.
+    [Parameter] public IReadOnlyList<SearchRow> Searches { get; set; } = Array.Empty<SearchRow>();
+
+    // Starts with the add list already open (tests; the page never sets it).
+    [Parameter] public bool StartAdding { get; set; }
+
+    private BehaviorCatalogueView? _view;
+    private BehaviorEditorModel? _model;
+    private ListBehaviorsReply? _viewFor;
+    private bool _adding;
+
+    private IReadOnlyList<BehaviorRow> StoredRows => Rows.Select(r => new BehaviorRow(r.Hook, r.Module, r.Type, r.Priority, string.IsNullOrWhiteSpace(r.Config) ? "{}" : r.Config)).ToList();
+
+    protected override void OnInitialized() => _adding = StartAdding;
+
+    protected override void OnParametersSet()
+    {
+        if (Catalogue == null) { _view = null; _model = null; _viewFor = null; return; }
+        if (!ReferenceEquals(_viewFor, Catalogue)) { _view = new BehaviorCatalogueView(Catalogue); _viewFor = Catalogue; }
+        _model = new BehaviorEditorModel(Rows, Kind, _view!);
+    }
+
+    private async Task OnPick(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? string.Empty;
+        _adding = false;
+        var parts = value.Split('\n');
+        if (parts.Length != 2) { return; }
+        var row = _model!.Add(parts[0], parts[1]);
+        if (row != null) { await Changed.InvokeAsync(); }
+    }
+
+    private async Task AddCompanion(BehaviorEditRow from, string hook)
+    {
+        if (_model!.AddCompanion(from, hook) != null) { await Changed.InvokeAsync(); }
+    }
+
+    private async Task ConfirmRemove(BehaviorEditRow row)
+    {
+        _model!.Remove(row);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task AddComponent(string component) => await OnAddComponent.InvokeAsync(component);
+
+    private async Task OnRaw(BehaviorEditRow row, string? text)
+    {
+        _model!.SetRaw(row, text);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task OnField(BehaviorEditRow row, BehaviorConfigField field, string? value)
+    {
+        _model!.SetField(row, field, value);
+        await Changed.InvokeAsync();
+    }
+
+    private RenderFragment FieldView(BehaviorEditorModel model, BehaviorEditRow row, BehaviorConfigField field, string rid) => __builder =>
+    {
+        var id = rid + "-f-" + field.Name;
+        var config = BehaviorConfigForm.Parse(row.Config, out var bad);
+        var hintId = id + "-hint";
+        var problem = row.FieldProblems.TryGetValue(field.Name, out var p) ? p : null;
+        <div class="mud-field mud-bh-field" data-field="@field.Name">
+            @if (field.Type == "boolean")
+            {
+                <label class="mud-check-line" for="@id"><input id="@id" type="checkbox" checked="@(config != null && BehaviorConfigForm.BoolOf(config, field))" disabled="@(config == null)" aria-describedby="@hintId"
+                    @onchange="e => OnField(row, field, BoolText(e.Value))" /> @field.Name@(field.Required ? " *" : string.Empty)</label>
+            }
+            else
+            {
+                <label for="@id">@field.Name@if (field.Required) { <span class="mud-req" title="required"> *</span> }</label>
+                var text = row.FieldDrafts.TryGetValue(field.Name, out var draft) ? draft : config == null ? string.Empty : BehaviorConfigForm.TextOf(config, field);
+                var placeholder = string.IsNullOrEmpty(field.DefaultJson) ? null : DefaultText(field);
+                @switch (field.Type)
+                {
+                    case "integer":
+                        <input id="@id" type="number" inputmode="numeric" step="1" value="@text" placeholder="@placeholder" min="@(field.HasMin ? field.Min.ToString() : null)" max="@(field.HasMax ? field.Max.ToString() : null)"
+                               disabled="@(config == null)" aria-describedby="@hintId" @onchange="e => OnField(row, field, e.Value?.ToString())" />
+                        break;
+                    case "stringlist":
+                        <textarea id="@id" rows="4" value="@text" placeholder="@placeholder" disabled="@(config == null)" aria-describedby="@hintId" autocapitalize="none" spellcheck="false" @onchange="e => OnField(row, field, e.Value?.ToString())"></textarea>
+                        break;
+                    case "json":
+                        <textarea id="@id" class="mud-code" rows="4" value="@text" placeholder="@placeholder" disabled="@(config == null)" aria-describedby="@hintId" autocapitalize="none" spellcheck="false" @onchange="e => OnField(row, field, e.Value?.ToString())"></textarea>
+                        break;
+                    default:
+                        @if (field.Values.Count > 0)
+                        {
+                            <select id="@id" disabled="@(config == null)" aria-describedby="@hintId" @onchange="e => OnField(row, field, e.Value?.ToString())">
+                                <option value="" selected="@(text.Length == 0)">@(placeholder == null ? "(not set)" : "(default " + placeholder + ")")</option>
+                                @foreach (var v in field.Values) { <option value="@v" selected="@(v == text)">@v</option> }
+                            </select>
+                        }
+                        else
+                        {
+                            <input id="@id" value="@text" placeholder="@placeholder" disabled="@(config == null)" aria-describedby="@hintId" autocomplete="off" autocapitalize="none" @onchange="e => OnField(row, field, e.Value?.ToString())" />
+                        }
+                        break;
+                }
+            }
+            @if (problem != null) { <span role="alert" class="mud-error" id="@(id + "-problem")">@field.Name @problem</span> }
+            <span class="mud-hint" id="@hintId">@field.Description@(field.Type == "stringlist" ? " One per line." : string.Empty)@(RangeText(field))</span>
+        </div>
+    };
+
+    private static string BoolText(object? value) => value is bool b && b ? "true" : "false";
+
+    // The default as the user would type it: a JSON string loses its quotes.
+    private static string DefaultText(BehaviorConfigField f)
+    {
+        var d = f.DefaultJson;
+        return d.Length >= 2 && d[0] == '"' && d[^1] == '"' ? d[1..^1] : d;
+    }
+
+    private static string RangeText(BehaviorConfigField f)
+    {
+        if (f.Type != "integer") { return string.Empty; }
+        if (f.HasMin && f.HasMax) { return " (" + f.Min + " to " + f.Max + ")"; }
+        if (f.HasMin) { return " (at least " + f.Min + ")"; }
+        if (f.HasMax) { return " (at most " + f.Max + ")"; }
+        return string.Empty;
+    }
+}

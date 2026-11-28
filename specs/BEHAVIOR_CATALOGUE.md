@@ -6,7 +6,7 @@ which behaviors exist or what their config keys mean: the knowledge was in code 
 one metadata definition, written by whoever provides the behavior, shown on the website at `/creator/behaviors`, and designed so the next card (adding
 and removing behaviors on things from the website) can render a form and validate a config from it.
 
-This card is read-only. It adds no way to change a behavior on an entity.
+This card is read-only. It adds no way to change a behavior on an entity. Editing came with card t_970c5e48 ("The editor", at the end of this file).
 
 ## The model: `BehaviorInfo` (`MUD.Core/Behaviors/BehaviorInfo.cs`)
 
@@ -131,7 +131,7 @@ website editing, so the banner is on. The editor card flips it.
 - `ExampleJson` to prefill a new entry.
 - `BehaviorSchema.ConfigProblems(info, json, allowExtraKeys)` to validate before sending. The same code is in core, so core can validate again on write.
 
-## Open questions for the editor card
+## Open questions for the editor card (answered below, "The editor")
 
 1. **Which entity kinds first?** Rooms and item templates are the two the catalogue counts; living entities carry runtime state; features carry no list here.
 2. **Priority.** `BehaviorRef.Priority` is stored and copied but core gives it no meaning (D7: handler order is not significant). Hide it, default 0, or show it?
@@ -141,3 +141,15 @@ website editing, so the banner is on. The editor card flips it.
    component. Should removal also remove it, ask, or only warn? Food and Wand add their component through code (`Attach`), not through the entry, so adding
    the entry alone gives an item that says "nothing left"; the editor may need to offer the initial component data (their `notes` say so).
 5. **Dormant entries.** Allow adding one at all (D55 says any name is stored), or only from the catalogue?
+
+## The editor (card t_970c5e48)
+
+Behaviors are added, configured and removed on **rooms and item templates** from their edit pages (`BehaviorEditor.razor`, `specs/WEB.md` "Behaviors editor"), through `UpdateRoom` (`behaviors_set`) and the item template save (`specs/ADMIN_API.md` "Editing behaviors"). Core checks everything again in `BehaviorValidator`; the page's checks are only for what it can say better (JSON that does not parse). The five open questions were decided by default answers chosen by the concierge; the owner can change any of them later:
+
+1. **Entity kinds: rooms and item templates only.** Living entities and features come later. A behavior is offered only on a kind listed in its `applies_to`; one with no `applies_to` is offered nowhere (catalogue only).
+2. **Priority: hidden.** 0 for a new entry, kept as stored for an existing one (the editor never changes it).
+3. **Config validation: strict** when the behavior is in the catalogue with metadata: unknown keys, wrong types, out-of-range, missing required keys, bad enum values, a hook the behavior does not declare and a kind it does not apply to are refused, naming the entry and field. A behavior the catalogue does not describe (dormant, unknown module, no metadata) can only be **kept** (sent back unchanged) or **removed**. An entry sent back exactly as stored is never re-checked.
+4. **Removing is always allowed.** When the notes name a component the behavior manages (food.servings, wand.charges), the confirmation says the component data stays and is not deleted; the editor never deletes components. Item templates carry free component JSON, so adding Food or Wand offers one click that puts starting data (`servings` 1; `current`/`max` 3) into the component data text; rooms cannot carry components, so the row says to set the component another way after saving. (The starting values are in `BehaviorCatalogueView.ComponentStart`; the behaviors' own examples are empty because they have no settings.)
+5. **Dormant entries cannot be added**; existing ones are listed with the "not in the catalogue (dormant)" label and can be removed (or kept).
+
+Other rules: a `required` hook without its entry is a **warning** (SecretExit with only the heartbeat entry), shown after the save, never a refusal; the page offers the missing hook as a one-click button. A behavior of a stopped module can be added (state badge and a hint). The in-game `behavior` command's add path is unchanged (it does not use the validator: it has no catalogue seam and adding one is a separate change). The "adding is coming" banner on the Behaviors page is off. Not covered: feature copies and living entities (still read-only or in-game), a real stopped module, and Mongo (see the PR).

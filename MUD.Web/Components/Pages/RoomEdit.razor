@@ -121,7 +121,11 @@ else
     <details class="mud-section mud-collapse" open="@IsOpen(SecBehaviors)" @key="KeyOf(SecBehaviors)">
         <summary><h2 id="re-behaviors-h">Behaviors</h2></summary>
         <section class="mud-section-body" aria-labelledby="re-behaviors-h">
-            <RoomBehaviors Behaviors="p.Behaviors" Searches="p.Searches" Provided="p.Provided" />
+            <BehaviorEditor IdPrefix="re-bh" Kind="room" Rows="p.BehaviorEdits" Catalogue="p.Catalogue" Searches="p.Searches" Warnings="p.Warnings" Changed="SaveDraftAsync" />
+            @if (p.Catalogue != null && p.Searches.Count > 0)
+            {
+                <RoomBehaviors Behaviors="Array.Empty<BehaviorRow>()" Searches="p.Searches" Provided="p.Provided" />
+            }
         </section>
     </details>
 
@@ -229,6 +233,8 @@ else
         public bool ConfirmDangling { get; set; }
         public List<ExitInput> Exits { get; set; } = new();
         public List<FeatureInput> Features { get; set; } = new();
+        // The behavior rows. Null in a draft saved before the behaviors editor existed: such a draft loads fine and leaves the rows alone.
+        public List<BehaviorDraftRow>? Behaviors { get; set; }
 
         public bool SameAs(RoomEditDraft other) =>
             System.Text.Json.JsonSerializer.Serialize(this) == System.Text.Json.JsonSerializer.Serialize(other);
@@ -288,6 +294,8 @@ else
         // JS interop is only available after the first render; the offer is made once, when the room loaded.
         if (!firstRender || _presenter == null || _presenter.IsMissing) { return; }
         var draft = await Drafts.LoadAsync<RoomEditDraft>(_draftKey);
+        // An old draft has no behavior rows: it is compared as if it carried the stored ones.
+        if (draft != null && draft.Behaviors == null && _stored != null) { draft.Behaviors = _stored.Behaviors; }
         if (draft != null && _stored != null && !draft.SameAs(_stored))
         {
             _draftOffer = draft;
@@ -304,6 +312,7 @@ else
         {
             Short = f.Short, Long = f.Long, RoomLine = f.RoomLine, Handles = f.Handles, Adjectives = f.Adjectives, Plurals = f.Plurals,
         }).ToList(),
+        Behaviors = _presenter.BehaviorEdits.Select(BehaviorDraftRow.From).ToList(),
     };
 
     private static int? ParseInt(object? value) =>
@@ -337,6 +346,8 @@ else
         _linkStatus = null;
         _linkWarnings = new();
         _presenter.Features = (d.Features ?? new()).Where(f => f != null).Take(RoomEditPresenter.MaxFormFeatures).ToList();
+        // A draft from before the editor has no rows (null): the stored rows stay.
+        if (d.Behaviors != null) { _presenter.BehaviorEdits = d.Behaviors.Where(b => b != null).Take(64).Select(b => b.ToRow()).ToList(); }
     }
 
     private async Task DiscardDraft()
@@ -408,6 +419,7 @@ else
         var f = field ?? string.Empty;
         if (f.StartsWith("Exits", StringComparison.Ordinal) || f == "ConfirmDangling") { return SecExits; }
         if (f.StartsWith("Features", StringComparison.Ordinal)) { return SecFeatures; }
+        if (f.StartsWith("Behaviors", StringComparison.Ordinal)) { return SecBehaviors; }
         if (f == "NewArea" || f == "NewLocalKey") { return SecMove; }
         return SecBasics;
     }

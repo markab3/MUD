@@ -340,3 +340,19 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-bh-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); box-sizing: border-box; overflow-wrap: anywhere; }
 .mud-bh-dormant { color: var(--mud-text-soft); font-style: italic; }
 .mud-bh-used li { margin-bottom: 4px; }
+
+/* Behavior editor (rooms and item templates): rows are cards that stack at every width; config fields stack one per line, long names wrap, nothing scrolls sideways at 360px. */
+.mud-bh-edit .mud-bh-row { padding: 8px 12px; }
+.mud-bh-edit .mud-bh-row > details > summary { display: flex; align-items: center; min-height: var(--mud-hit); box-sizing: border-box; cursor: pointer; }
+.mud-bh-edit .mud-bh-head { flex: 1 1 auto; overflow-wrap: anywhere; }
+.mud-bh-edit .mud-bh-id { overflow-wrap: anywhere; word-break: break-word; }
+.mud-bh-bad { border: 2px solid var(--mud-red); }
+.mud-bh-field { min-width: 0; }
+.mud-bh-field input, .mud-bh-field select, .mud-bh-field textarea { max-width: 100%; box-sizing: border-box; min-height: var(--mud-hit); }
+.mud-bh-field textarea { min-height: 4.5em; }
+.mud-check-line { display: inline-flex; align-items: center; gap: 8px; min-height: var(--mud-hit); overflow-wrap: anywhere; }
+.mud-check-line input { width: 1.5rem; height: 1.5rem; min-height: 1.5rem; }
+.mud-bh-raw textarea { width: 100%; }
+.mud-bh-warnings { margin: 8px 0; padding-left: 20px; overflow-wrap: anywhere; }
+.mud-bh-stopped { color: var(--mud-text-soft); font-style: italic; }
+.mud-req { color: var(--mud-red); }

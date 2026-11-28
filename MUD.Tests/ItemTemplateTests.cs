@@ -309,14 +309,15 @@ namespace MUD.Tests
             var record = Record(" t.sword ", " t ", "  a sword  ", "Line one.   \r\nLine two.  ");
             record.Version = 99;   // ignored
             record.ComponentsJson = "{\"weight\": 3}";
-            record.Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "m", Type = "T", Priority = 2, ConfigJson = "{\"a\":1}" });
+            // A new entry must be in the catalogue (the editor card): core's Food, which takes no config keys.
+            record.Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", Priority = 2, ConfigJson = "{}" });
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(token, record));
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(("t.sword", "t", "a sword", "Line one.\nLine two.", 1), (reply.Template.Id, reply.Template.Area, reply.Template.Short, reply.Template.Long, reply.Template.Version));
             ItemTemplateEntry stored = f.Items.Items["t.sword"];
             Assert.Equal(1, stored.Version);
             Assert.Equal(3, stored.Components["weight"].AsInt32);
-            Assert.Equal(1, Assert.Single(stored.Behaviors).Config["a"].AsInt32);
+            Assert.Equal(("food", 2), (Assert.Single(stored.Behaviors).Module, stored.Behaviors[0].Priority));
             AuditRecord row = Assert.Single(f.Audit.Rows);
             Assert.Equal((AdminApi.ItemTemplateEntity, "t.sword", "*create*", true, "Cora"), (row.Entity, row.EntityId, row.Field, row.Applied, row.ActorName));
         }
