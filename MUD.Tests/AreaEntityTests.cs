@@ -583,6 +583,22 @@ rooms:
         }
 
         [Fact]
+        public void DeleteArea_TheDefaultAreaCannotBeDeleted_EvenWhenEmpty_NothingIsAuditedOrRemoved()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            f.Areas.With("default", "Default");
+            AreaEditReply reply = f.Api.DeleteArea(new AreaIdRequest { Token = token, Id = " default " });
+            Assert.Equal(AdminResult.Refused, reply.Result);
+            Assert.Equal("The default area cannot be deleted.", reply.Message);
+            Assert.True(f.Areas.Items.ContainsKey("default"));
+            Assert.Empty(f.Audit.Rows);
+            // Its name and description stay editable.
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateArea(Save(token, Record("default", "Home", "Where things start."))).Result);
+            Assert.Equal("Home", f.Areas.Items["default"].Name);
+        }
+
+        [Fact]
         public void DeleteArea_IsRefused_WhileRoomsUseIt_AndTheMessageNamesTheCount()
         {
             var f = new Fixture();

@@ -58,7 +58,7 @@ redirected to `/login`; signed-in players get a 403 page at `/access-denied` (no
   `Area` (area prefix), optional `X`/`Y`/`Z` (blank = unplaced, stored as null, never 0), up to 4
   exit rows `Dir` + `To` (target room key) and a "save exits to rooms that do not exist" checkbox. The Area field is a real
   `<select id="cr-area">` with a label, listing the area records (`ListAreas`, "prefix - Name"; none when core cannot answer) and shown BEFORE
-  the room key. Picking an area shows its prefix as fixed text (`sample_area.`, `#cr-prefix`, read with the field through `aria-describedby`)
+  the room key. Picking an area shows its prefix as fixed text (`default.`, `#cr-prefix`, read with the field through `aria-describedby`)
   in front of the local key input `#cr-key`, so the key prefix and the area cannot disagree. A free-typed area is no longer possible; new
   areas are made on the Areas page.
 - The stored room key is `<Area>.<Key>`. POST validates server side with antiforgery, then calls

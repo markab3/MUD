@@ -281,7 +281,7 @@ rooms:
             string path = null;
             for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
             {
-                var candidate = Path.Combine(d.FullName, "MUD.Main", "Content", "sample_area.yaml");
+                var candidate = Path.Combine(d.FullName, "MUD.Main", "Content", "default.yaml");
                 if (File.Exists(candidate)) { path = candidate; break; }
             }
             Assert.NotNull(path);

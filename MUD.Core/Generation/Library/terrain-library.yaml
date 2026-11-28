@@ -2,17 +2,17 @@
 # Loaded into MongoDB ONLY on a fresh install (no terrain_meta "library" document). After that the database is the truth and edits
 # are made through the admin API; changing this file does not change an existing install.
 #
-# The content belongs to one area (`area`), its terrain types (`terrainTypes`, ids are the local part: `grass` becomes `sample_land.grass`)
+# The content belongs to one area (`area`), its terrain types (`terrainTypes`, ids are the local part: `grass` becomes `default.grass`)
 # and every entry is scoped to EXACTLY ONE terrain type (`terrain`, and for a phrase `neighborTerrain`, both local names of this area).
 # There is no unscoped entry and no entry shared by several terrains: an entry that fits two terrains is written twice, the second copy
-# with the id `<id>-<terrain>`. The area name and description are those of the generator block of MUD.Main/Content/maps/sample_land.map.yaml.
+# with the id `<id>-<terrain>`. The area is the default area (id `default`); the shipped sample map MUD.Main/Content/maps/sample_land.map.yaml uses its prefix.
 schema_version: 2
 library_version: 1
 
 area:
-  id: sample_land
-  name: "Sample Land"
-  description: "A small stretch of coast: meadow, woods, a river that runs to the sea."
+  id: default
+  name: "Default"
+  description: "The default area."
 
 terrainTypes:
   - { id: grass, name: "Grass", description: "Open meadow." }

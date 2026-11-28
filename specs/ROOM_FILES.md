@@ -136,7 +136,7 @@ header like this:
 - `AreaDefinition` carries `Prefix`, `Name` and `Description` (the parser now keeps `description`; it used to be read and dropped).
 - When a file is imported for real (not a dry run) and no record with that prefix exists, the importer **creates** it from the file's `name`
   and `description`. A name or description that the record rules refuse (name over 100 characters, description over 200, control
-  characters) does not fail the import: the record gets a readable name made from the prefix (`sample_area` -> `Sample area`) and/or an empty
+  characters) does not fail the import: the record gets a readable name made from the prefix (`desert_oasis` -> `Desert oasis`) and/or an empty
   description, and the import report says so.
 - When a record already exists the importer **never overwrites it**: web edits win over the file, on every import, whatever the file says.
   The report line for the area shows no change. To change a stored name or description, use the Areas page.
@@ -145,6 +145,20 @@ header like this:
 - The same rule holds for the generators and `regen`: they never touch the record.
 - Core also makes sure every distinct `Room.Area` has a record on start (after the startup import, so the file's own name and description
   win over the readable-name fallback); see specs/ADMIN_API.md "Areas".
+- **The default area.** An area with id `default` and name `Default` always exists: core creates it at start when it is missing
+  (`DefaultArea.Ensure`; description `The default area.`), never overwriting a record's edited name or description. It cannot be deleted
+  (`DeleteArea` answers `REFUSED`, "The default area cannot be deleted."), its id is fixed like every area id, and its name and description
+  stay editable. Wherever the website needs an area and no link or query string supplied one (Create room, New item template, the terrain
+  library page and a new terrain entry), `default` is preselected. The shipped sample file `MUD.Main/Content/default.yaml` (prefix `default`,
+  rooms `default.hall`, ...) and the sample map `maps/sample_land.map.yaml` (generator prefix `default`; the map keeps its file name, a map name
+  is independent of its area) belong to it. `maps/sample_city.map.yaml` (prefix `sample_city`) is not part of it.
+- **Consolidation of the earlier sample areas.** `sample_area` and `sample_land` were folded into `default` by a startup migration
+  (`DefaultAreaMigration`, specs/DEPLOYMENT.md "First start after the default area change"): it replaces the key prefix `sample_area.` /
+  `sample_land.` with `default.` and sets `Area` to `default` on rooms, item templates and terrain types, rewrites every stored reference
+  (exit destinations of all rooms, `CurrentLocationId` of players, `templateId` of copied rewards, string values inside room behavior `config`
+  documents) and the `terrain` / `neighborTerrain` of library entries, then removes the two old area records. Entry ids and search entry ids
+  are not keys and are left alone; audit rows are history and are left alone. A target that already exists blocks that kind of document for
+  that source area (logged as an error with both keys; the owner resolves it by hand).
 - Renaming an area's prefix is not an operation: it means moving the rooms (`MoveRoom`), and the old record is then deleted by hand once
   it has no rooms.
 - **Export writes the header from the area record.** `AreaExporter` (the creator command `export area` and the website's Export YAML
@@ -373,7 +387,7 @@ Room-file behaviors shipped in core:
 
 Discovery is per player (the `search.found` component of 4.5), not room state. The open exit is a runtime-only exit of the room
 (`Room.OpenTemporaryExit`): it is not in `Exits`, is never exported, stored or imported, and a restart starts closed. The way back from the
-destination is an ordinary permanent exit written in the file (see `sample_area.secret_vault`). The `heartbeat` entry closes the exit (at most one
+destination is an ordinary permanent exit written in the file (see `default.secret_vault` in `MUD.Main/Content/default.yaml`). The `heartbeat` entry closes the exit (at most one
 heartbeat late); without it the exit would stay open.
 
 ## 5. Definition versus state

@@ -240,7 +240,7 @@ rooms:
             var sample = File.ReadAllText(SampleAreaPath());
             Assert.True(importer.Import(sample).Success);
 
-            var exported = new AreaExporter(store).ExportArea("sample_area");
+            var exported = new AreaExporter(store).ExportArea("default");
             Assert.True(exported.Success, string.Join("; ", exported.Errors));
             Assert.Equal(4, importer.Import(exported.Yaml).Count(ImportAction.Unchanged));
         }
@@ -250,10 +250,10 @@ rooms:
             var dir = System.IO.Directory.GetCurrentDirectory();
             for (var d = new System.IO.DirectoryInfo(dir); d != null; d = d.Parent)
             {
-                var candidate = System.IO.Path.Combine(d.FullName, "MUD.Main", "Content", "sample_area.yaml");
+                var candidate = System.IO.Path.Combine(d.FullName, "MUD.Main", "Content", "default.yaml");
                 if (System.IO.File.Exists(candidate)) { return candidate; }
             }
-            throw new System.IO.FileNotFoundException("sample_area.yaml not found from " + dir);
+            throw new System.IO.FileNotFoundException("default.yaml not found from " + dir);
         }
 
         [Fact]

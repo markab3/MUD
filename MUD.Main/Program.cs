@@ -211,6 +211,8 @@ namespace MUD.Main
             bool importOnStartup;
             if (!bool.TryParse(config["WorldSettings:ImportOnStartup"], out importOnStartup)) { importOnStartup = false; }
             _gameWorld = new World(dbClient, new WorldSettings { StartRoomKey = startRoomKey, DatabaseName = databaseName, ContentDirectory = contentDirectory, ImportOnStartup = importOnStartup });
+            // Re-keys the sample areas into `default` before anything loads or imports rooms (never throws; logs one line per moved key).
+            _gameWorld.MigrateDefaultArea();
             try
             {
                 _gameWorld.ImportContent();

@@ -204,7 +204,7 @@ rooms:
 
             var lib = SeedLibrary();
             lib.Version = 2;
-            foreach (var f in lib.FragmentList.Where(f => f.Terrain == "sample_land.grass" && f.Slot == "ground")) { f.Text = "Edited ground text."; }
+            foreach (var f in lib.FragmentList.Where(f => f.Terrain == "default.grass" && f.Slot == "ground")) { f.Text = "Edited ground text."; }
             var result = importer.Import(GenerateSample(lib).Yaml, Replace);
             Assert.True(result.Success);
             Assert.NotEmpty(result.Replaced);
@@ -224,7 +224,7 @@ rooms:
             var store = new FakeStore();
             store.Docs[target.FullKey] = new BsonDocument
             {
-                { "_id", target.FullKey }, { "Area", "sample_land" },
+                { "_id", target.FullKey }, { "Area", "default" },
                 { "Features", new BsonArray { new BsonDocument { { "ShortDescription", target.Features[0].Short }, { "Extra", "kept" } } } },
             };
 
@@ -322,7 +322,7 @@ rooms:
             {
                 var lines = new MapFileService(dir, () => SeedLibrary()).Generate("sample_land", false);
                 Assert.Contains(lines, l => l.Contains("wrote"));
-                var text = File.ReadAllText(Path.Combine(dir, "sample_land.yaml"));
+                var text = File.ReadAllText(Path.Combine(dir, "default.yaml"));
                 Assert.Contains("x-gen:", text);
                 Assert.True(new AreaImporter(new FakeStore()).Import(text, Replace).Success);
 
@@ -343,7 +343,7 @@ rooms:
                 var down = new MapFileService(dir, () => { throw new InvalidOperationException("db down: secret-connection-string"); }).Generate("sample_land", false);
                 Assert.Contains(down, l => l.Contains("could not be read"));
                 Assert.DoesNotContain(down, l => l.Contains("secret"));
-                Assert.False(File.Exists(Path.Combine(dir, "sample_land.yaml")));
+                Assert.False(File.Exists(Path.Combine(dir, "default.yaml")));
             }
             finally { Directory.Delete(dir, true); }
         }

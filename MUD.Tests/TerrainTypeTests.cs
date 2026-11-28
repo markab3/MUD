@@ -17,9 +17,9 @@ namespace MUD.Tests
     // No database: in-memory stores and fakes (MongoLibraryStore is not run here).
     public class LibraryMigrationTests
     {
-        private static readonly MapAreaInfo SampleLand = new MapAreaInfo
+        private static readonly MapAreaInfo DefaultMap = new MapAreaInfo
         {
-            Prefix = "sample_land", Name = "Sample Land", Description = "A small stretch of coast.",
+            Prefix = "default", Name = "Default", Description = "A small stretch of coast.",
             Terrains = new List<string> { "ocean", "grass", "forest", "river" },
         };
 
@@ -53,19 +53,19 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void TheLiveShapedLibraryMigratesToSampleLandWith4TerrainTypes_13Fragments_4Features_12Phrases()
+        public void TheLiveShapedLibraryMigratesToDefaultWith4TerrainTypes_13Fragments_4Features_12Phrases()
         {
             var store = LiveShaped();
-            var areas = new FakeAreaStore().With("sample_area").With("planar_centrum");   // as in the live database: no sample_land record
+            var areas = new FakeAreaStore().With("sample_area").With("planar_centrum");   // as in the live database: no default record
             var log = new List<string>();
 
-            LibraryMigrationResult r = Run(store, areas, log, SampleLand, SampleCity);
+            LibraryMigrationResult r = Run(store, areas, log, DefaultMap, SampleCity);
 
-            Assert.True(areas.Items.ContainsKey("sample_land"));
-            Assert.Equal(("Sample Land", "A small stretch of coast."), (areas.Items["sample_land"].Name, areas.Items["sample_land"].Description));
+            Assert.True(areas.Items.ContainsKey("default"));
+            Assert.Equal(("Default", "A small stretch of coast."), (areas.Items["default"].Name, areas.Items["default"].Description));
             Assert.False(areas.Items.ContainsKey("sample_city"));   // no library content names a sample_city terrain
             Assert.Equal(1, r.AreasCreated);
-            Assert.Equal(new[] { "sample_land.forest", "sample_land.grass", "sample_land.ocean", "sample_land.river" }, store.TerrainTypeTable.Items.Keys.OrderBy(x => x));
+            Assert.Equal(new[] { "default.forest", "default.grass", "default.ocean", "default.river" }, store.TerrainTypeTable.Items.Keys.OrderBy(x => x));
             Assert.Equal((13, 4, 12), (store.FragmentTable.Items.Count, store.FeatureTable.Items.Count, store.PhraseTable.Items.Count));
             Assert.Equal((13, 4, 12), (r.Fragments, r.Features, r.Phrases));   // documents written, copies included
             Assert.Equal((22, 7), (r.Migrated, r.Copies));                   // 13+3+6 originals moved, 7 split copies added
@@ -79,11 +79,11 @@ namespace MUD.Tests
         public void EveryMigratedEntryHasExactlyOneTerrainInTheSameAreaAndTheLegacyArrayIsKept()
         {
             var store = LiveShaped();
-            Run(store, new FakeAreaStore(), new List<string>(), SampleLand);
+            Run(store, new FakeAreaStore(), new List<string>(), DefaultMap);
 
-            Assert.All(store.FragmentTable.Items.Values, f => Assert.StartsWith("sample_land.", f.Terrain));
-            Assert.All(store.FeatureTable.Items.Values, f => Assert.StartsWith("sample_land.", f.Terrain));
-            Assert.All(store.PhraseTable.Items.Values, p => { Assert.StartsWith("sample_land.", p.Terrain); Assert.StartsWith("sample_land.", p.NeighborTerrain); });
+            Assert.All(store.FragmentTable.Items.Values, f => Assert.StartsWith("default.", f.Terrain));
+            Assert.All(store.FeatureTable.Items.Values, f => Assert.StartsWith("default.", f.Terrain));
+            Assert.All(store.PhraseTable.Items.Values, p => { Assert.StartsWith("default.", p.Terrain); Assert.StartsWith("default.", p.NeighborTerrain); });
             Assert.Equal(new[] { "grass", "forest" }, store.FeatureTable.Items["boulder-grey"].LegacyTerrains);
             Assert.Equal(new[] { "grass" }, store.FragmentTable.Items["grass-short-1"].LegacyTerrains);
         }
@@ -92,17 +92,17 @@ namespace MUD.Tests
         public void SharedEntriesAreSplit_TheFirstTerrainKeepsTheOriginalId_EveryOtherGetsACopyNamedIdDashLocal()
         {
             var store = LiveShaped();
-            Run(store, new FakeAreaStore(), new List<string>(), SampleLand);
+            Run(store, new FakeAreaStore(), new List<string>(), DefaultMap);
 
-            Assert.Equal("sample_land.grass", store.FeatureTable.Items["boulder-grey"].Terrain);
-            Assert.Equal("sample_land.forest", store.FeatureTable.Items["boulder-grey-forest"].Terrain);
+            Assert.Equal("default.grass", store.FeatureTable.Items["boulder-grey"].Terrain);
+            Assert.Equal("default.forest", store.FeatureTable.Items["boulder-grey-forest"].Terrain);
             Assert.Equal(store.FeatureTable.Items["boulder-grey"].Short, store.FeatureTable.Items["boulder-grey-forest"].Short);
 
-            Assert.Equal(("sample_land.grass", "sample_land.river"), (store.PhraseTable.Items["river-near"].Terrain, store.PhraseTable.Items["river-near"].NeighborTerrain));
-            Assert.Equal(("sample_land.forest", "sample_land.river"), (store.PhraseTable.Items["river-near-forest"].Terrain, store.PhraseTable.Items["river-near-forest"].NeighborTerrain));
-            Assert.Equal("sample_land.river", store.PhraseTable.Items["ocean-near-river"].Terrain);
-            Assert.Equal("sample_land.ocean", store.PhraseTable.Items["ocean-near-river"].NeighborTerrain);
-            Assert.Equal("sample_land.forest", store.PhraseTable.Items["ocean-near-alt-forest"].Terrain);
+            Assert.Equal(("default.grass", "default.river"), (store.PhraseTable.Items["river-near"].Terrain, store.PhraseTable.Items["river-near"].NeighborTerrain));
+            Assert.Equal(("default.forest", "default.river"), (store.PhraseTable.Items["river-near-forest"].Terrain, store.PhraseTable.Items["river-near-forest"].NeighborTerrain));
+            Assert.Equal("default.river", store.PhraseTable.Items["ocean-near-river"].Terrain);
+            Assert.Equal("default.ocean", store.PhraseTable.Items["ocean-near-river"].NeighborTerrain);
+            Assert.Equal("default.forest", store.PhraseTable.Items["ocean-near-alt-forest"].Terrain);
             // The split ids of the shipped seed and of the migration agree.
             var seed = LibrarySeed.Parse(LibrarySeed.ReadEmbedded(), new List<string>(), new List<string>());
             Assert.Equal(seed.Phrases.Select(p => p.Id).OrderBy(x => x), store.PhraseTable.Items.Keys.OrderBy(x => x));
@@ -115,9 +115,9 @@ namespace MUD.Tests
         {
             var store = new FakeLibraryStore { Version = 1 };
             store.PhraseTable.Items["p"] = new NeighborPhrase { Id = "p", LegacyTerrains = Terrains("grass"), NeighborTerrain = "river", Text = "{dir}" };
-            // grass and river both occur in sample_land; the city has a grass-less legend, so the phrase belongs to sample_land only.
-            Run(store, new FakeAreaStore(), new List<string>(), SampleCity, SampleLand);
-            Assert.Equal(("sample_land.grass", "sample_land.river"), (store.PhraseTable.Items["p"].Terrain, store.PhraseTable.Items["p"].NeighborTerrain));
+            // grass and river both occur in default; the city has a grass-less legend, so the phrase belongs to default only.
+            Run(store, new FakeAreaStore(), new List<string>(), SampleCity, DefaultMap);
+            Assert.Equal(("default.grass", "default.river"), (store.PhraseTable.Items["p"].Terrain, store.PhraseTable.Items["p"].NeighborTerrain));
         }
 
         [Fact]
@@ -126,7 +126,7 @@ namespace MUD.Tests
             var store = new FakeLibraryStore { Version = 1 };
             store.PhraseTable.Items["p"] = new NeighborPhrase { Id = "p", LegacyTerrains = Terrains("grass"), NeighborTerrain = "swamp", Text = "{dir}" };
             var log = new List<string>();
-            LibraryMigrationResult r = Run(store, new FakeAreaStore(), log, SampleLand);
+            LibraryMigrationResult r = Run(store, new FakeAreaStore(), log, DefaultMap);
             Assert.Null(store.PhraseTable.Items["p"].Terrain);
             Assert.Equal(new[] { "p" }, r.Unmigrated);
             Assert.Contains(log, l => l.Contains("neighbour terrain 'swamp' is not used by that map"));
@@ -140,14 +140,14 @@ namespace MUD.Tests
             store.FragmentTable.Items["g"] = new DescriptionFragment { Id = "g", LegacyTerrains = Terrains("grass"), Slot = "ground", Text = "Green." };
             var log = new List<string>();
 
-            LibraryMigrationResult r = Run(store, new FakeAreaStore(), log, SampleLand);
+            LibraryMigrationResult r = Run(store, new FakeAreaStore(), log, DefaultMap);
 
             Assert.Equal(new[] { "lava" }, r.Unmigrated);
             Assert.Null(store.FragmentTable.Items["lava"].Terrain);
             Assert.Equal(new[] { "lava" }, store.FragmentTable.Items["lava"].LegacyTerrains);
             Assert.Contains(log, l => l.Contains("'lava'") && l.Contains("used by no map file"));
-            Assert.Equal("sample_land.grass", store.FragmentTable.Items["g"].Terrain);
-            Assert.False(store.TerrainTypeTable.Items.ContainsKey("sample_land.lava"));
+            Assert.Equal("default.grass", store.FragmentTable.Items["g"].Terrain);
+            Assert.False(store.TerrainTypeTable.Items.ContainsKey("default.lava"));
         }
 
         [Fact]
@@ -157,7 +157,7 @@ namespace MUD.Tests
             store.FeatureTable.Items["off"] = new FeatureTemplate { Id = "off", LegacyTerrains = new List<string>(), Short = "s", Long = "l" };
             var log = new List<string>();
 
-            LibraryMigrationResult r = Run(store, new FakeAreaStore(), log, SampleLand);
+            LibraryMigrationResult r = Run(store, new FakeAreaStore(), log, DefaultMap);
 
             Assert.Equal(new[] { "off" }, r.Unmigrated);
             Assert.Null(store.FeatureTable.Items["off"].Terrain);
@@ -171,14 +171,14 @@ namespace MUD.Tests
         public void AnExistingAreaAndTerrainTypeAreNeverOverwritten()
         {
             var store = LiveShaped();
-            var areas = new FakeAreaStore().With("sample_land", "Renamed by hand", "mine");
-            store.TerrainTypeTable.Items["sample_land.grass"] = new TerrainType { Id = "sample_land.grass", Name = "Meadow", Description = "edited" };
+            var areas = new FakeAreaStore().With("default", "Renamed by hand", "mine");
+            store.TerrainTypeTable.Items["default.grass"] = new TerrainType { Id = "default.grass", Name = "Meadow", Description = "edited" };
 
-            LibraryMigrationResult r = Run(store, areas, new List<string>(), SampleLand);
+            LibraryMigrationResult r = Run(store, areas, new List<string>(), DefaultMap);
 
             Assert.Equal(0, r.AreasCreated);
-            Assert.Equal("Renamed by hand", areas.Items["sample_land"].Name);
-            Assert.Equal("Meadow", store.TerrainTypeTable.Items["sample_land.grass"].Name);
+            Assert.Equal("Renamed by hand", areas.Items["default"].Name);
+            Assert.Equal("Meadow", store.TerrainTypeTable.Items["default.grass"].Name);
             Assert.Equal(3, r.TerrainTypesCreated);
         }
 
@@ -187,12 +187,12 @@ namespace MUD.Tests
         {
             var store = LiveShaped();
             var areas = new FakeAreaStore();
-            Run(store, areas, new List<string>(), SampleLand);
+            Run(store, areas, new List<string>(), DefaultMap);
             string snapshot = Snapshot(store, areas);
             int version = store.Version.Value;
 
             var log = new List<string>();
-            LibraryMigrationResult second = Run(store, areas, log, SampleLand);
+            LibraryMigrationResult second = Run(store, areas, log, DefaultMap);
 
             Assert.Equal(snapshot, Snapshot(store, areas));
             Assert.Equal(version, store.Version);
@@ -206,14 +206,14 @@ namespace MUD.Tests
             var store = LiveShaped();
             var areas = new FakeAreaStore();
             // A previous run wrote a copy and created the terrain types, then died before replacing the original.
-            store.TerrainTypeTable.Items["sample_land.forest"] = new TerrainType { Id = "sample_land.forest", Name = "Forest" };
-            store.FeatureTable.Items["boulder-grey-forest"] = new FeatureTemplate { Id = "boulder-grey-forest", Terrain = "sample_land.forest", LegacyTerrains = Terrains("grass", "forest"), Short = "a grey boulder", Long = "l" };
+            store.TerrainTypeTable.Items["default.forest"] = new TerrainType { Id = "default.forest", Name = "Forest" };
+            store.FeatureTable.Items["boulder-grey-forest"] = new FeatureTemplate { Id = "boulder-grey-forest", Terrain = "default.forest", LegacyTerrains = Terrains("grass", "forest"), Short = "a grey boulder", Long = "l" };
 
-            Run(store, areas, new List<string>(), SampleLand);
+            Run(store, areas, new List<string>(), DefaultMap);
 
             Assert.Equal(4, store.FeatureTable.Items.Count);
-            Assert.Equal("sample_land.grass", store.FeatureTable.Items["boulder-grey"].Terrain);
-            Assert.Equal("sample_land.forest", store.FeatureTable.Items["boulder-grey-forest"].Terrain);
+            Assert.Equal("default.grass", store.FeatureTable.Items["boulder-grey"].Terrain);
+            Assert.Equal("default.forest", store.FeatureTable.Items["boulder-grey-forest"].Terrain);
         }
 
         [Fact]
@@ -222,8 +222,8 @@ namespace MUD.Tests
             var store = new FakeLibraryStore { Version = 1 };
             store.FeatureTable.Items["rock"] = new FeatureTemplate { Id = "rock", LegacyTerrains = Terrains("grass", "forest"), Short = "a rock", Long = "l" };
             store.FeatureTable.Items["rock-forest"] = new FeatureTemplate { Id = "rock-forest", Terrain = "elsewhere.sand", Short = "other", Long = "l" };
-            Run(store, new FakeAreaStore(), new List<string>(), SampleLand);
-            Assert.Equal("sample_land.forest", store.FeatureTable.Items["rock-sample_land-forest"].Terrain);
+            Run(store, new FakeAreaStore(), new List<string>(), DefaultMap);
+            Assert.Equal("default.forest", store.FeatureTable.Items["rock-default-forest"].Terrain);
             Assert.Equal("other", store.FeatureTable.Items["rock-forest"].Short);
         }
 
@@ -233,9 +233,9 @@ namespace MUD.Tests
             var store = new FakeLibraryStore { Version = 1 };
             store.FragmentTable.Items["g"] = new DescriptionFragment { Id = "g", LegacyTerrains = Terrains("grass"), Slot = "ground", Text = "Green." };
             var farm = new MapAreaInfo { Prefix = "farm", Name = "Farm", Terrains = Terrains("grass") };
-            Run(store, new FakeAreaStore(), new List<string>(), SampleLand, farm);
-            Assert.Equal("farm.grass", store.FragmentTable.Items["g"].Terrain);
-            Assert.Equal("sample_land.grass", store.FragmentTable.Items["g-grass"].Terrain);
+            Run(store, new FakeAreaStore(), new List<string>(), DefaultMap, farm);
+            Assert.Equal("default.grass", store.FragmentTable.Items["g"].Terrain);   // "default" sorts before "farm"
+            Assert.Equal("farm.grass", store.FragmentTable.Items["g-grass"].Terrain);
         }
 
         [Fact]
@@ -253,7 +253,7 @@ namespace MUD.Tests
         {
             var store = new FakeLibraryStore();
             var log = new List<string>();
-            LibraryMigration.Run(store, new FakeAreaStore(), new[] { SampleLand }, log.Add);
+            LibraryMigration.Run(store, new FakeAreaStore(), new[] { DefaultMap }, log.Add);
             Assert.Empty(log);
             Assert.Null(store.Version);
         }
@@ -262,7 +262,7 @@ namespace MUD.Tests
         public void TheMigrationWorksWithoutAnAreaStore_AndTheTerrainTypesStillGetCreated()
         {
             var store = LiveShaped();
-            LibraryMigration.Run(store, null, new[] { SampleLand }, _ => { });
+            LibraryMigration.Run(store, null, new[] { DefaultMap }, _ => { });
             Assert.Equal(4, store.TerrainTypeTable.Items.Count);
         }
 
@@ -270,19 +270,19 @@ namespace MUD.Tests
         public void AMigratedLibraryGivesTheGeneratorTheSameContentAsTheShippedSeed()
         {
             var migrated = LiveShaped();
-            Run(migrated, new FakeAreaStore(), new List<string>(), SampleLand);
+            Run(migrated, new FakeAreaStore(), new List<string>(), DefaultMap);
             var seeded = new FakeLibraryStore();
             LibrarySeed.SeedIfFresh(seeded, new FakeAreaStore(), LibrarySeed.ReadEmbedded());
             var a = new StoreLibrary(migrated);
             var b = new StoreLibrary(seeded);
             foreach (string t in new[] { "grass", "forest", "river", "ocean" })
             {
-                string id = "sample_land." + t;
+                string id = "default." + t;
                 Assert.Equal(b.Features(id).Select(f => f.Id), a.Features(id).Select(f => f.Id));
                 Assert.Equal(b.Fragments(id, "short").Select(f => f.Id), a.Fragments(id, "short").Select(f => f.Id));
                 foreach (string n in new[] { "grass", "forest", "river", "ocean" })
                 {
-                    Assert.Equal(b.Phrases(id, "sample_land." + n).Select(f => f.Id), a.Phrases(id, "sample_land." + n).Select(f => f.Id));
+                    Assert.Equal(b.Phrases(id, "default." + n).Select(f => f.Id), a.Phrases(id, "default." + n).Select(f => f.Id));
                 }
             }
         }
@@ -324,13 +324,13 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void TheShippedMapFilesGiveSampleLandAndSampleCity()
+        public void TheShippedMapFilesGiveDefaultAndSampleCity()
         {
             string dir = AppContext.BaseDirectory;
             while (dir != null && !File.Exists(Path.Combine(dir, "MUD.sln"))) { dir = Path.GetDirectoryName(dir); }
             var maps = MapAreaReader.ReadDirectory(Path.Combine(dir, "MUD.Main", "Content"));
-            Assert.Equal(new[] { "sample_city", "sample_land" }, maps.Select(m => m.Prefix).OrderBy(x => x));
-            Assert.Equal(new[] { "forest", "grass", "ocean", "river" }, maps.Single(m => m.Prefix == "sample_land").Terrains.OrderBy(x => x));
+            Assert.Equal(new[] { "default", "sample_city" }, maps.Select(m => m.Prefix).OrderBy(x => x));
+            Assert.Equal(new[] { "forest", "grass", "ocean", "river" }, maps.Single(m => m.Prefix == "default").Terrains.OrderBy(x => x));
             Assert.Contains("wall", maps.Single(m => m.Prefix == "sample_city").Terrains);
         }
 

@@ -47,6 +47,8 @@ public sealed class CreatorPresenter
     public void Prefill(string? area, int? x, int? y, int? z)
     {
         if (!string.IsNullOrEmpty(area) && Areas.Any(a => a.Id == area)) { Form.Area = area; }
+        // No area supplied by the link: the default area is preselected (the dropdown is otherwise unchanged).
+        else if (string.IsNullOrEmpty(area) && string.IsNullOrEmpty(Form.Area) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId)) { Form.Area = MUD.Data.AreaRules.DefaultId; }
         if (x.HasValue) { Form.X = x; }
         if (y.HasValue) { Form.Y = y; }
         if (z.HasValue) { Form.Z = z; }

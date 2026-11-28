@@ -55,7 +55,7 @@ namespace MUD.Tests
             lib.PhraseList.AddRange(data.Phrases);
             lib.FeatureList.Add(new FeatureTemplate
             {
-                Id = "rock", Terrain = "sample_land.grass", Short = "a grey rock", Long = "A grey rock, version " + rockVersion + ".",
+                Id = "rock", Terrain = "default.grass", Short = "a grey rock", Long = "A grey rock, version " + rockVersion + ".",
                 Handles = new List<string> { "rock" }, Weight = 1, Chance = 1.0, Version = rockVersion,
             });
             return lib;
@@ -171,15 +171,15 @@ namespace MUD.Tests
             var store = Imported(lib);
             var rooms = store.Docs.Keys.ToList();
             foreach (var key in rooms) { store.Docs[key]["Features"].AsBsonArray.Add(HandFeature(key)); }
-            store.Docs["sample_land.gone"] = new BsonDocument { { "_id", "sample_land.gone" }, { "Area", "sample_land" } };
+            store.Docs["default.gone"] = new BsonDocument { { "_id", "default.gone" }, { "Area", "default" } };
 
             var report = Service(store, lib).RegenerateMap(Map, false, null);
 
             Assert.Empty(report.Errors);
             Assert.Equal(rooms.Count, report.Rooms.Count);
             Assert.All(rooms, k => Assert.DoesNotContain(store.Docs[k]["Features"].AsBsonArray, f => f["ShortDescription"] == "a hand made shrine"));
-            Assert.Equal(new[] { "sample_land.gone" }, report.Orphans);
-            Assert.True(store.Docs.ContainsKey("sample_land.gone"));   // never deleted
+            Assert.Equal(new[] { "default.gone" }, report.Orphans);
+            Assert.True(store.Docs.ContainsKey("default.gone"));   // never deleted
         }
 
         [Fact]
@@ -373,10 +373,10 @@ namespace MUD.Tests
         public void Selection_ByAreaAndMapFindsGeneratedRoomsOnly()
         {
             var store = Imported(Library());
-            store.Docs["sample_land.hand"] = new BsonDocument { { "_id", "sample_land.hand" }, { "Area", "sample_land" } };
+            store.Docs["default.hand"] = new BsonDocument { { "_id", "default.hand" }, { "Area", "default" } };
             var service = Service(store, Library());
-            var byArea = service.GeneratedKeysOfArea("sample_land");
-            Assert.DoesNotContain("sample_land.hand", byArea);
+            var byArea = service.GeneratedKeysOfArea("default");
+            Assert.DoesNotContain("default.hand", byArea);
             Assert.Equal(store.Docs.Count - 1, byArea.Count);
             Assert.Equal(byArea, service.GeneratedKeysOfMap(Map));
         }

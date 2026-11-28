@@ -561,6 +561,15 @@ Every area text box is now a real `<select>` fed by `ListAreas`: Create room `#c
 `IRoomCreationService.ListAreasAsync` and `RoomEditPresenter.GetAreasAsync` now return `AreaRecord`s (they returned prefixes derived from `ListRooms`); they answer empty when core cannot, so the dropdown is then just the placeholder.
 Not verified here: layout at 360px and touch targets in a real browser, and the screen-reader reading order of the prefix and input (no browser in the run); the rendered HTML is asserted in `AreaWebTests`.
 
+### Area dropdown defaults (card t_c6f167bd)
+
+The area `default` always exists (`specs/ROOM_FILES.md` 4.1). Where a page needs an area and no link or query string supplied one, that
+dropdown starts on `default`: Create room (`#cr-area`, `CreatorPresenter.Prefill`), New item template (`#it-area`,
+`ItemTemplateEditPresenter.LoadAsync`), the terrain library page (`#tl-area`, `TerrainListPresenter.LoadAsync`) and a new terrain entry
+(`#te-area`, `TerrainEditPresenter`), which also drives the new terrain type form. A prefilled link (the World page's arrows, `?area=`)
+still wins; an explicit but unknown `?area=` does not fall back to `default`. When the record does not exist (core predates it) nothing is
+preselected, as before. The dropdowns are otherwise unchanged. Tests: `DefaultAreaPreselectTests` in `MUD.Web.Tests/AreaWebTests.cs`.
+
 ## Appendix G. Item template pages as built (card t_ae0cd319)
 
 Components: `/creator/items` (`ItemTemplateList.razor`, `ItemTemplateListPresenter`) and `/creator/items/edit` (`ItemTemplateEdit.razor`,

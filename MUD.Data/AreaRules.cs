@@ -10,6 +10,12 @@ namespace MUD.Data
         public const int MaxName = 100;
         public const int MaxDescription = 200;
 
+        // The default area: always present, cannot be deleted, preselected wherever an area is needed and none was supplied.
+        public const string DefaultId = "default";
+        public const string DefaultName = "Default";
+        public const string DefaultDescription = "The default area.";
+        public const string DefaultDeleteRefusedMessage = "The default area cannot be deleted.";
+
         public static string CheckName(string value)
         {
             if (string.IsNullOrEmpty(value)) { return "name is required."; }

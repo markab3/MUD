@@ -1,10 +1,10 @@
 # Sample area file. Format: specs/ROOM_FILES.md.
-# Import with the creator command:  import sample_area
+# Import with the creator command:  import default
 # (Content directory is set by WorldSettings:ContentDirectory; see appsettings.json.)
 area:
   schema_version: 1
-  prefix: sample_area
-  name: "Sample Area"
+  prefix: default
+  name: "Default"
   description: "A tiny area demonstrating exits, reverse exits, features, a search property, and a hidden button (search floor, press button) that opens a timed secret exit down to a vault."
   defaults:
     coords:
@@ -42,7 +42,7 @@ rooms:
           verb: press
           noun: button
           dir: down
-          to: sample_area.secret_vault
+          to: default.secret_vault
           open_for_s: 60
           press_msg: "You press the button."
           open_msg: "A section of the floor grinds aside, revealing stairs leading down."
@@ -53,7 +53,7 @@ rooms:
         module: secretexit
         type: SecretExit
         config:
-          to: sample_area.secret_vault
+          to: default.secret_vault
     properties:
       - behavior: search
         id: table_search
