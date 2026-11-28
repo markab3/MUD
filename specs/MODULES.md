@@ -471,3 +471,15 @@ Core spawns and supervises modules as child processes (token in env, connection 
 - **Integration**: a test starting a real core against fake repositories (as `ServerLifecycleTests` does for telnet) with a real UDS in a temp dir and the trivial module of phase 4 (needs the gRPC packages restored).
 - **No contract tests (D26)**: no golden files, descriptor diffs or `buf` until the contract settles after phases 3-5. **No conformance suite (D25).**
 - **Module SDK helpers** (C#, optional, G1): connection loop, `Ping` loop, dev-token handling, a typed event router, a context wrapper (an object a behavior uses to call core: named methods that build event records). Deliberately small; the protocol can be spoken without it. Built in card P4-5: see `specs/MODULE_SDK.md` (no dev-token handling, D69).
+
+## Optional behavior metadata in `--describe` (card t_76412a51)
+
+The `--describe` document (D67) may carry an optional `behaviors` array: per behavior type a title, summary, description, hooks (with `required` and a note), the kinds
+it applies to (`room`, `item`, `feature`, `living`), its config fields (name, type, required, default, min, max, values, description), an example config and notes.
+Core shows it on the Behaviors page and keeps the last successful describe per module, also while the module is stopped. `behavior_types` is unchanged and still
+decides which types the module provides.
+
+**No contract version bump.** `contract_version` is the strict-equality number of the Hello contract (D24, section 5). The describe document is not part of that
+contract: core's scan reads only the properties it knows and has never failed on others, and the new array is optional. An old module that prints no `behaviors`
+is parsed as before; a new module's extra array is ignored by an old core. Bad metadata (wrong shape, unknown hook or kind, text over its limit, an example that
+fails its own fields) is dropped per entry with one log line and never stops the module. Format, limits and the SDK builder: `specs/BEHAVIOR_CATALOGUE.md`.

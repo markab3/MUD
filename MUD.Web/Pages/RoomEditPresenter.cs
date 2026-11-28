@@ -68,6 +68,8 @@ public sealed class RoomEditPresenter
     // (RoomEditRequest has no field for them). Empty when core is older and does not send them.
     public IReadOnlyList<BehaviorRow> Behaviors { get; private set; } = Array.Empty<BehaviorRow>();
     public IReadOnlyList<SearchRow> Searches { get; private set; } = Array.Empty<SearchRow>();
+    // The (module, type) pairs core or a module provides, for the catalogue links on the behaviors. Null when the catalogue could not be read: the links are then plain.
+    public HashSet<(string Module, string Type)>? Provided { get; private set; }
 
     public bool IsMissing => Missing != RoomEditMissing.None;
 
@@ -78,10 +80,18 @@ public sealed class RoomEditPresenter
             var room = await _core.GetRoomAsync(_token, Key, cancellation);
             if (room == null) { return NotFoundPage(); }
             Load(room);
+            Provided = await LoadProvidedAsync(cancellation);
             return RoomEditOutcome.Ok;
         }
         catch (CoreUnavailableException) { return UnavailablePage(); }
         catch (CoreRefusedException) { return ForbiddenPage(); }
+    }
+
+    // Best effort: the room page never fails because the catalogue could not be read.
+    private async Task<HashSet<(string Module, string Type)>?> LoadProvidedAsync(CancellationToken cancellation)
+    {
+        try { return BehaviorsPresenter.ProvidedKeys(await _core.ListBehaviorsAsync(_token, cancellation)); }
+        catch (Exception) { return null; }
     }
 
     public async Task<RoomEditOutcome> SaveAsync(CancellationToken cancellation = default)
@@ -337,6 +347,7 @@ public sealed class RoomEditPresenter
             var room = await _core.GetRoomAsync(_token, Key);
             if (room == null) { return NotFoundPage(); }
             Load(room);
+            Provided = await LoadProvidedAsync(default);
             Error = error;
             Notice = notice;
             Problems.Clear();

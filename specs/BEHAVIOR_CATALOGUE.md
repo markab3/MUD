@@ -1,0 +1,143 @@
+# Behavior catalogue (card t_76412a51)
+
+A behavior entry on an entity is a `BehaviorRef` (hook, module, type, priority, config; `MUD.Core/Components/BehaviorRef.cs`). The entity stores only
+that reference; any (module, type) name is accepted when stored and one nothing provides is dormant (D10, D55, D60). Until this card nothing said
+which behaviors exist or what their config keys mean: the knowledge was in code and in the module specs. The **catalogue** is that knowledge as data:
+one metadata definition, written by whoever provides the behavior, shown on the website at `/creator/behaviors`, and designed so the next card (adding
+and removing behaviors on things from the website) can render a form and validate a config from it.
+
+This card is read-only. It adds no way to change a behavior on an entity.
+
+## The model: `BehaviorInfo` (`MUD.Core/Behaviors/BehaviorInfo.cs`)
+
+One definition for every source (core code and modules). Authored by the provider:
+
+| Field | Meaning |
+|---|---|
+| `module`, `type` | The name pair stored on entities. Letters, digits and punctuation, no spaces, at most 64 characters. |
+| `title` | Display name, at most 80 characters. |
+| `summary` | One line, at most 200 characters. |
+| `description` | Plain paragraphs separated by newlines, at most 4000 characters. |
+| `hooks` | The hooks it responds to (a subset of `BehaviorHooks.All`). Each: `hook`, `required` (true when the behavior only works if an entry is also attached under this hook; SecretExit needs `command.entered` for the verb and `heartbeat` to close), `note` (at most 300). |
+| `appliesTo` | A subset of `room`, `item`, `feature`, `living`: what it can be attached to. |
+| `config` | The settings, a list of fields (below). |
+| `example` | A valid config as JSON text (an object, at most 4096 bytes). It must pass the schema above. |
+| `notes` | Free text, at most 1000 characters (for example "also needs the component food.servings"). |
+| `since` | Optional: the version it appeared in. |
+
+A config field: `name`, `type`, `required`, `default` (JSON text, shown as is), `min` and `max` (integer fields only), `values` (string fields: the
+allowed values, an enum), `description` (one line, at most 200).
+
+**Field types**: `string` (JSON text), `integer` (a whole number, within min and max when given), `boolean`, `stringlist` (a list of text, for
+example room keys), `json` (anything; no checks). A string field with `values` accepts only those.
+
+Derived by core, never authored: `source` (`core`, `module:<name>` or `dormant`), `state` and usage (below).
+
+**Checks** (`BehaviorSchema`): `StructureProblems` (names, lengths, known hooks and kinds, field types, no repeated names, min at most max,
+min and max only on integers, values only on strings, defaults and example valid against their own field, no `<` or `>` in any text),
+`CompletenessProblems` (what a core behavior must also have: title, summary, description, at least one hook, at least one kind, an example, a
+description on every field) and `ConfigProblems(info, json, allowExtraKeys)` (a config against the schema: object, required keys present, types,
+ranges, enum values, unknown keys refused unless `allowExtraKeys`). The editor card will call `ConfigProblems`.
+
+## Source 1: behaviors built into core
+
+`InProcessBehaviorRegistry` registers a handler with `Register(BehaviorInfo, IEventHandler)`. The (module, type) come from the info, and the
+registration **throws** when the info is incomplete, so a core behavior cannot exist without metadata. The overload without metadata is `internal`
+(tests of the dispatcher use it); production code in core uses `CreateShared`, which builds each info in `MUD.Core/Behaviors/CoreBehaviorCatalogue.cs`.
+
+**To add metadata for a new core behavior**: add a method to `CoreBehaviorCatalogue` that returns its `BehaviorInfo`, and register the handler with
+it in `CreateShared`. `MUD.Tests/BehaviorCatalogueTests` then checks, with no further work: every registered handler has an info, every info is
+complete, every example passes its own schema, and the schema field names equal the config keys the class reads (the test reads the class source
+and extracts the string literals of its config reads, so a key added in code and not in the schema, or the reverse, fails the build). A new class
+that reads config in a way the test's patterns do not see needs its pattern added there.
+
+Metadata exists for `status.Bleeding`, `food.Food`, `wand.Wand` and `secretexit.SecretExit`. Food, Wand and Bleeding have no settings: their state is in
+components (`food.servings`, `wand.charges`, `status.bleeding`), named in the notes.
+
+## Source 2: modules (`--describe`)
+
+The `--describe` document gains an **optional** array `behaviors`:
+
+```json
+{ "name": "temple", "version": "1.0.0", "contract_version": 1, "behavior_types": ["DesertTempleTrap", "TempleLeverRoom"], "required": false,
+  "behaviors": [ { "type": "DesertTempleTrap", "title": "Temple trap", "summary": "...", "description": "p1\np2", "since": "1.0.0",
+    "hooks": [ { "hook": "living.enter", "required": true, "note": "..." } ], "applies_to": ["room"],
+    "config": [ { "name": "pit_room", "type": "string", "required": true, "default": null, "min": null, "max": null, "values": [], "description": "..." } ],
+    "example": { "pit_room": "temple.pit" }, "notes": "..." } ] }
+```
+
+- `behavior_types` is unchanged and **still wins for the list of names**: an entry in `behaviors` for a type that is not listed is dropped with a log
+  line; a listed type with no entry appears in the catalogue with its name only and the text "No description provided."
+- **No contract version bump.** `ContractVersion` is the strict-equality number of the wire contract between core and a module (`Hello`, D24;
+  MODULES section 5). The `--describe` document is not part of it: it is read by core's scan (D67), whose parser has always ignored properties it does
+  not know and treats `arguments`, `behavior_types` and `required` as optional. Adding an optional property changes nothing an old module sends and
+  nothing a new module's old counterpart reads, and the proto decisions so far (new optional fields, new RPCs) have been additive without a bump.
+  A bump would refuse every module built before this card; it is reserved for a change that makes old and new unable to talk.
+- **Old modules keep working.** A module that sends no `behaviors` is parsed exactly as before (test: `ADescriptionWithoutBehaviors...`).
+- **Bad metadata never stops a module.** Each entry is judged alone. An entry that is not an object, has no type, has an unknown hook, kind or field
+  type, a text over its limit, or an example that fails its own schema is skipped and one line is logged (`Module 'x': behavior metadata for 'T'
+  ignored: ...`); the rest are kept. A `behaviors` that is not a list is ignored whole. At most 50 entries are read per module; `--describe` output
+  is already limited to `DescribeMaxOutputCharacters` (64 KB by default). Markup characters are neutralised on the way in.
+- Core keeps the parsed description per module in the supervisor (`ModuleStatus.Catalogue`): the **last successful describe**, kept while the module
+  is stopped, failed or its folder is gone. A module never described has no catalogue (`null`): its behavior names are unknown and the page says so.
+
+**SDK**: `ModuleDefinition.Behavior(type, hooks, handler, BehaviorMetadata metadata = null)`. `BehaviorMetadata.For(title, summary)` is a fluent builder
+(`Describe`, `Hook`, `AppliesTo`, `Text`, `Integer`, `Boolean`, `TextList`, `JsonValue`, `Example`, `WithNotes`, `SinceVersion`), declared next to the behavior;
+`ModuleRunner.Describe` prints it. `MUD.Modules.Hello`, `Desert` and `Temple` carry real metadata: the hooks and config keys come from their code and
+specs (MODULE_DESERT, MODULE_TEMPLE), defaults from the code. `BehaviorCatalogueTests` checks, for the three modules, that every type prints metadata
+that core parses with no warning, is complete, validates its example, lists the hooks the module registered, and that the documented field names
+equal the `call.Config` keys the module source reads.
+
+## Source 3: dormant
+
+Every (module, type) found stored on a room or an item template that neither core nor any module provides is listed under "Not provided (dormant)" with
+its usage counts, so a typo (`SecrtExit`) or a removed module shows. A module that is only stopped still provides its types (its group shows the state
+"Stopped"); they are not dormant. **Not scanned**: feature copies (a `Feature` in this repository carries no behavior list; if that changes, extend the
+scan) and living entities (players and NPC copies are runtime state and not read here).
+
+## State and usage
+
+State per source: core is always `Available`; a module is `Running` (Connected or Ready), `Stopped` (started at least once since core started and now stopped),
+`Not started` (stopped and never started in this run), `Folder missing`, or `Not available now` (starting, backoff, failed, refused, stopping; the Modules
+page has the detail). Dormant entries are `Dormant`.
+
+Usage per behavior is a scan of the stored rooms (`IAdminQueries.ListRoomBehaviors`, only `_id` and `behaviors`) and item templates (`IItemTemplateStore.List`):
+the total of rooms and of item templates that carry the (module, type) under any hook, and the first 50 keys of each in ordinal order. If the scan
+fails, `usage_unavailable` is set, every usage is empty and the page says so. The scan reads the whole room collection on each call; the page is a
+creator tool, not a hot path. If that grows costly, cache or index it then.
+
+## Admin API
+
+`ListBehaviors(TokenRequest) returns (ListBehaviorsReply)`: creator or admin, read-only, no audit. See `specs/ADMIN_API.md` ("Behavior catalogue"). The
+catalogue is small, so there is no paging and **no cap beyond the text limits above** (at most about 64 KB per module, a few dozen entries); every string
+is length-capped and free of `<` and `>` (neutralised in the parser, capped again when the reply is built).
+
+## Website
+
+`/creator/behaviors` (`Behaviors.razor`, `BehaviorsPresenter.cs`), creator or admin, menu label "Behaviors" in the Creator section. See `specs/WEB.md`
+("Behaviors page"). The room edit page and the item template edit page link each stored behavior to its entry (`/creator/behaviors#bh-<module>--<type>`) and
+show "not in the catalogue (dormant)" when nothing provides it. If the catalogue cannot be read those pages show plain text and still work.
+
+The banner "to add a behavior today use the `behavior` creator command; adding from the website is coming" is shown while the editor card has not merged
+(`BehaviorsPresenter.ShowAddBanner`). On this branch the room page was still read-only and the item template page's raw behavior fields are the only
+website editing, so the banner is on. The editor card flips it.
+
+## What the editor card will use
+
+- `BehaviorInfo.Hooks` (with `Required`) to offer the hook choices and to warn when a required hook is missing (SecretExit needs two entries).
+- `AppliesTo` to offer only behaviors that fit the thing being edited.
+- `Config` to render one input per field by type (text, whole number with min and max, checkbox, a list of lines, a JSON box), with the default as the
+  placeholder, `values` as a native `<select>`, and `required` marks.
+- `ExampleJson` to prefill a new entry.
+- `BehaviorSchema.ConfigProblems(info, json, allowExtraKeys)` to validate before sending. The same code is in core, so core can validate again on write.
+
+## Open questions for the editor card
+
+1. **Which entity kinds first?** Rooms and item templates are the two the catalogue counts; living entities carry runtime state; features carry no list here.
+2. **Priority.** `BehaviorRef.Priority` is stored and copied but core gives it no meaning (D7: handler order is not significant). Hide it, default 0, or show it?
+3. **Strict or lenient config validation.** Refuse keys the schema does not name (`allowExtraKeys: false`), or allow them so a newer module's keys survive an older
+   catalogue? Core behaviors read only the keys listed; a typo'd key is silently ignored at run time, which argues for strict.
+4. **Removing a behavior that carries runtime state** (`food.servings`, `wand.charges`, `status.bleeding`). Removing the entry loses the verb but leaves the
+   component. Should removal also remove it, ask, or only warn? Food and Wand add their component through code (`Attach`), not through the entry, so adding
+   the entry alone gives an item that says "nothing left"; the editor may need to offer the initial component data (their `notes` say so).
+5. **Dormant entries.** Allow adding one at all (D55 says any name is stored), or only from the catalogue?

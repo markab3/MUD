@@ -130,6 +130,13 @@ namespace MUD.Modules.Sdk
                 { "behavior_types", definition.Behaviors.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray() },
                 { "required", definition.Required }
             };
+            // The optional metadata (additive; core ignores it when it cannot read it): one entry per behavior type that declared any.
+            var metadata = definition.Behaviors.Values
+                .Where(b => b.Metadata != null)
+                .OrderBy(b => b.Type, StringComparer.Ordinal)
+                .Select(b => b.Metadata.ToDescribeEntry(b.Type))
+                .ToList();
+            if (metadata.Count > 0) { description["behaviors"] = metadata; }
             return JsonSerializer.Serialize(description);
         }
 

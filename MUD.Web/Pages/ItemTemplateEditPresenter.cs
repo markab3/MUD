@@ -57,6 +57,8 @@ public sealed class ItemTemplateEditPresenter
     public string? Plurals { get; set; }
     public string? Components { get; set; }
     public List<BehaviorEditRow> Behaviors { get; set; } = new();
+    // The (module, type) pairs core or a module provides, for the catalogue link under each behavior. Null when the catalogue could not be read.
+    public HashSet<(string Module, string Type)>? Provided { get; private set; }
 
     public int Version { get; private set; }
     public IReadOnlyList<AreaRecord> Areas { get; private set; } = Array.Empty<AreaRecord>();
@@ -113,6 +115,12 @@ public sealed class ItemTemplateEditPresenter
 
     // ---- load and save
 
+    private async Task<HashSet<(string Module, string Type)>?> LoadProvidedAsync(CancellationToken cancellation)
+    {
+        try { return BehaviorsPresenter.ProvidedKeys(await _core.ListBehaviorsAsync(_token, cancellation)); }
+        catch (Exception) { return null; }
+    }
+
     public async Task<ItemTemplateEditOutcome> LoadAsync(CancellationToken cancellation = default)
     {
         Error = null;
@@ -130,6 +138,7 @@ public sealed class ItemTemplateEditPresenter
             var item = await _core.GetItemTemplateAsync(_token, OriginalId!, cancellation);
             if (item == null) { return Gone(ItemTemplateMissing.NotFound, GoneText); }
             Fill(item);
+            Provided = await LoadProvidedAsync(cancellation);
             await LoadReferencesAsync(cancellation);
             return ItemTemplateEditOutcome.Ok;
         }

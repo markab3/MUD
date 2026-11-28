@@ -36,6 +36,8 @@ service Admin {
   rpc UpdatePlayer(UpdatePlayerRequest) returns (UpdatePlayerReply);
   // Every module core knows (directory discovery, D67), stopped and never-started ones included.
   rpc ListModules(TokenRequest) returns (ListModulesReply);
+  // The behavior catalogue (specs/BEHAVIOR_CATALOGUE.md): every behavior core ships and every module describes, plus the stored (module, type) pairs nothing provides. Read-only, no audit.
+  rpc ListBehaviors(TokenRequest) returns (ListBehaviorsReply);
 
   // Admin only.
   rpc ListAudit(ListAuditRequest) returns (ListAuditReply);
@@ -886,4 +888,92 @@ message GenerationReply {
   int32 updated_count = 7;
   int32 unchanged_count = 8;
   int32 deleted_template_count = 9;
+}
+
+// ---- Behavior catalogue (specs/BEHAVIOR_CATALOGUE.md). Read-only. Every string is length-capped by core and free of markup. ----
+
+message BehaviorHookInfo {
+  string hook = 1;
+  // True when the behavior only works with an entry under this hook as well.
+  bool required = 2;
+  string note = 3;
+}
+
+// type: string | integer | boolean | stringlist | json. default_json is JSON text (empty = no default). has_min / has_max say whether min / max are set.
+message BehaviorConfigField {
+  string name = 1;
+  string type = 2;
+  bool required = 3;
+  string default_json = 4;
+  bool has_min = 5;
+  int64 min = 6;
+  bool has_max = 7;
+  int64 max = 8;
+  repeated string values = 9;
+  string description = 10;
+}
+
+enum BehaviorSourceState {
+  BEHAVIOR_SOURCE_STATE_UNSPECIFIED = 0;
+  // Core: always. Module: the module is Ready or Connected.
+  BEHAVIOR_SOURCE_STATE_AVAILABLE = 1;
+  BEHAVIOR_SOURCE_STATE_RUNNING = 2;
+  BEHAVIOR_SOURCE_STATE_STOPPED = 3;
+  BEHAVIOR_SOURCE_STATE_NOT_STARTED = 4;
+  BEHAVIOR_SOURCE_STATE_FOLDER_MISSING = 5;
+  // Starting, backing off, failed, refused or stopping (the Modules page has the detail).
+  BEHAVIOR_SOURCE_STATE_UNAVAILABLE = 6;
+  // Nothing provides it (the dormant group).
+  BEHAVIOR_SOURCE_STATE_DORMANT = 7;
+}
+
+// One use of a behavior: the first 50 rooms and item templates are listed, the totals are exact.
+message BehaviorUsage {
+  int32 room_count = 1;
+  int32 item_template_count = 2;
+  // Keys of the rooms that carry it (at most 50), ordinal order.
+  repeated string room_keys = 3;
+  // Ids of the item templates that carry it (at most 50), ordinal order.
+  repeated string item_template_ids = 4;
+}
+
+message BehaviorEntry {
+  string module = 1;
+  string type = 2;
+  string title = 3;
+  string summary = 4;
+  string description = 5;
+  repeated BehaviorHookInfo hooks = 6;
+  repeated string applies_to = 7;
+  repeated BehaviorConfigField config = 8;
+  // A valid config as JSON text; empty when none was given.
+  string example_json = 9;
+  string notes = 10;
+  string since = 11;
+  // False for a behavior whose module sent only the type name: the page says "no description provided".
+  bool has_metadata = 12;
+  // "core", "module:<name>" or "dormant".
+  string source = 13;
+  BehaviorSourceState state = 14;
+  BehaviorUsage usage = 15;
+}
+
+// sources is the module list in name order, so the page can show a group for a module that has no behavior names (never described).
+message BehaviorSourceInfo {
+  // "core" or "module:<name>".
+  string source = 1;
+  string label = 2;
+  BehaviorSourceState state = 3;
+  string version = 4;
+  // False for a module that was never described: its behavior names are unknown.
+  bool described = 5;
+}
+
+// Size: the catalogue is small (a few dozen entries, each bounded by core's text limits, at most 64 KB of metadata per module), so there is no paging or
+// message cap beyond those limits. usage_unavailable is true when the rooms or item templates could not be read: every usage is then empty and
+// the dormant group may be incomplete.
+message ListBehaviorsReply {
+  repeated BehaviorEntry behaviors = 1;
+  repeated BehaviorSourceInfo sources = 2;
+  bool usage_unavailable = 3;
 }

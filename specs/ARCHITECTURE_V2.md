@@ -398,6 +398,14 @@ component idempotently when the timer fires. Core does not know which changes ar
 the module never returns, the component stays on the entity until someone removes it by hand (creator command or web
 editor) or the module comes back.
 
+### 5.4a Behavior metadata (card t_76412a51)
+
+A behavior entry names a (module, type) and nothing says what that behavior is. The catalogue adds that as data: one `BehaviorInfo` (title, summary, description, hooks
+with `required`, kinds it applies to, a typed config schema, an example, notes), written by the provider. Core-shipped behaviors cannot be registered without it
+(`InProcessBehaviorRegistry.Register(BehaviorInfo, handler)`); a module sends it as the optional `behaviors` array of `--describe` (no contract bump; additive) and core
+keeps the last successful describe per module. The Admin service lists everything with state and usage (`ListBehaviors`) and the website shows it at `/creator/behaviors`.
+The metadata is advisory: it changes nothing at run time, and a stored entry nothing provides stays dormant (D10, D55, D60). See `specs/BEHAVIOR_CATALOGUE.md`.
+
 ### 5.5 Every event is hookable, and the limits that makes necessary (D9)
 
 All world change is an event processed on the core game thread. **Every** event is hookable, including change events such as

@@ -45,7 +45,15 @@ namespace MUD.Modules.Hello
             HelloModule module = instance ?? new HelloModule();
             return ModuleDefinition.Create(ModuleName, "1.0.0")
                 .Request("emit:message.send", "state", "timer.schedule")
-                .Behavior(BehaviorType, new[] { "living.enter" }, module.OnEnterAsync)
+                .Behavior(BehaviorType, new[] { "living.enter" }, module.OnEnterAsync,
+                    BehaviorMetadata.For("Hello greeter", "Greets whoever enters the room and counts the moves.")
+                        .Describe("A demonstration behavior: it never stops a move. After a living has entered it greets them by name and counts the move. "
+                            + "The count survives a restart of the module.")
+                        .Hook("living.enter", required: true, note: "Greets after the move into the room.")
+                        .AppliesTo("room", "living")
+                        .Text("greeting", "The word that starts the greeting.", defaultValue: "Hello")
+                        .Example("{\"greeting\":\"Hello\"}")
+                        .WithNotes("Only a demonstration of the module SDK."))
                 .Start(module.OnStartAsync)
                 .Timer(module.OnTimerAsync);
         }

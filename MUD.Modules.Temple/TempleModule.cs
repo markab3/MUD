@@ -89,8 +89,32 @@ namespace MUD.Modules.Temple
             TempleModule module = instance ?? new TempleModule();
             return ModuleDefinition.Create(ModuleName, "1.0.0")
                 .Request("emit:entity.move", "emit:component.set", "emit:message.send", "state", "timer.schedule", "read")
-                .Behavior(TrapType, new[] { "living.enter" }, module.OnTrapAsync)
-                .Behavior(LeverType, new[] { "command.entered" }, module.OnLeverAsync)
+                .Behavior(TrapType, new[] { "living.enter" }, module.OnTrapAsync,
+                    BehaviorMetadata.For("Temple trap", "A trapped room that drops a walker into a pit until it rearms.")
+                        .Describe("An armed trap stops the walker who enters, tells them the floor gives way, and moves them to the pit room. "
+                            + "The trap then stays spent until it rearms. A lever (TempleLeverRoom) of the same group can disarm it.")
+                        .Hook("living.enter", required: true, note: "Checked before the move into the room (it can deny it).")
+                        .AppliesTo("room")
+                        .Text("pit_room", "The key of the room the walker falls to. Must not be this room.", required: true)
+                        .Text("group", "Name of the trap group, shown in the component temple.trap.", defaultValue: "")
+                        .Text("actor_msg", "Shown to the walker.", defaultValue: "The floor gives way!")
+                        .Text("room_msg", "Told to the room being left, after the walker's name.", defaultValue: "vanishes through the floor!")
+                        .Integer("rearm_after_s", "Seconds until the trap is armed again.", defaultValue: 600, min: 1, max: 604800)
+                        .Example("{\"pit_room\":\"temple.pit\",\"group\":\"main\",\"actor_msg\":\"The floor gives way!\",\"room_msg\":\"vanishes through the floor!\",\"rearm_after_s\":600}")
+                        .WithNotes("Without a usable pit_room the trap does nothing. Flavor only: when the module is down nothing is blocked."))
+                .Behavior(LeverType, new[] { "command.entered" }, module.OnLeverAsync,
+                    BehaviorMetadata.For("Temple lever", "A lever in the room that disarms a list of traps until they rearm.")
+                        .Describe("A player who types the verb and noun (default: pull lever) in this room disarms every trap room named in the list. "
+                            + "Later pulls before the rearm are answered that the lever will not budge. Any other line is passed on as if the module were not there.")
+                        .Hook("command.entered", required: true, note: "Takes only the line verb noun.")
+                        .AppliesTo("room")
+                        .Text("verb", "The word that pulls the lever.", defaultValue: "pull")
+                        .Text("noun", "The name of the lever, typed after the verb.", defaultValue: "lever")
+                        .Text("group", "Name of the group, shown in the component temple.lever.", defaultValue: "")
+                        .TextList("traps", "Keys of the trap rooms the lever disarms.")
+                        .Integer("rearm_after_s", "Seconds until the lever and the traps are ready again.", defaultValue: 600, min: 1, max: 604800)
+                        .Example("{\"verb\":\"pull\",\"noun\":\"lever\",\"group\":\"main\",\"traps\":[\"temple.corridor_2\"],\"rearm_after_s\":600}")
+                        .WithNotes("The lever is room level, so attach it to the room that holds it. The traps keep their own rearm time if it is later."))
                 .Start(module.OnStartAsync)
                 .Timer(module.OnTimerAsync);
         }

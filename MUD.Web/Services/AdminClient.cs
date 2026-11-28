@@ -53,6 +53,9 @@ public interface IAdminClient
     // (the reply says so); the list shows the outcome. Same exceptions as the room calls.
     Task<IReadOnlyList<ModuleInfo>> ListModulesAsync(string token, CancellationToken cancellation = default);
 
+    // The behavior catalogue (creator or admin, read-only): core and module behaviors with their metadata, state and usage, plus stored behaviors nothing provides.
+    Task<ListBehaviorsReply> ListBehaviorsAsync(string token, CancellationToken cancellation = default);
+
     // Generated rooms (creator or admin; specs/TERRAIN_GENERATORS.md sections 9 and 10). Regen replaces description, ALL features and properties
     // with the generator's output; update rewrites only template-referenced features whose template is newer. Same exceptions as the room calls.
     Task<GenerationReply> RegenerateRoomsAsync(string token, string key, CancellationToken cancellation = default);
@@ -359,6 +362,9 @@ public sealed class GrpcAdminClient : IAdminClient
         request.Token = token ?? string.Empty;
         return Call(() => _client.UpdatePlayerAsync(request, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
     }
+
+    public Task<ListBehaviorsReply> ListBehaviorsAsync(string token, CancellationToken cancellation = default) =>
+        Call(() => _client.ListBehaviorsAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
 
     public async Task<IReadOnlyList<ModuleInfo>> ListModulesAsync(string token, CancellationToken cancellation = default)
     {

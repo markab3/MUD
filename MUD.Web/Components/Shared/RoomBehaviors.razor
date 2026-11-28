@@ -15,6 +15,11 @@ else
                     <dt>Hook</dt><dd>@b.Hook</dd>
                     <dt>Module</dt><dd>@b.Module</dd>
                     <dt>Type</dt><dd>@b.Type</dd>
+                    @if (Provided != null)
+                    {
+                        <dt>Catalogue</dt>
+                        <dd>@if (Provided.Contains((b.Module, b.Type))) { <a class="mud-bh-link" href="@WebRoutes.BehaviorEntry(b.Module, b.Type)">@(b.Module + "." + b.Type)</a> } else { <span class="mud-bh-dormant">not in the catalogue (dormant)</span> }</dd>
+                    }
                     <dt>Priority</dt><dd>@b.Priority</dd>
                 </dl>
                 <details class="mud-config">
@@ -53,4 +58,6 @@ else
 @code {
     [Parameter] public IReadOnlyList<BehaviorRow> Behaviors { get; set; } = Array.Empty<BehaviorRow>();
     [Parameter] public IReadOnlyList<SearchRow> Searches { get; set; } = Array.Empty<SearchRow>();
+    // The (module, type) pairs core or a module provides; null when the catalogue could not be read (no link and no dormant label then).
+    [Parameter] public HashSet<(string Module, string Type)>? Provided { get; set; }
 }
