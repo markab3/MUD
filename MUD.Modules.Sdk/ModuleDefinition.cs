@@ -73,12 +73,12 @@ namespace MUD.Modules.Sdk
         }
 
         /// <summary>Provides one behavior type, run for the given hooks. The handler runs one delivery at a time (D62).</summary>
-        public ModuleDefinition Behavior(string type, string[] hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler)
+        public ModuleDefinition Behavior(string type, string[] hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler, BehaviorMetadata metadata = null)
         {
             if (string.IsNullOrWhiteSpace(type)) { throw new ArgumentException("A behavior needs a type name.", nameof(type)); }
             if (handler == null) { throw new ArgumentNullException(nameof(handler)); }
             if (_behaviors.ContainsKey(type)) { throw new InvalidOperationException("The behavior type '" + type + "' is already registered."); }
-            _behaviors[type] = new BehaviorRegistration(type, hooks ?? new string[0], handler);
+            _behaviors[type] = new BehaviorRegistration(type, hooks ?? new string[0], handler, metadata);
             return this;
         }
 
@@ -118,16 +118,20 @@ namespace MUD.Modules.Sdk
 
     public sealed class BehaviorRegistration
     {
-        internal BehaviorRegistration(string type, IReadOnlyList<string> hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler)
+        internal BehaviorRegistration(string type, IReadOnlyList<string> hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler, BehaviorMetadata metadata = null)
         {
             Type = type;
             Hooks = hooks;
             Handler = handler;
+            Metadata = metadata;
         }
 
         public string Type { get; }
         public IReadOnlyList<string> Hooks { get; }
         public Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> Handler { get; }
+
+        /// <summary>What the module says about the behavior for the catalogue (optional); null prints only the type name.</summary>
+        public BehaviorMetadata Metadata { get; }
     }
 
     /// <summary>One delivery to a behavior: a read-only view of a CoreEvent.</summary>

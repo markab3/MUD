@@ -1,0 +1,182 @@
+@page "/creator/behaviors"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject IAdminClient Core
+@inject NavigationManager Navigation
+<PageTitle>Behaviors - Planar Realms</PageTitle>
+<h1>Behaviors</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else
+{
+    var p = _presenter;
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="bh-error">@p.Error</p> }
+    else
+    {
+        <p class="mud-hint">Everything a room or an item can be given: the behaviors built into the game and those the modules provide, with what each one needs. A behavior that is stored but provided by nothing is listed last.</p>
+        @if (p.ShowAddBanner) { <p class="mud-hint" id="bh-banner">@BehaviorsPresenter.AddHint</p> }
+        @if (p.UsageUnavailable) { <p role="alert" class="mud-error" id="bh-usage-error">Where the behaviors are used could not be read right now, so the usage lists are empty and the dormant list may be incomplete.</p> }
+        <div class="mud-filter">
+            <LiveFilter Id="bh-filter" Label="Filter" Value="@p.Filter" MaxLength="@BehaviorsPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
+                        Hint="(matches the title, type, module, summary and setting names)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "behavior")" />
+        </div>
+
+        var groups = p.Groups;
+        @if (p.Total == 0 && groups.Count == 0)
+        {
+            <p class="mud-empty" id="bh-empty">There are no behaviors to show.</p>
+        }
+        else if (p.Filtering && groups.Count == 0)
+        {
+            <p class="mud-empty" id="bh-nomatch">No behavior matches the filter.</p>
+        }
+        @foreach (var g in groups)
+        {
+            <section class="mud-section mud-bh-group" data-source="@g.Source" aria-labelledby="@GroupId(g)">
+                <h2 id="@GroupId(g)">@g.Heading @if (g.IsModule || g.Source == "dormant") { <span class="@BehaviorsPresenter.StateClass(g.State)">@BehaviorsPresenter.StateText(g.State)</span> }</h2>
+                @if (!string.IsNullOrEmpty(g.Note)) { <p class="mud-hint">@g.Note</p> }
+                else if (g.Entries.Count == 0) { <p class="mud-empty">This module provides no behaviors.</p> }
+                @foreach (var b in g.Entries)
+                {
+                    var anchor = BehaviorsPresenter.AnchorId(b.Module, b.Type);
+                    <details class="mud-collapse mud-bh" id="@anchor" open="@(p.Filtering || anchor == _target)" @key="@(g.Source + "|" + b.Module + "|" + b.Type)">
+                        <summary>
+                            <span class="mud-bh-head">
+                                <strong class="mud-bh-title">@b.Title</strong>
+                                <code class="mud-bh-id">@b.Module.@b.Type</code>
+                                <span class="@BehaviorsPresenter.StateClass(b.State)">@BehaviorsPresenter.StateText(b.State)</span>
+                            </span>
+                            @if (!string.IsNullOrEmpty(b.Summary)) { <span class="mud-bh-summary">@b.Summary</span> }
+                            <span class="mud-bh-labels">
+                                @foreach (var h in b.Hooks) { <span class="mud-label mud-label-hook">@h.Hook</span> }
+                                @foreach (var k in b.AppliesTo) { <span class="mud-label mud-label-kind">@k</span> }
+                            </span>
+                        </summary>
+                        <div class="mud-section-body">
+                            @if (!b.HasMetadata) { <p class="mud-empty">@BehaviorsPresenter.NoMetadata</p> }
+                            @foreach (var para in BehaviorsPresenter.Paragraphs(b.Description)) { <p>@para</p> }
+
+                            @if (b.Hooks.Count > 0)
+                            {
+                                <h3>Hooks</h3>
+                                <div class="mud-table-wrap">
+                                    <table class="mud-table">
+                                        <thead><tr><th>Hook</th><th>Required</th><th>Note</th></tr></thead>
+                                        <tbody>
+                                        @foreach (var h in b.Hooks)
+                                        {
+                                            <tr><td><code>@h.Hook</code></td><td>@(h.Required ? "required" : "optional")</td><td>@h.Note</td></tr>
+                                        }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <ul class="mud-cardlist mud-cards">
+                                    @foreach (var h in b.Hooks)
+                                    {
+                                        <li>
+                                            <strong class="mud-card-title"><code>@h.Hook</code></strong>
+                                            <dl class="mud-facts">
+                                                <dt>Required</dt><dd>@(h.Required ? "required" : "optional")</dd>
+                                                @if (!string.IsNullOrEmpty(h.Note)) { <dt>Note</dt><dd>@h.Note</dd> }
+                                            </dl>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+
+                            @if (b.AppliesTo.Count > 0) { <p><strong>Can be attached to:</strong> @string.Join(", ", b.AppliesTo)</p> }
+
+                            @if (b.HasMetadata)
+                            {
+                                <h3>Settings</h3>
+                                @if (b.Config.Count == 0) { <p class="mud-empty">This behavior has no settings.</p> }
+                                else
+                                {
+                                    <div class="mud-table-wrap">
+                                        <table class="mud-table">
+                                            <thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Default</th><th>Range or values</th><th>Description</th></tr></thead>
+                                            <tbody>
+                                            @foreach (var f in b.Config)
+                                            {
+                                                <tr>
+                                                    <td><code>@f.Name</code></td><td>@f.Type</td><td>@(f.Required ? "required" : "optional")</td>
+                                                    <td>@BehaviorsPresenter.FieldDefault(f)</td><td>@BehaviorsPresenter.FieldRange(f)</td><td>@f.Description</td>
+                                                </tr>
+                                            }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <ul class="mud-cardlist mud-cards">
+                                        @foreach (var f in b.Config)
+                                        {
+                                            <li>
+                                                <strong class="mud-card-title"><code>@f.Name</code></strong>
+                                                <dl class="mud-facts">
+                                                    <dt>Type</dt><dd>@f.Type</dd>
+                                                    <dt>Required</dt><dd>@(f.Required ? "required" : "optional")</dd>
+                                                    <dt>Default</dt><dd>@BehaviorsPresenter.FieldDefault(f)</dd>
+                                                    <dt>Range</dt><dd>@BehaviorsPresenter.FieldRange(f)</dd>
+                                                    <dt>About</dt><dd>@f.Description</dd>
+                                                </dl>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            }
+
+                            @if (!string.IsNullOrEmpty(b.ExampleJson))
+                            {
+                                <h3>Example</h3>
+                                <pre class="mud-example">@BehaviorsPresenter.ExampleText(b.ExampleJson)</pre>
+                            }
+                            @if (!string.IsNullOrEmpty(b.Notes)) { <h3>Notes</h3> @foreach (var note in BehaviorsPresenter.Paragraphs(b.Notes)) { <p>@note</p> } }
+                            @if (!string.IsNullOrEmpty(b.Since)) { <p class="mud-hint">Since @b.Since</p> }
+
+                            <h3>Used on</h3>
+                            <p class="mud-hint">@BehaviorsPresenter.UsedTotal(b.Usage)</p>
+                            @if (b.Usage.RoomKeys.Count > 0)
+                            {
+                                <ul class="mud-refs mud-bh-used" data-kind="room">
+                                    @foreach (var key in b.Usage.RoomKeys.Take(BehaviorsPresenter.MaxLinks)) { <li><a href="@WebRoutes.RoomEdit(key)">@key</a></li> }
+                                </ul>
+                                @if (b.Usage.RoomCount > b.Usage.RoomKeys.Count) { <p class="mud-hint">and @(b.Usage.RoomCount - b.Usage.RoomKeys.Count) more rooms</p> }
+                            }
+                            @if (b.Usage.ItemTemplateIds.Count > 0)
+                            {
+                                <ul class="mud-refs mud-bh-used" data-kind="item">
+                                    @foreach (var id in b.Usage.ItemTemplateIds.Take(BehaviorsPresenter.MaxLinks)) { <li><a href="@WebRoutes.ItemTemplateEdit(id)">@id</a></li> }
+                                </ul>
+                                @if (b.Usage.ItemTemplateCount > b.Usage.ItemTemplateIds.Count) { <p class="mud-hint">and @(b.Usage.ItemTemplateCount - b.Usage.ItemTemplateIds.Count) more item templates</p> }
+                            }
+                        </div>
+                    </details>
+                }
+            </section>
+        }
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private BehaviorsPresenter? _presenter;
+    private string? _target;
+
+    private static string GroupId(BehaviorGroup g) => BehaviorsPresenter.AnchorId("group", g.Source);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        // A link from a room page ends in #bh-<module>--<type>: that entry starts open (a plain fragment cannot open a details element).
+        var uri = Navigation.Uri;
+        var hash = uri.IndexOf('#');
+        _target = hash >= 0 ? Uri.UnescapeDataString(uri.Substring(hash + 1)) : null;
+        var presenter = new BehaviorsPresenter(Core, token);
+        await presenter.LoadAsync();
+        _presenter = presenter;
+    }
+
+    private Task<Action?> ApplyFilterAsync(string text, CancellationToken cancellation) =>
+        Task.FromResult<Action?>(() => { if (_presenter != null) { _presenter.Filter = text; } });
+}

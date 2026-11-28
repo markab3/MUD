@@ -39,6 +39,7 @@ public sealed class NavMenu
             sections.Add(new("creator", "Creator", new[]
             {
                 new NavItem("World", WebRoutes.World),
+                new NavItem("Behaviors", WebRoutes.Behaviors),
                 new NavItem("Modules", WebRoutes.Modules),
                 new NavItem("Create room", WebRoutes.Creator, ExactMatch: true),
             }));

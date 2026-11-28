@@ -40,6 +40,7 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/account/password` | signed in | change-password form (current, new, confirm), antiforgery protected; see below |
 | `/creator/players` | `AdminOnly` | player list (see "Player pages") |
 | `/creator/players/{nameKey}` | `AdminOnly` | player edit page (see "Player pages") |
+| `/creator/behaviors` | `CreatorOrAdmin` | the behavior catalogue (see "Behaviors page") |
 | `/creator/modules` | list: `CreatorOrAdmin`; start/stop/restart buttons: admin only | module list with state (see "Modules page") |
 | `/creator/terrain?area=&terrain=&tab=` | `CreatorOrAdmin` | terrain library by area and terrain type: dropdowns, collapsible sections (`tab` opens one), Delete (see "Terrain library pages") |
 | `/creator/terrain/edit?kind=&id=&area=&terrain=` | `CreatorOrAdmin` | create or edit one library entity (see "Terrain library pages") |
@@ -574,3 +575,23 @@ it has no input, and the request carries the session token only. How the update 
 - Mutating button marker `data-mutating` (disabled while the circuit reconnects). Log text is Blazor-encoded, never raw HTML.
 - Tests: `MUD.Web.Tests/UpdatePageTests.cs` (presenter over `FakeAdminClient.UpdateScript`: running, Unavailable, Unavailable, Ok; final ok and failed; not configured; confirm text with
   the player count; page policy, route, markup rules, menu). Not verified: the page in a browser, the layout at 360px, a real circuit reconnect.
+
+## Behaviors page (`/creator/behaviors`)
+
+Card t_76412a51 (`Components/Pages/Behaviors.razor`, `BehaviorsPresenter`). Policy `CreatorOrAdmin`; menu label "Behaviors" in the Creator section (alphabetical in
+code). Read-only; the call is `ListBehaviorsAsync` (`specs/ADMIN_API.md` "Behavior catalogue"; the data model is `specs/BEHAVIOR_CATALOGUE.md`).
+
+- Groups in this order: "Built into the game", one group per module (by name, with its state badge and a note when it was never described), "Not provided (dormant)".
+- Each behavior is a collapsed `<details id="bh-<module>--<type>">`; the `<summary>` holds the title, `module.type`, a state badge, the summary line, the hooks as small
+  labels and the kinds it applies to. A link ending in `#bh-<module>--<type>` opens that entry (the page reads the fragment on load).
+- Expanded: description paragraphs, the hooks table (required or optional, note), the settings (name, type, required, default, range or allowed values, description) as a table from
+  600px and stacked cards under it (both rendered, CSS shows one), the example config in a monospace block with `user-select: all` (one click selects it; no script),
+  the notes, and "Used on": the totals and up to 50 links (rooms to `/creator/rooms/{key}`, item templates to the item template edit page), "and N more" past 50.
+- A behavior a module named without metadata shows "No description provided."
+- Live filter (`LiveFilter`, 100 characters) over title, type, module, summary and setting names; entries are open while a filter is applied, groups with no match drop out.
+- A banner says how to add one today ("in the game with the `behavior` creator command; adding from the website is coming"); it is shown while the editor card has not merged.
+- Empty ("There are no behaviors to show."), core unavailable, refused, failed and usage-unavailable states carry fixed sentences like the other pages.
+- The room edit page (`RoomBehaviors.razor`) and the item template edit page link each stored behavior's `module.type` to its entry and show "not in the catalogue (dormant)"
+  when core or no module provides it. They load the catalogue best effort: when it cannot be read they show plain text and no label.
+- Phone layout: palette variables, 44px summary and links, no horizontal scroll at 360px (text wraps; only the example block scrolls inside itself).
+- Tests: `MUD.Web.Tests/BehaviorsPageTests.cs`.

@@ -24,6 +24,34 @@ namespace MUD.Core.Modules
         public IReadOnlyList<string> BehaviorTypes { get; private set; }
         public bool Required { get; private set; }
 
+        /// <summary>
+        /// The optional "behaviors" array: one BehaviorInfo per behavior type that sent metadata (specs/BEHAVIOR_CATALOGUE.md). It adds to BehaviorTypes and
+        /// never replaces it: the list of names stays the list of behavior_types. Empty when the module sent none. Never null.
+        /// </summary>
+        public IReadOnlyList<MUD.Core.Behaviors.BehaviorInfo> Behaviors { get; private set; } = new MUD.Core.Behaviors.BehaviorInfo[0];
+
+        /// <summary>Why parts of the optional metadata were ignored (one line each); empty when nothing was. Metadata problems never make the description unusable.</summary>
+        public IReadOnlyList<string> MetadataWarnings { get; private set; } = new string[0];
+
+        /// <summary>
+        /// The metadata of every behavior type this module names: the entry the module sent, or a bare entry (type name only) when it sent none.
+        /// Metadata for a type the module does not list in behavior_types is dropped (the list of names wins).
+        /// </summary>
+        public IReadOnlyList<MUD.Core.Behaviors.BehaviorInfo> CatalogueEntries()
+        {
+            var list = new List<MUD.Core.Behaviors.BehaviorInfo>();
+            foreach (string type in BehaviorTypes)
+            {
+                MUD.Core.Behaviors.BehaviorInfo found = null;
+                foreach (MUD.Core.Behaviors.BehaviorInfo info in Behaviors)
+                {
+                    if (string.Equals(info.Type, type, StringComparison.Ordinal)) { found = info; break; }
+                }
+                list.Add(found ?? MUD.Core.Behaviors.BehaviorInfo.Bare(Name, type));
+            }
+            return list;
+        }
+
         /// <summary>Parses the output of `--describe`. Returns null and says why when the document is not usable.</summary>
         public static ModuleDescription Parse(string json, out string problem)
         {
@@ -81,6 +109,20 @@ namespace MUD.Core.Modules
                     }
                     description.Required = value.GetBoolean();
                 }
+
+                // The optional behavior metadata (additive, same contract version): anything wrong with it is dropped and reported, never fatal.
+                var warnings = new List<string>();
+                if (root.TryGetProperty("behaviors", out value) && value.ValueKind != JsonValueKind.Null)
+                {
+                    var kept = new List<MUD.Core.Behaviors.BehaviorInfo>();
+                    foreach (MUD.Core.Behaviors.BehaviorInfo info in MUD.Core.Behaviors.BehaviorDescriptionParser.Parse(description.Name, value, warnings))
+                    {
+                        if (System.Linq.Enumerable.Contains(description.BehaviorTypes, info.Type)) { kept.Add(info); }
+                        else { warnings.Add("behavior metadata for '" + info.Type + "' ignored: the type is not in behavior_types."); }
+                    }
+                    description.Behaviors = kept;
+                }
+                description.MetadataWarnings = warnings;
                 return description;
             }
         }

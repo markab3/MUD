@@ -87,8 +87,25 @@ namespace MUD.Modules.Desert
             DesertModule module = instance ?? new DesertModule();
             return ModuleDefinition.Create(ModuleName, "1.0.0")
                 .Request("emit:component.set", "emit:component.remove", "emit:message.send", "emit:feature.add", "emit:feature.remove", "state", "timer.schedule", "read")
-                .Behavior(StormRoomType, new[] { "heartbeat" }, module.OnHeartbeatAsync)
-                .Behavior(StormExposureType, new[] { "living.enter" }, module.OnEnterAsync)
+                .Behavior(StormRoomType, new[] { "heartbeat" }, module.OnHeartbeatAsync,
+                    BehaviorMetadata.For("Desert storm room", "Moves a sandstorm on from this room to the next room of a list.")
+                        .Describe("Attach it to the exterior desert rooms a storm may drift through. When the storm is in this room and its step is due, "
+                            + "the storm moves to the next room of the list. The list is authored adjacency: the module cannot see exits.\nThe module spawns the storms itself; this entry only lets one pass through the room.")
+                        .Hook("heartbeat", required: true, note: "Checks whether the storm in this room is due to move.")
+                        .AppliesTo("room")
+                        .TextList("next", "Room keys the storm moves to, in order (adjacent rooms).")
+                        .Integer("step_s", "Seconds the storm stays before it moves on. Default: the module setting stepSeconds.", defaultValue: 10, min: 1, max: 3600)
+                        .Example("{\"next\":[\"desert.dune_4\",\"desert.dune_5\"],\"step_s\":10}")
+                        .WithNotes("Without a next list the storm stays in the room. Works together with DesertStormExposure on the same rooms."))
+                .Behavior(StormExposureType, new[] { "living.enter" }, module.OnEnterAsync,
+                    BehaviorMetadata.For("Desert storm exposure", "Scours a living who walks into the room while the storm is there.")
+                        .Describe("When a living arrives in a room that holds the storm it is told that stinging sand scours its face, gets the component desert.sand_blind "
+                            + "and loses it again after the blind time.")
+                        .Hook("living.enter", required: true, note: "Checked after the move into the room.")
+                        .AppliesTo("room")
+                        .Integer("blind_s", "Seconds the living stays sand-blinded. Default: the module setting blindSeconds.", defaultValue: 30, min: 1, max: 3600)
+                        .Example("{\"blind_s\":30}")
+                        .WithNotes("Nothing happens in a room without a storm. Flavor only: when the module is down nobody is scoured."))
                 .Start(module.OnStartAsync)
                 .Timer(module.OnTimerAsync);
         }

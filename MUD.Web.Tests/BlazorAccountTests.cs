@@ -359,7 +359,7 @@ public class BlazorShellTests
         var byRoute = Components().ToDictionary(c => c.Route, c => c.Type);
         Assert.Equal(new[] { WebRoutes.AccessDenied, WebRoutes.Character, WebRoutes.Home, WebRoutes.Login, WebRoutes.Password,
                 WebRoutes.Creator, WebRoutes.World, WebRoutes.Prefix + "/creator/rooms/{Key}",
-                WebRoutes.Players, WebRoutes.Prefix + "/creator/players/{NameKey}", WebRoutes.Modules,
+                WebRoutes.Players, WebRoutes.Prefix + "/creator/players/{NameKey}", WebRoutes.Modules, WebRoutes.Behaviors,
                 WebRoutes.Terrain, WebRoutes.TerrainEditPage, WebRoutes.Areas, WebRoutes.AreaNew, WebRoutes.AreaEditPage, WebRoutes.TerrainTypes, WebRoutes.SeedMaps, WebRoutes.SeedMapEditPage, WebRoutes.ItemTemplates, WebRoutes.ItemTemplateEditPage, WebRoutes.NpcTemplates, WebRoutes.Update }.OrderBy(x => x),
             byRoute.Keys.OrderBy(x => x));
         Assert.NotNull(byRoute[WebRoutes.Character].GetCustomAttribute<AuthorizeAttribute>());

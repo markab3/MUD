@@ -251,6 +251,54 @@ namespace MUD.Tests
             Assert.True(WaitFor(() => DescribeRuns("quiet") == 2));
         }
 
+        // ---- the behavior catalogue (specs/BEHAVIOR_CATALOGUE.md) ----
+
+        [Fact]
+        public void TheDescribedBehaviorMetadataIsKeptAndSurvivesAFailedLaterDescribe()
+        {
+            string extra = ",\"behavior_types\":[\"A\",\"B\"],\"behaviors\":[{\"type\":\"A\",\"title\":\"Aye\",\"summary\":\"does a\"}]";
+            string path = WriteModule("meta", Describe("meta", extra: extra), "sleep 60");
+            ModuleRegistry registry;
+            ModuleSupervisor supervisor = NewSupervisor(FastOptions(), out registry);
+            supervisor.Start();
+            Assert.True(WaitFor(() => StatusOf(supervisor, "meta") != null && StatusOf(supervisor, "meta").Catalogue != null));
+            ModuleStatus status = StatusOf(supervisor, "meta");
+            Assert.Equal(new[] { "A", "B" }, status.Catalogue.Select(e => e.Type).ToArray());
+            Assert.Equal("Aye", status.Catalogue[0].Title);
+            Assert.False(status.Catalogue[1].HasMetadata);   // B named, no metadata: "no description provided"
+
+            // The executable changes and now prints garbage: the module has a problem, but the last good description is still shown.
+            File.WriteAllText(path, "#!/bin/bash\nif [ \"$1\" = \"--describe\" ]; then echo garbage; fi\nsleep 60\n");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(5));
+            supervisor.RequestRescan();
+            Assert.True(WaitFor(() => StatusOf(supervisor, "meta").Problem != null));
+            Assert.Equal(new[] { "A", "B" }, StatusOf(supervisor, "meta").Catalogue.Select(e => e.Type).ToArray());
+        }
+
+        [Fact]
+        public void AModuleNeverDescribedHasNoCatalogue()
+        {
+            WriteModule("broken", "garbage", "sleep 60");
+            ModuleRegistry registry;
+            ModuleSupervisor supervisor = NewSupervisor(FastOptions(), out registry);
+            supervisor.Start();
+            Assert.True(WaitFor(() => StatusOf(supervisor, "broken") != null && StatusOf(supervisor, "broken").Problem != null));
+            Assert.Null(StatusOf(supervisor, "broken").Catalogue);
+        }
+
+        [Fact]
+        public void BadBehaviorMetadataDoesNotStopAModuleFromLoading()
+        {
+            WriteModule("oddmeta", Describe("oddmeta", extra: ",\"behavior_types\":[\"A\"],\"behaviors\":\"nonsense\""), "sleep 60");
+            ModuleRegistry registry;
+            ModuleSupervisor supervisor = NewSupervisor(FastOptions(), out registry);
+            supervisor.Start();
+            Assert.True(WaitFor(() => StatusOf(supervisor, "oddmeta") != null && StatusOf(supervisor, "oddmeta").Version == "1.0"));
+            Assert.Null(StatusOf(supervisor, "oddmeta").Problem);
+            Assert.Equal("A", Assert.Single(StatusOf(supervisor, "oddmeta").Catalogue).Type);
+            Assert.Contains("\"behaviors\" must be a list", LogText());
+        }
+
         [Fact]
         public void AContractMismatchIsRefusedAtScanTimeAndTheModuleIsNotStarted()
         {

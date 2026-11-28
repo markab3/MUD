@@ -125,3 +125,22 @@ as a child process with its token in the environment.
   will start working when core answers them. `Log` is not wrapped: `context.Log` writes to standard output, which core re-logs.
 - The state document, timer, emit and queue numbers are core's flagged defaults (`ModuleHostOptions`), not SDK settings.
 - Not verified: a published module under systemd on a host; behavior under load.
+
+## Behavior metadata (card t_76412a51)
+
+`ModuleDefinition.Behavior(type, hooks, handler, metadata)` takes an optional `BehaviorMetadata`, built fluently next to the behavior:
+
+```csharp
+.Behavior("DesertTempleTrap", new[] { "living.enter" }, module.OnTrapAsync,
+    BehaviorMetadata.For("Temple trap", "A trapped room that drops a walker into a pit.")
+        .Describe("Longer plain text.\nA second paragraph.")
+        .Hook("living.enter", required: true, note: "Checked before the move.")
+        .AppliesTo("room")
+        .Text("pit_room", "The key of the room the walker falls to.", required: true)
+        .Integer("rearm_after_s", "Seconds until it rearms.", defaultValue: 600, min: 1)
+        .Example("{\"pit_room\":\"temple.pit\"}"))
+```
+
+`ModuleRunner.Describe` prints it as the optional `behaviors` array of `--describe`; a behavior without metadata prints nothing extra, and `behavior_types` is unchanged.
+The metadata describes the behavior only: it grants nothing and does not change how the handler runs. Keep the field names equal to the keys the handler reads from
+`call.Config`; the tests of the three modules check that. Details, limits and what core does with bad metadata: `specs/BEHAVIOR_CATALOGUE.md`.

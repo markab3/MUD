@@ -48,6 +48,10 @@ namespace MUD.Core.Modules
         public string Detail { get; internal set; }
         public string RefusalReason { get; internal set; }
         public IReadOnlyList<string> BehaviorTypes { get; internal set; }
+        /// <summary>False until the module has been started once in this core run (the Behaviors catalogue says "not started").</summary>
+        public bool EverStarted { get; internal set; }
+        /// <summary>The behavior metadata from the last successful --describe (kept while the module is stopped or its folder is gone). Null when the module was never described: its behavior names are unknown.</summary>
+        public IReadOnlyList<MUD.Core.Behaviors.BehaviorInfo> Catalogue { get; internal set; }
     }
 
     /// <summary>
@@ -67,6 +71,7 @@ namespace MUD.Core.Modules
             public string Directory;
             public string ExecutablePath;
             public ModuleDescription Description;
+            public ModuleDescription LastGoodDescription;  // the last --describe that parsed; survives a later failed describe
             public string Problem;
             public DateTime ExecutableModifiedUtc;     // the in-memory scan cache (D67)
             public bool FolderMissing;
@@ -248,8 +253,10 @@ namespace MUD.Core.Modules
                     CrashesInWindow = r.Crashes.Count(t => now - t <= _options.CrashLoopWindow),
                     NextStartUtc = r.State == ModuleState.Backoff ? r.NextStartUtc : null,
                     Detail = r.Detail,
+                    EverStarted = r.StartedUtc != default(DateTime),
                     RefusalReason = r.RefusalReason,
-                    BehaviorTypes = r.Description == null ? new string[0] : r.Description.BehaviorTypes
+                    BehaviorTypes = r.Description == null ? new string[0] : r.Description.BehaviorTypes,
+                    Catalogue = (r.Description ?? r.LastGoodDescription)?.CatalogueEntries()
                 }).ToList();
             }
         }
@@ -430,8 +437,10 @@ namespace MUD.Core.Modules
             lock (_lock)
             {
                 record.Description = description;
+                record.LastGoodDescription = description;
                 record.Problem = null;
             }
+            foreach (string warning in description.MetadataWarnings) { _log("Module '" + record.Name + "': " + warning); }
             _log("Module '" + record.Name + "' (version " + description.Version + ", " + (description.Required ? "required" : "not required") + ") found at " + record.ExecutablePath + ".");
         }
 

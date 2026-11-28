@@ -67,6 +67,7 @@ public static class Messages
     public const string ModuleForbidden = "You are not allowed to do that.";
     public const string ModuleFailed = "The module request could not be completed. Please try again later.";
     public const string ModuleListFailed = "The module list could not be loaded. Please try again later.";
+    public const string BehaviorsFailed = "The behavior catalogue could not be loaded. Please try again later.";
     public const string ModuleRestartHint = "Restart starts a new instance before it stops the old one.";
     public const string ModuleNothingChanged = "Nothing was changed.";
     public const string ModuleNotFound = "That module does not exist.";

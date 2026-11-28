@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using MUD.Core.Behaviors;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 
@@ -18,9 +19,48 @@ namespace MUD.Core.Components
         private readonly ConcurrentDictionary<string, IEventHandler> _handlers =
             new ConcurrentDictionary<string, IEventHandler>(StringComparer.Ordinal);
 
-        // Registers the handler for the (module, type) entries, whatever hook they are attached under. Registering the
-        // same (module, type) twice is a programming error.
-        public void Register(string module, string type, IEventHandler handler)
+        private readonly ConcurrentDictionary<string, BehaviorInfo> _infos =
+            new ConcurrentDictionary<string, BehaviorInfo>(StringComparer.Ordinal);
+
+        // Registers a core-shipped behavior WITH its metadata (specs/BEHAVIOR_CATALOGUE.md): the (module, type) come from the info, and a
+        // handler cannot be registered by production code without it. The info must be complete (title, summary, description, hooks,
+        // applies_to, example, sound schema) or this throws, so a bad entry fails at start-up and in the catalogue test.
+        // Registering the same (module, type) twice is a programming error.
+        public void Register(BehaviorInfo info, IEventHandler handler)
+        {
+            if (info == null) { throw new ArgumentNullException(nameof(info)); }
+            System.Collections.Generic.List<string> problems = BehaviorSchema.CompletenessProblems(info);
+            if (problems.Count > 0)
+            {
+                throw new ArgumentException("The metadata of " + info.Module + " " + info.Type + " is not complete: " + string.Join("; ", problems) + ".", nameof(info));
+            }
+            Register(info.Module, info.Type, handler);
+            _infos[Key(info.Module, info.Type)] = info;
+        }
+
+        // The metadata of every behavior registered with it, ordered by module then type (ordinal).
+        public System.Collections.Generic.IReadOnlyList<BehaviorInfo> Catalogue()
+        {
+            return System.Linq.Enumerable.ToList(System.Linq.Enumerable.ThenBy(System.Linq.Enumerable.OrderBy(_infos.Values, i => i.Module, StringComparer.Ordinal), i => i.Type, StringComparer.Ordinal));
+        }
+
+        // Every registered (module, type), with or without metadata. Used by the completeness test: a handler without an info is a defect.
+        internal System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>> RegisteredKeys()
+        {
+            var list = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();
+            foreach (string k in _handlers.Keys)
+            {
+                int at = k.IndexOf('\n');
+                list.Add(new System.Collections.Generic.KeyValuePair<string, string>(k.Substring(0, at), k.Substring(at + 1)));
+            }
+            return list;
+        }
+
+        internal bool HasInfo(string module, string type) { return _infos.ContainsKey(Key(module, type)); }
+
+        // Without metadata: only for tests that exercise dispatch (internal, so production code outside core cannot use it). Core's own
+        // registrations go through the overload with the info; the catalogue test fails when CreateShared uses this one.
+        internal void Register(string module, string type, IEventHandler handler)
         {
             if (string.IsNullOrEmpty(module)) { throw new ArgumentException("A module name is required.", nameof(module)); }
             if (string.IsNullOrEmpty(type)) { throw new ArgumentException("A type name is required.", nameof(type)); }
@@ -32,7 +72,7 @@ namespace MUD.Core.Components
         }
 
         // Convenience for a handler that only acts on a living's heartbeat.
-        public void RegisterHeartbeat(string module, string type, Action<Living, BehaviorRef> handler)
+        internal void RegisterHeartbeat(string module, string type, Action<Living, BehaviorRef> handler)
         {
             if (handler == null) { throw new ArgumentNullException(nameof(handler)); }
             Register(module, type, new LivingHeartbeatHandler(handler));
@@ -67,13 +107,14 @@ namespace MUD.Core.Components
             }
         }
 
-        private static InProcessBehaviorRegistry CreateShared()
+        // Internal so the catalogue test can build a fresh copy (other tests add their own handlers to Shared).
+        internal static InProcessBehaviorRegistry CreateShared()
         {
             var registry = new InProcessBehaviorRegistry();
-            registry.Register(BleedingStatus.Module, BleedingStatus.Type, new BleedingBehavior());
-            registry.Register(FoodBehavior.Module, FoodBehavior.Type, new FoodBehavior());
-            registry.Register(SecretExitBehavior.Module, SecretExitBehavior.Type, new SecretExitBehavior());
-            registry.Register(WandBehavior.Module, WandBehavior.Type, new WandBehavior());
+            registry.Register(CoreBehaviorCatalogue.Bleeding(), new BleedingBehavior());
+            registry.Register(CoreBehaviorCatalogue.Food(), new FoodBehavior());
+            registry.Register(CoreBehaviorCatalogue.SecretExit(), new SecretExitBehavior());
+            registry.Register(CoreBehaviorCatalogue.Wand(), new WandBehavior());
             return registry;
         }
     }

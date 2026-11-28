@@ -30,6 +30,9 @@ namespace MUD.Core.Administration
 
         /// <summary>The rooms (only "_id" and "search") that have a search reward copied from the item template with this id (specs/ITEM_TEMPLATES.md "Referenced by").</summary>
         List<BsonDocument> RoomsWithTemplateReward(string templateId);
+
+        /// <summary>Every stored room as a document with only "_id" and "behaviors" (the behavior catalogue usage scan). Default: empty, so an implementation that does not scan simply reports no usage.</summary>
+        List<BsonDocument> ListRoomBehaviors() { return new List<BsonDocument>(); }
     }
 
     /// <summary>Reads the "player" and "room" collections directly. This is core code: core is the only process that talks to the database.</summary>
@@ -92,6 +95,11 @@ namespace MUD.Core.Administration
                 ids.Add(document["_id"].ToString());
             }
             return ids;
+        }
+
+        public List<BsonDocument> ListRoomBehaviors()
+        {
+            return _rooms.Find(FilterDefinition<BsonDocument>.Empty).Project(new BsonDocument { { "_id", 1 }, { "behaviors", 1 } }).ToList();
         }
 
         public List<BsonDocument> RoomsWithTemplateReward(string templateId)

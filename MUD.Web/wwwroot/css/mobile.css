@@ -320,3 +320,23 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 
 /* Update page: the log tail is monospace and scrolls inside its own box (no page-wide horizontal scroll at 360px). Palette variables only. */
 .mud-updatelog { font-family: monospace; font-size: 0.85rem; white-space: pre; overflow: auto; max-width: 100%; max-height: 24rem; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; color: var(--mud-text); }
+
+/* Behaviors catalogue (read-only): one collapsible entry per behavior; the summary line wraps, labels are small chips, never a horizontal scroll at 360px. */
+.mud-bh { border: 1px solid var(--mud-border); border-radius: 8px; margin-bottom: 8px; background: var(--mud-surface); min-width: 0; }
+.mud-bh > summary { display: flex; flex-direction: column; gap: 4px; min-height: var(--mud-hit); box-sizing: border-box; padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.mud-bh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.mud-bh-title { font-size: 1.05rem; }
+.mud-bh-id { overflow-wrap: anywhere; color: var(--mud-text-soft); }
+.mud-bh-summary { color: var(--mud-text); }
+.mud-bh-labels { display: flex; flex-wrap: wrap; gap: 4px; }
+.mud-label, .mud-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem; border: 1px solid var(--mud-border); background: var(--mud-page); color: var(--mud-text); white-space: nowrap; }
+.mud-label-hook { border-color: var(--mud-cyan-ink); color: var(--mud-cyan-ink); }
+.mud-badge-ok { border-color: var(--mud-ok); color: var(--mud-ok); }
+.mud-badge-warn { border-color: var(--mud-warn-border); background: var(--mud-warn-bg); }
+.mud-bh .mud-section-body { padding: 0 12px 12px; min-width: 0; overflow-wrap: anywhere; }
+/* The example is select-all on one click (no script): a monospace block that scrolls inside itself. */
+.mud-example { margin: 4px 0 8px; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; white-space: pre; font-size: 0.875rem; user-select: all; }
+.mud-bh-used { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.mud-bh-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); box-sizing: border-box; overflow-wrap: anywhere; }
+.mud-bh-dormant { color: var(--mud-text-soft); font-style: italic; }
+.mud-bh-used li { margin-bottom: 4px; }

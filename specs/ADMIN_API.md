@@ -38,7 +38,7 @@ Messages are fixed sentences. No token, password or stored value is put in a sta
 |---|---|
 | `WebAuthenticate`, `Logout` | none |
 | `GetSession`, `GetOwnPlayer`, `ChangePassword` | any signed-in player |
-| `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
+| `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
 | `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule` | admin only |
 
 Not in this card: `GetRoomMap` (the map is laid out by the web from `ListRooms`, as `RoomMapLayout` does today), `GetStats` and `Flush` (sketched in
@@ -437,6 +437,23 @@ Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; storage seam `ISeedMapSto
 - **Web.** `IAdminClient` has `ListSeedMapsAsync(token, area?)`, `GetSeedMapAsync` (null for an unknown name), `CreateSeedMapAsync`, `UpdateSeedMapAsync`, `DeleteSeedMapAsync`, `ValidateSeedMapAsync`, `RegenerateMapAsync`;
   `FakeAdminClient` (MUD.Web.Tests) implements them (`AddSeedMap`, `SeedMapResult`, `ValidateResult`, `RegenMapResult`).
 - **Not verified here:** `MongoSeedMapStore` and the startup seeding were not run against a real MongoDB (no database in the authoring sandbox); the fakes cover every branch.
+
+## Behavior catalogue (`ListBehaviors`)
+
+Card t_76412a51; the model, sources and rules are in `specs/BEHAVIOR_CATALOGUE.md`. Logic: `MUD.Core/Administration/AdminApi.Behaviors.cs`. Five touch points:
+`admin.proto` (`ListBehaviors`, `BehaviorEntry`, `BehaviorHookInfo`, `BehaviorConfigField`, `BehaviorUsage`, `BehaviorSourceInfo`, `BehaviorSourceState`), `AdminApi.Behaviors.cs`,
+`AdminService.cs`, the `AdminApi` constructor (no new dependency: it uses the module control, the queries and the item template store it already has) and the web client
+`IAdminClient.ListBehaviorsAsync`. `IAdminQueries` gains `ListRoomBehaviors()` (default: empty, so existing fakes compile; Mongo reads only `_id` and `behaviors`).
+
+- **`ListBehaviors(TokenRequest) -> ListBehaviorsReply`**: creator or admin, read-only, no audit. `behaviors[]` are the entries (core first, then modules by name,
+  then dormant), each with the authored metadata, `source` (`core`, `module:<name>`, `dormant`), `state` and `usage` (`room_count`, `item_template_count`, and at
+  most 50 `room_keys` and 50 `item_template_ids`, ordinal order, the totals exact). `sources[]` lists core and every module the supervisor knows, so a module
+  with no behaviors, or never described (`described` false), still shows. `usage_unavailable` is true when the stored rooms or templates could not be read.
+- A (module, type) core ships cannot be shadowed by a module. `has_metadata` is false for a type a module named without describing it.
+- All strings are length-capped (the limits in `BehaviorLimits`) and free of `<` and `>`. The catalogue is small (a few dozen entries), so there is no paging and
+  no message cap beyond those limits.
+- A module that is stopped keeps its last successful `--describe`: its behaviors show with the state `Stopped` or `Not started`, never as dormant.
+- Tests: `MUD.Tests/BehaviorCatalogueTests.cs`, `ModuleSupervisorTests.cs`. Not verified here: `MongoAdminQueries.ListRoomBehaviors` (no MongoDB in the sandbox).
 
 ## Not verified here
 
