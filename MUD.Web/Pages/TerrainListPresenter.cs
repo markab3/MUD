@@ -96,7 +96,8 @@ public sealed class TerrainListPresenter
         try
         {
             Areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
-            Area = Areas.Any(a => a.Id == area) ? area : null;
+            // No area supplied by the link: the default area is chosen.
+            Area = Areas.Any(a => a.Id == area) ? area : string.IsNullOrWhiteSpace(area) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId) ? MUD.Data.AreaRules.DefaultId : null;
             Types = Area == null ? Array.Empty<TerrainTypeRecord>()
                 : (await _core.ListTerrainTypesAsync(_token, Area, cancellation)).Where(t => t.Area == Area).OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
             Terrain = Types.Any(t => t.Id == terrain) ? terrain : Types.FirstOrDefault()?.Id;

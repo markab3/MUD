@@ -472,6 +472,7 @@ namespace MUD.Core
                 areaStore = new MUD.Core.Areas.MongoAreaStore(database);
                 var queries = new MUD.Core.Administration.MongoAdminQueries(database);
                 var roomAreas = queries.ListRooms().Select(d => d.TryGetValue("Area", out var v) && v.IsString ? v.AsString : null).ToList();
+                MUD.Core.Areas.DefaultArea.Ensure(areaStore, Console.WriteLine);   // the default area always exists; never overwritten
                 var backfilled = MUD.Core.Areas.AreaBackfill.Run(areaStore, roomAreas);
                 if (backfilled.Created > 0 || backfilled.Invalid > 0) { Console.WriteLine(string.Format("Area records: {0} created, {1} room area(s) skipped as not a valid prefix.", backfilled.Created, backfilled.Invalid)); }
             }
@@ -915,6 +916,30 @@ namespace MUD.Core
             catch (Exception ex)
             {
                 Console.WriteLine("Could not index the stored rooms with heartbeat entries: " + ex.Message);
+            }
+        }
+
+        // Moves the areas sample_area and sample_land into `default` (specs/ROOM_FILES.md "The default area"). Called by the host right after the
+        // world is built: BEFORE the content import, before any room is loaded and before the start room is looked up. Idempotent. Never throws:
+        // a failure is logged and the next start runs it again.
+        public void MigrateDefaultArea()
+        {
+            try
+            {
+                var database = _serviceProvider.GetService<IMongoDatabase>();
+                MUD.Core.Areas.DefaultAreaMigration.Run(new MUD.Core.Areas.MongoMigrationStore(database), new MUD.Core.Areas.MongoAreaStore(database), Console.WriteLine);
+                if (!string.IsNullOrWhiteSpace(_settings.StartRoomKey))
+                {
+                    var rooms = database.GetCollection<MongoDB.Bson.BsonDocument>("room");
+                    if (rooms.CountDocuments(new MongoDB.Bson.BsonDocument("_id", _settings.StartRoomKey)) == 0)
+                    {
+                        Console.WriteLine("ERROR: the start room '" + _settings.StartRoomKey + "' (WorldSettings:StartRoomKey) does not exist in the database.");
+                    }
+                }
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                Console.WriteLine("The default area migration failed (" + ex.GetType().Name + ": " + ex.Message + "); it runs again on the next start.");
             }
         }
 

@@ -147,6 +147,8 @@ namespace MUD.Core.Administration
         {
             if (_areas == null) { return AreaReply(AdminResult.Refused, AreaUnavailableMessage); }
             string id = (rawId ?? string.Empty).Trim();
+            // The default area is always there (checked first: the answer does not depend on what it holds).
+            if (id == AreaRules.DefaultId) { return AreaReply(AdminResult.Refused, AreaRules.DefaultDeleteRefusedMessage); }
             AreaEntry stored;
             int roomCount, terrainTypeCount, npcTemplateCount;
             try

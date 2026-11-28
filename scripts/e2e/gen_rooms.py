@@ -22,7 +22,7 @@ def main():
     if "Welcome" not in login and "Hello" not in login and len(login.strip()) == 0:
         print("no answer to login")
         return 1
-    for line in ("genmap sample_land", "import sample_land"):
+    for line in ("genmap sample_land", "import default"):
         connection.sendall((line + "\r\n").encode())
         print(">>> " + line)
         print(read_for(connection, 3.0)[-400:])

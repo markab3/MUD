@@ -203,7 +203,7 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
   | `INVALID` | field rules broken; `errors` lists `Id`, `Name`, `Description` with fixed sentences (nothing echoed) |
   | `NOT_FOUND` | update or delete of an unknown id (also when the record vanished between the check and the write) |
   | `ALREADY_EXISTS` | create with a taken id (also when another writer created it between the check and the write) |
-  | `REFUSED` | delete while rooms or terrain types still use the area (the message names the counts: "3 rooms still use this area. ...", "1 room and 4 terrain types still use this area. ..."); or no area store is available |
+  | `REFUSED` | delete of the area `default` (always, fixed message "The default area cannot be deleted.", checked before anything else); delete while rooms or terrain types still use the area (the message names the counts: "3 rooms still use this area. ...", "1 room and 4 terrain types still use this area. ..."); or no area store is available |
   | `AUDIT_FAILED` | the audit rows could not be written; nothing was changed |
   | `FAILED` | the database read or write failed (the audit rows are marked rejected for a failed write) |
 
@@ -218,8 +218,13 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
 - **Rooms need a record.** `CreateRoom` and `MoveRoom` answer `INVALID` (field `Area` / `NewArea`, "There is no area with that prefix. Create the
   area first.") when the area has no record. The website uses dropdowns, so this is a backstop. It is checked only after the prefix itself is
   valid, and not at all when core runs without an area store. `UpdateRoom` does not change a room's area, so it is not checked.
+- **The default area.** The area `default` (name `Default`, description `The default area.` when created) always exists: `World.CreateAdminApi`
+  ensures it on start (`DefaultArea.Ensure`, an insert that refuses an existing id, so an edited name or description is never overwritten), and
+  `DeleteArea` of it answers `REFUSED` with the fixed message "The default area cannot be deleted." (nothing audited, nothing removed). Update
+  of its name and description works like any area. The startup consolidation of `sample_area` and `sample_land` into it is described in
+  specs/ROOM_FILES.md 4.1 and specs/DEPLOYMENT.md.
 - **Backfill on start.** `World.CreateAdminApi` runs `AreaBackfill.Run` after the startup import: every distinct `Room.Area` without a record
-  gets one (`name` = a readable form of the prefix, `sample_area` -> `Sample area`; empty description). `IAreaStore.Insert` refuses an id that
+  gets one (`name` = a readable form of the prefix, `desert_oasis` -> `Desert oasis`; empty description). `IAreaStore.Insert` refuses an id that
   exists, so it is idempotent and never overwrites. A room area that is not a valid prefix (legacy data) gets no record and is counted in
   the log line. The importer creates the record for a file's area on its own, using the file's name and description (specs/ROOM_FILES.md 4.1);
   it never overwrites one either.

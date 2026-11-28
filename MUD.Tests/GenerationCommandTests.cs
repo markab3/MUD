@@ -56,7 +56,7 @@ namespace MUD.Tests
             lib.PhraseList.AddRange(data.Phrases);
             lib.FeatureList.Add(new FeatureTemplate
             {
-                Id = "rock", Terrain = "sample_land.grass", Short = "a grey rock", Long = "A grey rock.",
+                Id = "rock", Terrain = "default.grass", Short = "a grey rock", Long = "A grey rock.",
                 Handles = new List<string> { "rock" }, Weight = 1, Chance = 1.0, Version = 1,
             });
             return lib;
@@ -235,7 +235,7 @@ namespace MUD.Tests
 
         [Theory]
         [InlineData("regen", "regen map sample_land dry")]
-        [InlineData("regen", "regen dry area sample_land")]
+        [InlineData("regen", "regen dry area default")]
         [InlineData("update", "update map sample_land dry")]
         public void DryReportsAndChangesNothing(string verb, string input)
         {
@@ -315,7 +315,7 @@ namespace MUD.Tests
         // The service handles a library that cannot be read itself: an error line, nothing changed, no detail leaked.
         [Theory]
         [InlineData("regen", "regen map sample_land")]
-        [InlineData("update", "update area sample_land")]
+        [InlineData("update", "update area default")]
         public void AnExceptionFromTheLibraryIsReportedAsAnErrorAndNothingChanges(string verb, string input)
         {
             var lib = Library();

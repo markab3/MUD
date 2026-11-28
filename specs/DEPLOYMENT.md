@@ -182,6 +182,44 @@ on the host. The script never touches `mongo.env` (only the game unit reads it).
 Note: a deploy restarts the game, which disconnects connected players.
 Runtime state is written through to MongoDB (see RUNTIME_STATE.md).
 
+## First start after the default area change
+
+The first start of core after the deploy that introduces the `default` area **re-keys stored data** (`DefaultAreaMigration`, run by
+`MUD.Main` right after the world object is built and before the content import, the room load and the start room lookup). It moves the
+areas `sample_area` and `sample_land` into `default` by replacing the key prefix `sample_area.` / `sample_land.` with `default.` and
+setting `Area` to `default`: rooms, item templates, NPC templates, terrain types, plus every stored reference (exits of all rooms, player
+`CurrentLocationId`, copied reward `templateId`, string values in room behavior `config`, the `terrain` / `neighborTerrain` of the terrain
+library entries). `appsettings.json` ships `WorldSettings:StartRoomKey` = `default.hall`; a host with its own appsettings must change it
+by hand. `planar_centrum` and `sample_city` are not touched. It is idempotent: the second start logs nothing.
+
+Log lines (console, journal of `planar-realms`), one per moved key, then a summary:
+
+```
+Default area: record 'default' created.
+Default area migration: sample_area.hall -> default.hall
+Default area migration: sample_area.red_robe -> default.red_robe
+Default area migration: sample_land.grass -> default.grass
+Default area migration: terrain_fragments 'grass-ground-1': terrain sample_land.grass -> default.grass
+Default area migration: player 6a... : location sample_area.entry -> default.entry
+Default area migration: room planar_centrum.x: references rewritten
+Default area migration: area record 'sample_area' removed.
+Default area migration: 6 room(s) moved, 0 other room(s) with references rewritten, 1 player(s), 1 item template(s), 0 NPC template(s), 4 terrain type(s), 29 entries re-scoped, 2 area record(s) removed, 1 created, 0 collision(s).
+```
+
+A collision (the target id already exists, or two sources would share it) is logged as
+`Default area migration: ERROR collision (room): sample_area.hall -> default.hall: default.hall already exists; the rooms of that area are not moved.`
+and nothing of that kind is moved for that area; independent kinds still move and the old area record is kept ("area record
+'sample_area' kept: N document(s) still use it"). Resolve it by hand (move or delete the colliding record) and restart: the next start
+finishes the rest. If the start room named by `WorldSettings:StartRoomKey` does not exist after the migration, core logs
+`ERROR: the start room '...' (WorldSettings:StartRoomKey) does not exist in the database.` and continues. (Before this change nothing
+checked the start room at start: a new character was given the missing key as its location and had no current room, and the
+"world shifted" fallback for a deleted room also does nothing when the start room is missing. Only the log line is new; the behaviour is
+unchanged.)
+
+Recovery: the log lists every `old -> new` mapping and the migration only replaces a prefix, so it can be reversed by hand or by a
+one-off script from the log. Audit rows record nothing for it (the actor is the migration) and are left as they were. Take a database
+backup before the first start if the data matters.
+
 ## Rolling back
 
 ```bash

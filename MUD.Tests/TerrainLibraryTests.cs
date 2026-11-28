@@ -97,8 +97,8 @@ neighborPhrases:
             var errors = new List<string>();
             LibrarySeedData data = LibrarySeed.Parse(yaml, errors, new List<string>());
             Assert.Empty(errors);
-            Assert.Equal("sample_land", data.Area.Id);
-            Assert.Equal(new[] { "sample_land.grass", "sample_land.forest", "sample_land.river", "sample_land.ocean" }, data.TerrainTypes.Select(t => t.Id));
+            Assert.Equal("default", data.Area.Id);
+            Assert.Equal(new[] { "default.grass", "default.forest", "default.river", "default.ocean" }, data.TerrainTypes.Select(t => t.Id));
             Assert.Equal((13, 4, 12), (data.Fragments.Count, data.Features.Count, data.Phrases.Count));
             var types = new HashSet<string>(data.TerrainTypes.Select(t => t.Id));
             Assert.All(data.Fragments, f => Assert.Contains(f.Terrain, types));
@@ -110,11 +110,11 @@ neighborPhrases:
         public void TheEmbeddedSeedSplitsSharedEntries_TheFirstTerrainKeepsTheOriginalId()
         {
             var data = LibrarySeed.Parse(LibrarySeed.ReadEmbedded(), new List<string>(), new List<string>());
-            Assert.Equal("sample_land.grass", data.Features.Single(f => f.Id == "boulder-grey").Terrain);
-            Assert.Equal("sample_land.forest", data.Features.Single(f => f.Id == "boulder-grey-forest").Terrain);
-            Assert.Equal("sample_land.grass", data.Phrases.Single(p => p.Id == "river-near").Terrain);
-            Assert.Equal("sample_land.forest", data.Phrases.Single(p => p.Id == "river-near-forest").Terrain);
-            Assert.Equal(new[] { "sample_land.forest", "sample_land.grass", "sample_land.river" }, data.Phrases.Where(p => p.Id.StartsWith("ocean-near") && !p.Id.Contains("alt")).Select(p => p.Terrain).OrderBy(x => x));
+            Assert.Equal("default.grass", data.Features.Single(f => f.Id == "boulder-grey").Terrain);
+            Assert.Equal("default.forest", data.Features.Single(f => f.Id == "boulder-grey-forest").Terrain);
+            Assert.Equal("default.grass", data.Phrases.Single(p => p.Id == "river-near").Terrain);
+            Assert.Equal("default.forest", data.Phrases.Single(p => p.Id == "river-near-forest").Terrain);
+            Assert.Equal(new[] { "default.forest", "default.grass", "default.river" }, data.Phrases.Where(p => p.Id.StartsWith("ocean-near") && !p.Id.Contains("alt")).Select(p => p.Terrain).OrderBy(x => x));
         }
 
         [Fact]
@@ -128,12 +128,12 @@ neighborPhrases:
         }
 
         [Fact]
-        public void TheSeedAreaMatchesTheGeneratorBlockOfTheSampleLandMap()
+        public void TheSeedAreaIsTheDefaultAreaAndMatchesThePrefixAndTerrainsOfTheSampleLandMap()
         {
             string path = FindSampleMap();
             var map = MapAreaReader.Read(System.IO.File.ReadAllText(path));
             var data = LibrarySeed.Parse(LibrarySeed.ReadEmbedded(), new List<string>(), new List<string>());
-            Assert.Equal((map.Prefix, map.Name, map.Description), (data.Area.Id, data.Area.Name, data.Area.Description));
+            Assert.Equal((map.Prefix, "Default", "The default area."), (data.Area.Id, data.Area.Name, data.Area.Description));   // the map keeps its own name and description
             Assert.Equal(map.Terrains.OrderBy(x => x), data.TerrainTypes.Select(t => t.Local).OrderBy(x => x));
         }
 
@@ -177,14 +177,14 @@ neighborPhrases:
         }
 
         [Fact]
-        public void TheEmbeddedSeedOnAFreshInstallCreatesSampleLandWith4TerrainTypes_13Fragments_4Features_12Phrases()
+        public void TheEmbeddedSeedOnAFreshInstallCreatesDefaultWith4TerrainTypes_13Fragments_4Features_12Phrases()
         {
             var store = new FakeLibraryStore();
             var areas = new FakeAreaStore();
             LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, areas, LibrarySeed.ReadEmbedded());
             Assert.True(result.Seeded, string.Join("; ", result.Errors));
             Assert.Equal((4, 13, 4, 12), (store.TerrainTypeTable.Items.Count, store.FragmentTable.Items.Count, store.FeatureTable.Items.Count, store.PhraseTable.Items.Count));
-            Assert.Equal("Sample Land", areas.Items["sample_land"].Name);
+            Assert.Equal("Default", areas.Items["default"].Name);
             Assert.Equal(1, store.Version);
         }
 
@@ -344,9 +344,9 @@ neighborPhrases:
             Assert.True(seeded.Seeded, string.Join("; ", seeded.Errors));
             Assert.Equal(12, store.PhraseTable.Items.Count);
             var library = new StoreLibrary(store);
-            // The map's prefix is sample_land, the legend names are the plain terrain names: sample_land.river / sample_land.grass.
-            string map = "generator:\n  prefix: sample_land\n  name: Demo\n  seed: s1\ngrid:\n  - \"~~\"\n  - \"..\"\nlegend:\n  \"~\": {template: river}\n  \".\": grass\ntemplates:\n  river: {walkable: false}\n  grass: {short: a meadow, long: [[Grass grows here.]]}\n";
-            var generated = MUD.Core.Generation.MapGenerator.Generate(map, "sample_land", library);
+            // The map's prefix is default, the legend names are the plain terrain names: default.river / default.grass.
+            string map = "generator:\n  prefix: default\n  name: Demo\n  seed: s1\ngrid:\n  - \"~~\"\n  - \"..\"\nlegend:\n  \"~\": {template: river}\n  \".\": grass\ntemplates:\n  river: {walkable: false}\n  grass: {short: a meadow, long: [[Grass grows here.]]}\n";
+            var generated = MUD.Core.Generation.MapGenerator.Generate(map, "default", library);
             Assert.True(generated.Success, string.Join("; ", generated.Errors));
             Assert.Contains("libVersion: 1", generated.Yaml);   // library_version of the seed file
             string flat = generated.Yaml.Replace("\r", "").Replace("\n    ", " ");

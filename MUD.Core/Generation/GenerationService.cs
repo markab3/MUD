@@ -162,8 +162,10 @@ namespace MUD.Core.Generation
             var path = MapPath(map);
             if (path != null && File.Exists(path))
             {
-                var parsed = MapGenerator.Generate(File.ReadAllText(path, Encoding.UTF8));
-                if (parsed.Success) { prefix = parsed.Prefix; }
+                // Only the generator block is read: a full library-less generation fails for maps whose terrains need library text, and the
+                // prefix may differ from the file name (sample_land.map.yaml has prefix `default`).
+                var info = MUD.Core.Generation.Terrains.MapAreaReader.Read(File.ReadAllText(path, Encoding.UTF8));
+                if (info != null) { prefix = info.Prefix; }
             }
             return _store.FindIdsByArea(prefix ?? "")
                 .Where(id => { var g = GenOf(_store.Find(id)); return g != null && Str(g, "map") == map; })

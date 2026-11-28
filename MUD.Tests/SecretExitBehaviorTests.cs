@@ -407,7 +407,7 @@ namespace MUD.Tests
             string path = null;
             for (var d = new System.IO.DirectoryInfo(System.IO.Directory.GetCurrentDirectory()); d != null && path == null; d = d.Parent)
             {
-                var candidate = System.IO.Path.Combine(d.FullName, "MUD.Main", "Content", "sample_area.yaml");
+                var candidate = System.IO.Path.Combine(d.FullName, "MUD.Main", "Content", "default.yaml");
                 if (System.IO.File.Exists(candidate)) { path = candidate; }
             }
             Assert.NotNull(path);
@@ -415,14 +415,14 @@ namespace MUD.Tests
             var result = new MUD.Core.Import.AreaImporter(store).Import(System.IO.File.ReadAllText(path));
             Assert.True(result.Success, string.Join("; ", result.Errors));
 
-            BsonDocument hall = store.Docs["sample_area.hall"];
+            BsonDocument hall = store.Docs["default.hall"];
             Assert.Equal("Pale light spills through a high window onto a worn stone floor.", hall["LongDescription"].AsString);
             var entries = hall["search"]["entries"].AsBsonArray;
             Assert.Equal(new[] { "table", "floor" }, entries.Select(e => e["target"].AsString).ToArray());
             Assert.Equal("hidden_button", entries[1]["discovery"]["id"].AsString);
             Assert.Contains(hall["behaviors"].AsBsonArray, b => b["hook"] == "command.entered" && b["config"]["discovery"] == "hidden_button");
 
-            BsonDocument vault = store.Docs["sample_area.secret_vault"];
+            BsonDocument vault = store.Docs["default.secret_vault"];
             Assert.Equal("Inside a Dark Stone Vault", vault["ShortDescription"].AsString);
             Assert.StartsWith("This is the inside of a stone vault, left abandoned for countless years.", vault["LongDescription"].AsString);
             Assert.EndsWith("looms oppressively above.", vault["LongDescription"].AsString);

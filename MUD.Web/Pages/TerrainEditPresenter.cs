@@ -228,6 +228,7 @@ public sealed class TerrainEditPresenter
         if (IsNew)
         {
             if (Area == null && _prefillArea != null && AreaChoices.Contains(_prefillArea)) { Area = _prefillArea; }
+            else if (Area == null && _prefillArea == null && AreaChoices.Contains(MUD.Data.AreaRules.DefaultId)) { Area = MUD.Data.AreaRules.DefaultId; }   // no area supplied: the default area
             if (Terrain == null && Area != null)
             {
                 Terrain = _prefillTerrain != null && TerrainChoices.Any(t => t.Id == _prefillTerrain) ? _prefillTerrain : TerrainChoices.FirstOrDefault()?.Id;

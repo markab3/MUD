@@ -97,7 +97,7 @@ async function mainPhase(browser, vp) {
     if (v !== `E2E room ${tag} edited`) throw new Error('value not persisted after reload: ' + v);
     return 'persisted across reload';
   });
-  const gen = 'sample_land.x03y02';
+  const gen = 'default.x03y02';
   await step(vp, 'generated room: update', page, async () => {
     await open(page, `/creator/rooms/${gen}`, 'h2:has-text("Generated room")');
     await page.click('button:has-text("Update")');
@@ -113,7 +113,7 @@ async function mainPhase(browser, vp) {
     return (await mainText(page)).slice(0, 160);
   });
   await step(vp, 'map view', page, async () => {
-    await open(page, '/creator/map?area=sample_land&z=0', 'svg');
+    await open(page, '/creator/map?area=default&z=0', 'svg');
     const n = await page.locator('svg a').count();
     if (n < 25) throw new Error(`only ${n} room links in the map`);
     return n + ' room links';
@@ -358,7 +358,7 @@ async function mapCssPhase(browser, vp) {
     const name = 'map-' + variant;
     await step(vp, name, page, async () => {
       if (blocked && variant === 'no-css' || variant === 'old-markup-no-css') await page.route('**/css/mobile.css*', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-      await open(page, '/creator/map?area=sample_land&z=0', 'svg a.mud-room');
+      await open(page, '/creator/map?area=default&z=0', 'svg a.mud-room');
       await page.waitForTimeout(800);
       if (variant === 'old-markup-no-css') {
         await page.evaluate(() => {

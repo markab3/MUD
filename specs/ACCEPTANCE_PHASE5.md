@@ -40,7 +40,7 @@ in the decisions file stays open.
 
 | Step | Command | Result |
 |---|---|---|
-| Rooms | `import sample_area`, `import desert`, `import temple` | 3 + 4 + 5 rooms inserted |
+| Rooms | `import default`, `import desert`, `import temple` | 3 + 4 + 5 rooms inserted |
 | Joins between the areas | `terraform link <room> <exit>` from each side (4 commands) | exits made; see F2 and F3 |
 | Storm rooms (4 times, one per dune) | `behavior here add heartbeat desert DesertStormRoom {"next":["desert.dune_2"],"step_s":5}` | Added |
 | Scouring (4 times) | `behavior here add living.enter desert DesertStormExposure {"blind_s":20}` | Added |

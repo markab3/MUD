@@ -121,7 +121,12 @@ public sealed class ItemTemplateEditPresenter
         try
         {
             Areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
-            if (IsNew) { return ItemTemplateEditOutcome.Ok; }
+            if (IsNew)
+            {
+                // The default area unless a link supplied one (the page sets NewArea from the query string after this load).
+                if (string.IsNullOrEmpty(NewArea) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId)) { NewArea = MUD.Data.AreaRules.DefaultId; }
+                return ItemTemplateEditOutcome.Ok;
+            }
             var item = await _core.GetItemTemplateAsync(_token, OriginalId!, cancellation);
             if (item == null) { return Gone(ItemTemplateMissing.NotFound, GoneText); }
             Fill(item);

@@ -41,14 +41,14 @@ namespace MUD.Tests
             string path = null;
             for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d != null; d = d.Parent)
             {
-                var candidate = Path.Combine(d.FullName, "MUD.Main", "Content", "sample_area.yaml");
+                var candidate = Path.Combine(d.FullName, "MUD.Main", "Content", "default.yaml");
                 if (File.Exists(candidate)) { path = candidate; break; }
             }
             Assert.NotNull(path);
             var store = new FakeStore();
             Assert.True(new AreaImporter(store).Import(File.ReadAllText(path)).Success);
-            var room = new Room(new FakeRoomRepo()) { Id = "sample_area.hall" };
-            room.ApplyDefinition(BsonSerializer.Deserialize<Room>(store.Docs["sample_area.hall"]));
+            var room = new Room(new FakeRoomRepo()) { Id = "default.hall" };
+            room.ApplyDefinition(BsonSerializer.Deserialize<Room>(store.Docs["default.hall"]));
             return room;
         }
 

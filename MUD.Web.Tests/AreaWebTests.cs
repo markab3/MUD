@@ -865,3 +865,74 @@ public class AreaPageRenderTests
         Assert.Contains(">empty - Nothing yet</option>", html);
     }
 }
+
+// The default area is preselected where an area is needed and no link supplied one; a link still wins; the dropdowns are otherwise unchanged.
+public class DefaultAreaPreselectTests
+{
+    private static FakeAdminClient Core() => new FakeAdminClient().AddArea("default", "Default").AddArea("desert", "Desert");
+
+    [Fact]
+    public async Task CreateRoom_PreselectsDefault_WhenNoAreaWasSupplied_AndALinkStillWins()
+    {
+        var p = new CreatorPresenter(new RoomCreationService(Core()), "abc");
+        await p.LoadAreasAsync();
+        p.Prefill(null, null, null, null);
+        Assert.Equal("default", p.Form.Area);
+        Assert.Equal("default.", p.KeyPrefix);
+        Assert.Equal(new[] { "default", "desert" }, p.Areas.Select(a => a.Id));   // the list is unchanged
+
+        var linked = new CreatorPresenter(new RoomCreationService(Core()), "abc");
+        await linked.LoadAreasAsync();
+        linked.Prefill("desert", 1, 2, 0);
+        Assert.Equal("desert", linked.Form.Area);
+    }
+
+    [Fact]
+    public async Task CreateRoom_WithoutADefaultRecord_NothingIsPreselected()
+    {
+        var p = new CreatorPresenter(new RoomCreationService(new FakeAdminClient().AddArea("desert")), "abc");
+        await p.LoadAreasAsync();
+        p.Prefill(null, null, null, null);
+        Assert.False(p.AreaChosen);
+    }
+
+    [Fact]
+    public async Task NewItemTemplate_PreselectsDefault_UnlessALinkSuppliedAnArea()
+    {
+        var p = new ItemTemplateEditPresenter(Core(), "tok", null);
+        await p.LoadAsync();
+        Assert.Equal("default", p.NewArea);
+        Assert.Equal("default.", p.KeyPrefix);
+
+        var linked = new ItemTemplateEditPresenter(Core(), "tok", null) { NewArea = "desert" };
+        await linked.LoadAsync();
+        Assert.Equal("desert", linked.NewArea);
+    }
+
+    [Fact]
+    public async Task TerrainList_AndNewTerrainEntry_PreselectDefault_ALinkWins()
+    {
+        var core = Core().AddTerrainType("default.grass").AddTerrainType("desert.sand");
+        var list = new TerrainListPresenter(core, "tok");
+        await list.LoadAsync(null, null, null, null, null);
+        Assert.Equal("default", list.Area);
+        Assert.Equal("default.grass", list.Terrain);
+
+        var linked = new TerrainListPresenter(core, "tok");
+        await linked.LoadAsync("desert", null, null, null, null);
+        Assert.Equal("desert", linked.Area);
+
+        var unknown = new TerrainListPresenter(core, "tok");
+        await unknown.LoadAsync("nonexistent", null, null, null, null);
+        Assert.Null(unknown.Area);   // an explicit but unknown area is not replaced by the default
+
+        var edit = new TerrainEditPresenter(core, "tok", "fragment", null);
+        await edit.LoadAsync();
+        Assert.Equal("default", edit.Area);
+        Assert.Equal("default.grass", edit.Terrain);
+
+        var editLinked = new TerrainEditPresenter(core, "tok", "fragment", null, "desert", null);
+        await editLinked.LoadAsync();
+        Assert.Equal("desert", editLinked.Area);
+    }
+}

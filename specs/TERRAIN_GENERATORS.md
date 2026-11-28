@@ -218,11 +218,11 @@ area and every entry is scoped to one of that area's terrain types, named by its
 ```yaml
 schema_version: 2
 library_version: 1            # initial value of the Mongo library version counter
-area:                          # created if missing, never overwritten (name/description: the map file's generator block)
-  id: sample_land
-  name: "Sample Land"
-  description: "A small stretch of coast: meadow, woods, a river that runs to the sea."
-terrainTypes:                  # ids are local; stored as <area>.<local> (sample_land.grass)
+area:                          # created if missing, never overwritten (the shipped seed: the default area)
+  id: default
+  name: "Default"
+  description: "The default area."
+terrainTypes:                  # ids are local; stored as <area>.<local> (default.grass)
   - { id: grass, name: "Grass", description: "Open meadow." }
 fragments:
   - id: grass-ground-1
@@ -750,10 +750,10 @@ neighbour phrases.**
 - **Provenance.** Rooms keep storing `x-gen.terrain` as the PLAIN name; a generated room's `Area` equals the map prefix (its key prefix), so the
   scoped id is always `room.Area + "." + gen.terrain`. Existing generated rooms, regen and update keep working unchanged: regen and update look
   library entries up by id (`FeatureById`) or regenerate from the map, never by a terrain name.
-- **Seed** (`terrain-library.yaml`, `schema_version: 2`): an `area` block (id, name, description, those of the map file's generator block), a
+- **Seed** (`terrain-library.yaml`, `schema_version: 2`): an `area` block (id, name, description; the shipped seed: `default`, the area of the sample map `sample_land.map.yaml`), a
   `terrainTypes` list (local ids) and entries with `terrain` / `neighborTerrain` as local names of that area. On a fresh install (no `terrain_meta`)
   the loader creates the area and the terrain types if missing (never overwriting) and then the entries scoped to `<area>.<local>`. The shipped seed
-  creates area `sample_land`, 4 terrain types (grass, forest, river, ocean), 13 fragments, 4 feature templates and 12 neighbour phrases. Shared
+  creates area `default` (name `Default`), 4 terrain types (grass, forest, river, ocean), 13 fragments, 4 feature templates and 12 neighbour phrases. Shared
   entries are split: the first terrain keeps the original id, every other terrain gets a copy with id `<id>-<terrain local>` (`boulder-grey` on grass,
   `boulder-grey-forest` on forest; `river-near` / `river-near-forest`; `ocean-near`, `ocean-near-forest`, `ocean-near-river`; ...).
 - **Migration** (`LibraryMigration`, run at core start after the seed, logs what it did; MUD.Main content directory `maps/*.map.yaml`): for every

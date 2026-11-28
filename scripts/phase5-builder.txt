@@ -2,13 +2,13 @@
 #   python3 -I scripts/telnet_session.py PORT builder PASSWORD scripts/phase5-builder.txt
 # Rooms come from the two area files (import), the two cross-area exits from terraform link, and the module behaviors from
 # the behavior command. Step 1 of the document (specs/ACCEPTANCE_PHASE5.md) copies the area files into the content directory.
-import sample_area
+import default
 import desert
 import temple
 # Each cross-area exit is made from its own side, with no return name (see the findings in the document).
 navigate desert.dune_1
-terraform link sample_area.hall west
-navigate sample_area.hall
+terraform link default.hall west
+navigate default.hall
 terraform link desert.dune_1 east
 navigate desert.dune_4
 terraform link temple.antechamber east
