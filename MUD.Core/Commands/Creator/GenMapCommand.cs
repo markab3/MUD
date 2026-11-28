@@ -20,7 +20,10 @@ namespace MUD.Core.Commands
         public GenMapCommand(WorldSettings settings, MongoDB.Driver.IMongoDatabase database)
         {
             MUD.Core.Generation.Terrains.StoreLibrary library = null;
-            _service = new MapFileService(settings.ContentDirectory, () =>
+            // The map text comes from the seed_map collection (the file directory only for a map without a record); the generated area file is
+            // still written to <content directory>/<prefix>.yaml.
+            var maps = new StoreMapSource(new MUD.Core.Generation.MongoSeedMapStore(database), new FileMapSource(settings.ContentDirectory));
+            _service = new MapFileService(settings.ContentDirectory, maps, () =>
             {
                 if (library == null)
                 {

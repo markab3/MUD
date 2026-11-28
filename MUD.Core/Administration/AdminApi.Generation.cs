@@ -4,6 +4,7 @@ using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Generation;
+using MUD.Core.Generation.Terrains;
 using MUD.Core.Import;
 
 namespace MUD.Core.Administration
@@ -33,23 +34,19 @@ namespace MUD.Core.Administration
         {
             Authorize(request.Token, AdminRole.Creator);
             var reply = new TerrainColorsReply();
-            if (string.IsNullOrWhiteSpace(_contentDirectory)) { return reply; }
-            string dir = System.IO.Path.Combine(_contentDirectory, MapFileService.MapSubdirectory);
-            if (!System.IO.Directory.Exists(dir)) { return reply; }
-            const string suffix = ".map.yaml";
-            foreach (string path in System.IO.Directory.GetFiles(dir, "*" + suffix).OrderBy(p => p, StringComparer.Ordinal))
+            // The seed_map collection first, the content directory for a map without a record: a map made on the website colours the World at once.
+            var maps = MapSource();
+            IReadOnlyList<string> names = ReadSeedMaps(() => maps.Names());
+            foreach (string name in names)
             {
-                string name = System.IO.Path.GetFileName(path);
-                name = name.Substring(0, name.Length - suffix.Length);
-                try
+                string text = ReadSeedMaps(() => maps.ReadText(name));
+                if (text == null) { continue; }
+                var colors = MapGenerator.ReadLegendColors(text);
+                string mapArea = MapAreaReader.Read(text)?.Prefix ?? string.Empty;
+                foreach (var pair in colors.OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
-                    var colors = MapGenerator.ReadLegendColors(System.IO.File.ReadAllText(path, System.Text.Encoding.UTF8));
-                    foreach (var pair in colors.OrderBy(p => p.Key, StringComparer.Ordinal))
-                    {
-                        reply.Colors.Add(new TerrainColor { Map = name, Terrain = pair.Key, Color = pair.Value });
-                    }
+                    reply.Colors.Add(new TerrainColor { Map = name, Terrain = pair.Key, Color = pair.Value, Area = mapArea });
                 }
-                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { }
             }
             return reply;
         }
@@ -61,7 +58,7 @@ namespace MUD.Core.Administration
             {
                 if (_libraryCache == null) { return new GenerationReply { Result = AdminResult.Refused, DryRun = dryRun, Errors = { LibraryUnavailableMessage } }; }
                 var audits = new List<Tuple<GenerationService, List<AuditRecord>>>();
-                var service = new GenerationService(new RoomRepositoryImportStore(_rooms), () => { _libraryCache.Refresh(); return _libraryCache; }, _contentDirectory,
+                var service = new GenerationService(new RoomRepositoryImportStore(_rooms), () => { _libraryCache.Refresh(); return _libraryCache; }, MapSource(),
                     entries =>
                     {
                         List<AuditRecord> records = entries.SelectMany(e => BuildEntries(actor, "room", e.Key, e.Key, new List<AuditChange> { new AuditChange(e.Field, BsonNull.Value, e.Summary) })).ToList();

@@ -1,40 +1,74 @@
 @page "/creator/seed-maps"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
 @inject IAdminClient Core
+@inject NoticeService Notices
 <PageTitle>Seed maps - Planar Realms</PageTitle>
 <h1>Seed maps</h1>
-@if (_scope == null)
+@if (_presenter == null)
 {
     <p class="mud-loading" aria-busy="true">Loading...</p>
 }
 else
 {
-    @* A placeholder: the seed maps library replaces it. No map files are read here. *@
-    <p class="mud-hint" id="sm-notice">@Notice</p>
-    @if (_error != null) { <p role="alert" class="mud-error">@_error</p> }
+    var p = _presenter;
+    @if (p.Notice != null) { <p role="status" class="mud-ok" id="sm-notice">@p.Notice</p> }
+    @if (p.Error != null) { <p role="alert" class="mud-error">@p.Error</p> }
     else
     {
-        <AreaScopeLine Scope="_scope" />
-        @if (_scope.IsKnown) { <p class="mud-empty" id="sm-empty">There are no seed maps yet.</p> }
+        <AreaScopeLine Scope="p.Scope" />
+        @if (p.Scope.IsKnown)
+        {
+            <p class="mud-hint">@SeedMapListPresenter.Help</p>
+            <a class="mud-btn mud-btn-primary mud-btn-block" id="sm-new" href="@p.NewUrl">New seed map</a>
+            <p class="mud-hint" id="sm-count">@(p.Maps.Count == 1 ? "1 seed map" : p.Maps.Count + " seed maps")</p>
+            @if (p.Maps.Count == 0) { <p class="mud-empty" id="sm-empty">There are no seed maps in this area yet.</p> }
+            <ul class="mud-cardlist">
+                @foreach (var m in p.Maps)
+                {
+                    <li @key="m.Name">
+                        <strong class="mud-card-title">@m.Name</strong>
+                        <dl class="mud-facts">
+                            <dt>Version</dt><dd>@m.Version</dd>
+                            <dt>Source</dt><dd>@(m.Source == "file" ? "file (not edited yet)" : "web")</dd>
+                            <dt>Grid</dt><dd>@SeedMapListPresenter.Size(m)</dd>
+                            <dt>Generated rooms</dt><dd>@SeedMapListPresenter.Generated(m)</dd>
+                        </dl>
+                        <details class="mud-section mud-collapse">
+                            <summary><h2>Legend (@m.Legend.Count)</h2></summary>
+                            <div class="mud-section-body">
+                                @if (m.Legend.Count == 0) { <p class="mud-empty">No legend entries.</p> }
+                                <ul class="mud-legend">
+                                    @foreach (var l in m.Legend)
+                                    {
+                                        var color = SeedMapListPresenter.SafeColor(l.Color);
+                                        <li><code>@l.Glyph</code> @if (color != null) { <span class="mud-swatch" style="background-color:@color" title="@color"></span> } else { <span class="mud-swatch mud-swatch-none" title="no colour"></span> } @l.Terrain</li>
+                                    }
+                                </ul>
+                            </div>
+                        </details>
+                        <div class="mud-actions">
+                            <a class="mud-btn" href="@p.OpenUrl(m)">Open @m.Name</a>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
     }
 }
 
 @code {
-    public const string Notice = "Seed maps are not available yet. This page is a placeholder.";
-
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     [SupplyParameterFromQuery(Name = "area")] public string? Area { get; set; }
 
-    private AreaScope? _scope;
-    private string? _error;
+    private SeedMapListPresenter? _presenter;
 
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        try { _scope = AreaScope.Resolve(await Core.ListAreasAsync(token), Area); }
-        catch (CoreUnavailableException) { _error = TerrainLibrary.UnavailableError; _scope = new AreaScope(null, null); }
-        catch (CoreRefusedException) { _error = TerrainLibrary.ForbiddenError; _scope = new AreaScope(null, null); }
-        catch (Exception) { _error = TerrainLibrary.FailedError; _scope = new AreaScope(null, null); }
+        var presenter = new SeedMapListPresenter(Core, token);
+        await presenter.LoadAsync(Area);
+        presenter.Notice = Notices.Take();
+        _presenter = presenter;
     }
 }

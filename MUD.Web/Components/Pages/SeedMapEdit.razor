@@ -1,0 +1,235 @@
+@page "/creator/seed-maps/edit"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject IAdminClient Core
+@inject NavigationManager Navigation
+@inject NoticeService Notices
+<PageTitle>@(_presenter != null && !_presenter.IsNew ? "Edit seed map" : "New seed map") - Planar Realms</PageTitle>
+<h1>@(_presenter != null && !_presenter.IsNew ? "Edit seed map" : "New seed map")</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else if (_presenter.Stored == null && !_presenter.Scope.IsKnown)
+{
+    @if (_presenter.Error != null) { <p role="alert" class="mud-error">@_presenter.Error</p> }
+    <AreaScopeLine Scope="_presenter.Scope" />
+    <a class="mud-btn mud-btn-block" id="sm-back" href="@_presenter.BackUrl">Back to seed maps</a>
+}
+else
+{
+    var p = _presenter;
+    <AreaScopeLine Scope="p.Scope" />
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="sm-error">@p.Error</p> }
+    @if (p.Problems.Count > 0)
+    {
+        <ul role="alert" class="mud-error" id="sm-problems">
+            @foreach (var m in p.Problems) { <li>@(m.Line > 0 ? "Line " + m.Line + ": " : string.Empty)@m.Message</li> }
+        </ul>
+    }
+    @if (p.RegenNotice != null) { <p role="status" class="mud-ok" id="sm-regen-notice">@p.RegenNotice</p> }
+
+    <form id="sm-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <details class="mud-section mud-collapse" open>
+            <summary><h2 id="sm-seed-h">Seed map</h2></summary>
+            <section class="mud-section-body" aria-labelledby="sm-seed-h">
+                <div class="mud-field"><label for="sm-name">Name</label>
+                    @if (p.IsNew)
+                    {
+                        <input id="sm-name" value="@p.FormName" @onchange="e => p.FormName = e.Value?.ToString() ?? string.Empty" maxlength="64" required autocomplete="off" autocapitalize="none" spellcheck="false" />
+                        <span class="mud-hint">(lowercase letters, digits and _; the file name of the map; fixed once saved)</span>
+                    }
+                    else
+                    {
+                        <input id="sm-name" value="@p.EditingName" readonly="readonly" maxlength="64" />
+                        <span class="mud-hint">(fixed: a seed map cannot be renamed. Version @p.Stored!.Version, source @p.Stored.Source)</span>
+                    }
+                </div>
+                <div class="mud-field"><label for="sm-yaml">Map text (YAML)</label>
+                    <textarea id="sm-yaml" class="mud-code mud-mapyaml" value="@p.FormYaml" @oninput="e => p.FormYaml = e.Value?.ToString() ?? string.Empty"
+                              rows="@YamlRows(p.FormYaml)" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></textarea>
+                    <span class="mud-hint">The generator prefix must be <code>@p.AreaId</code>, the area of this page. The grid's first row is the north edge. Use spaces, not tabs, inside the grid.</span>
+                </div>
+            </section>
+        </details>
+
+        <details class="mud-section mud-collapse" open="@(p.Preview != null)" @key="@("preview:" + _previewGeneration)">
+            <summary><h2 id="sm-preview-h">Preview</h2></summary>
+            <section class="mud-section-body" aria-labelledby="sm-preview-h">
+                <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="sm-check" disabled="@_busy" @onclick="CheckAsync">Check</button></div>
+                <p class="mud-hint">Runs the generator on the text above without saving anything.</p>
+                @if (p.Preview == null)
+                {
+                    <p class="mud-empty" id="sm-nopreview">Not checked yet.</p>
+                }
+                else
+                {
+                    <p role="status" id="sm-result" class="@(p.Preview.Valid ? "mud-ok" : "mud-error")">@(p.Preview.Valid ? "The map is valid: " + p.Preview.RoomCount + (p.Preview.RoomCount == 1 ? " room." : " rooms.") : "The map has " + p.Preview.Problems.Count + (p.Preview.Problems.Count == 1 ? " problem (listed above)." : " problems (listed above)."))</p>
+                    @foreach (var w in p.Preview.Warnings) { <p class="mud-hint">Note: @w</p> }
+                    @if (p.Preview.Preview.Length > 0)
+                    {
+                        <pre class="mud-gridpreview" id="sm-grid" aria-label="Grid preview">@RenderGrid(p.Preview)</pre>
+                    }
+                    @if (p.Preview.Legend.Count > 0)
+                    {
+                        <ul class="mud-legend" id="sm-legend">
+                            @foreach (var l in p.Preview.Legend)
+                            {
+                                var color = SeedMapListPresenter.SafeColor(l.Color);
+                                <li><code>@l.Glyph</code> @if (color != null) { <span class="mud-swatch" style="background-color:@color" title="@color"></span> } else { <span class="mud-swatch mud-swatch-none" title="no colour"></span> } @l.Terrain</li>
+                            }
+                        </ul>
+                    }
+                }
+            </section>
+        </details>
+    </form>
+
+    @if (!p.IsNew)
+    {
+        <details class="mud-section mud-collapse">
+            <summary><h2 id="sm-gen-h">Generated rooms</h2></summary>
+            <section class="mud-section-body" aria-labelledby="sm-gen-h">
+                <p id="sm-gen-count">@(p.GeneratedKeys.Count == 0 ? "No rooms were generated from this seed map." : p.GeneratedKeys.Count + (p.GeneratedKeys.Count == 1 ? " room was" : " rooms were") + " generated from this seed map" + (p.Stored!.GeneratedCount > p.GeneratedKeys.Count ? " (the first " + p.GeneratedKeys.Count + " are listed)." : "."))</p>
+                @if (p.GeneratedKeys.Count > 0)
+                {
+                    <ul class="mud-keylist" id="sm-gen-keys">
+                        @foreach (var k in p.GeneratedKeys) { <li><a href="@WebRoutes.RoomEdit(k)">@k</a></li> }
+                    </ul>
+                }
+                @if (p.RegenReport != null)
+                {
+                    <div id="sm-regen-report" role="status">
+                        @foreach (var line in RegenLines(p.RegenReport)) { <p class="mud-hint">@line</p> }
+                    </div>
+                }
+                @if (p.RegenDryRunShown)
+                {
+                    <ConfirmDialog Label="Confirm regenerate" Text="@SeedMapEditPresenter.RegenConfirm" ConfirmText="Regenerate" Busy="_busy" OnConfirm="ConfirmRegenAsync" OnCancel="DismissRegen" />
+                }
+                else
+                {
+                    <button type="button" class="mud-btn mud-btn-block mud-save" id="sm-regen" disabled="@_busy" @onclick="RegenDryRunAsync">Regenerate rooms</button>
+                    <p class="mud-hint">Shows what would change first (a dry run); nothing is written until you confirm. Uses the saved map, not unsaved text.</p>
+                }
+            </section>
+        </details>
+
+        <details class="mud-section mud-collapse mud-danger">
+            <summary><h2 id="sm-delete-h">Delete</h2></summary>
+            <section class="mud-section-body" aria-labelledby="sm-delete-h">
+                @if (_confirmDelete)
+                {
+                    <ConfirmDialog Label="Confirm delete" Text="@(SeedMapEditPresenter.DeleteConfirm + " (" + p.EditingName + ")")" ConfirmText="Delete" Busy="_busy" OnConfirm="ConfirmDeleteAsync" OnCancel="CancelDelete" />
+                }
+                else
+                {
+                    <button type="button" class="mud-btn mud-btn-danger mud-btn-block mud-save" id="sm-delete" disabled="@_busy" @onclick="AskDelete">Delete this seed map</button>
+                    <p class="mud-hint">Refused while rooms generated from this seed map exist.</p>
+                }
+            </section>
+        </details>
+    }
+
+    <div class="mud-bottom-actions">
+        <a class="mud-btn mud-btn-block" id="sm-back" href="@p.BackUrl">Back to seed maps</a>
+    </div>
+    <PinnedSave FormId="sm-form" Id="sm-save" Text="@(p.IsNew ? "Create seed map" : "Save seed map")" Busy="_busy" />
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "name")] public string? Name { get; set; }
+
+    [SupplyParameterFromQuery(Name = "area")] public string? Area { get; set; }
+
+    private SeedMapEditPresenter? _presenter;
+    private bool _busy;
+    private bool _confirmDelete;
+    private int _previewGeneration;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        var presenter = new SeedMapEditPresenter(Core, token);
+        await presenter.LoadAsync(Name, Area);
+        _presenter = presenter;
+    }
+
+    // The textarea fits the grid: one row per line of the text, at least 12, at most 40 (it scrolls beyond that).
+    private static int YamlRows(string text) => Math.Clamp((text ?? string.Empty).Count(c => c == '\n') + 2, 12, 40);
+
+    // The grid as the generator reads it (rows are trimmed). Rendered as text; the legend below carries the colours.
+    private static string RenderGrid(MUD.Contracts.ValidateSeedMapReply reply) => reply.Preview;
+
+    private static IEnumerable<string> RegenLines(MUD.Contracts.GenerationReply report)
+    {
+        yield return (report.DryRun ? "Dry run: " + report.UpdatedCount + " rooms would be replaced, " : "Regenerated: " + report.UpdatedCount + " rooms replaced, ") + report.UnchangedCount + " unchanged.";
+        foreach (var e in report.Errors) { yield return "error: " + e; }
+        foreach (var r in report.Rooms.Take(50)) { yield return r.Key + ": " + r.Outcome.ToString().Replace("RoomGen", string.Empty) + (string.IsNullOrEmpty(r.Detail) ? string.Empty : " (" + r.Detail + ")"); }
+        if (report.Rooms.Count > 50) { yield return "... and " + (report.Rooms.Count - 50) + " more rooms."; }
+        foreach (var o in report.Orphans) { yield return "orphaned (kept): " + o; }
+    }
+
+    private async Task CheckAsync()
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try { await _presenter.CheckAsync(); _previewGeneration++; }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try
+        {
+            if (await _presenter.SaveAsync() == SeedMapOutcome.Ok)
+            {
+                Notices.Set(_presenter.Notice ?? "Seed map saved.");
+                Navigation.NavigateTo(_presenter.BackUrl);
+            }
+            else { _previewGeneration++; }
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task RegenDryRunAsync()
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try { await _presenter.RegenerateDryRunAsync(); }
+        finally { _busy = false; }
+    }
+
+    private async Task ConfirmRegenAsync()
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try { await _presenter.ConfirmRegenAsync(); }
+        finally { _busy = false; }
+    }
+
+    private void DismissRegen() => _presenter?.DismissRegen();
+
+    private void AskDelete() => _confirmDelete = true;
+
+    private void CancelDelete() => _confirmDelete = false;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try
+        {
+            _confirmDelete = false;
+            if (await _presenter.DeleteAsync() == SeedMapOutcome.Ok)
+            {
+                Notices.Set(_presenter.Notice ?? "Seed map deleted.");
+                Navigation.NavigateTo(_presenter.BackUrl);
+            }
+        }
+        finally { _busy = false; }
+    }
+}

@@ -76,13 +76,13 @@ else
 }
 
 @code {
-    // What the area holds today, as links to the pages that list it. Seed maps have no count yet (the page is a placeholder): the link says "soon".
+    // What the area holds today, as links to the pages that list it. Each links to the page that lists it.
     private RenderFragment Links(Contracts.AreaRecord a) => @<div class="mud-arealinks">
         <a class="mud-btn" href="@AreaListPresenter.RoomsUrl(a.Id)">@Count(a.RoomCount, "room")</a>
         <a class="mud-btn" href="@AreaListPresenter.ItemTemplatesUrl(a.Id)">@Count(_presenter?.ItemTemplatesIn(a.Id), "item template")</a>
         <a class="mud-btn" href="@AreaListPresenter.NpcTemplatesUrl(a.Id)">@Count(_presenter?.NpcTemplatesIn(a.Id), "NPC template")</a>
         <a class="mud-btn" href="@AreaListPresenter.TerrainTypesUrl(a.Id)">@Count(_presenter?.TerrainTypesIn(a.Id), "terrain type")</a>
-        <a class="mud-btn" href="@AreaListPresenter.SeedMapsUrl(a.Id)">Seed maps (soon)</a>
+        <a class="mud-btn" href="@AreaListPresenter.SeedMapsUrl(a.Id)">@Count(_presenter?.SeedMapsIn(a.Id), "seed map")</a>
     </div>;
 
     private static string Count(int? n, string noun) => n == null ? "? " + noun + "s" : n + " " + noun + (n == 1 ? "" : "s");

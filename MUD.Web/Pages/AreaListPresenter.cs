@@ -62,12 +62,20 @@ public sealed class AreaListPresenter
     public int? TerrainTypesIn(string area) => TerrainTypeCounts == null ? null : TerrainTypeCounts.TryGetValue(area, out var n) ? n : 0;
     public int? ItemTemplatesIn(string area) => ItemTemplateCounts == null ? null : ItemTemplateCounts.TryGetValue(area, out var n) ? n : 0;
     public int? NpcTemplatesIn(string area) => NpcTemplateCounts == null ? null : NpcTemplateCounts.TryGetValue(area, out var n) ? n : 0;
+    public IReadOnlyDictionary<string, int>? SeedMapCounts { get; private set; }
+    public int? SeedMapsIn(string area) => SeedMapCounts == null ? null : SeedMapCounts.TryGetValue(area, out var n) ? n : 0;
 
     private async Task LoadCountsAsync(CancellationToken cancellation)
     {
         TerrainTypeCounts = null;
         ItemTemplateCounts = null;
         NpcTemplateCounts = null;
+        SeedMapCounts = null;
+        try
+        {
+            SeedMapCounts = (await _core.ListSeedMapsAsync(_token, null, cancellation)).GroupBy(m => m.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        }
+        catch (Exception) { SeedMapCounts = null; }
         try
         {
             TerrainTypeCounts = (await _core.ListTerrainTypesAsync(_token, null, cancellation)).GroupBy(t => t.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);

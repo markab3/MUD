@@ -308,3 +308,12 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-liverow input { flex: 1 1 auto; min-width: 0; }
 .mud-liveclear[hidden] { display: none; }
 .mud-livestatus { display: flex; gap: 8px; align-items: center; min-height: 1.25rem; font-size: 0.9rem; color: var(--mud-text-soft); overflow-wrap: anywhere; }
+
+/* Seed maps: the map text (monospace, long lines kept, scrolls inside the box), the grid preview and the legend swatches. Palette variables only. */
+.mud-mapyaml { font-family: monospace; tab-size: 4; white-space: pre; overflow: auto; max-width: 100%; }
+.mud-gridpreview { font-family: monospace; margin: 8px 0; padding: 8px; overflow: auto; max-width: 100%; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; line-height: 1.2; }
+.mud-legend { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.mud-legend li { display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 0; margin: 0; }
+.mud-swatch { display: inline-block; width: 1.15rem; height: 1.15rem; border: 1px solid var(--mud-border); border-radius: 4px; box-sizing: border-box; }
+.mud-swatch-none { background: var(--mud-surface); border-style: dashed; }
+.mud-keylist { margin: 4px 0 8px; padding-left: 20px; }

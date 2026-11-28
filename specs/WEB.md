@@ -47,7 +47,8 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/areas` | `CreatorOrAdmin` | the areas hub: list, delete, and what each area contains (see "Areas page") |
 | `/creator/areas/new`, `/creator/areas/edit?id=` | `CreatorOrAdmin` | new-area and edit-area pages with the pinned Save bar (see "Areas page") |
 | `/creator/terrain-types?area=` | `CreatorOrAdmin` | the terrain types of one area with counts; New and Open (see "Areas page") |
-| `/creator/seed-maps?area=` | `CreatorOrAdmin` | seed maps of one area: a placeholder until the seed maps library card |
+| `/creator/seed-maps?area=` | `CreatorOrAdmin` | seed maps of one area: the list (see "Seed maps pages") |
+| `/creator/seed-maps/edit?name=` or `?area=` | `CreatorOrAdmin` | one seed map (new or existing): YAML, Check/preview, generated rooms, delete |
 | `/creator/items?area=` | `CreatorOrAdmin` | item templates grouped by area (with `area`: only that area), filter, delete (see "Item templates pages") |
 | `/creator/items/edit?id=&area=` | `CreatorOrAdmin` | create or edit one item template (see "Item templates pages") |
 
@@ -363,9 +364,9 @@ organisational label for the back end that usually lines up with a region of the
 - **Hub**: the page lists what an area contains TODAY, as links with counts: rooms (`ListAreas` room count, links to `/creator/world?area=<prefix>`), terrain types
   (`ListTerrainTypes`, links to `/creator/terrain?area=<prefix>`) and item templates (`ListItemTemplates`, links to `/creator/items?area=<prefix>`, which lists only
   that area's group and has a "Show all areas" link). No new rpc: the three lists are already available. A count that could not be loaded shows "?" instead of a
-  wrong 0. NPC templates (`ListNpcTemplates`) are a fourth link with a count; it goes to `/creator/npcs?area=<prefix>`. Terrain types link to `/creator/terrain-types?area=<prefix>`; seed maps show "Seed maps (soon)" (no count until the seed maps library card) and link to `/creator/seed-maps?area=<prefix>`. The hub has no inline form: a full-width "New area" link goes to `/creator/areas/new`, each row's Edit is a link to `/creator/areas/edit?id=<prefix>`, Delete stays a button with `ConfirmDialog` (core's refusal text verbatim) and tells the menu to reload.
+  wrong 0. NPC templates (`ListNpcTemplates`) are a fourth link with a count; it goes to `/creator/npcs?area=<prefix>`. Terrain types link to `/creator/terrain-types?area=<prefix>`; seed maps show "N seed maps" (the count from `ListSeedMaps`) and link to `/creator/seed-maps?area=<prefix>`. The hub has no inline form: a full-width "New area" link goes to `/creator/areas/new`, each row's Edit is a link to `/creator/areas/edit?id=<prefix>`, Delete stays a button with `ConfirmDialog` (core's refusal text verbatim) and tells the menu to reload.
 - **New and edit pages**: `/creator/areas/new` (typed prefix, name, short description; same validators and messages as before) and `/creator/areas/edit?id=` (read-only prefix; the presenter writes the loaded id). Each has the pinned Save bar, a full-width "Back to areas" link and no Cancel button. Success goes to the hub with the notice ("Area created." / "Area saved." / "Nothing was changed.") and refreshes the menu list; a problem stays on the page with core's messages and the input. An unknown or missing id on the edit page says "That area does not exist." with the back link.
-- **Area-scoped list pages** (the four menu links; each shows "Area: <name>" with an "All areas" link, or an "Unknown area" notice with a back link and HTTP 200): items (`/creator/items?area=`, the existing page: only that group, New prefilled with the area); NPC templates (`/creator/npcs?area=`, still a read-only stub with the placeholder notice); terrain types (`/creator/terrain-types?area=`: one card per type with id, name, description and the fragment, feature template and phrase counts, "Open <id>" to `/creator/terrain?area=&terrain=<id>` and a full-width "New terrain type" to `/creator/terrain?area=&new=1`, which opens that section; the terrain page ends in a full-width "Back to the terrain types" link); seed maps (`/creator/seed-maps?area=`, a placeholder: heading "Seed maps", the notice "Seed maps are not available yet. This page is a placeholder.", an empty list; the seed maps library card replaces it).
+- **Area-scoped list pages** (the four menu links; each shows "Area: <name>" with an "All areas" link, or an "Unknown area" notice with a back link and HTTP 200): items (`/creator/items?area=`, the existing page: only that group, New prefilled with the area); NPC templates (`/creator/npcs?area=`, still a read-only stub with the placeholder notice); terrain types (`/creator/terrain-types?area=`: one card per type with id, name, description and the fragment, feature template and phrase counts, "Open <id>" to `/creator/terrain?area=&terrain=<id>` and a full-width "New terrain type" to `/creator/terrain?area=&new=1`, which opens that section; the terrain page ends in a full-width "Back to the terrain types" link); seed maps (`/creator/seed-maps?area=`, the library: see "Seed maps pages").
 - **List**: one row per area (prefix, name, description, room count, the contents links), sorted by prefix, as a table from 600px and the same rows as stacked cards
   below (CSS shows one of them). Help text under the heading says the prefix is fixed once created and that renaming an area means moving its rooms.
 - **New area / Edit**: one form on each page (prefix typed for a new area, `#ar-id`; name `#ar-name`, required, 100 characters; short description
@@ -528,3 +529,27 @@ login works for telnet and the web. Defaults: name `maurlorn`, password `moocow`
 - MongoDB is schemaless: the `player` collection and that index are all the website needs. No other
   collections are required at this stage.
 - The password is stored in plaintext because the game stores and compares plaintext today.
+
+## Seed maps pages
+
+Seed maps are the generator's ASCII map files (`specs/TERRAIN_GENERATORS.md` "Seed maps"), stored in MongoDB; the pages replace the stub of the worldnav card.
+Policy `CreatorOrAdmin`; all data through `IAdminClient` (`ListSeedMaps`, `GetSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `ValidateSeedMap`, `RegenerateMap`).
+
+- **List** `/creator/seed-maps?area=<prefix>` (`SeedMapList.razor`, `SeedMapListPresenter`): "Area: <name>" with the "All areas" link (or the "Unknown area" notice, HTTP 200),
+  a full-width "New seed map" button (`#sm-new`, to `/creator/seed-maps/edit?area=<prefix>`), a count, and one card per map of the area: name, version, source ("file (not edited yet)" or "web"),
+  grid size with room count, generated rooms, a collapsible legend (glyph, colour swatch, terrain; a colour reaches the `style` attribute only when it is exactly `#RRGGBB`) and "Open <name>" (to
+  `/creator/seed-maps/edit?name=<name>&area=<prefix>`). A notice set by the edit page is shown once.
+- **Edit** `/creator/seed-maps/edit?name=<name>` (existing) or `?area=<prefix>` (new) (`SeedMapEdit.razor`, `SeedMapEditPresenter`): one page, collapsible `<details>` sections.
+  *Seed map* (open): the name (typed only for a new map, then read-only; a rename is not an operation) and the YAML in a monospace `<textarea>` (`mud-mapyaml`: no wrap, tab characters and long
+  lines kept, `spellcheck`/`autocorrect` off, rows follow the text, 12 to 40). *Preview*: a full-width **Check** button runs `ValidateSeedMap` (nothing saved, nothing audited) and shows the result,
+  the grid as preformatted text, the legend with colour swatches, the generator's notes, and its errors as a list above the form ("Line N: ..." when the generator names a line; messages verbatim).
+  *Generated rooms* (existing map only): the count and the keys (each a link to the room), and a full-width **Regenerate rooms** button: a dry run first (`RegenerateMap` with `dry_run`), the report
+  (counts, per-room outcome, orphans), then a confirmation (`ConfirmDialog`: "Regenerate" / Cancel) that runs it for real; it uses the saved map, not unsaved text. *Delete* (existing only, danger):
+  a full-width button, `ConfirmDialog`, core's refusal text verbatim (refused while generated rooms exist). The **pinned Save bar** ("Create seed map" / "Save seed map") saves the YAML: it runs the
+  check first (so a generator prefix that differs from the page's area is shown before anything is written), then create or update; on success the page returns to the list with a notice.
+  A new map starts from a template (`SeedMapEditPresenter.Template`: a 3x3 grid, one legend entry with a colour, the area's prefix). Failure messages are fixed sentences; the generator's
+  messages and core's refusal sentences are shown as they are.
+- **Hub** `/creator/areas`: the fifth link per area is "N seed maps" (`AreaListPresenter.SeedMapsIn`, from `ListSeedMaps`; "?" when it could not be loaded); the old "Seed maps (soon)" is gone.
+- **One source.** The World's terrain colours (`ListTerrainColors`) and the terrain page's legend-name suggestions read the same seed maps (matched by the map's area), so a map saved here
+  colours the World and feeds the suggestions with no deploy.
+- **Not in this card:** a grid painter / visual editor, uploading or importing a map file, downloading a map file.

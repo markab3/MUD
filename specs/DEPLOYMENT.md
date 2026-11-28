@@ -182,6 +182,21 @@ on the host. The script never touches `mongo.env` (only the game unit reads it).
 Note: a deploy restarts the game, which disconnects connected players.
 Runtime state is written through to MongoDB (see RUNTIME_STATE.md).
 
+## Seed maps survive a deploy
+
+The generator's map files (`MUD.Main/Content/maps/*.map.yaml`) are published into the new release folder on every deploy, so anything written there would be lost. Seed maps
+therefore live in the MongoDB collection `seed_map` (specs/TERRAIN_GENERATORS.md "Seed maps"); maps created or edited on the website are kept across deploys, rollbacks and restarts.
+
+- **First start after this change** (and every later start): core inserts each repository map file that has **no** `seed_map` record of that name (`source: file`, version 1, and its
+  area when the area has no record) and logs `Seed maps: '<name>' seeded from its file`. It **never overwrites** an existing record: the website's copy wins, so a changed repository map
+  file does not reach a database that already holds that map (edit it on the website instead; deleting the record lets the next start seed the file again). Invalid files are skipped and logged
+  (`Seed maps: map file '<name>' skipped: ...`).
+- The content directory stays the fallback for a map name that has no record, and `genmap` still writes `<content>/<prefix>.yaml` into the release's content folder (as before; that file is
+  regenerated on demand and is not the seed map).
+- **Rollback.** A rollback to a release from before this change does not read `seed_map`: its commands and regen use the files of that release. Seed maps edited on the website stay in the database
+  and are used again by the next release that has this change.
+- **Backups.** `seed_map` is ordinary game data: include it in any MongoDB backup with the other collections.
+
 ## First start after the default area change
 
 The first start of core after the deploy that introduces the `default` area **re-keys stored data** (`DefaultAreaMigration`, run by

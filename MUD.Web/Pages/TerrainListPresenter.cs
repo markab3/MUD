@@ -121,7 +121,7 @@ public sealed class TerrainListPresenter
         return TerrainListOutcome.Failed;
     }
 
-    // Optional help for the create form: the legend template names of the map file whose name is the area prefix (ListTerrainColors).
+    // Optional help for the create form: the legend template names of the seed maps of this area (ListTerrainColors; a map belongs to its generator prefix).
     // Any failure just means no suggestions.
     private async Task LoadSuggestionsAsync(CancellationToken cancellation)
     {
@@ -131,7 +131,7 @@ public sealed class TerrainListPresenter
         {
             var have = Types.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
             Suggestions = (await _core.ListTerrainColorsAsync(_token, cancellation))
-                .Where(c => c.Map == Area).Select(c => c.Terrain).Where(n => !string.IsNullOrEmpty(n) && !have.Contains(Area + "." + n))
+                .Where(c => c.Area.Length > 0 ? c.Area == Area : c.Map == Area).Select(c => c.Terrain).Where(n => !string.IsNullOrEmpty(n) && !have.Contains(Area + "." + n))
                 .Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
         }
         catch (Exception) { Suggestions = Array.Empty<string>(); }

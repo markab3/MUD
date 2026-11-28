@@ -648,15 +648,16 @@ public class AreaPagesTests
     }
 
     [Fact]
-    public async Task TheHub_LinksToTheFourPages_AndSeedMapsSaySoon()
+    public async Task TheHub_LinksToTheFourPages_WithTheirCounts_SeedMapsIncluded()
     {
-        var core = Core().AddTerrainType("desert.sand", "Sand").AddItemTemplate("desert.cup", "a cup", "desert");
+        var core = Core().AddTerrainType("desert.sand", "Sand").AddItemTemplate("desert.cup", "a cup", "desert").AddSeedMap("dunes", "desert").AddSeedMap("oasis", "desert").AddSeedMap("other", "a");
         await using var page = await Harness.Page<AreaList>.OpenAsync(core);
         var html = await page.Html();
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/terrain-types\\?area=desert\">1 terrain type</a>").Count);
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/items\\?area=desert\">1 item template</a>").Count);
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/npcs\\?area=desert\">0 NPC templates</a>").Count);
-        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/seed-maps\\?area=desert\">Seed maps \\(soon\\)</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/seed-maps\\?area=desert\">2 seed maps</a>").Count);
+        Assert.DoesNotContain("(soon)", html);
     }
 
     [Fact]
@@ -767,17 +768,19 @@ public class AreaScopedPagesTests
         Assert.DoesNotContain("data-area=", npcHtml);   // no group of another area is shown
     }
 
-    // ---- seed maps stub
+    // ---- seed maps (the stub is replaced by the library: the full page tests are in SeedMapWebTests)
 
     [Fact]
-    public async Task SeedMaps_IsAPlaceholder_WithTheNotice_TheAreaAndAnEmptyList()
+    public async Task SeedMaps_IsNoLongerAPlaceholder_ShowsTheAreaAnEmptyListAndTheNewButton()
     {
         await using var page = await Harness.Page<SeedMapList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "a" });
         var html = await page.Html();
         Assert.Contains("<h1>Seed maps</h1>", html);
-        Assert.Contains("Seed maps are not available yet. This page is a placeholder.", html);
+        Assert.DoesNotContain("placeholder", html);
+        Assert.DoesNotContain("not available yet", html);
         Assert.Contains("Area: <strong>Alpha</strong>", html);
-        Assert.Contains("There are no seed maps yet.", html);
+        Assert.Contains("There are no seed maps in this area yet.", html);
+        Assert.Contains("id=\"sm-new\"", html);
     }
 
     // ---- items and NPC templates by area

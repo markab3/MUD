@@ -502,7 +502,7 @@ Rule: `gen.map` and prefix SHOULD be equal; the generator emits a warning if a m
 **REGEN of selected rooms (OD8).** `RegenerateRooms(keys[])`: for each key, load its `gen.map`, regenerate the *whole map* in memory (neighbour
 awareness needs the grid, and the per-cell seed makes a single cell's output reproducible), take only the requested rooms' definitions,
 write them as a partial area file, import with `Replace`. Seed: use the stored `gen.seed` unless the request supplies `new_seed` (optional;
-a new seed rerolls). Library: current. The map file is read from the content directory (`maps/<gen.map>.map.yaml`); if it is gone the call
+a new seed rerolls). Library: current. The map text is read through `IMapSource` (the `seed_map` collection, the content directory `maps/<gen.map>.map.yaml` only as a fallback; see "Seed maps" at the end); if it is gone the call
 reports `MAP_NOT_FOUND` and changes nothing. The room's `gen.libVersion` becomes the current version.
 
 **UPDATE of selected rooms (OD9).** `UpdateRooms(keys[])`: per room (generated rooms only), for each stored feature with a `templateId`:
@@ -770,3 +770,29 @@ neighbour phrases.**
   version 1 -> 2. These numbers come from `LibraryMigrationTests`, which uses the live-shaped data; the Mongo path was not run here.
 - **Not part of this card:** the website pages (the next card reworks them; for now the terrains multi-select is a single terrain-type dropdown
   across all areas, and the "Unassigned" tab is gone), NPC templates.
+
+## Seed maps: where the map files live now
+
+A **seed map** is a generator ASCII map (`generator`, `grid`, `legend`, `templates`, `overrides`; format at the top of `MapGenerator.cs`). Its
+`generator.prefix` is its **area**. The owner's word for it is "seed map"; the live room map is "World". Code names (`MapGenerator`, `genmap`, `x-gen.map`) are unchanged.
+
+- **Storage.** Mongo collection `seed_map`: `_id` = the map name (the file name stem, `^[a-z0-9_]+$`, at most 64), `area` (= `generator.prefix`; the area has a record),
+  `yaml` (the file text, at most 200 KB), `version` (1, +1 on every edit that changes the text), `source` (`file` = seeded from a repository file and never edited,
+  `web` = created or edited through the Admin API), `updatedAt`, `updatedBy`. Code: `MUD.Core/Generation/SeedMapStore.cs` (`ISeedMapStore`, `MongoSeedMapStore`).
+- **Why.** `<WorldSettings.ContentDirectory>/maps` is the release's copy of the repository files and `deploy.sh` builds a new release folder for every deploy, so a file written
+  there by the website would be lost at the next deploy. In the collection, website edits survive deploys.
+- **The file directory is only a seed and a fallback.** At startup (next to the library seeding, `World.CreateAdminApi`) `SeedMapSeeder` inserts every
+  `<content>/maps/*.map.yaml` that has no `seed_map` record of that name (`source: file`, version 1) and creates the file's area from its generator block when the area has no
+  record. It **never overwrites** an existing record (web edits win; the same rule as the area records and the library seed), so a changed repository file reaches a database
+  that already has the map only by an explicit edit on the website. An invalid file (not YAML, no valid `generator.prefix`, bad name, over 200 KB) is skipped and logged.
+  A map name that has no record is still read from the file directory (fallback), so a database that is down at seeding time does not hide the shipped maps.
+- **One source.** `IMapSource` (`Names()`, `ReadText(name)`, `AreaOf(name)`): `StoreMapSource` (the collection first, the file directory for a name without a record; a database
+  failure throws, it is not hidden by the fallback) and `FileMapSource`. Everything that reads a map goes through it: `MapFileService` (`genmap`, dry run included),
+  `GenerationService` (regen and update of generated rooms, `regen`/`update` commands), `AdminApi.ListTerrainColors` (World colours; each colour carries the map's `area`),
+  `MapAreaReader.ReadSource` (the library migration), and the terrain page's legend-name suggestions (they use the colour list, matched by the map's area).
+  A map made on the website therefore colours the World and feeds the suggestions with no deploy. Regen of an existing generated room gives byte-identical output through
+  either source when the texts are equal (`MapSourceRegenDeterminismTests`).
+- **`genmap`** still writes `<content>/<prefix>.yaml` (and `import` loads it) and keeps its `dry` option; only where the map text is read from changed.
+- **Rules.** An area change is not an operation (create a new map); a rename is not an operation; a delete is refused while any generated room (`x-gen.map` = the name) exists.
+  See `specs/ADMIN_API.md` "Seed maps" and `specs/WEB.md` "Seed maps pages".
+- **Not built (follow-ups):** a grid painter / visual editor, uploading or importing a map file, downloading a map file.
