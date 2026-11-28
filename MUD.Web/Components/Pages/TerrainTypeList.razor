@@ -1,0 +1,61 @@
+@page "/creator/terrain-types"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject IAdminClient Core
+<PageTitle>Terrain types - Planar Realms</PageTitle>
+<h1>Terrain types</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else
+{
+    var p = _presenter;
+    @if (p.Error != null) { <p role="alert" class="mud-error">@p.Error</p> }
+    else
+    {
+        <AreaScopeLine Scope="p.Scope" />
+        @if (p.Scope.IsKnown)
+        {
+            <p class="mud-hint">A terrain type owns its fragments, feature templates and neighbour phrases. Open one to edit them.</p>
+            <a class="mud-btn mud-btn-primary mud-btn-block" id="tt-new" href="@p.NewUrl">New terrain type</a>
+            <p class="mud-hint" id="tt-count">@(p.Rows.Count == 1 ? "1 terrain type" : p.Rows.Count + " terrain types")</p>
+            @if (p.Rows.Count == 0) { <p class="mud-empty" id="tt-empty">No terrain types yet.</p> }
+            <ul class="mud-cardlist">
+                @foreach (var r in p.Rows)
+                {
+                    <li @key="r.Type.Id">
+                        <strong class="mud-card-title">@(string.IsNullOrWhiteSpace(r.Type.Name) ? r.Type.Id : r.Type.Name)</strong>
+                        <dl class="mud-facts">
+                            <dt>Id</dt><dd>@r.Type.Id</dd>
+                            @if (!string.IsNullOrWhiteSpace(r.Type.Description)) { <dt>Description</dt><dd>@r.Type.Description</dd> }
+                            <dt>Fragments</dt><dd>@Show(r.Fragments)</dd>
+                            <dt>Feature templates</dt><dd>@Show(r.Features)</dd>
+                            <dt>Neighbour phrases</dt><dd>@Show(r.Phrases)</dd>
+                        </dl>
+                        <div class="mud-actions">
+                            <a class="mud-btn" href="@r.OpenUrl">Open @r.Type.Id</a>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "area")] public string? Area { get; set; }
+
+    private TerrainTypeListPresenter? _presenter;
+
+    private static string Show(int? n) => n?.ToString() ?? "?";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        var presenter = new TerrainTypeListPresenter(Core, token);
+        await presenter.LoadAsync(Area);
+        _presenter = presenter;
+    }
+}

@@ -14,7 +14,7 @@
 else if (_presenter.IsMissing)
 {
     <p role="alert" class="mud-error">@_presenter.Error</p>
-    <p><a class="mud-btn mud-btn-block" href="@WebRoutes.Map">Back to the map</a></p>
+    <p><a class="mud-btn mud-btn-block" href="@WebRoutes.World">Back to the world</a></p>
 }
 else
 {
@@ -130,7 +130,7 @@ else
         <details class="mud-section mud-collapse" open="@IsOpen(SecGenerated)" @key="KeyOf(SecGenerated)">
             <summary><h2 id="re-generated-h">Generated room</h2></summary>
             <section class="mud-section-body" aria-labelledby="re-generated-h">
-            <p>Made by the map generator: map <code>@p.GenMap</code>, terrain <code>@p.GenTerrain</code>.</p>
+            <p>Made by the generator: seed map <code>@p.GenMap</code>, terrain <code>@p.GenTerrain</code>.</p>
             @if (_confirmRegen)
             {
                 <div class="mud-confirm" role="alertdialog" aria-label="Confirm regen">
@@ -183,7 +183,7 @@ else
     </details>
     @* Back ends the page content (in the flow); the pinned Save bar comes last and belongs to the form through the form attribute. *@
     <div class="mud-bottom-actions">
-        <a class="mud-btn mud-btn-block" id="re-back" href="@_backUrl">Back to the map</a>
+        <a class="mud-btn mud-btn-block" id="re-back" href="@_backUrl">Back to the world</a>
     </div>
     <PinnedSave FormId="re-form" Id="re-save" Text="Save room" Busy="_busy" />
 }
@@ -200,14 +200,14 @@ else
     private string AreaText(string? area) =>
         string.IsNullOrEmpty(area) ? "(none)" : _areas.FirstOrDefault(a => a.Id == area) is { } a ? AreaLabel(a) : area;
 
-    // Back to the map: the area and level the room is stored on (not unsaved form edits), centred on the room. No area: the bare map.
-    private string _backUrl = WebRoutes.Map;
+    // Back to the world: the area and level the room is stored on (not unsaved form edits), centred on the room. No area: the bare world page.
+    private string _backUrl = WebRoutes.World;
 
     private void RememberStored()
     {
         _stored = Snapshot();
         var area = (_presenter?.Area ?? string.Empty).Trim();
-        _backUrl = area.Length == 0 ? WebRoutes.Map : WebRoutes.MapFor(area, _presenter!.Z ?? 0, null, null, Key);
+        _backUrl = area.Length == 0 ? WebRoutes.World : WebRoutes.WorldFor(area, _presenter!.Z ?? 0, null, null, Key);
     }
 
     private string _draftKey = string.Empty;
@@ -377,7 +377,7 @@ else
                 case RoomEditOutcome.Deleted:
                     await Drafts.RemoveAsync(_draftKey);
                     Notices.Set(Messages.RoomDeleted);
-                    Navigation.NavigateTo(WebRoutes.Map);
+                    Navigation.NavigateTo(WebRoutes.World);
                     break;
             }
         }

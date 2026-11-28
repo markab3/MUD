@@ -43,6 +43,7 @@ public sealed class ItemTemplateListPresenter
     // ?area=<prefix> (the areas hub links here): only that area's group is listed. Empty = every area.
     public string? AreaFilter { get; set; }
     public bool AreaFiltering => !string.IsNullOrWhiteSpace(AreaFilter);
+    public IReadOnlyList<AreaRecord> Areas => _areas;
 
     // Templates that match the filter now (the live result count).
     public int MatchCount => _items.Count(i => Matches(i) && (!AreaFiltering || i.Area == AreaFilter));

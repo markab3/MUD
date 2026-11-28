@@ -326,7 +326,7 @@ public class RoomEditSectionsTests
         var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 2);
         await using var page = await Page.OpenAsync(core, "t.hall");
         var html = await page.Html();
-        Assert.Equal(WebRoutes.MapFor("t", 2, null, null, "t.hall"), BackHref(html));
+        Assert.Equal(WebRoutes.WorldFor("t", 2, null, null, "t.hall"), BackHref(html));
         Assert.Contains("mud-btn-block", BackLink.Match(html).Value);
         Assert.Contains(".mud-btn-block { display: flex; width: 100%;", File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourcePath())!, "..", "..", "wwwroot", "css", "mobile.css")));
     }
@@ -336,7 +336,7 @@ public class RoomEditSectionsTests
     {
         var core = new FakeAdminClient().AddRoom("t.hall", "t", null, null, null);
         await using var page = await Page.OpenAsync(core, "t.hall");
-        Assert.Equal(WebRoutes.MapFor("t", 0, null, null, "t.hall"), BackHref(await page.Html()));
+        Assert.Equal(WebRoutes.WorldFor("t", 0, null, null, "t.hall"), BackHref(await page.Html()));
     }
 
     [Fact]
@@ -344,7 +344,7 @@ public class RoomEditSectionsTests
     {
         var core = new FakeAdminClient().AddRoom("t.hall", "", 1, 1, 1);
         await using var page = await Page.OpenAsync(core, "t.hall");
-        Assert.Equal(WebRoutes.Map, BackHref(await page.Html()));
+        Assert.Equal(WebRoutes.World, BackHref(await page.Html()));
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public class RoomEditSectionsTests
         var before = BackHref(await page.Html());
         await page.Edit<RoomEditPresenter>(p => p.Z = 5);
         Assert.Equal(before, BackHref(await page.Html()));
-        Assert.Equal(WebRoutes.MapFor("t", 0, null, null, "t.hall"), before);
+        Assert.Equal(WebRoutes.WorldFor("t", 0, null, null, "t.hall"), before);
     }
 
     [Fact]
@@ -365,7 +365,7 @@ public class RoomEditSectionsTests
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Edit<RoomEditPresenter>(p => p.Z = 3);
         await page.Call("SaveAsync");
-        Assert.Equal(new[] { WebRoutes.MapFor("t", 3, null, null, "t.hall") }, page.Visited);
+        Assert.Equal(new[] { WebRoutes.WorldFor("t", 3, null, null, "t.hall") }, page.Visited);
         Assert.Equal(Messages.RoomSaved, page.Notices.Take());
         Assert.Null(page.Notices.Take());
     }
@@ -376,7 +376,7 @@ public class RoomEditSectionsTests
         var core = new FakeAdminClient { RoomEditResult = AdminResult.NoChange }.AddRoom("t.hall", "t", 1, 1, 0);
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call("SaveAsync");
-        Assert.Equal(new[] { WebRoutes.MapFor("t", 0, null, null, "t.hall") }, page.Visited);
+        Assert.Equal(new[] { WebRoutes.WorldFor("t", 0, null, null, "t.hall") }, page.Visited);
         Assert.Equal(Messages.RoomNoChange, page.Notices.Take());
     }
 
@@ -404,7 +404,7 @@ public class RoomEditSectionsTests
         await page.Call("ConfirmRegenAsync");
         Assert.Empty(page.Visited);
         await page.Call("DeleteAsync");
-        Assert.Equal(new[] { WebRoutes.Map }, page.Visited);
+        Assert.Equal(new[] { WebRoutes.World }, page.Visited);
         Assert.Equal(Messages.RoomDeleted, page.Notices.Take());
     }
 

@@ -73,6 +73,7 @@ public class TerrainHierarchyPageTests
             services.AddSingleton<NoticeService>();
             services.AddSingleton<IJSRuntime>(new NoJs());
             services.AddSingleton<DraftStore>();
+            services.AddScoped<AreaNavService>();
             services.AddLogging();
             var provider = services.BuildServiceProvider();
             var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);
@@ -460,18 +461,18 @@ public class TerrainHierarchyPageTests
         await using var page = await Page<AreaList>.OpenAsync(core);
         var html = await page.Html();
         // Alpha: 4 rooms, 2 terrain types, 2 item templates; shown in the table and the cards.
-        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/map\\?area=a\">4 rooms</a>").Count);
-        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/terrain\\?area=a\">2 terrain types</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/world\\?area=a\">4 rooms</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/terrain-types\\?area=a\">2 terrain types</a>").Count);
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/items\\?area=a\">2 item templates</a>").Count);
-        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/terrain\\?area=b\">1 terrain type</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/terrain-types\\?area=b\">1 terrain type</a>").Count);
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/items\\?area=b\">1 item template</a>").Count);
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/items\\?area=c\">0 item templates</a>").Count);
-        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/map\\?area=c\">0 rooms</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/world\\?area=c\">0 rooms</a>").Count);
         Assert.Contains("Alpha", html);
         Assert.Contains("First.", html);
         // NPC templates (placeholder page): a count and a link to /creator/npcs per area.
-        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/npcs\">1 NPC template</a>").Count);
-        Assert.Equal(4, Regex.Matches(html, "href=\"/creator/npcs\">0 NPC templates</a>").Count);
+        Assert.Equal(2, Regex.Matches(html, "href=\"/creator/npcs\\?area=a\">1 NPC template</a>").Count);
+        Assert.Equal(4, Regex.Matches(html, "href=\"/creator/npcs\\?area=b\">0 NPC templates</a>").Count + Regex.Matches(html, "href=\"/creator/npcs\\?area=c\">0 NPC templates</a>").Count);
     }
 
     [Fact]
@@ -488,8 +489,8 @@ public class TerrainHierarchyPageTests
     [Fact]
     public void Areas_LinkHelpers_PointAtTheRightPages()
     {
-        Assert.Equal("/creator/map?area=a%20b", AreaListPresenter.RoomsUrl("a b"));
-        Assert.Equal("/creator/terrain?area=a", AreaListPresenter.TerrainTypesUrl("a"));
+        Assert.Equal("/creator/world?area=a%20b", AreaListPresenter.RoomsUrl("a b"));
+        Assert.Equal("/creator/terrain-types?area=a", AreaListPresenter.TerrainTypesUrl("a"));
         Assert.Equal("/creator/items?area=a", AreaListPresenter.ItemTemplatesUrl("a"));
     }
 

@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject IAuthorizationService Authz
 @inject AssetVersions Assets
+@inject AreaNavService Areas
 @* The one site chrome at every width (WEB_BLAZOR.md 5.2): a top bar (menu button, title, user name) and a pull-out menu from the left.
    Anonymous visitors get the bar with the title only. The menu is a modal dialog around a nav; focus and the Tab trap are in wwwroot/js/app.js. *@
 <header class="mud-topbar">
@@ -28,13 +29,59 @@
                 <nav aria-label="Main">
                     @foreach (var sec in NavMenu.SectionsFor(_creator, _admin))
                     {
-                        <h2 id="mud-nav-@sec.Id" class="mud-nav-heading">@sec.Heading</h2>
-                        <ul aria-labelledby="mud-nav-@sec.Id">
-                            @foreach (var item in sec.Items)
+                        @if (sec.IsAreas)
+                        {
+                            @* Areas: the heading is a link to the hub, a plus button at the right edge of the row goes to the new-area page, and each area is a
+                               disclosure (a real button) with its four links. Toggling never closes the drawer; a link click does. *@
+                            <div class="mud-nav-headrow">
+                                <h2 id="mud-nav-@sec.Id" class="mud-nav-heading"><a href="@sec.HeadingHref" @onclick="CloseForNavigation">@sec.Heading</a></h2>
+                                <a class="mud-nav-plus" id="mud-nav-newarea" href="@sec.Action!.Href" aria-label="@sec.Action.Label" @onclick="CloseForNavigation"><span class="mud-nav-plus-glyph" aria-hidden="true"></span></a>
+                            </div>
+                            <div class="mud-nav-areas" aria-live="polite">
+                                @if (Areas.Status == AreaNavStatus.Unavailable)
+                                {
+                                    <p class="mud-nav-note" id="mud-areas-unavailable">Areas unavailable</p>
+                                }
+                                else if (Areas.Status == AreaNavStatus.Empty)
+                                {
+                                    <p class="mud-nav-note" id="mud-areas-none">No areas yet</p>
+                                }
+                            </div>
+                            @if (Areas.Status == AreaNavStatus.Ok)
                             {
-                                <li><NavLink href="@item.Href" Match="@(item.ExactMatch ? NavLinkMatch.All : NavLinkMatch.Prefix)" @onclick="CloseForNavigation">@item.Label</NavLink></li>
+                                <ul aria-labelledby="mud-nav-@sec.Id" class="mud-nav-arealist">
+                                    @foreach (var entry in NavMenu.AreaEntries(Areas.Areas))
+                                    {
+                                        var open = Areas.IsExpanded(entry.Id);
+                                        var panel = "mud-area-" + AreaDomId(entry.Id);
+                                        <li @key="entry.Id" class="mud-nav-area">
+                                            <button type="button" class="mud-nav-areabtn" aria-expanded="@(open ? "true" : "false")" aria-controls="@panel" @onclick="() => ToggleArea(entry.Id)">
+                                                <span class="mud-nav-arrow@(open ? " mud-nav-arrow-open" : null)" aria-hidden="true"></span>
+                                                <span class="mud-nav-areaname">@entry.Name</span>
+                                                @if (entry.ShowId) { <span class="mud-nav-areaid">(@entry.Id)</span> }
+                                            </button>
+                                            <ul id="@panel" class="mud-nav-arealinks" hidden="@(!open)">
+                                                @foreach (var link in entry.Links)
+                                                {
+                                                    var current = _located.Area == entry.Id && NavMenu.IsCurrent(link, _located.Path);
+                                                    <li><a href="@link.Href" class="@(current ? "active" : null)" aria-current="@(current ? "page" : null)" @onclick="CloseForNavigation">@link.Label</a></li>
+                                                }
+                                            </ul>
+                                        </li>
+                                    }
+                                </ul>
                             }
-                        </ul>
+                        }
+                        else
+                        {
+                            <h2 id="mud-nav-@sec.Id" class="mud-nav-heading">@sec.Heading</h2>
+                            <ul aria-labelledby="mud-nav-@sec.Id">
+                                @foreach (var item in sec.Items)
+                                {
+                                    <li><NavLink href="@item.Href" Match="@(item.ExactMatch ? NavLinkMatch.All : NavLinkMatch.Prefix)" @onclick="CloseForNavigation">@item.Label</NavLink></li>
+                                }
+                            </ul>
+                        }
                     }
                     <ul>
                         <li class="mud-nav-logout">
@@ -67,21 +114,63 @@
         var user = (await AuthState).User;
         _creator = user.Identity?.IsAuthenticated == true && (await Authz.AuthorizeAsync(user, WebPolicies.CreatorOrAdmin)).Succeeded;
         _admin = user.Identity?.IsAuthenticated == true && user.IsInRole(nameof(AccountRole.Admin));
+        _token = user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        // Loaded once per circuit here; later loads happen when the drawer opens (stale after ~30 s) or when an Areas page invalidates it.
+        if (_creator && Areas.Status == AreaNavStatus.NotLoaded) { await Areas.LoadAsync(_token); }
     }
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    private (string? Area, string Path) _located = (null, "/");
+    private string _token = string.Empty;
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        Areas.Invalidated += OnAreasInvalidated;
+        Locate();
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        Areas.Invalidated -= OnAreasInvalidated;
+    }
+
+    // The page the user is on: its area (if it is area-scoped) is expanded and its link marked current.
+    private void Locate()
+    {
+        _located = NavMenu.Locate(Navigation.Uri);
+        if (_located.Area != null) { Areas.Expand(_located.Area); }
+    }
 
     // Navigation closes the menu; FocusOnNavigate then puts focus on the new page's heading, so focus is not sent back to the button.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        if (_menu.Close()) { InvokeAsync(StateHasChanged); }
+        Locate();
+        InvokeAsync(() => { _menu.Close(); StateHasChanged(); });
+    }
+
+    // An Areas page created, edited or deleted an area: reload the list at once.
+    private void OnAreasInvalidated() => InvokeAsync(async () =>
+    {
+        if (_creator) { await Areas.LoadAsync(_token, force: true); }
+        StateHasChanged();
+    });
+
+    private static string AreaDomId(string id) => System.Text.RegularExpressions.Regex.Replace(id, "[^A-Za-z0-9_-]", "_");
+
+    // Expanding or collapsing never closes the drawer and does not move focus (the clicked button stays focused through the re-render).
+    private void ToggleArea(string id) => Areas.Toggle(id);
+
+    private async Task LoadAreasAsync()
+    {
+        if (!_creator) { return; }
+        if (await Areas.LoadAsync(_token)) { StateHasChanged(); }
     }
 
     private void Toggle()
     {
-        if (_menu.IsOpen) { CloseAndReturnFocus(); } else { _menu.Open(); }
+        if (_menu.IsOpen) { CloseAndReturnFocus(); }
+        else { _menu.Open(); _ = InvokeAsync(LoadAreasAsync); }
     }
 
     private void CloseAndReturnFocus()

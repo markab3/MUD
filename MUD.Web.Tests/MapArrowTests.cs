@@ -121,8 +121,8 @@ public class MapArrowLayoutTests
     {
         var map = Build(0, Room("a.o", 0, 0, 0, "a", ("north", "a.up"), ("east", "b.far")),
             Room("a.up", 0, 1, 2), Room("b.far", 9, 9, 4, "b"));
-        Assert.Equal("/creator/map?area=a&z=2&center=a.up", Arrow(map, "a.o", "north").Href);
-        Assert.Equal("/creator/map?area=b&z=4&center=b.far", Arrow(map, "a.o", "east").Href);
+        Assert.Equal("/creator/world?area=a&z=2&center=a.up", Arrow(map, "a.o", "north").Href);
+        Assert.Equal("/creator/world?area=b&z=4&center=b.far", Arrow(map, "a.o", "east").Href);
     }
 
     // Gray arrow next to an existing room: link, not create.
@@ -336,8 +336,8 @@ public class MapArrowLayoutTests
         var up = Arrow(map, "a.o", "up");
         var down = Arrow(map, "a.o", "down");
         Assert.Equal((MapArrowKind.Level, false), (up.Kind, up.Black));
-        Assert.Equal("/creator/map?area=a&z=3&gx=4&gy=7", up.Href);
-        Assert.Equal("/creator/map?area=a&z=1&gx=4&gy=7", down.Href);
+        Assert.Equal("/creator/world?area=a&z=3&gx=4&gy=7", up.Href);
+        Assert.Equal("/creator/world?area=a&z=1&gx=4&gy=7", down.Href);
         Assert.DoesNotContain("/creator?", up.Href);
         Assert.Null(up.TargetKey);
     }
@@ -350,8 +350,8 @@ public class MapArrowLayoutTests
         var up = Arrow(map, "a.o", "up");
         var down = Arrow(map, "a.o", "down");
         Assert.True(up.Black); Assert.True(down.Black);
-        Assert.Equal("/creator/map?area=b&z=5&gx=4&gy=7", up.Href);
-        Assert.Equal("/creator/map?area=a&z=-3&gx=4&gy=7", down.Href);
+        Assert.Equal("/creator/world?area=b&z=5&gx=4&gy=7", up.Href);
+        Assert.Equal("/creator/world?area=a&z=-3&gx=4&gy=7", down.Href);
     }
 
     [Fact]
@@ -360,7 +360,7 @@ public class MapArrowLayoutTests
         var map = Build(0, Room("a.o", 0, 0, 0, "a", ("up", "gone.room")));
         var up = Arrow(map, "a.o", "up");
         Assert.True(up.Black);
-        Assert.Equal("/creator/map?area=a&z=1&gx=0&gy=0", up.Href);
+        Assert.Equal("/creator/world?area=a&z=1&gx=0&gy=0", up.Href);
     }
 
     [Fact]
@@ -447,9 +447,9 @@ public class MapRoutesTests
     [Fact]
     public void MapFor_AddsCentreGhostAndCreatedOnlyWhenGiven()
     {
-        Assert.Equal("/creator/map?area=a&z=1", WebRoutes.MapFor("a", 1));
-        Assert.Equal("/creator/map?area=a", WebRoutes.MapFor("a", null));
-        Assert.Equal("/creator/map?area=a&z=1&gx=2&gy=3&center=a.k%20x&created=1", WebRoutes.MapFor("a", 1, 2, 3, "a.k x", true));
+        Assert.Equal("/creator/world?area=a&z=1", WebRoutes.WorldFor("a", 1));
+        Assert.Equal("/creator/world?area=a", WebRoutes.WorldFor("a", null));
+        Assert.Equal("/creator/world?area=a&z=1&gx=2&gy=3&center=a.k%20x&created=1", WebRoutes.WorldFor("a", 1, 2, 3, "a.k x", true));
     }
 }
 
@@ -527,21 +527,21 @@ public class CreateRoomPrefillTests
     public async Task AfterCreate_RedirectsToTheMapOfItsAreaAndLevel_CentredOnTheNewRoom()
     {
         var p = await Created(2, 3, 4);
-        Assert.Equal("/creator/map?area=tower&z=4&center=tower.hall&created=1", p.MapAfterCreate());
+        Assert.Equal("/creator/world?area=tower&z=4&center=tower.hall&created=1", p.MapAfterCreate());
     }
 
     [Fact]
     public async Task AfterCreate_PlacedWithoutZ_UsesLevelZero()
     {
         var p = await Created(2, 3, null);
-        Assert.Equal("/creator/map?area=tower&z=0&center=tower.hall&created=1", p.MapAfterCreate());
+        Assert.Equal("/creator/world?area=tower&z=0&center=tower.hall&created=1", p.MapAfterCreate());
     }
 
     [Fact]
     public async Task AfterCreate_UnplacedRoom_GoesToTheMapOfItsAreaWithoutALevel()
     {
         var p = await Created(null, null, null);
-        Assert.Equal("/creator/map?area=tower&center=tower.hall&created=1", p.MapAfterCreate());
+        Assert.Equal("/creator/world?area=tower&center=tower.hall&created=1", p.MapAfterCreate());
         var p2 = await Created(5, null, 2); // X without Y is not on the grid either
         Assert.DoesNotContain("z=", p2.MapAfterCreate());
     }
@@ -879,7 +879,7 @@ public class MapExitWriteTests
         var page = File.ReadAllText(Path.Combine(Root(), "MUD.Web/Components/Pages/CreatorMap.razor"));
         Assert.DoesNotContain("&times;", page);
         Assert.DoesNotContain("black x", page);
-        foreach (var s in new[] { "Click an arrowhead to remove that exit", "click a plain end to add", "cannot be changed here", "edit page", "opens Create room", "switch the map to another level" })
+        foreach (var s in new[] { "Click an arrowhead to remove that exit", "click a plain end to add", "cannot be changed here", "edit page", "opens Create room", "switch the world to another level" })
         {
             Assert.Contains(s, page);
         }
@@ -1001,7 +1001,7 @@ public class MapLevelPresenterTests
         var first = new CreatorMapPresenter(core, "t");
         await first.LoadAsync("a", 0);
         var href = first.Map!.Arrows.Single(a => a.RoomKey == "a.o" && a.Direction == "up").Href!;
-        Assert.Equal("/creator/map?area=b&z=5&gx=0&gy=0", href);
+        Assert.Equal("/creator/world?area=b&z=5&gx=0&gy=0", href);
         var second = new CreatorMapPresenter(core, "t");
         await second.LoadAsync("b", 5, default, 0, 0);
         Assert.Equal("b", second.Area);

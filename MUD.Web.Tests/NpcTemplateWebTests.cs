@@ -295,20 +295,6 @@ public class NpcTemplatePageTests
         Assert.True((await Evaluate(User(AccountRole.Admin))).Succeeded);
     }
 
-    [Fact]
-    public void TheMenu_HasANpcTemplatesLink_ForCreatorsAndAdminsOnly_InAlphabeticalPosition()
-    {
-        foreach (var admin in new[] { false, true })
-        {
-            var creator = NavMenu.SectionsFor(creatorOrAdmin: true, admin: admin).Single(s => s.Id == "creator");
-            var labels = creator.Items.Select(i => i.Label).ToList();
-            Assert.Equal(WebRoutes.NpcTemplates, creator.Items.Single(i => i.Label == "NPC templates").Href);
-            Assert.Equal(labels.OrderBy(l => l, StringComparer.OrdinalIgnoreCase).ToList(), labels);
-            Assert.True(labels.IndexOf("NPC templates") > labels.IndexOf("Modules") && labels.IndexOf("NPC templates") < labels.IndexOf("Terrain"));
-        }
-        Assert.DoesNotContain(NavMenu.SectionsFor(false, false), s => s.Items.Any(i => i.Label == "NPC templates"));
-    }
-
     // ---- the stub page
 
     [Fact]
@@ -393,7 +379,7 @@ public class NpcTemplateAreaHubTests
         await p.LoadAsync();
         Assert.Equal(2, p.NpcTemplatesIn("a"));
         Assert.Equal(0, p.NpcTemplatesIn("b"));
-        Assert.Equal(WebRoutes.NpcTemplates, AreaListPresenter.NpcTemplatesUrl("a"));
+        Assert.Equal("/creator/npcs?area=a", AreaListPresenter.NpcTemplatesUrl("a"));
 
         var failing = new FakeAdminClient().AddArea("a", "A");
         failing.RefuseNpcTemplateCalls = true;

@@ -15,17 +15,20 @@ public static class WebRoutes
     public const string Password = Prefix + "/account/password";
 
     public const string Creator = Prefix + "/creator";
-    public const string Map = Prefix + "/creator/map";
-    public const string MapExport = Map + "/export";
+    // The live room map of the game world (the owner calls it "World"). The old /creator/map and /creator/map/export redirect here.
+    public const string World = Prefix + "/creator/world";
+    public const string WorldExport = World + "/export";
+    public const string LegacyMap = Prefix + "/creator/map";
+    public const string LegacyMapExport = LegacyMap + "/export";
 
     // The download endpoint, for the button. The area is a validated prefix, escaped anyway.
-    public static string MapExportFor(string area) => MapExport + "?area=" + Uri.EscapeDataString(area);
+    public static string WorldExportFor(string area) => WorldExport + "?area=" + Uri.EscapeDataString(area);
 
     // Back to the map after a failed export: ?export=<kind> and at most MapExportEndpoint.MaxErrors core error lines (e=, each cut to MaxErrorLength);
     // the page shows fixed text for the kind and lists the lines.
-    public static string MapExportNotice(string? area, string kind, IEnumerable<string>? errors = null)
+    public static string WorldExportNotice(string? area, string kind, IEnumerable<string>? errors = null)
     {
-        var url = Map + "?area=" + Uri.EscapeDataString(area ?? string.Empty) + "&export=" + Uri.EscapeDataString(kind);
+        var url = World + "?area=" + Uri.EscapeDataString(area ?? string.Empty) + "&export=" + Uri.EscapeDataString(kind);
         var list = (errors ?? Array.Empty<string>()).ToList();
         if (list.Count > 0) { url += "&errors=" + list.Count; }
         foreach (var e in list.Take(MapExportEndpoint.MaxErrors))
@@ -37,8 +40,8 @@ public static class WebRoutes
 
     // gx/gy: the X,Y a level switch started from (the map shows a dashed "No room here" square there if that level has no room at it).
     // center: a room key to centre the map on; created: the page then also says "Created <key>" (after Create room).
-    public static string MapFor(string area, int? z, int? gx = null, int? gy = null, string? center = null, bool created = false) =>
-        Map + "?area=" + Uri.EscapeDataString(area) + (z.HasValue ? "&z=" + z.Value : string.Empty)
+    public static string WorldFor(string area, int? z, int? gx = null, int? gy = null, string? center = null, bool created = false) =>
+        World + "?area=" + Uri.EscapeDataString(area) + (z.HasValue ? "&z=" + z.Value : string.Empty)
         + (gx.HasValue && gy.HasValue ? "&gx=" + gx.Value + "&gy=" + gy.Value : string.Empty)
         + (string.IsNullOrEmpty(center) ? string.Empty : "&center=" + Uri.EscapeDataString(center))
         + (created ? "&created=1" : string.Empty);
@@ -59,6 +62,18 @@ public static class WebRoutes
     public const string Players = Prefix + "/creator/players";
     public const string Modules = Prefix + "/creator/modules";
     public const string Areas = Prefix + "/creator/areas";
+    public const string AreaNew = Areas + "/new";
+    public const string AreaEditPage = Areas + "/edit";
+    public static string AreaEdit(string id) => AreaEditPage + "?id=" + Uri.EscapeDataString(id);
+
+    // The area-scoped list pages of the Areas menu section (area = the prefix; missing/unknown area shows an "Unknown area" notice).
+    public const string TerrainTypes = Prefix + "/creator/terrain-types";
+    // The terrain page with its "New terrain type" section open (the list's New button).
+    public static string TerrainNewTypeFor(string area) => Terrain + "?area=" + Uri.EscapeDataString(area) + "&new=1";
+    public static string TerrainTypesFor(string area) => TerrainTypes + "?area=" + Uri.EscapeDataString(area);
+    public const string SeedMaps = Prefix + "/creator/seed-maps";
+    public static string SeedMapsFor(string area) => SeedMaps + "?area=" + Uri.EscapeDataString(area);
+    public static string NpcTemplatesFor(string area) => NpcTemplates + "?area=" + Uri.EscapeDataString(area);
     public const string ItemTemplates = Prefix + "/creator/items";
     public const string ItemTemplateEditPage = ItemTemplates + "/edit";
 

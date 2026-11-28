@@ -99,7 +99,7 @@ else
             @Entries(TerrainLibrary.Phrase, "Neighbour phrases", "New neighbour phrase", "neighbour phrases", "tl-phrases")
         }
 
-        <details class="mud-section mud-collapse" id="tl-newtype" open="@(p.Types.Count == 0)">
+        <details class="mud-section mud-collapse" id="tl-newtype" open="@(p.Types.Count == 0 || NewType)">
             <summary><h2 id="tl-newtype-h">New terrain type</h2></summary>
             <section class="mud-section-body" aria-labelledby="tl-newtype-h">
                 @if (p.Problems.Count > 0)
@@ -127,6 +127,11 @@ else
         </details>
     }
 
+    @if (p.Area != null)
+    {
+        <a class="mud-btn mud-btn-block" id="tl-back" href="@WebRoutes.TerrainTypesFor(p.Area)">Back to the terrain types</a>
+    }
+
     @if (p.CurrentType != null)
     {
         <PinnedSave FormId="tl-type-form" Id="tl-type-save" Busy="_busy" />
@@ -140,6 +145,9 @@ else
     [SupplyParameterFromQuery(Name = "area")] public string? Area { get; set; }
     [SupplyParameterFromQuery(Name = "terrain")] public string? Terrain { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    // ?new=1 (the terrain types list's New button) opens the "New terrain type" section.
+    [SupplyParameterFromQuery(Name = "new")] public string? New { get; set; }
+    private bool NewType => New == "1";
     [SupplyParameterFromQuery(Name = "q")] public string? TextFilter { get; set; }
     [SupplyParameterFromQuery(Name = "tag")] public string? TagFilter { get; set; }
 

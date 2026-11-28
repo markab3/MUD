@@ -209,115 +209,6 @@ public class AreaListPresenterTests
     }
 
     [Fact]
-    public async Task Create_Ok_SendsTheTypedPrefix_ClosesTheForm()
-    {
-        var core = new FakeAdminClient();
-        var p = Make(core);
-        p.BeginNew();
-        Assert.True(p.IsNew);
-        p.FormId = "sample_area"; p.FormName = "Sample area"; p.FormDescription = "Tiny.";
-        Assert.Equal(AreaOutcome.Ok, await p.SaveAsync());
-        Assert.Equal(("Sample area", "Tiny."), (core.Areas["sample_area"].Name, core.Areas["sample_area"].Description));
-        Assert.Equal("Area created.", p.Notice);
-        Assert.False(p.FormOpen);
-        Assert.Contains("CreateArea", core.AreaCalls);
-    }
-
-    [Fact]
-    public async Task Edit_WritesTheOriginalId_NeverTheTypedOne_AndSavesNameAndDescriptionOnly()
-    {
-        var core = new FakeAdminClient().AddArea("keep", "Old", "old");
-        var p = Make(core);
-        await p.LoadAsync();
-        Assert.True(p.BeginEdit("keep"));
-        Assert.False(p.IsNew);
-        p.FormId = "renamed";   // the form's id field is read-only, but even if it were set it is not used
-        p.FormName = "New"; p.FormDescription = "new";
-        Assert.Equal(AreaOutcome.Ok, await p.SaveAsync());
-        Assert.Equal(new[] { "keep" }, core.Areas.Keys);
-        Assert.Equal(("New", "new"), (core.Areas["keep"].Name, core.Areas["keep"].Description));
-        Assert.Contains("UpdateArea", core.AreaCalls);
-        Assert.Equal("Area saved.", p.Notice);
-    }
-
-    [Fact]
-    public async Task BeginEdit_OfAnUnknownArea_OpensNothing()
-    {
-        var p = Make(new FakeAdminClient().AddArea("a"));
-        await p.LoadAsync();
-        Assert.False(p.BeginEdit("zzz"));
-        Assert.False(p.FormOpen);
-    }
-
-    [Fact]
-    public async Task Save_NoChange_SaysSo_AndClosesTheForm()
-    {
-        var core = new FakeAdminClient { AreaResult = AdminResult.NoChange }.AddArea("a");
-        var p = Make(core);
-        await p.LoadAsync();
-        p.BeginEdit("a");
-        Assert.Equal(AreaOutcome.Ok, await p.SaveAsync());
-        Assert.Equal("Nothing was changed.", p.Notice);
-        Assert.False(p.FormOpen);
-    }
-
-    [Fact]
-    public async Task Save_Invalid_ListsCoresMessages_KeepsTheForm_AndTheInput()
-    {
-        var core = new FakeAdminClient { AreaResult = AdminResult.Invalid };
-        core.AreaErrors.Add(new FieldError { Field = "Name", Message = "Name is required." });
-        core.AreaErrors.Add(new FieldError { Field = "", Message = "General." });
-        var p = Make(core);
-        p.BeginNew();
-        p.FormId = "x";
-        Assert.Equal(AreaOutcome.Failed, await p.SaveAsync());
-        Assert.Equal(new[] { "Name: Name is required.", "General." }, p.Problems);
-        Assert.True(p.FormOpen);
-        Assert.Equal("x", p.FormId);
-    }
-
-    [Fact]
-    public async Task Save_InvalidWithNoMessages_ShowsAGenericError()
-    {
-        var p = Make(new FakeAdminClient { AreaResult = AdminResult.Invalid });
-        p.BeginNew();
-        await p.SaveAsync();
-        Assert.Equal(AreaListPresenter.FailedError, p.Error);
-    }
-
-    [Theory]
-    [InlineData(AdminResult.AlreadyExists, AreaListPresenter.ExistsError)]
-    [InlineData(AdminResult.NotFound, AreaListPresenter.GoneError)]
-    [InlineData(AdminResult.Refused, AreaListPresenter.RefusedError)]
-    [InlineData(AdminResult.AuditFailed, AreaListPresenter.AuditFailedError)]
-    [InlineData(AdminResult.Forbidden, AreaListPresenter.ForbiddenError)]
-    [InlineData(AdminResult.Failed, AreaListPresenter.FailedError)]
-    public async Task Save_EveryOtherResult_ShowsItsFixedSentence_AndKeepsTheForm(AdminResult result, string expected)
-    {
-        var p = Make(new FakeAdminClient { AreaResult = result });
-        p.BeginNew();
-        p.FormId = "a"; p.FormName = "A";
-        Assert.Equal(AreaOutcome.Failed, await p.SaveAsync());
-        Assert.Equal(expected, p.Error);
-        Assert.True(p.FormOpen);
-    }
-
-    [Fact]
-    public async Task Save_CoreUnavailableOrRefusedOrThrowing_ShowsAFixedError()
-    {
-        var down = Make(new FakeAdminClient { Unavailable = true });
-        down.BeginNew();
-        await down.SaveAsync();
-        Assert.Equal(AreaListPresenter.UnavailableError, down.Error);
-        var refused = Make(new FakeAdminClient { RefuseAreaCalls = true });
-        refused.BeginNew();
-        await refused.SaveAsync();
-        Assert.Equal(AreaListPresenter.ForbiddenError, refused.Error);
-        var closed = Make(new FakeAdminClient());
-        Assert.Equal(AreaOutcome.Failed, await closed.SaveAsync());   // no open form: nothing is sent
-    }
-
-    [Fact]
     public async Task Delete_Ok_And_NotFound_AreBothFinished()
     {
         var core = new FakeAdminClient().AddArea("a");
@@ -365,17 +256,6 @@ public class AreaListPresenterTests
         Assert.Equal(AreaListPresenter.ForbiddenError, refused.Error);
     }
 
-    [Fact]
-    public async Task CancelForm_ClosesIt_AndClearsProblems()
-    {
-        var p = Make(new FakeAdminClient { AreaResult = AdminResult.Invalid });
-        p.BeginNew();
-        p.FormId = "a";
-        await p.SaveAsync();
-        p.CancelForm();
-        Assert.False(p.FormOpen);
-        Assert.Empty(p.Problems);
-    }
 }
 
 public class AreaDropdownPresenterTests
@@ -528,6 +408,7 @@ public class AreaPageRenderTests
             services.AddSingleton<IJSRuntime>(new NoJs());
             services.AddSingleton<DraftStore>();
             services.AddScoped<RoomDirectory>();
+            services.AddScoped<AreaNavService>();
             services.AddSingleton(new AssetVersions(new Microsoft.Extensions.FileProviders.NullFileProvider()));
             services.AddLogging();
             var provider = services.BuildServiceProvider();
@@ -584,11 +465,12 @@ public class AreaPageRenderTests
     }
 
     [Fact]
-    public void TheMenu_HasAnAreasLink_InTheCreatorSection_AndNotForAPlayer()
+    public void TheMenu_HasAnAreasSection_ForCreatorsAndAdmins_AndNotForAPlayer()
     {
-        var creator = NavMenu.SectionsFor(creatorOrAdmin: true, admin: false).Single(s => s.Id == "creator");
-        Assert.Equal(WebRoutes.Areas, creator.Items.Single(i => i.Label == "Areas").Href);
-        Assert.DoesNotContain(NavMenu.SectionsFor(false, false), s => s.Items.Any(i => i.Label == "Areas"));
+        var areas = NavMenu.SectionsFor(creatorOrAdmin: true, admin: false).Single(s => s.Id == "areas");
+        Assert.Equal(WebRoutes.Areas, areas.HeadingHref);
+        Assert.Equal(WebRoutes.AreaNew, areas.Action!.Href);
+        Assert.DoesNotContain(NavMenu.SectionsFor(false, false), s => s.Id == "areas");
     }
 
     // ---- the areas page
@@ -631,62 +513,6 @@ public class AreaPageRenderTests
         (TPresenter)typeof(TPage).GetField("_presenter", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page.Component)!;
 
     [Fact]
-    public async Task AreasPage_NewAreaForm_HasATypedPrefix_AndTheEditFormAReadOnlyOne()
-    {
-        var core = new FakeAdminClient().AddArea("desert", "Desert", "Dunes.");
-        await using var page = await Page<AreaList>.OpenAsync(core);
-        var presenter = PresenterOf<AreaList, AreaListPresenter>(page);
-
-        presenter.BeginNew();
-        await page.Refresh();
-        var html = await page.Html();
-        Assert.Contains("<h2 id=\"ar-form-h\">New area</h2>", html);
-        Assert.DoesNotContain("readonly", html.Substring(html.IndexOf("id=\"ar-id\"", StringComparison.Ordinal), 120));
-        Assert.Contains("<label for=\"ar-name\">Name</label>", html);
-        Assert.Contains("<label for=\"ar-desc\">Short description</label>", html);
-        Assert.Contains("maxlength=\"200\"", html);   // the description limit
-
-        presenter.BeginEdit("desert");
-        await page.Refresh();
-        html = await page.Html();
-        Assert.Contains("<h2 id=\"ar-form-h\">Edit area</h2>", html);
-        var idInput = html.Substring(html.IndexOf("id=\"ar-id\"", StringComparison.Ordinal), 160);
-        Assert.Contains("readonly", idInput);
-        Assert.Contains("value=\"desert\"", idInput);
-        Assert.Contains("renaming an area means moving its rooms", html);
-    }
-
-    [Fact]
-    public async Task AreasPage_Save_CreatesTheArea_ReloadsTheList_AndShowsTheNotice()
-    {
-        var core = new FakeAdminClient();
-        await using var page = await Page<AreaList>.OpenAsync(core);
-        var presenter = PresenterOf<AreaList, AreaListPresenter>(page);
-        presenter.BeginNew();
-        presenter.FormId = "sample_area"; presenter.FormName = "Sample area"; presenter.FormDescription = "Tiny.";
-        await page.Call("SaveAsync");
-        var html = await page.Html();
-        Assert.Contains("Area created.", html);
-        Assert.Contains("<td>sample_area</td>", html);
-        Assert.DoesNotContain("<h2 id=\"ar-form-h\">", html);   // the form closed
-    }
-
-    [Fact]
-    public async Task AreasPage_Save_Invalid_ShowsCoresMessages_AndKeepsTheForm()
-    {
-        var core = new FakeAdminClient { AreaResult = AdminResult.Invalid };
-        core.AreaErrors.Add(new FieldError { Field = "Name", Message = "Name is required." });
-        await using var page = await Page<AreaList>.OpenAsync(core);
-        var presenter = PresenterOf<AreaList, AreaListPresenter>(page);
-        presenter.BeginNew();
-        presenter.FormId = "x";
-        await page.Call("SaveAsync");
-        var html = await page.Html();
-        Assert.Contains("Name: Name is required.", html);
-        Assert.Contains("<h2 id=\"ar-form-h\">New area</h2>", html);
-    }
-
-    [Fact]
     public async Task AreasPage_Delete_AsksForConfirmationNamingTheArea_ThenSendsOneDelete()
     {
         var core = new FakeAdminClient().AddArea("desert", "Desert").AddArea("keep", "Keep");
@@ -705,26 +531,6 @@ public class AreaPageRenderTests
         Assert.DoesNotContain("<td>desert</td>", html);
         Assert.Contains("<td>keep</td>", html);
         Assert.DoesNotContain("role=\"alertdialog\"", html);
-    }
-
-    [Fact]
-    public async Task AreasPage_EditAgain_ClosesTheForm_NewAgainToo_AndThereIsNoCancelButton()
-    {
-        var core = new FakeAdminClient().AddArea("desert", "Desert").AddArea("keep", "Keep");
-        await using var page = await Page<AreaList>.OpenAsync(core);
-        await page.Invoke("Edit", "desert");
-        var html = await page.Html();
-        Assert.Contains("<h2 id=\"ar-form-h\">Edit area</h2>", html);
-        Assert.DoesNotContain(">Cancel<", html);
-        Assert.Matches("<button type=\"submit\" class=\"mud-btn mud-btn-primary mud-btn-block mud-save\" id=\"ar-save\"", html);
-        await page.Invoke("Edit", "keep");                                  // another row switches the form
-        Assert.Contains("value=\"keep\"", await page.Html());
-        await page.Invoke("Edit", "keep");                                  // the same row again closes it
-        Assert.DoesNotContain("ar-form-h", await page.Html());
-        await page.Invoke("ToggleNew");
-        Assert.Contains("<h2 id=\"ar-form-h\">New area</h2>", await page.Html());
-        await page.Invoke("ToggleNew");
-        Assert.DoesNotContain("ar-form-h", await page.Html());
     }
 
     [Fact]
@@ -757,7 +563,7 @@ public class AreaPageRenderTests
     {
         await using var page = await Page<AreaList>.OpenAsync(new FakeAdminClient().AddArea("a"));
         var html = await page.Html();
-        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(html, "data-mutating").Count);   // edit + delete, in the table and in the card
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "data-mutating").Count);   // delete, in the table and in the card (Edit is a link)
     }
 
     // ---- the Create room page

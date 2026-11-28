@@ -39,6 +39,7 @@ builder.Services.AddStaticAssetCompression();
 builder.Services.AddSingleton(sp => new AssetVersions(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
 builder.Services.AddScoped<NoticeService>();
 builder.Services.AddScoped<DraftStore>();
+builder.Services.AddScoped<AreaNavService>();
 builder.Services.AddScoped<RoomDirectory>();
 builder.Services.AddScoped<AuthenticationStateProvider, SessionAuthenticationStateProvider>();
 builder.Services.Configure<CircuitOptions>(o =>
@@ -67,6 +68,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 LogoutEndpoint.Map(app);
 MapExportEndpoint.Map(app);
+LegacyRedirects.Map(app);
 app.MapRazorComponents<MUD.Web.Components.App>().AddInteractiveServerRenderMode();
 app.Run();
 return 0;
