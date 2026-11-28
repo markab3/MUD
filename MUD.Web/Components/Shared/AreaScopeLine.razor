@@ -2,7 +2,7 @@
    instead (the page itself still answers 200). *@
 @if (Scope.IsKnown)
 {
-    <p class="mud-arealine" id="area-line">Area: <strong>@Scope.Name</strong>@if (Scope.Name != Scope.Area!.Id) { <span class="mud-muted"> (@Scope.Area.Id)</span> } <a href="@WebRoutes.Areas">All areas</a></p>
+    <p class="mud-arealine" id="area-line">Area: <strong>@Scope.Name</strong>@if (Scope.Name != Scope.Area!.Id) { <span class="mud-muted"> (@Scope.Area.Id)</span> } <span aria-hidden="true">&nbsp;</span><a href="@WebRoutes.Areas">All areas</a></p>
 }
 else
 {
