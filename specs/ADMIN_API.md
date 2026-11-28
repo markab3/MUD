@@ -352,6 +352,29 @@ an in-memory fake in tests) in `MUD.Core/NpcTemplates/NpcTemplateStore.cs`; rule
   `DeleteNpcTemplateAsync`; `FakeAdminClient` implements them (`AddNpcTemplate`, `NpcTemplateResult`).
 - Tests: `MUD.Tests/NpcTemplateTests.cs` (rules, documents, every rpc branch and role, validation, version bump, area delete refusal), `MUD.Web.Tests/NpcTemplateWebTests.cs` (gRPC client over a socket, fake client).
 
+## Update (`GetUpdateStatus`, `StartUpdate`)
+
+Backend of the website's Admin > Update page. How the update itself runs, its configuration and recovery: `specs/DEPLOYMENT.md` "Updating from the website".
+Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`UpdateManager.cs`); the host seam is `IUpdateRunner` (`SystemUpdateRunner` in production, a
+fake in tests). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService.cs`, `AdminApi.WithUpdates` (called from `MUD.Main/Program.cs`), and the web client
+(`IAdminClient.GetUpdateStatusAsync` / `StartUpdateAsync`, `GrpcAdminClient`, `FakeAdminClient`).
+
+- **Roles.** Both calls: **admin only** (`PermissionDenied` for a creator or player, `Unauthenticated` for a bad token). The request has no field that names a path,
+  command or ref (`StartUpdateRequest` is the token only); they come from core's configuration (`WorldSettings:Update`).
+- **`GetUpdateStatus(TokenRequest) -> UpdateStatusReply`**: read-only, nothing is audited or written. `REFUSED` with "Updating from the website is not configured on this host."
+  when disabled, the ref or a path is invalid, or a script is missing. Otherwise `OK` with `enabled`, `running`, `configured_ref`, `live_ref` / `live_sha` / `live_release`
+  (the `RELEASE` file), the latest `state` (`""`, `running`, `ok`, `failed`; a stale running state reads as failed), `started_at`, `finished_at`, `from_release`,
+  `to_release`, `exit_code`, `problems[]` (at most 10, 200 characters each), `log_tail[]` (60 lines, 12000 characters, secrets filtered, see DEPLOYMENT.md), `remote_head`
+  (`git ls-remote origin <ref>`, 5 s, empty on failure) and `players_online` (the game's player list counted on the game thread; -1 when it could not be).
+- **`StartUpdate(StartUpdateRequest) -> StartUpdateReply`**: role check, the refusals and the audit run on the game thread through `Mutate`; the launch does not (it only starts a unit).
+  Result: `OK` (started), `REFUSED` (not configured / "An update is already running." / "An update was started a moment ago. Wait two minutes before starting another."),
+  `AUDIT_FAILED` (the audit row could not be written: nothing started, the reservation is given back), `FAILED` ("The update could not be started."; the audit row is marked rejected).
+  Audit first: entity `deployment`, `entity_id` `update`, field `update`, old null, new `<ref> by <admin name>`, marked applied after a successful launch. At most one start per
+  2 minutes, also when the previous run ended (in-process, and from `startedAt` in the status file so a core restart does not reset it).
+- Messages are fixed sentences: no stack trace, path, token or environment value is put in a reply.
+- During the deploy core restarts, so the web's calls throw `CoreUnavailableException` for a while and the session table is lost (the web user signs in again).
+- Tests: `MUD.Tests/UpdateTests.cs`. Not verified: `SystemUpdateRunner` (real `systemd-run`, `systemctl`, `git ls-remote`) was not run by the tests.
+
 ## Area export (`ExportArea`)
 
 Logic: `MUD.Core/Administration/AdminApi.Export.cs` over `MUD.Core/Import/AreaExporter.cs` (the exporter behind the creator command `export area`).

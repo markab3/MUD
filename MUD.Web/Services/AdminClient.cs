@@ -91,6 +91,13 @@ public interface IAdminClient
     // Every module, required ones included, can be started, stopped and restarted.
     Task<ModuleActionReply> RestartModuleAsync(string token, string name, CancellationToken cancellation = default);
 
+    // Update page (admin only; specs/DEPLOYMENT.md "Updating from the website"). Nothing here names a path, command or ref: core takes them from its
+    // own configuration. Both answer Refused with a fixed message when updating is not configured on the host. Same exceptions as the room calls;
+    // while core restarts during an update these throw CoreUnavailableException.
+    Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default);
+
+    Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default);
+
     // Terrain library (creator or admin; specs/TERRAIN_GENERATORS.md section 6). Same exceptions as the room calls. Get returns null when
     // no entity has the id. Create/update/delete answer in the reply's result (Ok, NoChange, Invalid, NotFound, AlreadyExists, Refused,
     // AuditFailed, Failed). Every entity is scoped to exactly one terrain type (terrain). The list calls take optional terrain and area filters
@@ -403,6 +410,13 @@ public sealed class GrpcAdminClient : IAdminClient
 
     public Task<ModuleActionReply> RestartModuleAsync(string token, string name, CancellationToken cancellation = default) =>
         Call(() => _client.RestartModuleAsync(new ModuleRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+
+    public Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default) =>
+        Call(() => _client.GetUpdateStatusAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+
+    // The request carries the token only: no field can name a path, command or ref.
+    public Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default) =>
+        Call(() => _client.StartUpdateAsync(new StartUpdateRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
 
     private static DateTime Deadline() => DateTime.UtcNow + CallDeadline;
 

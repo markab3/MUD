@@ -47,6 +47,12 @@ service Admin {
   rpc StopModule(ModuleRequest) returns (ModuleActionReply);
   rpc RestartModule(ModuleRequest) returns (ModuleActionReply);
 
+  // Update page (specs/DEPLOYMENT.md "Updating from the website"). Admin only. Nothing in a request names a path, command or ref: core takes
+  // them from its own configuration (WorldSettings:Update). Both answer REFUSED with a fixed message when updating is not configured on the host.
+  // GetUpdateStatus is read-only; StartUpdate is audited first (entity deployment) and starts a transient systemd user unit.
+  rpc GetUpdateStatus(TokenRequest) returns (UpdateStatusReply);
+  rpc StartUpdate(StartUpdateRequest) returns (StartUpdateReply);
+
   // Terrain library (specs/TERRAIN_GENERATORS.md section 6). Creator or admin. Reads answer from the stored documents; writes are
   // audited first (entity terrain_fragment, terrain_feature or terrain_neighbor_phrase), then written, then the library version is
   // incremented. Create answers ALREADY_EXISTS for a taken id; update and delete answer NOT_FOUND for an unknown id. REFUSED means the
@@ -465,6 +471,44 @@ message ModuleActionReply {
   AdminResult result = 1;
   string message = 2;
   ModuleInfo module = 3;
+}
+
+// result: OK, or REFUSED (message says why: not configured on this host; then nothing else is filled).
+message UpdateStatusReply {
+  AdminResult result = 1;
+  string message = 2;
+  bool enabled = 3;
+  // An update is running now (a stale one counts as failed).
+  bool running = 4;
+  // The configured ref (what an update would build).
+  string configured_ref = 5;
+  // The live release from its RELEASE file ("hermes <sha10>"), and its folder name.
+  string live_ref = 6;
+  string live_sha = 7;
+  string live_release = 8;
+  // The latest update: state is "", "running", "ok" or "failed" ("" when there was none or the file is unreadable).
+  string state = 9;
+  string started_at = 10;
+  string finished_at = 11;
+  string from_release = 12;
+  string to_release = 13;
+  int32 exit_code = 14;
+  repeated string problems = 15;
+  // The last 60 lines of the update log, size-capped, secrets filtered.
+  repeated string log_tail = 16;
+  // The full sha the remote holds for the ref; empty when it could not be read within 5 seconds.
+  string remote_head = 17;
+  // Players online now (best effort; -1 when unknown).
+  int32 players_online = 18;
+}
+
+message StartUpdateRequest { string token = 1; }
+
+// result: OK (started), REFUSED (message: not configured, already running, or started less than two minutes ago),
+// AUDIT_FAILED (nothing started), FAILED (the unit could not be started).
+message StartUpdateReply {
+  AdminResult result = 1;
+  string message = 2;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

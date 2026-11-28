@@ -117,7 +117,7 @@ public class UiGuidelinesTests
         {
             "Pages/AreaList.razor:id=\"ar-new\"", "Pages/AreaNew.razor:id=\"ar-back\"", "Pages/AreaEdit.razor:id=\"ar-back\"", "Pages/TerrainList.razor:id=\"tl-back\"", "Pages/TerrainTypeList.razor:id=\"tt-new\"", "Pages/Password.razor:Change password", "Pages/Login.razor:>Log in",
             "Pages/RoomEdit.razor:id=\"re-back\"", "Pages/TerrainEdit.razor:id=\"te-back\"", "Pages/ItemTemplateEdit.razor:id=\"it-back\"",
-            "Pages/SeedMapEdit.razor:id=\"sm-back\"", "Pages/SeedMapList.razor:id=\"sm-new\"", "Pages/PlayerEdit.razor:id=\"pe-back\"", "Pages/TerrainList.razor:id=\"tl-deltype\"", "Pages/TerrainList.razor:id=\"tl-newtype-save\"",
+            "Pages/Update.razor:id=\"up-start\"", "Pages/SeedMapEdit.razor:id=\"sm-back\"", "Pages/SeedMapList.razor:id=\"sm-new\"", "Pages/PlayerEdit.razor:id=\"pe-back\"", "Pages/TerrainList.razor:id=\"tl-deltype\"", "Pages/TerrainList.razor:id=\"tl-newtype-save\"",
         };
         foreach (var e in expected)
         {

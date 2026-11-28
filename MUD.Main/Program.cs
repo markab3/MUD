@@ -74,6 +74,9 @@ namespace MUD.Main
             var config = new ConfigurationBuilder()
                 .SetBasePath(AppContext.BaseDirectory)
                 .AddJsonFile("appsettings.json", optional: true)
+                // Host-specific settings that must survive a deploy (the release's appsettings.json is replaced by every deploy): environment variables
+                // with the MUD_ prefix, e.g. MUD_WorldSettings__Update__Enabled=true (specs/CONFIGURATION.md section 7).
+                .AddEnvironmentVariables("MUD_")
                 .Build();
 
             // The connection string is a secret: it is only ever read from the environment.
@@ -259,12 +262,21 @@ namespace MUD.Main
             ModuleDispatcher moduleDispatcher = _gameWorld.AttachModules(moduleRegistry, moduleHostOptions);
             // The Admin service (card P6-1) is served on frontends.sock for the web front end. Core is the only process that reads and writes the database for it.
             var adminApi = _gameWorld.CreateAdminApi(dbClient.GetDatabase(databaseName));
+            // The website's Update page (specs/DEPLOYMENT.md "Updating from the website"): disabled unless WorldSettings:Update:Enabled is true.
+            bool updateEnabled;
+            if (!bool.TryParse(config["WorldSettings:Update:Enabled"], out updateEnabled)) { updateEnabled = false; }
+            adminApi.WithUpdates(
+                new MUD.Core.Administration.UpdateManager(
+                    new MUD.Core.Administration.UpdateSettings { Enabled = updateEnabled, RepoPath = config["WorldSettings:Update:RepoPath"], Ref = config["WorldSettings:Update:Ref"], DeployRoot = config["WorldSettings:Update:DeployRoot"] },
+                    new MUD.Core.Administration.SystemUpdateRunner(), null, Console.WriteLine),
+                () => _gameWorld.Players.Count);
             // The Session service (card P7-1) is served on frontends.sock for a telnet front end in its own process (D66). The token file is
             // created with mode 600 on first start; the front end reads it at its own start. The in-process telnet server below keeps working.
             var frontEndTokenFile = FrontEndTokenFile.LoadOrCreate(FrontEndTokenFile.ResolvePath(config["FrontEnds:TokenFile"]));
             int frontEndQueueCapacity;
             if (!int.TryParse(config["FrontEnds:OutboundQueueCapacity"], out frontEndQueueCapacity) || frontEndQueueCapacity <= 0) { frontEndQueueCapacity = FrontEndRegistry.DefaultOutboundQueueCapacity; }
-            var frontEnds = new FrontEndRegistry(_gameWorld, frontEndTokenFile, ContractVersion.Current, frontEndQueueCapacity);
+            var frontEnds = new FrontEndRegistry(_gameWorld, frontEndTokenFile, ContractVersion.Current, frontEndQueueCapacity);
+
             // Held shut until every required module is Ready (D21); opened below. A front end that is refused retries by itself.
             frontEnds.AcceptingConnections = false;
             _moduleHost = new ModuleHostRunner(_runDirectory, moduleRegistry, action => _gameWorld.PostModuleCall(action), null, moduleDispatcher, adminApi, frontEnds);

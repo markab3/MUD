@@ -32,6 +32,7 @@ public class ReconnectGuardTests
     [InlineData("Components/Pages/PlayerEdit.razor")]
     [InlineData("Components/Pages/TerrainEdit.razor")]
     [InlineData("Components/Pages/Modules.razor")]
+    [InlineData("Components/Pages/Update.razor")]
     [InlineData("Components/Pages/Password.razor")]
     [InlineData("Components/Pages/Creator.razor")]
     [InlineData("Components/Pages/TerrainList.razor")]

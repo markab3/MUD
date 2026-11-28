@@ -51,8 +51,9 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/seed-maps/edit?name=` or `?area=` | `CreatorOrAdmin` | one seed map (new or existing): YAML, Check/preview, generated rooms, delete |
 | `/creator/items?area=` | `CreatorOrAdmin` | item templates grouped by area (with `area`: only that area), filter, delete (see "Item templates pages") |
 | `/creator/items/edit?id=&area=` | `CreatorOrAdmin` | create or edit one item template (see "Item templates pages") |
+| `/admin/update` | `AdminOnly` | the Update page: status, an Update now button (confirm dialog) and the log tail (see "Update page") |
 
-The pull-out menu has four labelled sections, in this order: **Player** (every signed-in user): Change password, Character; **Creator** (the `CreatorOrAdmin` policy): Create room (`/creator`), Modules, World (`/creator/world`); **Areas** (`CreatorOrAdmin`): see "Areas menu section" below; **Admin** (admins only): Players. Within each fixed section the links are sorted by visible label, case-insensitive ordinal, in code (`NavMenu.Sorted`); the sections keep the order Player, Creator, Areas, Admin. A fixed section with no visible links is not rendered; the Areas section always is (its heading row shows even when core is down). Log out is a POST form after the sections. The Players link is shown to admins only, and the player pages and their core rpcs are admin only too (policy `AdminOnly`), so a creator who opens `/creator/players` by URL gets the access-denied page.
+The pull-out menu has four labelled sections, in this order: **Player** (every signed-in user): Change password, Character; **Creator** (the `CreatorOrAdmin` policy): Create room (`/creator`), Modules, World (`/creator/world`); **Areas** (`CreatorOrAdmin`): see "Areas menu section" below; **Admin** (admins only): Players, Update (`/admin/update`). Within each fixed section the links are sorted by visible label, case-insensitive ordinal, in code (`NavMenu.Sorted`); the sections keep the order Player, Creator, Areas, Admin. A fixed section with no visible links is not rendered; the Areas section always is (its heading row shows even when core is down). Log out is a POST form after the sections. The Players link is shown to admins only, and the player pages and their core rpcs are admin only too (policy `AdminOnly`), so a creator who opens `/creator/players` by URL gets the access-denied page.
 
 The owner calls the live room map of the game world **World** and the generator ASCII map files **Seed maps**; in the UI "map" no longer names the room map. The code and the generator specs keep their names (`MapGenerator`, genmap, `RegenerateMap`, `x-gen.map`, "map file"). RoomEdit shows the x-gen map as "seed map <name>".
 
@@ -553,3 +554,23 @@ Policy `CreatorOrAdmin`; all data through `IAdminClient` (`ListSeedMaps`, `GetSe
 - **One source.** The World's terrain colours (`ListTerrainColors`) and the terrain page's legend-name suggestions read the same seed maps (matched by the map's area), so a map saved here
   colours the World and feeds the suggestions with no deploy.
 - **Not in this card:** a grid painter / visual editor, uploading or importing a map file, downloading a map file.
+
+## Update page (`/admin/update`)
+
+`AdminOnly` (web policy) and admin only in core (`GetUpdateStatus`, `StartUpdate`, specs/ADMIN_API.md "Update"). Component `Components/Pages/Update.razor`, logic in
+`UpdatePresenter`; menu item **Update** in the Admin section after Players (`WebRoutes.Update`). Title `Update - Planar Realms`. The page cannot name a path, command or ref:
+it has no input, and the request carries the session token only. How the update runs on the host: specs/DEPLOYMENT.md "Updating from the website".
+
+- Collapsible sections (all open): **Status** (live release `ref sha`, latest commit of the configured ref with "up to date" / "a newer commit is available" when both are
+  known, last result with its time, a running indicator, and the problems list after a failed update), **Update now** (one full-width danger button, disabled while an update
+  runs, while core is restarting or when the page is not configured), **Log** (read-only monospace tail in its own scrolling box, 60 lines, filtered by core).
+- Not configured: the sentence "Updating from the website is not configured on this host." replaces the sections.
+- The button opens the shared `ConfirmDialog` (Cancel / Update): "This builds the latest <ref> and restarts the game, the website and telnet. N players are online and will be
+  disconnected after a save. It takes several minutes and this page will disconnect while it restarts." The page itself has no Cancel button.
+- While running, the page asks core again about every 3 seconds (`PeriodicTimer`). The restarts drop the circuit; the page does not rely on it surviving. If core is unreachable
+  after an update was running or was started, the page says "Restarting... waiting for the game to come back" (a state, not an error). When core answers again it shows the final
+  state from the status file (ok, or failed with the problems). The old session token is lost with core's restart: then the page says so and offers Sign in. After a reload the
+  state is rebuilt from `GetUpdateStatus`.
+- Mutating button marker `data-mutating` (disabled while the circuit reconnects). Log text is Blazor-encoded, never raw HTML.
+- Tests: `MUD.Web.Tests/UpdatePageTests.cs` (presenter over `FakeAdminClient.UpdateScript`: running, Unavailable, Unavailable, Ok; final ok and failed; not configured; confirm text with
+  the player count; page policy, route, markup rules, menu). Not verified: the page in a browser, the layout at 360px, a real circuit reconnect.

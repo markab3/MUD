@@ -124,3 +124,19 @@ vestigial (seed-code era); treat `player` as the real player collection.
 | `player` | `PlayerRepository` (configured database, default `testmud`) |
 | `room` | `RoomRepository` (configured database, default `testmud`) |
 | `players` | boot-time no-op read only — not a real collection |
+
+## 7. Website Update button (`WorldSettings:Update`)
+
+Core reads these keys from `appsettings.json` and from environment variables with the `MUD_` prefix (`MUD_WorldSettings__Update__Enabled=true`; the environment wins, and a
+deploy replaces the release's `appsettings.json` but not the unit's environment). Disabled by default; the shipped file has `Enabled: false` and empty paths (empty = the default
+below). The owner enables it in a systemd drop-in on the live host (`~/.config/systemd/user/planar-realms.service.d/update.conf` with `[Service]` and
+`Environment=MUD_WorldSettings__Update__Enabled=true`; never in the repository), then runs `systemctl --user daemon-reload` and restarts `planar-realms`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `WorldSettings:Update:Enabled` | `false` | Whether the Admin > Update page may start an update. Off: the page says it is not configured. |
+| `WorldSettings:Update:RepoPath` | `~/Repos/MUD` | Absolute path of the checkout holding `scripts/deploy.sh` and `scripts/update-run.sh`. |
+| `WorldSettings:Update:Ref` | `hermes` | The branch to build and deploy. Must match `^[A-Za-z0-9._/-]+$`, no leading dash, no `..`. |
+| `WorldSettings:Update:DeployRoot` | `~/.local/share/mud` | The deploy root (releases, `current`, `update-status.json`, `update-logs/`, locks). |
+
+An invalid ref or path, or a missing script, counts as "not configured". See specs/DEPLOYMENT.md "Updating from the website".
