@@ -97,8 +97,8 @@ public class RoomBehaviorsPageTests
         Assert.True(first >= 0 && second > first, "stored order, not sorted");
         Assert.Contains("zeta", section);
         Assert.Contains("Welcome", section);
-        Assert.Contains("<dd>5</dd>", section);
-        Assert.Contains("<dd>-1</dd>", section);
+        // The editor card: the priority is no longer shown (it is kept as stored).
+        Assert.DoesNotContain("<dd>5</dd>", section);
         Assert.Contains("A.Very.Long.Namespace.QualifiedTypeNameThatKeepsGoing", section);
         Assert.DoesNotContain("No behaviors attached.", section);
     }
@@ -107,9 +107,10 @@ public class RoomBehaviorsPageTests
     public async Task Page_ShowsTheConfigPrettyPrinted_InACollapsedBlock_AndEncoded()
     {
         var section = Section(await RenderAsync(Core(), "t.hall"));
+        // Entries nothing provides (the test catalogue is empty) show their config read-only, collapsed.
         Assert.Contains("<details class=\"mud-config\">", section);
         Assert.DoesNotContain("<details class=\"mud-config\" open", section);
-        Assert.Contains("<summary>Config</summary>", section);
+        Assert.Contains("<summary>Config (read-only)</summary>", section);
         // The renderer HTML-encodes quotes and line feeds; the markup in the value is never live.
         Assert.Contains("&quot;greeting&quot;: &quot;hi &lt;b&gt;there&lt;/b&gt;&quot;", section);
         Assert.DoesNotContain("<b>there</b>", section);
@@ -220,21 +221,20 @@ public class RoomBehaviorsPageTests
     }
 
     [Fact]
-    public async Task Page_HelpLine_NamesTheCreatorCommandAndTheAreaFile_AndHasNoControls()
+    public async Task Page_Section_HasAddAndRemoveButtons_AndNoFormForEntriesNothingProvides()
     {
+        // The editor card replaced the read-only help line: behaviors are edited here and travel with the page's Save.
         var section = Section(await RenderAsync(Core(), "t.hall"));
-        Assert.Contains("<code>behavior</code>", section);
-        Assert.Contains("area file", section);
-        Assert.DoesNotContain("<input", section);
-        Assert.DoesNotContain("<button", section);
-        Assert.DoesNotContain("<textarea", section);
-        // The section sits outside the saved form.
+        Assert.Contains("id=\"re-bh-add\"", section);
+        Assert.Contains("id=\"re-bh-0-remove\"", section);
+        Assert.DoesNotContain("<textarea", section);   // dormant entries have no editable config
+        // The section sits after the form element; the pinned Save bar belongs to the form and saves the rows too.
         var html = await RenderAsync(Core(), "t.hall");
         Assert.True(html.IndexOf("</form>", StringComparison.Ordinal) < html.IndexOf("id=\"re-behaviors-h\"", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task Save_LeavesBehaviorsAndSearchesAsTheyWere_AndSendsNothingAboutThem()
+    public async Task Save_SendsTheBehaviorsBackUnchanged_AndNeverTheSearches()
     {
         var core = Core();
         core.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "table", Target = "oak table", RefreshMs = 90000 });
@@ -245,8 +245,11 @@ public class RoomBehaviorsPageTests
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
 
         var sent = Assert.Single(core.RoomUpdates);
-        // The request type has no field for them at all, so a save cannot send them.
-        Assert.DoesNotContain(typeof(RoomEditRequest).GetProperties(), x => x.Name.Contains("Behavior") || x.Name.Contains("Search"));
+        // The request has no field for searches. Behaviors travel as the whole list (behaviors_set), here exactly as stored (priority kept).
+        Assert.DoesNotContain(typeof(RoomEditRequest).GetProperties(), x => x.Name.Contains("Search"));
+        Assert.True(sent.BehaviorsSet);
+        Assert.Equal(new[] { ("room.entered", "zeta", "Welcome", 5), ("command.entered", "alpha", "A.Very.Long.Namespace.QualifiedTypeNameThatKeepsGoing", -1) },
+            sent.Behaviors.Select(b => (b.Hook, b.Module, b.Type, b.Priority)).ToArray());
         Assert.Equal("t.hall", sent.Key);
         Assert.Equal(before.Behaviors, core.Rooms["t.hall"].Behaviors);
         Assert.Equal(before.Searches, core.Rooms["t.hall"].Searches);

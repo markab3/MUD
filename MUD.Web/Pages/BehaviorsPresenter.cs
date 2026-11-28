@@ -18,7 +18,7 @@ public sealed class BehaviorsPresenter
     public const string CoreHeading = "Built into the game";
     public const string DormantHeading = "Not provided (dormant)";
     public const string DormantNote = "Stored on rooms or item templates, but neither core nor any module provides them. They are skipped when the game runs. Check for a typo or a module that was removed.";
-    public const string AddHint = "To add a behavior to something today, use the `behavior` creator command in the game. Adding from the website is coming.";
+    public const string AddHint = "To add a behavior, open a room or an item template and use Add behavior in its Behaviors section. The `behavior` creator command in the game still works too.";
     public const string NoMetadata = "No description provided.";
     public const string NeverDescribed = "This module has not been described yet, so its behaviors are not known. Start it or check the Modules page.";
     public const int MaxFilterLength = 100;
@@ -40,8 +40,8 @@ public sealed class BehaviorsPresenter
     public bool UsageUnavailable => _reply.UsageUnavailable;
     public int Total => _reply.Behaviors.Count;
 
-    // The editor card (adding behaviors from the website) has not merged: the banner says how to add one today. Flip when that card lands.
-    public bool ShowAddBanner => true;
+    // The editor card (adding behaviors from the website) has merged: the banner that said "coming" is off. The constant stays for the rooms-and-items pointer below.
+    public bool ShowAddBanner => false;
 
     public bool Filtering => Filter.Length > 0;
 

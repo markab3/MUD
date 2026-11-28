@@ -839,7 +839,7 @@ public class ItemTemplatePageRenderTests
         Assert.Contains("Choose an area...", html);
         Assert.Contains("class=\"mud-keyprefix\"", html);
         Assert.Contains("id=\"it-local\"", html);
-        foreach (var id in new[] { "it-short", "it-long", "it-handles", "it-adjectives", "it-plurals", "it-components", "it-add-behavior" }) { Assert.Contains("id=\"" + id + "\"", html); }
+        foreach (var id in new[] { "it-short", "it-long", "it-handles", "it-adjectives", "it-plurals", "it-components", "it-bh-add" }) { Assert.Contains("id=\"" + id + "\"", html); }
         Assert.Contains("(no short description yet)", html);
         Assert.Contains("With no handles a player cannot name this item.", html);
         Assert.Contains("starts at version 1", html);
@@ -957,22 +957,21 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
-    public async Task EditPage_Behaviors_ShowTheRows_WithHookModuleTypePriorityAndConfig_AndTheHookSuggestions()
+    public async Task EditPage_Behaviors_ShowTheRowsAsEditorRows_WithHookModuleTypeAndAReadOnlyConfigWhenNothingProvidesThem()
     {
+        // The editor card replaced the raw hook/module/type/priority inputs and the hook datalist by catalogue-driven rows.
         var core = Seeded();
         core.ItemTemplates["a.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "desert", Type = "Trap", Priority = 7, ConfigJson = "{\"dc\":12}" });
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         var html = await page.Html();
         Assert.Contains("Behaviors (1)", html);
-        Assert.Contains("id=\"it-b-hook-0\"", html);
-        Assert.Contains("value=\"item.take\"", html);
-        Assert.Contains("value=\"desert\"", html);
-        Assert.Contains("value=\"Trap\"", html);
-        Assert.Contains("value=\"7\"", html);
+        Assert.Contains("desert.Trap", html);
+        Assert.Contains("item.take", html);
+        Assert.Contains("not in the catalogue (dormant)", html);
         Assert.Contains("&quot;dc&quot;: 12", html);
-        Assert.Contains("<datalist id=\"it-hooks\">", html);
-        Assert.Contains("<option value=\"heartbeat\">", html);
-        Assert.Contains("Remove behavior 1", html);
+        Assert.Contains("id=\"it-bh-0-remove\"", html);
+        Assert.DoesNotContain("<datalist", html);
+        Assert.DoesNotContain("id=\"it-b-hook-0\"", html);
     }
 
     [Fact]
@@ -1053,13 +1052,15 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
-    public async Task EditPage_ParseInt_KeepsThePriorValueOnJunk()
+    public async Task EditPage_PriorityIsNoLongerInTheForm_ButIsKeptAsStoredOnSave()
     {
-        var m = typeof(ItemTemplateEdit).GetMethod("ParseInt", BindingFlags.Static | BindingFlags.NonPublic)!;
-        Assert.Equal(5, m.Invoke(null, new object?[] { "5", 1 }));
-        Assert.Equal(1, m.Invoke(null, new object?[] { "x", 1 }));
-        Assert.Equal(1, m.Invoke(null, new object?[] { null, 1 }));
-        await Task.CompletedTask;
+        // The editor card (answer 2): the priority input is gone; an existing entry keeps its stored priority, a new one starts at 0.
+        var core = Seeded();
+        core.ItemTemplates["a.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "desert", Type = "Trap", Priority = 7, ConfigJson = "{}" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        Assert.DoesNotContain("Priority", await page.Html());
+        await page.Invoke("SaveAsync");
+        Assert.Equal(7, core.ItemTemplateSaves.Last().Behaviors[0].Priority);
     }
 
     [Fact]

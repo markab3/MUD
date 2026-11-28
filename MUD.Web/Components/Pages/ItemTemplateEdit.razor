@@ -68,38 +68,11 @@ else
             <textarea id="it-components" class="mud-code" value="@p.Components" @oninput="e => p.Components = e.Value?.ToString()" rows="5" spellcheck="false" autocapitalize="none"></textarea>
             <span class="mud-hint">(optional JSON object, at most @ItemTemplateEditPresenter.MaxComponentBytes bytes)</span></div>
 
-        <details class="mud-section mud-collapse" open="@(p.Behaviors.Count > 0)">
+        <details class="mud-section mud-collapse" open="@(p.Behaviors.Count > 0 || p.Problems.Any(m => m.StartsWith("Behavior", StringComparison.Ordinal)))">
             <summary><h2>Behaviors (@p.Behaviors.Count)</h2></summary>
             <div class="mud-section-body">
-                <p class="mud-hint">A behavior entry binds a hook to code in a module. Only the entry is stored here; it is not checked against the modules that are running.</p>
-                @for (var n = 0; n < p.Behaviors.Count; n++)
-                {
-                    var index = n;
-                    var row = p.Behaviors[index];
-                    <fieldset class="mud-behavior" data-row="@index">
-                        <legend>Behavior @(index + 1)</legend>
-                        <div class="mud-field"><label for="@("it-b-hook-" + index)">Hook</label>
-                            <input id="@("it-b-hook-" + index)" value="@row.Hook" @oninput="e => row.Hook = e.Value?.ToString() ?? string.Empty" list="it-hooks" autocomplete="off" autocapitalize="none" /></div>
-                        <div class="mud-field"><label for="@("it-b-module-" + index)">Module</label>
-                            <input id="@("it-b-module-" + index)" value="@row.Module" @oninput="e => row.Module = e.Value?.ToString() ?? string.Empty" autocomplete="off" autocapitalize="none" /></div>
-                        <div class="mud-field"><label for="@("it-b-type-" + index)">Type</label>
-                            <input id="@("it-b-type-" + index)" value="@row.Type" @oninput="e => row.Type = e.Value?.ToString() ?? string.Empty" autocomplete="off" autocapitalize="none" /></div>
-                        <div class="mud-field"><label for="@("it-b-priority-" + index)">Priority</label>
-                            <input id="@("it-b-priority-" + index)" type="number" inputmode="numeric" value="@row.Priority" @onchange="e => row.Priority = ParseInt(e.Value, row.Priority)" /></div>
-                        @if (p.Provided != null && !string.IsNullOrEmpty(row.Module) && !string.IsNullOrEmpty(row.Type))
-                        {
-                            <p class="mud-hint" data-catalogue="@index">@if (p.Provided.Contains((row.Module, row.Type))) { <a class="mud-bh-link" href="@WebRoutes.BehaviorEntry(row.Module, row.Type)">@(row.Module + "." + row.Type) in the catalogue</a> } else { <span class="mud-bh-dormant">not in the catalogue (dormant)</span> }</p>
-                        }
-                        <div class="mud-field"><label for="@("it-b-config-" + index)">Config</label>
-                            <textarea id="@("it-b-config-" + index)" class="mud-code" value="@row.Config" @oninput="e => row.Config = e.Value?.ToString() ?? string.Empty" rows="4" spellcheck="false" autocapitalize="none"></textarea>
-                            <span class="mud-hint">(JSON object; empty means {})</span></div>
-                        <div class="mud-actions"><button type="button" class="mud-btn mud-btn-danger" @onclick="() => p.RemoveBehavior(index)">Remove behavior @(index + 1)</button></div>
-                    </fieldset>
-                }
-                <datalist id="it-hooks">
-                    @foreach (var hook in ItemTemplateEditPresenter.KnownHooks) { <option value="@hook"></option> }
-                </datalist>
-                <div class="mud-actions"><button type="button" class="mud-btn" id="it-add-behavior" @onclick="p.AddBehavior">Add behavior</button></div>
+                <BehaviorEditor IdPrefix="it-bh" Kind="item" Rows="p.Behaviors" Catalogue="p.Catalogue" Warnings="p.Warnings"
+                                OfferComponents="true" HasComponent="p.HasComponent" OnAddComponent="AddComponent" />
             </div>
         </details>
 
@@ -163,7 +136,7 @@ else
 
     private static string AreaLabel(Contracts.AreaRecord a) => string.IsNullOrWhiteSpace(a.Name) ? a.Id : a.Id + " - " + a.Name;
 
-    private static int ParseInt(object? value, int fallback) => int.TryParse(value?.ToString(), out var n) ? n : fallback;
+    private void AddComponent(string component) => _presenter?.AddComponent(component);
 
     protected override async Task OnParametersSetAsync()
     {

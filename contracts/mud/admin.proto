@@ -259,7 +259,7 @@ message RoomDetail {
   repeated RoomFeature features = 9;
   // Generator provenance. Absent for authored rooms; present means the generator owns the room (regen and update apply).
   RoomGen gen = 10;
-  // The room's behavior entries in stored order. Read-only: UpdateRoom ignores it and never touches the room's behaviors.
+  // The room's behavior entries in stored order. Changed only through UpdateRoom's behaviors_set and behaviors.
   repeated RoomBehavior behaviors = 11;
   // The room's core search component entries in stored order. Read-only: UpdateRoom ignores it and never touches them.
   repeated RoomSearchEntry searches = 12;
@@ -305,6 +305,11 @@ message RoomEditRequest {
   // Features are matched to the room's own by short (case-insensitive); see specs/ADMIN_API.md.
   bool features_present = 11;
   repeated RoomFeature features = 12;
+  // The FULL replacement behavior list, in the order wanted. Applied only when behaviors_set is true: a caller that predates this field
+  // leaves it false and the room's behaviors stay exactly as stored. true with an empty list removes every entry. Core checks every entry
+  // against the behavior catalogue (an entry sent back as stored is kept without a check) and refuses the whole save on any invalid one.
+  bool behaviors_set = 13;
+  repeated RoomBehavior behaviors = 14;
 }
 
 message DeleteRoomRequest {
@@ -327,6 +332,8 @@ message RoomEditReply {
   RoomDetail room = 3;
   // A fixed sentence for REFUSED, or a note after a delete. Never contains stored values.
   string message = 4;
+  // Notes that do not stop the save (a behavior that also needs a second entry). Fixed sentences.
+  repeated string warnings = 5;
 }
 
 message PlayerSummary {
@@ -708,6 +715,8 @@ message ItemTemplateEditReply {
   // A fixed sentence. Never contains stored values.
   string message = 3;
   ItemTemplateRecord template = 4;
+  // Notes that do not stop the save (a behavior that also needs a second entry). Fixed sentences.
+  repeated string warnings = 5;
 }
 
 // One stored search reward that was copied from an item template at import time. template_version is the version that was copied;
