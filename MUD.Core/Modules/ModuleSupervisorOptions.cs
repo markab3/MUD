@@ -18,6 +18,13 @@ namespace MUD.Core.Modules
         public string ModulesDirectory { get; set; }
 
         /// <summary>
+        /// Names of the modules core starts by itself (at start and never on a rescan). Null (the default) starts every valid module found,
+        /// as before. A module that is not listed is still scanned and described (so its behaviors show in the catalogue) and an admin
+        /// `modules start &lt;name&gt;` still starts it; it is only not started automatically. Names are compared exactly.
+        /// </summary>
+        public IReadOnlyCollection<string> EnabledModules { get; set; }
+
+        /// <summary>
         /// D70: a required module that is not Ready this long after core starts it makes core exit with a clear error. The same
         /// limit makes the supervisor give up on any module that was started but never became Ready (it is killed and goes to backoff).
         /// </summary>

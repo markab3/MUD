@@ -522,6 +522,53 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public void OnlyModulesInTheEnabledListAreStartedButAllAreDescribedAndAnAdminCanStartTheOthers()
+        {
+            string ranOn = Path.Combine(_directory, "ran-on");
+            WriteModule("on", Describe("on"), "echo on >> \"" + ranOn + "\"\nsleep 60");
+            WriteModule("off", Describe("off"), "echo off >> \"" + ranOn + "\"\nsleep 60");
+            ModuleSupervisorOptions options = FastOptions();
+            options.EnabledModules = new[] { "on" };
+            ModuleRegistry registry;
+            ModuleSupervisor supervisor = NewSupervisor(options, out registry);
+            supervisor.Start();
+            Assert.True(WaitFor(() => File.Exists(ranOn)));
+            Assert.True(WaitFor(() => StatusOf(supervisor, "off") != null && StatusOf(supervisor, "off").Version != null));
+            Thread.Sleep(500);
+            Assert.Equal(new[] { "on" }, File.ReadAllLines(ranOn));
+            Assert.Equal(ModuleState.Stopped, StatusOf(supervisor, "off").State);
+            Assert.NotNull(StatusOf(supervisor, "off").Version);   // described: its behaviors are in the catalogue
+            Assert.Contains("not in ModuleHost:EnabledModules", LogText());
+
+            supervisor.RequestStart("off");
+            Assert.True(WaitFor(() => File.ReadAllLines(ranOn).Length == 2));
+        }
+
+        [Fact]
+        public void ANonRequiredModuleThatFailsToStartDoesNotStopTheGateOpening()
+        {
+            WriteModule("broken", Describe("broken", required: false), "exit 3");
+            ModuleSupervisorOptions options = FastOptions();
+            options.StartupTimeout = TimeSpan.FromMilliseconds(300);
+            ModuleRegistry registry;
+            ModuleSupervisor supervisor = NewSupervisor(options, out registry);
+            supervisor.Start();
+            Assert.Null(supervisor.WaitForRequiredModules());
+        }
+
+        [Fact]
+        public void TheEnabledModulesSettingIsReadAsAList()
+        {
+            string settingsPath = Path.Combine(_directory, "enabled.json");
+            File.WriteAllText(settingsPath, "{ \"ModuleHost\": { \"EnabledModules\": \"desert, temple\" } }");
+            var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddJsonFile(settingsPath).Build();
+            Assert.Equal(new[] { "desert", "temple" }, ModuleSupervisorSettings.Read(config, "/base", _log.Add).EnabledModules.ToArray());
+            File.WriteAllText(settingsPath, "{ \"ModuleHost\": { } }");
+            config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddJsonFile(settingsPath).Build();
+            Assert.Null(ModuleSupervisorSettings.Read(config, "/base", _log.Add).EnabledModules);
+        }
+
+        [Fact]
         public void ANonRequiredModuleThatNeverConnectsDoesNotHoldTheGate()
         {
             WriteModule("optional", Describe("optional", required: false), "sleep 60");

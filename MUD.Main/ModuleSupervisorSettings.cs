@@ -11,6 +11,7 @@ namespace MUD.Main
     /// <see cref="ModuleSupervisorOptions"/>. Times are in seconds.
     ///
     ///   ModuleHost:ModulesDirectory        the one directory core scans for modules (default: "modules" next to MUD.Main)
+    ///   ModuleHost:EnabledModules          modules core starts by itself, for example "desert,temple" (blank or missing: every module found)
     ///   ModuleHost:StartupTimeoutSeconds   D70, default 30
     ///   ModuleHost:RestartBackoffSeconds   list, for example "1,2,5,10,30"
     ///   ModuleHost:CrashLoopMaxCrashes, CrashLoopWindowSeconds, PingTimeoutSeconds, TerminateGraceSeconds,
@@ -24,6 +25,13 @@ namespace MUD.Main
             string directory = config["ModuleHost:ModulesDirectory"];
             if (string.IsNullOrWhiteSpace(directory)) { directory = "modules"; }
             options.ModulesDirectory = System.IO.Path.IsPathRooted(directory) ? directory : System.IO.Path.Combine(baseDirectory, directory);
+
+            // Absent or blank: every module found is started. Present: only those names (a comma or space separated list).
+            string enabled = config["ModuleHost:EnabledModules"];
+            if (!string.IsNullOrWhiteSpace(enabled))
+            {
+                options.EnabledModules = enabled.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToList();
+            }
 
             options.StartupTimeout = Seconds(config, "StartupTimeoutSeconds", options.StartupTimeout, log);
             options.DescribeTimeout = Seconds(config, "DescribeTimeoutSeconds", options.DescribeTimeout, log);
