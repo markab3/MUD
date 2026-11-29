@@ -97,11 +97,10 @@ public class NavMenuTests
     }
 
     [Fact]
-    public void TheFourAreaLinks_AreInTheOwnersOrder_NotAlphabetical_AndScopedToTheArea()
+    public void AnAreaEntry_LinksToTheEditAreaPage_WithTheIdEscaped()
     {
-        var links = NavMenu.AreaLinks("a b");
-        Assert.Equal(new[] { "Item Templates", "NPC Templates", "Terrain Types", "Seed Maps" }, links.Select(l => l.Label));
-        Assert.Equal(new[] { "/creator/items?area=a%20b", "/creator/npcs?area=a%20b", "/creator/terrain-types?area=a%20b", "/creator/seed-maps?area=a%20b" }, links.Select(l => l.Href));
+        var entry = NavMenu.AreaEntries(new[] { new AreaRecord { Id = "a b", Name = "A B" } }).Single();
+        Assert.Equal("/creator/areas/edit?id=a%20b", entry.Href);
     }
 
     [Fact]
@@ -116,7 +115,7 @@ public class NavMenuTests
         Assert.Equal(new[] { false, true, false, true }, entries.Select(e => e.ShowId));   // Zeta != zeta
         Assert.Equal("The Beta Lands", entries[1].Name);
         Assert.Equal("gamma", entries[2].Name);   // no name: the id stands in
-        Assert.All(entries, e => Assert.Equal(4, e.Links.Count));
+        Assert.All(entries, e => Assert.StartsWith("/creator/areas/edit?id=", e.Href));
     }
 
     [Theory]
@@ -133,22 +132,6 @@ public class NavMenuTests
     public void ThePageTheUserIsOn_ExpandsItsArea_OnlyOnAreaScopedPages(string uri, string? area, string path)
     {
         Assert.Equal((area, path), NavMenu.Locate(uri));
-    }
-
-    [Fact]
-    public void TheCurrentLink_IsTheOneOfThePageKind_AndTheTerrainPageBelongsToTerrainTypes()
-    {
-        var links = NavMenu.AreaLinks("a");
-        string Current(string path) => string.Join(",", links.Where(l => NavMenu.IsCurrent(l, path)).Select(l => l.Label));
-        Assert.Equal("Item Templates", Current("/creator/items"));
-        Assert.Equal("Item Templates", Current("/creator/items/edit"));
-        Assert.Equal("NPC Templates", Current("/creator/npcs"));
-        Assert.Equal("Terrain Types", Current("/creator/terrain-types"));
-        Assert.Equal("Terrain Types", Current("/creator/terrain"));
-        Assert.Equal("Terrain Types", Current("/creator/terrain/edit"));
-        Assert.Equal("Seed Maps", Current("/creator/seed-maps"));
-        Assert.Equal(string.Empty, Current("/creator/areas"));
-        Assert.Equal(string.Empty, Current("/creator/world"));
     }
 
     [Fact]

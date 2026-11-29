@@ -694,6 +694,7 @@ public class ItemTemplatePageRenderTests
         });
 
         public T Component => _component;
+        public NoticeService Notices => _provider.GetRequiredService<NoticeService>();
         public ItemTemplateEditPresenter Presenter => (ItemTemplateEditPresenter)typeof(T).GetField("_presenter", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_component)!;
         public ValueTask DisposeAsync() => DisposeAll();
         private async ValueTask DisposeAll() { await _renderer.DisposeAsync(); await _provider.DisposeAsync(); }
@@ -989,29 +990,30 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
-    public async Task EditPage_SaveNew_Creates_AndGoesToTheEditPageOfTheNewTemplate()
+    public async Task EditPage_SaveNew_Creates_AndReturnsToThatAreasItemTemplateList()
     {
         var core = Seeded();
+        TestNav.LastNavigation = null;
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query());
         var p = page.Presenter;
         p.NewArea = "b"; p.NewLocal = "comb"; p.Short = "a honeycomb"; p.Long = "Sticky.";
         await page.Invoke("SaveAsync");
         Assert.Contains("b.comb", core.ItemTemplates.Keys);
-        Assert.Contains("/creator/items/edit?id=b.comb", TestNav.LastNavigation);
+        Assert.Equal("/creator/items?area=b", TestNav.LastNavigation);   // the parent list, not the edit page of the new id
+        Assert.Equal("Item template created.", page.Notices.Take());     // the list shows it once
     }
 
     [Fact]
-    public async Task EditPage_SaveExisting_Saves_ReloadsAndShowsTheNewVersion()
+    public async Task EditPage_SaveExisting_Saves_AndReturnsToThatAreasItemTemplateList()
     {
         var core = Seeded();
+        TestNav.LastNavigation = null;
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         page.Presenter.Short = "a shiny sword";
         await page.Invoke("SaveAsync");
-        var html = await page.Html();
         Assert.Equal("a shiny sword", core.ItemTemplates["a.sword"].Short);
-        Assert.Contains("Item template saved.", html);
-        Assert.Contains("Version: 4.", html);
-        Assert.Null(TestNav.LastNavigation);
+        Assert.Equal("/creator/items?area=a", TestNav.LastNavigation);
+        Assert.Equal("Item template saved.", page.Notices.Take());
     }
 
     [Fact]

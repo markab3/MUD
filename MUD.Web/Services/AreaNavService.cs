@@ -6,8 +6,6 @@ public enum AreaNavStatus { NotLoaded, Ok, Empty, Unavailable }
 
 // The areas of the side menu's Areas section, for one circuit (scoped). Loaded through ListAreas (creator or admin), cached, refreshed when the
 // drawer opens and the cache is older than StaleAfter, and invalidated (event) by the Areas pages after they create, edit or delete an area.
-// Also keeps which area entries are expanded, so the state survives page changes within the circuit (not a reload: no localStorage, the
-// DraftStore pattern needs a render-time JS round trip that is not trivial in the shell; skipped on purpose).
 // A failure never throws: the status says Unavailable and the menu shows "Areas unavailable".
 public sealed class AreaNavService
 {
@@ -15,7 +13,6 @@ public sealed class AreaNavService
 
     private readonly IAdminClient _core;
     private readonly Func<DateTime> _now;
-    private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
     private DateTime _loadedAt = DateTime.MinValue;
     private string _token = string.Empty;
 
@@ -63,15 +60,4 @@ public sealed class AreaNavService
         _loadedAt = DateTime.MinValue;
         Invalidated?.Invoke();
     }
-
-    public bool IsExpanded(string area) => _expanded.Contains(area);
-
-    // Returns the new state (true = expanded).
-    public bool Toggle(string area)
-    {
-        if (!_expanded.Remove(area)) { _expanded.Add(area); return true; }
-        return false;
-    }
-
-    public void Expand(string area) => _expanded.Add(area);
 }

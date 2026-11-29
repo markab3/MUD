@@ -223,16 +223,12 @@ public class AreaNavServiceTests
     }
 
     [Fact]
-    public void ExpandedState_IsPerArea_AndToggleReportsTheNewState()
+    public void TheService_KeepsNoExpandedState()
     {
-        var (s, _, _, _) = Make();
-        Assert.False(s.IsExpanded("a"));
-        Assert.True(s.Toggle("a"));
-        Assert.True(s.IsExpanded("a"));
-        Assert.False(s.IsExpanded("b"));
-        Assert.False(s.Toggle("a"));
-        s.Expand("b"); s.Expand("b");
-        Assert.True(s.IsExpanded("b"));
+        var members = typeof(AreaNavService).GetMembers().Select(m => m.Name).ToArray();
+        Assert.DoesNotContain("IsExpanded", members);
+        Assert.DoesNotContain("Toggle", members);
+        Assert.DoesNotContain("Expand", members);
     }
 }
 
@@ -268,7 +264,7 @@ public class SideMenuRenderTests
         html = await player.Html();
         Assert.DoesNotContain("id=\"mud-nav-creator\"", html);
         Assert.DoesNotContain("id=\"mud-nav-areas\"", html);
-        Assert.DoesNotContain("mud-nav-areabtn", html);
+        Assert.DoesNotContain("mud-nav-arealink", html);
     }
 
     [Fact]
@@ -295,78 +291,54 @@ public class SideMenuRenderTests
     }
 
     [Fact]
-    public async Task AreasAreSortedById_CaseInsensitive_AllCollapsedByDefault_WithTheArrowRightAndAriaExpandedFalse()
+    public async Task EachArea_IsAPlainLinkToItsEditPage_SortedById_WithNoButtonsArrowsOrExpandedState()
     {
         await using var page = await Shell(Core());
         var html = await page.Html();
-        var names = Regex.Matches(html, "<span class=\"mud-nav-areaname\">([^<]*)</span>").Select(m => m.Groups[1].Value).ToArray();
-        Assert.Equal(new[] { "Alpha", "The Middle", "Zed Land" }, names);   // alpha, Mid, zed
-        Assert.Equal(3, Regex.Matches(html, "<button type=\"button\" class=\"mud-nav-areabtn\" aria-expanded=\"false\" aria-controls=\"mud-area-").Count);
-        Assert.DoesNotContain("aria-expanded=\"true\" aria-controls=\"mud-area-", html);
-        Assert.DoesNotContain("mud-nav-arrow-open", html);
-        Assert.Equal(3, Regex.Matches(html, "<ul id=\"mud-area-[^\"]*\" class=\"mud-nav-arealinks\" hidden>").Count);
+        var list = html.Substring(html.IndexOf("<ul aria-labelledby=\"mud-nav-areas\"", StringComparison.Ordinal));
+        list = list.Substring(0, list.IndexOf("</ul>", StringComparison.Ordinal));
+        var links = Regex.Matches(list, "<a href=\"([^\"]*)\"[^>]*>\\s*<span class=\"mud-nav-areaname\">([^<]*)</span>").Select(m => (m.Groups[2].Value, m.Groups[1].Value)).ToArray();
+        Assert.Equal(new[] { ("Alpha", "/creator/areas/edit?id=alpha"), ("The Middle", "/creator/areas/edit?id=Mid"), ("Zed Land", "/creator/areas/edit?id=zed") }, links);   // alpha, Mid, zed
+        Assert.DoesNotContain("<button", list);
+        Assert.DoesNotContain("aria-expanded", list);
+        Assert.DoesNotContain("aria-controls=\"mud-area-", html);
+        Assert.DoesNotContain("mud-nav-arrow", html);
+        Assert.DoesNotContain("mud-nav-arealinks", html);
+        Assert.DoesNotContain("hidden>", list);
         Assert.Contains("<span class=\"mud-nav-areaid\">(Mid)</span>", html);          // name differs from id: id shown
         Assert.Contains("<span class=\"mud-nav-areaid\">(alpha)</span>", html);          // "Alpha" differs from "alpha": shown
     }
 
     [Fact]
-    public async Task ToggleExpands_ShowsTheFourLinksInTheOwnersOrder_AndDoesNotCloseTheDrawer()
-    {
-        await using var page = await Shell(Core());
-        await page.Invoke("ToggleArea", "alpha");
-        var html = await page.Html();
-        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-alpha\"", html);
-        Assert.Contains("mud-nav-arrow mud-nav-arrow-open", html);
-        var panel = html.Substring(html.IndexOf("<ul id=\"mud-area-alpha\"", StringComparison.Ordinal));
-        panel = panel.Substring(0, panel.IndexOf("</ul>", StringComparison.Ordinal));
-        Assert.DoesNotContain("hidden", panel.Substring(0, panel.IndexOf('>')));
-        var labels = Regex.Matches(panel, "<a href=\"([^\"]*)\"[^>]*>([^<]*)</a>").Select(m => (m.Groups[2].Value, m.Groups[1].Value)).ToArray();
-        Assert.Equal(new[]
-        {
-            ("Item Templates", "/creator/items?area=alpha"), ("NPC Templates", "/creator/npcs?area=alpha"),
-            ("Terrain Types", "/creator/terrain-types?area=alpha"), ("Seed Maps", "/creator/seed-maps?area=alpha"),
-        }, labels);
-        Assert.DoesNotContain("mud-drawer-wrap mud-open", html);   // the drawer was never opened by a toggle, and a toggle does not touch it
-        await page.Invoke("ToggleArea", "alpha");
-        Assert.Contains("aria-expanded=\"false\" aria-controls=\"mud-area-alpha\"", await page.Html());
-    }
-
-    [Fact]
-    public async Task ToggleKeepsTheDrawerOpen()
+    public async Task ALinkClick_ClosesTheDrawer_AndOpeningItDoesNotExpandAnything()
     {
         await using var page = await Shell(Core());
         await page.Invoke("Toggle");                     // open the drawer
         Assert.Contains("mud-drawer-wrap mud-open", await page.Html());
-        await page.Invoke("ToggleArea", "alpha");
-        var html = await page.Html();
-        Assert.Contains("mud-drawer-wrap mud-open", html);
-        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-alpha\"", html);
         await page.Invoke("CloseForNavigation");          // a link click closes it
         Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
     }
 
-    [Fact]
-    public async Task ThePageOfAnArea_ExpandsThatArea_AndMarksItsCurrentLink()
+    [Theory]
+    [InlineData("/creator/areas/edit?id=alpha", "alpha")]
+    [InlineData("/creator/terrain-types?area=alpha", "alpha")]
+    [InlineData("/creator/items?area=zed", "zed")]
+    public async Task ThePageOfAnArea_MarksOnlyThatAreasLinkCurrent(string path, string area)
     {
-        await using var page = await Shell(Core(), "/creator/terrain-types?area=alpha");
+        await using var page = await Shell(Core(), path);
         var html = await page.Html();
-        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-alpha\"", html);
-        Assert.Equal(2, Regex.Matches(html, "aria-expanded=\"false\" aria-controls=\"mud-area-").Count);
-        Assert.Matches("<a href=\"/creator/terrain-types\\?area=alpha\" class=\"active\" aria-current=\"page\"[^>]*>Terrain Types</a>", html);
-        Assert.Equal(1, Regex.Matches(html, "aria-current=\"page\"").Count);
+        Assert.Equal(1, Regex.Matches(html, "aria-current=\"page\"").Count);   // the Player and Creator links are not current on an area page
+        Assert.Matches("<a href=\"/creator/areas/edit\\?id=" + area + "\" class=\"mud-nav-arealink active\" aria-current=\"page\"", html);
     }
 
     [Fact]
-    public async Task NavigatingToAnAreaScopedPage_ExpandsItsArea_AfterwardsTheStateIsKeptForTheCircuit()
+    public async Task OnAPageWithNoArea_NoAreaLinkIsCurrent()
     {
-        await using var page = await Shell(Core());
-        Assert.DoesNotContain("aria-expanded=\"true\" aria-controls=\"mud-area-", await page.Html());
-        page.Nav.Go("/creator/items?area=zed");
-        await page.Invoke("Locate");
-        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-zed\"", await page.Html());
-        page.Nav.Go("/creator/world");
-        await page.Invoke("Locate");
-        Assert.Contains("aria-expanded=\"true\" aria-controls=\"mud-area-zed\"", await page.Html());   // still expanded: per-area state is kept
+        await using var page = await Shell(Core(), "/creator/world");
+        var html = await page.Html();
+        Assert.DoesNotContain("mud-nav-arealink active", html);
+        Assert.DoesNotContain("class=\"mud-nav-arealink\" aria-current", html);
+        Assert.Equal(1, Regex.Matches(html, "aria-current=\"page\"").Count);   // only World itself
     }
 
     [Fact]
@@ -378,7 +350,7 @@ public class SideMenuRenderTests
         Assert.Contains("<a href=\"/creator/areas\"", html);
         Assert.Contains("<p class=\"mud-nav-note\" id=\"mud-areas-unavailable\">Areas unavailable</p>", html);
         Assert.Contains("<div class=\"mud-nav-areas\" aria-live=\"polite\">", html);
-        Assert.DoesNotContain("mud-nav-areabtn", html);
+        Assert.DoesNotContain("mud-nav-arealink", html);
         Assert.Contains("href=\"/creator/world\"", html);   // nothing else broke
     }
 
@@ -404,24 +376,23 @@ public class SideMenuRenderTests
     }
 
     [Fact]
-    public void TheMarkup_UsesRealButtons_ADrawnArrow_AndPaletteCss_AndTheTrapIgnoresCollapsedLinks()
+    public void TheMarkup_HasNoDisclosure_AndTheCssIsPaletteOnly_With44pxLinks()
     {
         var nav = Harness.Read("MUD.Web/Components/Layout/NavShell.razor");
-        Assert.Contains("<button type=\"button\" class=\"mud-nav-areabtn\"", nav);
-        Assert.Contains("aria-controls=\"@panel\"", nav);
-        Assert.Contains("aria-expanded=\"@(open ? \"true\" : \"false\")\"", nav);
+        Assert.DoesNotContain("mud-nav-areabtn", nav);
+        Assert.DoesNotContain("aria-controls=\"@panel\"", nav);
+        Assert.DoesNotContain("aria-expanded=\"@(open", nav);
         Assert.Contains("aria-label=\"@sec.Action.Label\"", nav);
         var css = Harness.Read("MUD.Web/wwwroot/css/mobile.css");
         var block = css.Substring(css.IndexOf("/* Areas section of the pull-out menu", StringComparison.Ordinal));
         block = block.Substring(0, block.IndexOf("/* Item templates:", StringComparison.Ordinal));
         Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}\\b", block);                    // palette variables only
-        Assert.Matches("\\.mud-nav-arrow \\{[^}]*border-left: 8px solid currentColor", block);   // a drawn triangle pointing right ...
-        Assert.Matches("\\.mud-nav-arrow-open \\{ transform: rotate\\(90deg\\)", block);          // ... and down when open
+        Assert.DoesNotContain("mud-nav-arrow", block);                                            // no drawn arrows
+        Assert.Matches("a\\.mud-nav-arealink \\{[^}]*min-height: var\\(--mud-hit\\)", block);     // 44px targets
         Assert.Matches("\\.mud-nav-areaname \\{[^}]*text-overflow: ellipsis[^}]*white-space: nowrap", block);
         Assert.Matches("a\\.mud-nav-plus \\{[^}]*width: var\\(--mud-hit\\)", block);
         Assert.DoesNotContain("content: \"\\25", block);                      // no font glyph arrows
         var js = Harness.Read("MUD.Web/wwwroot/js/app.js");
-        Assert.Contains("closest('[hidden]')", js);                          // the Tab trap skips the links of collapsed areas
         Assert.Contains("e.key !== 'Tab'", js);
     }
 }

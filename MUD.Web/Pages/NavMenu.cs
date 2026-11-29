@@ -8,14 +8,11 @@ public sealed record NavItem(string Label, string Href, bool ExactMatch = false)
 
 // Id names the heading element (mud-nav-<Id>) that the section's list is labelled by.
 // The Areas section (IsAreas) has no fixed items: its heading is a link (HeadingHref), it has a plus button (Action) at the right of the
-// heading row, and the shell lists one collapsible entry per area under it (NavMenu.AreaEntries).
+// heading row, and the shell lists one link per area under it (NavMenu.AreaEntries).
 public sealed record NavSection(string Id, string Heading, IReadOnlyList<NavItem> Items, string? HeadingHref = null, NavItem? Action = null, bool IsAreas = false);
 
-// One link under an area. MatchPaths: the page paths on which the link is the current page.
-public sealed record AreaNavLink(string Label, string Href, IReadOnlyList<string> MatchPaths);
-
-// One collapsible entry of the Areas section: the label (name; the id is shown muted beside it when it differs) and the four links.
-public sealed record AreaNavEntry(string Id, string Name, bool ShowId, IReadOnlyList<AreaNavLink> Links);
+// One entry of the Areas section: a plain link to the area's edit page. The label is the name; the id is shown muted beside it when it differs.
+public sealed record AreaNavEntry(string Id, string Name, bool ShowId, string Href);
 
 // The pull-out menu: which links it holds and whether it is open (WEB_BLAZOR.md 5.2). Free of the renderer so the rules are testable.
 // Log out is not an item: it is a POST form with an antiforgery token, rendered by the shell after the links.
@@ -59,23 +56,13 @@ public sealed class NavMenu
             .Select(s => s with { Items = s.Items.OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase).ToList() })
             .ToList();
 
-    // The per-area links, in the owner's fixed order (NOT alphabetical): Item Templates, NPC Templates, Terrain Types, Seed Maps.
-    public static IReadOnlyList<AreaNavLink> AreaLinks(string area) => new[]
-    {
-        new AreaNavLink("Item Templates", WebRoutes.ItemTemplatesFor(area), new[] { WebRoutes.ItemTemplates }),
-        new AreaNavLink("NPC Templates", WebRoutes.NpcTemplatesFor(area), new[] { WebRoutes.NpcTemplates }),
-        // The terrain page (one terrain type's own sections) belongs to Terrain Types: the list is its parent.
-        new AreaNavLink("Terrain Types", WebRoutes.TerrainTypesFor(area), new[] { WebRoutes.TerrainTypes, WebRoutes.Terrain }),
-        new AreaNavLink("Seed Maps", WebRoutes.SeedMapsFor(area), new[] { WebRoutes.SeedMaps }),
-    };
-
     // One entry per area, alphabetical by id (case-insensitive ordinal). The name is shown, and the id muted beside it when they differ.
     public static IReadOnlyList<AreaNavEntry> AreaEntries(IEnumerable<AreaRecord> areas) =>
         areas.OrderBy(a => a.Id, StringComparer.OrdinalIgnoreCase)
             .Select(a =>
             {
                 var hasName = !string.IsNullOrWhiteSpace(a.Name);
-                return new AreaNavEntry(a.Id, hasName ? a.Name : a.Id, hasName && a.Name != a.Id, AreaLinks(a.Id));
+                return new AreaNavEntry(a.Id, hasName ? a.Name : a.Id, hasName && a.Name != a.Id, WebRoutes.AreaEdit(a.Id));
             })
             .ToList();
 
@@ -108,9 +95,6 @@ public sealed class NavMenu
         else if (path == WebRoutes.AreaEditPage && values.TryGetValue("id", out var id)) { area = id.ToString(); }
         return (string.IsNullOrWhiteSpace(area) ? null : area, path);
     }
-
-    public static bool IsCurrent(AreaNavLink link, string path) =>
-        link.MatchPaths.Any(p => path == p || path.StartsWith(p + "/", StringComparison.Ordinal));
 
     public bool IsOpen { get; private set; }
 

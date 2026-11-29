@@ -164,14 +164,13 @@ else
         _busy = true;
         try
         {
-            var wasNew = p.IsNew;
-            var fullId = p.FullId;
+            var area = p.Area;
             var outcome = await p.SaveAsync();
             if (outcome == ItemTemplateEditOutcome.Ok)
             {
+                // Saving (create or edit) returns to the parent list: that area's item templates, with the notice.
                 Notices.Set(p.Notice ?? "Saved.");
-                if (wasNew) { Navigation.NavigateTo(WebRoutes.ItemTemplateEdit(fullId)); }
-                else { await LoadAsync(Notices.Take()); }
+                Navigation.NavigateTo(string.IsNullOrEmpty(area) ? WebRoutes.ItemTemplates : WebRoutes.ItemTemplatesFor(area));
             }
         }
         finally { _busy = false; }
