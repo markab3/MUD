@@ -24,6 +24,9 @@ namespace MUD.Core.Modules
         public IReadOnlyList<string> BehaviorTypes { get; private set; }
         public bool Required { get; private set; }
 
+        /// <summary>The optional "build" entry (branch and full commit stamped in by deploy.sh); Unstamped when absent or not understood.</summary>
+        public MUD.Contracts.BuildStamp Build { get; private set; } = MUD.Contracts.BuildStamp.Unstamped;
+
         /// <summary>
         /// The optional "behaviors" array: one BehaviorInfo per behavior type that sent metadata (specs/BEHAVIOR_CATALOGUE.md). It adds to BehaviorTypes and
         /// never replaces it: the list of names stays the list of behavior_types. Empty when the module sent none. Never null.
@@ -108,6 +111,13 @@ namespace MUD.Core.Modules
                         return null;
                     }
                     description.Required = value.GetBoolean();
+                }
+
+                if (root.TryGetProperty("build", out value) && value.ValueKind == JsonValueKind.Object
+                    && value.TryGetProperty("branch", out JsonElement buildBranch) && buildBranch.ValueKind == JsonValueKind.String
+                    && value.TryGetProperty("commit", out JsonElement buildCommit) && buildCommit.ValueKind == JsonValueKind.String)
+                {
+                    description.Build = MUD.Contracts.BuildStamp.Parse(buildBranch.GetString() + "+" + buildCommit.GetString());
                 }
 
                 // The optional behavior metadata (additive, same contract version): anything wrong with it is dropped and reported, never fatal.

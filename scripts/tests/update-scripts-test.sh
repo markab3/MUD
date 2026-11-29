@@ -198,7 +198,7 @@ eq "10 logs remain" "$(ls "$ROOT/update-logs"/*.log | wc -l | tr -d ' ')" 10
 check "the newest log is kept" test -f "$ROOT/update-logs/20260108-000000.log"
 
 echo "== deploy.sh: lock (real script, fake dotnet and systemctl, temp repo)"
-REPO="$T/repo"; mkdir -p "$REPO/scripts"; cp "$SCRIPTS/deploy.sh" "$REPO/scripts/deploy.sh"
+REPO="$T/repo"; mkdir -p "$REPO/scripts"; cp "$SCRIPTS/deploy.sh" "$REPO/scripts/deploy.sh"; cp -r "$SCRIPTS/lib" "$REPO/scripts/lib"
 # module projects: two Exe modules (AssemblyName differs from the project name), the SDK library and a non-Exe library
 for pair in "Alpha:alpha:Exe" "Beta:beta:Exe" "Sdk::Library" "Helper::Library"; do
     IFS=: read -r pn an ot <<< "$pair"; mkdir -p "$REPO/MUD.Modules.$pn"

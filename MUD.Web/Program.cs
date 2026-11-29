@@ -70,6 +70,8 @@ LogoutEndpoint.Map(app);
 MapExportEndpoint.Map(app);
 LegacyRedirects.Map(app);
 app.MapRazorComponents<MUD.Web.Components.App>().AddInteractiveServerRenderMode();
+// What this website is, for the deployment status: its compiled-in build stamp and the release folder it runs from (specs/DEPLOYMENT.md "Deploy records").
+app.Lifetime.ApplicationStarted.Register(() => MUD.Contracts.RunningRecord.WriteSelf("web"));
 app.Run();
 return 0;
 

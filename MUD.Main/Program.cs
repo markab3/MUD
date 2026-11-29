@@ -270,6 +270,13 @@ namespace MUD.Main
                     new MUD.Core.Administration.UpdateSettings { Enabled = updateEnabled, RepoPath = config["WorldSettings:Update:RepoPath"], Ref = config["WorldSettings:Update:Ref"], DeployRoot = config["WorldSettings:Update:DeployRoot"] },
                     new MUD.Core.Administration.SystemUpdateRunner(), null, Console.WriteLine),
                 () => _gameWorld.Players.Count);
+            // Deployment status (specs/DEPLOYMENT.md "Deploy records"): the repository inspector keeps a bare cache under the deploy root and is only asked
+            // when an admin opens the status. WorldSettings:Update:Repo (default: the checkout's origin) and :Branch (default hermes); nothing here comes from a request.
+            string deployRoot = string.IsNullOrWhiteSpace(config["WorldSettings:Update:DeployRoot"]) ? MUD.Contracts.RunningRecord.DefaultDeployRoot() : config["WorldSettings:Update:DeployRoot"].Trim();
+            string checkoutPath = string.IsNullOrWhiteSpace(config["WorldSettings:Update:RepoPath"]) ? (Environment.GetEnvironmentVariable("HOME") ?? string.Empty) + "/Repos/MUD" : config["WorldSettings:Update:RepoPath"].Trim();
+            string inspectedBranch = string.IsNullOrWhiteSpace(config["WorldSettings:Update:Branch"]) ? "hermes" : config["WorldSettings:Update:Branch"].Trim();
+            var repoInspector = new MUD.Core.Deployment.RepoInspector(new MUD.Core.Deployment.SystemGitRunner(), deployRoot, config["WorldSettings:Update:Repo"], checkoutPath, inspectedBranch);
+            adminApi.WithDeploymentStatus(new MUD.Core.Deployment.DeploymentStatusService(repoInspector, deployRoot));
             // The Session service (card P7-1) is served on frontends.sock for a telnet front end in its own process (D66). The token file is
             // created with mode 600 on first start; the front end reads it at its own start. The in-process telnet server below keeps working.
             var frontEndTokenFile = FrontEndTokenFile.LoadOrCreate(FrontEndTokenFile.ResolvePath(config["FrontEnds:TokenFile"]));
@@ -301,6 +308,12 @@ namespace MUD.Main
             var supervisorOptions = ModuleSupervisorSettings.Read(config, AppContext.BaseDirectory, Console.WriteLine);
             _moduleSupervisor = new ModuleSupervisor(moduleRegistry, supervisorOptions, _runDirectory.ModulesSocketPath);
             _gameWorld.ModuleSupervisor = _moduleSupervisor;
+            // Each module that reaches Ready is recorded in running/modules/<name>.json (release folder it was started from, its commit).
+            _moduleSupervisor.ModuleBecameReady = (moduleName, executable, build) =>
+            {
+                int pid = _moduleSupervisor.GetStatuses().Where(s => s.Name == moduleName).Select(s => s.ProcessId).FirstOrDefault();
+                MUD.Core.Deployment.RunningRecords.RecordModule(deployRoot, moduleName, executable, build, pid);
+            };
             _moduleSupervisor.Start();
             string gateError = _moduleSupervisor.WaitForRequiredModules();
             if (gateError != null)
@@ -317,6 +330,8 @@ namespace MUD.Main
             Console.WriteLine("done.");
 
             frontEnds.AcceptingConnections = true;
+            // What this core is, for the deployment status: its own compiled-in build stamp and the release folder it runs from (never inferred from the symlink).
+            MUD.Contracts.RunningRecord.WriteSelf("core", deployRoot);
             // Telnet is served by MUD.Telnet.Host in its own process (phase 7); core has no telnet listener. Players reach the game
             // through the Session service on frontends.sock, which is already serving.
             Console.WriteLine("SERVER STARTED: " + DateTime.Now);

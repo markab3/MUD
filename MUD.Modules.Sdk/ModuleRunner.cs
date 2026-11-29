@@ -130,6 +130,9 @@ namespace MUD.Modules.Sdk
                 { "behavior_types", definition.Behaviors.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray() },
                 { "required", definition.Required }
             };
+            // The build stamp compiled in by scripts/deploy.sh (additive; absent in an unstamped developer build): which branch and commit this module is.
+            MUD.Contracts.BuildStamp stamp = MUD.Contracts.BuildStamp.Of(System.Reflection.Assembly.GetEntryAssembly());
+            if (stamp.IsStamped) { description["build"] = new Dictionary<string, object> { { "branch", stamp.Branch }, { "commit", stamp.Commit } }; }
             // The optional metadata (additive; core ignores it when it cannot read it): one entry per behavior type that declared any.
             var metadata = definition.Behaviors.Values
                 .Where(b => b.Metadata != null)

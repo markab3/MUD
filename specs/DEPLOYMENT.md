@@ -167,7 +167,8 @@ Not verified: the unit has not been started under systemd, and no live telnet se
 ## Deploying
 
 ```bash
-scripts/deploy.sh [ref]      # ref defaults to hermes
+scripts/deploy.sh [ref]      # ref defaults to hermes; everything, as described here
+# One component, or build and cutover separately: see "Deploy records and component deploys"
 ```
 
 The script:
@@ -196,6 +197,99 @@ on the host. The script never touches `mongo.env` (only the game unit reads it).
 
 Note: a deploy restarts the game, which disconnects connected players.
 Runtime state is written through to MongoDB (see RUNTIME_STATE.md).
+
+## Deploy records and component deploys (deploy series, card A)
+
+The world keeps three kinds of record so "what is running, what is deployed and what is the branch" can be compared (the website pages that use
+them are later cards of the series). All of them live in the deploy root (`~/.local/share/mud`, or `MUD_DEPLOY_ROOT`); files are mode 600.
+
+| Record | Written by | What it says |
+|---|---|---|
+| `releases/<id>/manifest.json` | `deploy.sh` | what that release was built from |
+| `releases/<id>/RELEASE` | `deploy.sh` (kept) | `<ref> <sha10>`, unchanged format |
+| `running/core.json`, `running/web.json`, `running/telnet.json` | each executable at start | what is RUNNING (not inferred from the symlink) |
+| `running/modules/<name>.json` | core, when the module reaches Ready | the release folder the module was started from, and its commit |
+| `operations.json` | scripts (`scripts/lib/ops.sh`); core only reads it | the last 20 deploy operations |
+| `repo-cache.git/` | core's repository inspector | a bare clone of the configured branch (never a checkout) |
+
+**Manifest** (schema 1): `{"schema":1, "branch", "builtAt", "release", "basedOn", "built", "components":{"core":{commit, sourceTree}, "web":..., "telnet":...}, "modules":{"<name>":{commit, sourceTree}}}`.
+`commit` is the full sha the component was built from. `sourceTree` is the git tree sha of the component's source folders at that commit, so a
+commit that touches nothing the component is built from does not change it: core = every top-level entry except `MUD.Web*`, `MUD.Telnet*` and
+`MUD.Modules.*`; web = `MUD.Web`, `MUD.Contracts`, `MUD.Data`; telnet = `MUD.Telnet`, `MUD.Telnet.Host`, `MUD.CoreApi`, `MUD.CoreApi.Client`, `MUD.Contracts`;
+module = `MUD.Modules.<X>`, `MUD.Modules.Sdk`, `MUD.Contracts`. (The web and telnet lists are the project references of those projects; if a project
+gains a reference to another folder, add it in both implementations below.) Built with plumbing only (`ls-tree` of the commit's top level, a filter, `mktree`) by
+`scripts/lib/source-tree.sh`; core computes the same rule in `MUD.Core/Deployment/RepoInspector.cs` (`SourceTreeRules`), and a test runs both on one repository and
+compares. `built` is what that deploy rebuilt (`all`, `core`, `web`, `module:<name>`); `basedOn` is the release it carried the rest over from. A release made by the
+old script has no manifest: readers describe it from `RELEASE` and its folders (`legacy: true`, commit = the short sha, no `sourceTree`), and the first component
+deploy on top of it writes a manifest that carries those legacy entries over unchanged.
+
+**Build stamp.** `deploy.sh` passes `-p:InformationalVersion=<branch>+<full commit>` (and `IncludeSourceRevisionInInformationalVersion=false`) to every `dotnet publish`,
+so each executable carries it. `MUD.Contracts/BuildStamp.cs` is the one helper (MUD.Core, MUD.Web, MUD.Telnet.Host and `MUD.Modules.Sdk` all reference MUD.Contracts):
+`BuildStamp.Current` / `BuildStamp.Of(assembly)`. A plain developer build has no stamp (empty branch and commit). A module also reports it in `--describe` as
+`"build":{"branch","commit"}` (additive; core ignores it when absent).
+
+**Running records** (`MUD.Contracts/RunningRecord.cs`): `{component, branch, commit, release, pid, startedAt}`. Core writes `running/core.json` when it has opened
+for players, web on `ApplicationStarted`, telnet after it connects to core. `release` is the folder name under `releases/` the process's own files sit in
+(`AppContext.BaseDirectory`), so it is real even when `current` has moved since. Core writes `running/modules/<name>.json` from the supervisor's `ModuleBecameReady`
+hook (commit from the module's own describe stamp, else from the manifest of the release folder it was started from). Writing never stops a process from starting.
+A record whose `pid` no longer exists is a leftover: readers report it `alive: false` and ignore it when deciding that a restart is needed.
+
+**Operations record** (`operations.json`): `{"schema":1,"operations":[{id, component, kind, phase, state, startedAt, finishedAt, fromCommit, toCommit, message, logPath}]}`, oldest
+first, the last 20 kept. `kind`: check|build|countdown|cutover|handover|health. `state`: running|ok|failed|up_to_date|cancelled. One writer API, `scripts/lib/ops.sh`
+(`ops_init`, `ops_begin`, `ops_update`): read-modify-write under an `flock` on `operations.json.lock`, atomic rename, mode 600; a recording error never fails a deploy. Core
+reads it (`OperationsRecord`) and drops entries outside the vocabulary. `deploy.sh` records a `build` and a `cutover` operation. **`update-status.json` is NOT migrated**: the
+website's Update page (`update-run.sh`, `GetUpdateStatus`) keeps using it unchanged; card B will move the page to `operations.json`. Until then both exist.
+
+**Component deploys.**
+
+```bash
+scripts/deploy.sh <ref> --component core|web|module:<name>   # build one component, switch, restart what it needs
+scripts/deploy.sh <ref> [--component C] --build-only          # build and verify into a new release folder; no switch, no restart
+scripts/deploy.sh --cutover <release id>                      # switch to a built release and restart what its build needs
+```
+
+`--component all` (the default) is today's behaviour: everything is built from a clean fetch and all three units restart. A component deploy fetches `<ref>`
+afresh, makes a NEW release folder by `cp -al` (hard links) of the folder `current` points at, replaces only that component's files in it (core: everything at the
+root except `web/`, `telnet/`, `modules/`; web: `web/`; module: `modules/<name>/`), re-creates `RELEASE` and `manifest.json` (they are hard links into the old release, so they are
+removed first and never written through) and writes the manifest with the new component's entry and every other entry unchanged. Then it switches `current` and restarts:
+
+| Component | Restarts |
+|---|---|
+| core | `planar-realms` and `planar-realms-telnet` |
+| web | `planar-realms-web` only |
+| `module:<name>` | nothing (the hand-over of a running module is card C) |
+
+Same as a full deploy: the deploy lock (exit 75), the `--describe` check for a module (a module that does not describe fails the deploy before `current` moves), `.partial`
+cleanup, and a restart failure puts the previous release back and exits 1. `--component module:<name>` for a name that is not in the branch fails. Arguments are checked against
+a fixed vocabulary (`all|core|web|module:[a-z0-9_]+`, a release id `^[0-9]{8}-[0-9]{6}-[0-9a-f]{10}$`); nothing else reaches a path or a command. `--build-only` prints
+`BUILT_RELEASE <id>`; `--cutover <id>` refuses an unknown release, one that is already current, or one that is not a complete release, and restarts according to the `built` value in that
+release's manifest. A release that was built but never switched to is an ordinary release folder; the prune treats it like any other.
+
+*Why telnet follows core.* The telnet host holds only connections; it reaches core through `frontends.sock`. When core restarts, `ReconnectingCoreApi` ends the open sessions with
+"world is restarting" and reconnects with backoff (1, 2, 5, 10, 30 s) by itself, so a core-only restart does not strictly need a telnet restart. The series restarts telnet with core
+anyway (as full deploys already do) so that the telnet process always matches the core contract it talks to and starts with a clean front-end registration. What was verified:
+the reconnect code and its unit tests (`TelnetHostTests`), not a restart on the live host (see "Not verified").
+
+**Pruning.** After a deploy, releases beyond the newest `MUD_KEEP_RELEASES` (default 5, minimum 2) are removed, except the current and previous releases and **every release
+named by a `running/*.json` or `running/modules/*.json` record** (a hard-linked release that a running module was started from must stay: the module's files are on disk there).
+A record that is unreadable, not a release id, or names a path is ignored (it can neither protect nor widen the prune). Without `python3` nothing is pruned (and the script says so).
+Component deploys need `python3` (for the manifest); `deploy.sh` fails early when it is missing.
+
+**Repository inspection** (core, `IRepoInspector` / `RepoInspector`). Configuration `WorldSettings:Update:Repo` (the fetch source; default: the `origin` of `RepoPath`) and
+`WorldSettings:Update:Branch` (default `hermes`); a branch that is not a plain name makes the inspector inert. It keeps `<deploy root>/repo-cache.git` (bare), runs `git fetch`
+of the configured branch only (30 s limit; a failure keeps the last good data and sets an error: `The repository could not be fetched.` or `...did not answer within 30 seconds.`; after a
+core restart the cache of the earlier run is the last good data), resolves the head, lists the modules that exist AT THE HEAD by reading the tree (every `MUD.Modules.*` folder except
+`MUD.Modules.Sdk` whose `.csproj` blob, read with `git cat-file`, has `<OutputType>Exe</OutputType>`; name = `AssemblyName`, else the lower-cased suffix, exactly as `deploy.sh` does),
+computes each component's source tree, and answers `ChangesSince(commit)` (commits behind, changed paths and top-level areas, from `rev-list --count` and `diff --name-only`).
+All of it is argv-only git plumbing (`SystemGitRunner`, `GIT_TERMINAL_PROMPT=0`, `GIT_ALLOW_PROTOCOL` without `ext`), nothing is checked out, and nothing comes from a request.
+The first status request fetches; later ones refresh in the background when the data is older than 60 s and answer from memory meanwhile.
+
+**Derived state** per component (`DeploymentStatusService`): `core`, `web` and `telnet` are compared with the head **by commit** ("same commit", as the owner asked; telnet by source tree because
+most commits do not touch it); a module is compared **by source tree**, so an unrelated commit does not make it out of date. `up_to_date`; `out_of_date`; `deployed_not_running`
+(a live process's recorded commit differs from the deployed one: the world still runs the older build until it restarts); `not_deployed` (in the repo, not in the manifest of `current`); `orphan`
+(deployed or running but not in the repo); `unknown` (the repository has never been reachable). With a stale repository the last good head is still used and the error is reported next to it. The
+commits-behind count and changed areas are informational; `touches_own_paths` says whether they include one of the component's own source folders. A legacy entry has no source tree, so a
+module made by the old script reads `out_of_date` until it is deployed once with the new script.
 
 ## Seed maps survive a deploy
 
@@ -369,3 +463,19 @@ The web additions (`web/` publish, `planar-realms-web.service`, conditional web 
 checked with `bash -n`, `systemd-analyze --user verify` (only complaint: the binary does not
 exist yet because nothing is installed) and a local `dotnet publish` of `MUD.Web`. The unit has
 never been started, and `deploy.sh` has not been run end to end with the web step.
+
+### Deploy records and component deploys (card A of the deploy series)
+
+Tested with fakes only: `scripts/tests/deploy-components-test.sh` (fake `dotnet` and `systemctl`, a temp git repository and a temp deploy root: manifest contents, the stamp
+arguments, component reuse with hard links, build-only versus cutover, prune protection, argument refusals, the lock, a legacy base release) and `MUD.Tests/DeploymentFoundationTests.cs`
+(real git against repositories built in the test). A real `dotnet publish` was run once with the stamp arguments to confirm that `--describe` reports the stamp.
+
+**Not verified:**
+
+- A real component deploy on the live host (real `dotnet publish` of one component into a hard-linked copy, a real switch, real restarts). The live release also has no `manifest.json` and no
+  `modules/` folder (deployed by the old script), so the first component deploy there starts from a legacy base; the first full deploy writes the first real manifest.
+- Telnet reconnect behaviour on the live host when core restarts alone (checked in code and unit tests only: `ReconnectingCoreApi` ends sessions with "world is restarting" and reconnects with backoff).
+- That the web and telnet source-tree lists above (`MUD.Data` for web; `MUD.CoreApi*` for telnet) match what those projects reference. They are taken from the `.csproj` references on `hermes` today.
+- `RunningRecord` in the running services (the web `ApplicationStarted` hook, the telnet and core calls) and the module `ModuleBecameReady` hook were built and unit tested, not started as services.
+- The `systemd` side: the units were not changed; no transient unit was started.
+- `SystemGitRunner` against a real network remote (the tests fetch from local repositories).

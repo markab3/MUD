@@ -60,6 +60,8 @@ namespace MUD.Telnet.Host
                 PosixSignalRegistration.Create(PosixSignal.SIGINT, context => { context.Cancel = true; shutdownRequested.Set(); });
 
                 core.Start();
+                // What this host is, for the deployment status: its compiled-in build stamp and the release folder it runs from (specs/DEPLOYMENT.md "Deploy records").
+                MUD.Contracts.RunningRecord.WriteSelf("telnet");
                 var serverThread = new Thread(server.Start) { IsBackground = true };
                 serverThread.Start();
                 Console.WriteLine("TELNET HOST STARTED: " + DateTime.Now + " on " + options.BindAddress + ":" + options.Port + ", core socket " + options.SocketPath);

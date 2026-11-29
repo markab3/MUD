@@ -195,7 +195,7 @@ Restart=on-failure
 ```
 
 Front-end units (phase 7): `planar-realms-telnet.service`; the web unit loses `mongo.env` when phase 6 lands. No systemd launcher for modules in the first cut (D20).
-Publishing modules: `scripts/deploy.sh` publishes every module project to `<release>/modules/<name>/` and checks `--describe` (see DEPLOYMENT.md "Modules"). `ModuleHost:EnabledModules` limits which of them core starts by itself.
+Publishing modules: `scripts/deploy.sh` publishes every module project to `<release>/modules/<name>/` and checks `--describe` (see DEPLOYMENT.md "Modules"); `--component module:<name>` builds just one into a new release folder that hard-links the rest (DEPLOYMENT.md "Deploy records and component deploys"). A module reports its build stamp in `--describe` as `"build":{"branch","commit"}`, and core writes `running/modules/<name>.json` when the module reaches Ready (release folder it was started from, commit); the hand-over of a running module to a new release is a later card. `ModuleHost:EnabledModules` limits which of them core starts by itself.
 
 ## 7. Worked example A: the desert and its sandstorm
 

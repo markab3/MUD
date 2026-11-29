@@ -138,5 +138,7 @@ below). The owner enables it in a systemd drop-in on the live host (`~/.config/s
 | `WorldSettings:Update:RepoPath` | `~/Repos/MUD` | Absolute path of the checkout holding `scripts/deploy.sh` and `scripts/update-run.sh`. |
 | `WorldSettings:Update:Ref` | `hermes` | The branch to build and deploy. Must match `^[A-Za-z0-9._/-]+$`, no leading dash, no `..`. |
 | `WorldSettings:Update:DeployRoot` | `~/.local/share/mud` | The deploy root (releases, `current`, `update-status.json`, `update-logs/`, locks). |
+| `WorldSettings:Update:Repo` | the `origin` of `RepoPath` | Where core's repository inspector fetches from (deployment status only; never used to start an update). |
+| `WorldSettings:Update:Branch` | `hermes` | The branch the inspector compares against. Plain branch name only, else the inspector stays inert. |
 
 An invalid ref or path, or a missing script, counts as "not configured". See specs/DEPLOYMENT.md "Updating from the website".
