@@ -39,7 +39,7 @@ namespace MUD.Core.Administration
             var reply = new DeploymentStatusReply
             {
                 Result = AdminResult.Ok,
-                Branch = status.Branch, HeadCommit = status.HeadCommit, FetchedAt = status.FetchedAt, RepoError = status.Error, CurrentRelease = status.CurrentRelease
+                Branch = status.Branch, HeadCommit = status.HeadCommit, HeadSubject = status.HeadSubject, BranchSource = status.BranchSource, FetchedAt = status.FetchedAt, RepoError = status.Error, CurrentRelease = status.CurrentRelease
             };
             foreach (ComponentStatus c in status.Components)
             {

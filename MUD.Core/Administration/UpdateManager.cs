@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MUD.Core.Deployment;
 
 namespace MUD.Core.Administration
 {
@@ -21,8 +22,15 @@ namespace MUD.Core.Administration
         /// <summary>The repository checkout holding scripts/deploy.sh and scripts/update-run.sh. Default ~/Repos/MUD.</summary>
         public string RepoPath { get; set; }
 
-        /// <summary>The ref to build and deploy (a branch name). Default hermes.</summary>
+        /// <summary>The ref to build and deploy (a branch name). Default hermes. Superseded by Branch when that is set; both are only the DEFAULT:
+        /// a branch an admin set on the website (update-settings.json in the deploy root) wins.</summary>
         public string Ref { get; set; } = "hermes";
+
+        /// <summary>The default branch (WorldSettings:Update:Branch). Empty means Ref.</summary>
+        public string Branch { get; set; }
+
+        /// <summary>Length of the restart countdown for Update Core, in seconds (WorldSettings:Update:CountdownSeconds). 0 = the default 30; clamped to 10..300.</summary>
+        public int CountdownSeconds { get; set; }
 
         /// <summary>The deploy root (releases, current, update-status.json). Default ~/.local/share/mud.</summary>
         public string DeployRoot { get; set; }
@@ -44,7 +52,14 @@ namespace MUD.Core.Administration
     /// <summary>The state file the wrapper writes (update-status.json), as read back. Never trusted: every field is length-capped and cleaned.</summary>
     public sealed class UpdateStatusFile
     {
-        public string State = string.Empty;       // running | ok | failed
+        public string State = string.Empty;       // running | ok | failed | up_to_date | cancelled
+        public string Component = string.Empty;   // core | web | all (the older whole-release wrapper call)
+        public string Phase = string.Empty;       // check | build | countdown | cutover | health
+        public string PhaseMessage = string.Empty;
+        public string TargetCommit = string.Empty;
+        public string CountdownEndsAt = string.Empty;
+        public int CountdownSeconds;
+        public string ResultMessage = string.Empty;
         public string Ref = string.Empty;
         public string StartedAt = string.Empty;
         public string FinishedAt = string.Empty;
@@ -68,7 +83,15 @@ namespace MUD.Core.Administration
         public UpdateStatusFile Last;              // null when there is no readable status file
         public List<string> LogTail = new List<string>();
         public string RemoteHead = string.Empty;
+        public string Branch = string.Empty;
+        public string BranchSource = string.Empty;
+        public int CountdownSeconds;
     }
+
+    /// <summary>What the page may update. A fixed set: the request carries this and nothing else.</summary>
+    public enum UpdateTarget { Core, Web }
+
+    public enum AbortResult { Recorded, NothingToAbort, TooLate, Failed }
 
     public enum StartUpdateResult { Started, NotConfigured, AlreadyRunning, RateLimited, LaunchFailed }
 
@@ -84,7 +107,14 @@ namespace MUD.Core.Administration
         public const string AlreadyRunningMessage = "An update is already running.";
         public const string RateLimitedMessage = "An update was started a moment ago. Wait two minutes before starting another.";
         public const string LaunchFailedMessage = "The update could not be started.";
-        public const string StartedMessage = "The update has started. This takes several minutes and the website and game will restart.";
+        public const string StartedMessage = "The update has started. It checks the branch first, then builds, then restarts.";
+        public const string AbortRecordedMessage = "The restart is being cancelled.";
+        public const string NothingToAbortMessage = "There is no restart countdown to cancel.";
+        public const string AbortTooLateMessage = "The restart is about to happen and can no longer be cancelled.";
+        public const string AbortFailedMessage = "The restart could not be cancelled.";
+        public const string AbortMarkerName = "update-abort";
+        public const int MinCountdown = 10, MaxCountdown = 300, DefaultCountdown = 30;
+        public static readonly TimeSpan AbortCutoff = TimeSpan.FromSeconds(2);
         public const string DidNotFinishProblem = "The update did not finish (its unit is gone or it ran too long).";
         public const string UnitPrefix = "planar-realms-update-";
         public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(60);
@@ -113,12 +143,14 @@ namespace MUD.Core.Administration
         private readonly Func<DateTime> _now;
         private readonly Action<string> _log;
         private readonly string _home;
+        private readonly UpdateBranchStore _branchStore;
         private readonly object _gate = new object();
         private DateTime? _reservedAt;
         private bool _reserved;
 
-        public UpdateManager(UpdateSettings settings, IUpdateRunner runner, Func<DateTime> utcNow = null, Action<string> log = null, string home = null)
+        public UpdateManager(UpdateSettings settings, IUpdateRunner runner, Func<DateTime> utcNow = null, Action<string> log = null, string home = null, UpdateBranchStore branchStore = null)
         {
+            _branchStore = branchStore;
             _settings = settings ?? new UpdateSettings();
             _runner = runner ?? throw new ArgumentNullException(nameof(runner));
             _now = utcNow ?? (() => DateTime.UtcNow);
@@ -144,7 +176,35 @@ namespace MUD.Core.Administration
             return value;
         }
 
-        public string Ref { get { return ValidRef(string.IsNullOrWhiteSpace(_settings.Ref) ? "hermes" : _settings.Ref.Trim()); } }
+        /// <summary>The effective branch: the one set on the website when there is one, else the configured default. Null when it does not pass the pattern.</summary>
+        public string Ref
+        {
+            get
+            {
+                if (_branchStore != null) { return ValidRef(_branchStore.Effective().Branch); }
+                string configured = string.IsNullOrWhiteSpace(_settings.Branch) ? _settings.Ref : _settings.Branch;
+                return ValidRef(string.IsNullOrWhiteSpace(configured) ? "hermes" : configured.Trim());
+            }
+        }
+
+        /// <summary>"config default" or "set on the website".</summary>
+        public string BranchSource { get { return _branchStore == null ? EffectiveBranch.ConfigSource : _branchStore.Effective().Source; } }
+
+        /// <summary>The restart countdown length: the configured value (0 = 30) held to 10..300 seconds.</summary>
+        public int CountdownSeconds
+        {
+            get
+            {
+                int n = _settings.CountdownSeconds <= 0 ? DefaultCountdown : _settings.CountdownSeconds;
+                return Math.Max(MinCountdown, Math.Min(MaxCountdown, n));
+            }
+        }
+
+        public UpdateBranchStore BranchStore { get { return _branchStore; } }
+
+        public string AbortMarkerPath { get { return DeployRoot == null ? null : DeployRoot + "/" + AbortMarkerName; } }
+
+        public static string ComponentName(UpdateTarget target) { return target == UpdateTarget.Core ? "core" : "web"; }
         public string RepoPath { get { return ValidPath(string.IsNullOrWhiteSpace(_settings.RepoPath) ? _home + "/Repos/MUD" : _settings.RepoPath.Trim()); } }
         public string DeployRoot { get { return ValidPath(string.IsNullOrWhiteSpace(_settings.DeployRoot) ? _home + "/.local/share/mud" : _settings.DeployRoot.Trim()); } }
         public string WrapperScript { get { return RepoPath == null ? null : RepoPath + "/scripts/update-run.sh"; } }
@@ -160,8 +220,8 @@ namespace MUD.Core.Administration
             catch (Exception) { return false; }
         }
 
-        /// <summary>The argv for the transient unit. Pure: configuration and the stamp only. No shell string, nothing from a request.</summary>
-        public IReadOnlyList<string> BuildArgv(string stamp)
+        /// <summary>The argv for the transient unit. Pure: configuration, the stamp and the fixed component only. No shell string, nothing from a request.</summary>
+        public IReadOnlyList<string> BuildArgv(string stamp, UpdateTarget target)
         {
             string unit = UnitPrefix + stamp;
             return new List<string>
@@ -170,7 +230,7 @@ namespace MUD.Core.Administration
                 "--unit=" + unit,
                 "--property=RuntimeMaxSec=3600",
                 "--setenv=MUD_DEPLOY_ROOT=" + DeployRoot,
-                WrapperScript, Ref, stamp
+                WrapperScript, Ref, stamp, ComponentName(target), CountdownSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
             };
         }
 
@@ -237,7 +297,15 @@ namespace MUD.Core.Administration
                 LogPath = Text(root, "logPath"),
                 Unit = Text(root, "unit")
             };
-            if (s.State != "running" && s.State != "ok" && s.State != "failed") { return null; }
+            if (s.State != "running" && s.State != "ok" && s.State != "failed" && s.State != "up_to_date" && s.State != "cancelled") { return null; }
+            s.Component = Text(root, "component");
+            s.Phase = Text(root, "phase");
+            s.PhaseMessage = Text(root, "phaseMessage");
+            s.TargetCommit = Text(root, "targetCommit");
+            s.CountdownEndsAt = Text(root, "countdownEndsAt");
+            s.ResultMessage = Text(root, "resultMessage");
+            JsonElement seconds;
+            if (root.TryGetProperty("countdownSeconds", out seconds) && seconds.ValueKind == JsonValueKind.Number && seconds.TryGetInt32(out int cs)) { s.CountdownSeconds = Math.Max(0, Math.Min(MaxCountdown, cs)); }
             JsonElement code;
             if (root.TryGetProperty("exitCode", out code) && code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out int c)) { s.ExitCode = c; }
             JsonElement problems;
@@ -341,7 +409,7 @@ namespace MUD.Core.Administration
         /// <summary>Everything the page shows. Never throws; the remote head is optional and empty on any failure.</summary>
         public UpdateReport Report(bool withRemote = true)
         {
-            var report = new UpdateReport { Enabled = IsConfigured(), ConfiguredRef = Ref ?? string.Empty };
+            var report = new UpdateReport { Enabled = IsConfigured(), ConfiguredRef = Ref ?? string.Empty, Branch = Ref ?? string.Empty, BranchSource = BranchSource, CountdownSeconds = CountdownSeconds };
             if (!report.Enabled) { return report; }
             string liveRef, liveSha, release;
             ReadLive(out liveRef, out liveSha, out release);
@@ -391,7 +459,7 @@ namespace MUD.Core.Administration
         }
 
         /// <summary>Step 2 (after the audit row is written): records "running", then starts the unit. False when it could not be started (the status then says failed).</summary>
-        public bool Launch()
+        public bool Launch(UpdateTarget target)
         {
             lock (_gate)
             {
@@ -400,10 +468,10 @@ namespace MUD.Core.Administration
                     DateTime now = _now();
                     string stamp = StampOf(now);
                     string unit = UnitPrefix + stamp;
-                    WriteStatus(new UpdateStatusFile { State = "running", Ref = Ref, StartedAt = now.ToString("o"), Unit = unit, LogPath = LogDirectory + "/" + stamp + ".log" });
+                    WriteStatus(new UpdateStatusFile { State = "running", Ref = Ref, StartedAt = now.ToString("o"), Unit = unit, LogPath = LogDirectory + "/" + stamp + ".log", Component = ComponentName(target), Phase = "check", PhaseMessage = "checking the branch..." });
                     _reservedAt = now;
-                    if (_runner.Launch(BuildArgv(stamp))) { return true; }
-                    WriteStatus(new UpdateStatusFile { State = "failed", Ref = Ref, StartedAt = now.ToString("o"), FinishedAt = _now().ToString("o"), Unit = unit, Problems = new List<string> { LaunchFailedMessage } });
+                    if (_runner.Launch(BuildArgv(stamp, target))) { return true; }
+                    WriteStatus(new UpdateStatusFile { State = "failed", Ref = Ref, StartedAt = now.ToString("o"), FinishedAt = _now().ToString("o"), Unit = unit, Component = ComponentName(target), Problems = new List<string> { LaunchFailedMessage } });
                     _log("Update: the transient unit could not be started.");
                     return false;
                 }
@@ -416,6 +484,74 @@ namespace MUD.Core.Administration
             }
         }
 
+        /// <summary>True while an operation runs (the status file says so and its unit lives) or one is being started or a setting is being changed.</summary>
+        public bool IsBusy()
+        {
+            lock (_gate)
+            {
+                if (_reserved) { return true; }
+                UpdateStatusFile last = ReadStatus();
+                return last != null && last.State == "running";
+            }
+        }
+
+        /// <summary>Takes the one-operation lock for a setting change (no rate limit). False when an operation runs or another change is under way.</summary>
+        public bool TryHold()
+        {
+            lock (_gate)
+            {
+                if (_reserved) { return false; }
+                UpdateStatusFile last = ReadStatus();
+                if (last != null && last.State == "running") { return false; }
+                _reserved = true;
+                return true;
+            }
+        }
+
+        /// <summary>The countdown as the wrapper recorded it; null when there is no readable status.</summary>
+        public CountdownView ReadCountdown()
+        {
+            UpdateStatusFile s = ReadStatus();
+            if (s == null) { return null; }
+            var view = new CountdownView { State = s.State, Phase = s.Phase, StartedAt = s.StartedAt, Seconds = s.CountdownSeconds };
+            DateTime ends;
+            if (s.CountdownEndsAt.Length > 0 && DateTime.TryParse(s.CountdownEndsAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out ends)) { view.EndsAtUtc = ends; }
+            return view;
+        }
+
+        /// <summary>Whether a restart countdown runs that can still be aborted (at least AbortCutoff left).</summary>
+        public bool CanAbort()
+        {
+            CountdownView v = ReadCountdown();
+            return v != null && v.State == "running" && v.Phase == "countdown" && v.EndsAtUtc.HasValue && v.EndsAtUtc.Value - _now() > AbortCutoff;
+        }
+
+        /// <summary>Step 1 of an abort (before the audit): is there a countdown to cancel and is there time.</summary>
+        public AbortResult CheckAbort()
+        {
+            CountdownView v = ReadCountdown();
+            if (v == null || v.State != "running" || v.Phase != "countdown" || !v.EndsAtUtc.HasValue) { return AbortResult.NothingToAbort; }
+            return v.EndsAtUtc.Value - _now() > AbortCutoff ? AbortResult.Recorded : AbortResult.TooLate;
+        }
+
+        /// <summary>Step 2 (after the audit): writes the marker the wrapper looks for during the countdown. It names the unit of the running operation, so a leftover marker never cancels a later one.</summary>
+        public bool WriteAbortMarker()
+        {
+            try
+            {
+                UpdateStatusFile s = ReadStatus();
+                string path = AbortMarkerPath;
+                if (s == null || path == null || s.Unit.Length == 0) { return false; }
+                Directory.CreateDirectory(DeployRoot);
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, s.Unit + "\n", new UTF8Encoding(false));
+                try { File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch (PlatformNotSupportedException) { }
+                File.Move(tmp, path, true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; }
+        }
+
         private void WriteStatus(UpdateStatusFile s)
         {
             string root = DeployRoot;
@@ -426,7 +562,9 @@ namespace MUD.Core.Administration
             {
                 ["state"] = s.State, ["ref"] = s.Ref, ["startedAt"] = s.StartedAt, ["finishedAt"] = s.FinishedAt,
                 ["fromRelease"] = s.FromRelease, ["toRelease"] = s.ToRelease, ["exitCode"] = s.ExitCode < 0 ? (object)null : s.ExitCode,
-                ["logPath"] = s.LogPath, ["unit"] = s.Unit, ["problems"] = s.Problems
+                ["logPath"] = s.LogPath, ["unit"] = s.Unit, ["problems"] = s.Problems,
+                ["component"] = s.Component, ["phase"] = s.Phase, ["phaseMessage"] = s.PhaseMessage, ["targetCommit"] = s.TargetCommit,
+                ["countdownEndsAt"] = s.CountdownEndsAt, ["countdownSeconds"] = s.CountdownSeconds, ["resultMessage"] = s.ResultMessage
             });
             File.WriteAllText(tmp, json, new UTF8Encoding(false));
             try { File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch (PlatformNotSupportedException) { }

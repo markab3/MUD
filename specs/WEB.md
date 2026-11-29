@@ -52,7 +52,7 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/seed-maps/edit?name=` or `?area=` | `CreatorOrAdmin` | one seed map (new or existing): YAML, Check/preview, generated rooms, delete |
 | `/creator/items?area=` | `CreatorOrAdmin` | item templates grouped by area (with `area`: only that area), filter, delete (see "Item templates pages") |
 | `/creator/items/edit?id=&area=` | `CreatorOrAdmin` | create or edit one item template (see "Item templates pages") |
-| `/admin/update` | `AdminOnly` | the Update page: status, an Update now button (confirm dialog) and the log tail (see "Update page") |
+| `/admin/update` | `AdminOnly` | the Update page: Update Core, Update Website, Branch, progress and the log tail (see "Update page") |
 
 The pull-out menu has four labelled sections, in this order: **Player** (every signed-in user): Change password, Character; **Creator** (the `CreatorOrAdmin` policy): Create room (`/creator`), Modules, World (`/creator/world`); **Areas** (`CreatorOrAdmin`): see "Areas menu section" below; **Admin** (admins only): Players, Update (`/admin/update`). Within each fixed section the links are sorted by visible label, case-insensitive ordinal, in code (`NavMenu.Sorted`); the sections keep the order Player, Creator, Areas, Admin. A fixed section with no visible links is not rendered; the Areas section always is (its heading row shows even when core is down). Log out is a POST form after the sections. The Players link is shown to admins only, and the player pages and their core rpcs are admin only too (policy `AdminOnly`), so a creator who opens `/creator/players` by URL gets the access-denied page.
 
@@ -558,23 +558,35 @@ Policy `CreatorOrAdmin`; all data through `IAdminClient` (`ListSeedMaps`, `GetSe
 
 ## Update page (`/admin/update`)
 
-`AdminOnly` (web policy) and admin only in core (`GetUpdateStatus`, `StartUpdate`, specs/ADMIN_API.md "Update"). Component `Components/Pages/Update.razor`, logic in
-`UpdatePresenter`; menu item **Update** in the Admin section after Players (`WebRoutes.Update`). Title `Update - Planar Realms`. The page cannot name a path, command or ref:
-it has no input, and the request carries the session token only. How the update runs on the host: specs/DEPLOYMENT.md "Updating from the website".
+`AdminOnly` (web policy) and admin only in core (`GetUpdateStatus`, `GetDeploymentStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch`, specs/ADMIN_API.md "Update"). Component
+`Components/Pages/Update.razor`, logic in `UpdatePresenter` and `UpdateProgress`; menu item **Update** in the Admin section after Players (`WebRoutes.Update`). Title `Update - Planar Realms`. The request carries
+the session token and either a fixed component (`core` / `web`) or a branch name that core validates; it cannot name a path or command. How an update runs on the host: specs/DEPLOYMENT.md "Updating from the website".
 
-- Collapsible sections (all open): **Status** (live release `ref sha`, latest commit of the configured ref with "up to date" / "a newer commit is available" when both are
-  known, last result with its time, a running indicator, and the problems list after a failed update), **Update now** (one full-width danger button, disabled while an update
-  runs, while core is restarting or when the page is not configured), **Log** (read-only monospace tail in its own scrolling box, 60 lines, filtered by core).
+- Sections (collapsible `<details>`, arrow at the left): **Progress** (only when an operation exists: the last result, the phase line, the phase list check / build / countdown / cutover / health (website: no
+  countdown) with the current one marked `aria-current="step"`, the problems after a failed one, and the **Abort restart** button while the countdown can still be cancelled), **Update Core**, **Update Website**,
+  **Branch**, **Log** (read-only monospace tail in its own scrolling box, filtered by core). Update Core and Update Website start open only when that component is out of date (or is the one running); with
+  nothing out of date they start closed.
+- **Update Core / Update Website** each show: branch, RUNNING commit (the process's own record), DEPLOYED commit (the manifest of `current`), the branch head (short sha, subject, "N commits behind" / "up to date" /
+  "unknown", when it was fetched), the derived state in words (up to date, out of date, deployed but the running process is older, not deployed, not in the branch any more, unknown) and the last operation for that
+  component. One full-width danger button, `data-mutating`, disabled while any operation runs, while core restarts, when the page is not configured or while a dialog is open. "Check now" is its first step: the
+  operation starts by fetching the branch, and an unchanged head ends as "Already up to date at <sha>" with nothing built or restarted. The page also asks core for the head when it opens and every 60 s while nothing runs.
+- Confirmation (`ConfirmDialog`, Cancel / the button's name). Core: "This builds the latest <branch> (the game keeps running while it builds), then the game restarts after a N second warning to everyone. P
+  players are online and will be disconnected after a save. You can cancel the restart during the warning." Website: "This builds the latest <branch> for the website and restarts it. This page will disconnect
+  for a moment and come back by itself."
+- **Branch** section: the branch and its source ("config default" / "set on the website"), a text input prefilled with the effective branch (strict pattern checked on the page too), an optional native
+  select "Branches on the remote" (left out when core has none), and the full-width **Change branch** button with a `ConfirmDialog`: "Change the branch to <new>? Nothing is built or restarted. Core, website and modules
+  will show as out of date until you update each one." Core's refusals (not on the remote, an operation running, invalid, the remote not reachable) are shown as core's fixed sentences. After a change the sections reload at once.
 - Not configured: the sentence "Updating from the website is not configured on this host." replaces the sections.
-- The button opens the shared `ConfirmDialog` (Cancel / Update): "This builds the latest <ref> and restarts the game, the website and telnet. N players are online and will be
-  disconnected after a save. It takes several minutes and this page will disconnect while it restarts." The page itself has no Cancel button.
-- While running, the page asks core again about every 3 seconds (`PeriodicTimer`). The restarts drop the circuit; the page does not rely on it surviving. If core is unreachable
-  after an update was running or was started, the page says "Restarting... waiting for the game to come back" (a state, not an error). When core answers again it shows the final
-  state from the status file (ok, or failed with the problems). The old session token is lost with core's restart: then the page says so and offers Sign in. After a reload the
-  state is rebuilt from `GetUpdateStatus`.
-- Mutating button marker `data-mutating` (disabled while the circuit reconnects). Log text is Blazor-encoded, never raw HTML.
-- Tests: `MUD.Web.Tests/UpdatePageTests.cs` (presenter over `FakeAdminClient.UpdateScript`: running, Unavailable, Unavailable, Ok; final ok and failed; not configured; confirm text with
-  the player count; page policy, route, markup rules, menu). Not verified: the page in a browser, the layout at 360px, a real circuit reconnect.
+- While an operation runs the page asks again about every 3 seconds (`PeriodicTimer`). The restarts drop the circuit; the page does not rely on it surviving. If core is unreachable after an operation was running or was
+  started, the page and the banner say "Restarting... waiting for the game to come back" (a state, not an error). When core answers again the final state is shown (ok, up_to_date, cancelled, or failed with the
+  problems and the rollback command). A restart of core ends the web sessions (core keeps them in memory): then the page says so and offers Sign in. After a reload the state is rebuilt from `GetUpdateStatus` and
+  `GetDeploymentStatus`.
+- **Banner** (every page, admins only): a slim `role="status" aria-live="polite"` strip under the top bar, "Updating core: building..." / "restart in 17 s" / "restarting..." / "health check", with a link to
+  `/admin/update`. `UpdateBanner.razor` sits in `MainLayout`; its `AuthorizeView` uses the `AdminOnly` policy and only an admin's circuit starts the scoped `UpdateStatusService` (3 s while running, 30 s otherwise), so
+  a creator or a player is never shown it and their circuit never asks core. Palette variables, 44px targets, wraps at 360px.
+- Mutating buttons carry `data-mutating` (disabled while the circuit reconnects). Log text is Blazor-encoded, never raw HTML.
+- Tests: `MUD.Web.Tests/UpdatePageTests.cs` (presenter over `FakeAdminClient`: every state, restart and circuit loss then resume, abort, branch change; the status service; the banner for admins only; page markup and
+  rules; menu). Not verified: the page in a browser, the layout at 360px, a real circuit reconnect, a real update from the page.
 
 ## Behaviors editor (room and item template pages)
 

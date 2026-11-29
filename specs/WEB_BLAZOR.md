@@ -659,12 +659,20 @@ Standing rules for every page under `MUD.Web/Components`. `UiGuidelinesTests` fa
 
 Terrain page as built: see `specs/WEB.md` "Terrain library pages". `TerrainTypeForm.razor` is removed (its fields are inline in `TerrainList.razor`); `TerrainListPresenter` keeps `Tab` (the section to open, or null), `RowsOf(kind)`, `CountLabel(kind)`, `TypeName`/`TypeDescription` (current type form, `SaveCurrentTypeAsync`) and `FormLocal`/`FormName`/`FormDescription` (new type, `SaveTypeAsync`). **Not verified**: a real touch device, the on-screen keyboard, a real core and Mongo (see the card's PR for the headless-browser checks).
 
-## Appendix F. Update page as built (card t_140934dd)
+## Appendix F. Update page as built (cards t_140934dd, t_d6956169)
 
-`/admin/update` (`Update.razor`, `UpdatePresenter`, `AdminOnly`); menu item Update in Admin. Sections Status, Update now, Log as `<details class="mud-section mud-collapse" open>`; the button is
-`mud-btn mud-btn-danger mud-btn-block` with `data-mutating`, and opens `ConfirmDialog` (its Cancel is the only Cancel). The log is a `<pre class="mud-updatelog">` that scrolls inside its own
-box (palette variables only, no horizontal scroll of the page at 360px). Polling: a `PeriodicTimer` of 3 seconds owned by the component and cancelled on dispose; the circuit is expected to
-drop while the game and website restart, so the presenter treats an unreachable core as "Restarting" once an update was running or started, and a new circuit starts from `GetUpdateStatus`.
+`/admin/update` (`Update.razor`, `UpdatePresenter`, `UpdateProgress`, `AdminOnly`); menu item Update in Admin. Sections Progress, Update Core, Update Website, Branch and Log as
+`<details class="mud-section mud-collapse">` (arrow at the left by the shared `.mud-collapse > summary::before`); Update Core / Update Website open by default only when out of date. Each button is
+`mud-btn mud-btn-danger mud-btn-block` with `data-mutating` (Change branch is `mud-btn-primary`), and opens `ConfirmDialog` (its Cancel is the only Cancel; **Abort restart** is an action button, not a form Cancel).
+The branch is a native text input plus an optional native `<select>` of the remote's branches. The log is a `<pre class="mud-updatelog">` that scrolls inside its own box; the phase list is `.mud-phases` (an `<ol>`;
+the current phase has `aria-current="step"`); all palette variables, 44px targets, no horizontal scroll of the page at 360px. Polling: a 3 s `PeriodicTimer` while an operation runs and a 60 s one for the head
+while idle, both owned by the component and cancelled on dispose; the circuit is expected to drop while the game and website restart, so the presenter treats an unreachable core as "Restarting" once an operation
+was running or started, and a new circuit starts from `GetUpdateStatus`.
+
+**Update banner.** `Components/Shared/UpdateBanner.razor` is rendered by `MainLayout` right after `NavShell` (so under the sticky top bar): an `AuthorizeView Policy=AdminOnly` around a `.mud-updatebanner`
+(`role="status" aria-live="polite"`, the text, and a link to the Update page). The scoped `UpdateStatusService` is started only for an admin's circuit; it polls 3 s / 30 s, redraws the banner every read, and a 1 s timer in
+the banner counts the countdown down between reads. Core refusing the token (a role change, or the session lost in a core restart) stops the loop.
+
 Behaviour spec: specs/WEB.md "Update page". Not verified here: layout at 360px, touch targets, reconnect in a real browser (no browser in the sandbox).
 
 ## Behaviors page grouping, source file, filter re-render and the arrow rule (card t_30857e54)

@@ -373,62 +373,101 @@ sees any non-zero exit as a failed attempt, so it needs a small follow-up by its
 
 ## Updating from the website (Admin > Update)
 
-An admin opens `/admin/update` and presses **Update now** (after a confirmation). Core, not the website, does the work. The website only asks core
-(`GetUpdateStatus`, `StartUpdate`, specs/ADMIN_API.md "Update").
+An admin opens `/admin/update` and presses **Update Core** or **Update Website** (each after a confirmation). Core, not the website, does the work. The website only
+asks core (`GetUpdateStatus`, `GetDeploymentStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch`, specs/ADMIN_API.md "Update"). One operation runs at a time. Nothing in a
+request names a path, a command or a ref: `StartUpdate` carries a fixed component (`core` or `web`), the branch is core's effective branch.
 
-**Configuration** (core, `WorldSettings:Update`, see specs/CONFIGURATION.md): `Enabled` (default **false**), `RepoPath` (default `~/Repos/MUD`), `Ref`
-(default `hermes`), `DeployRoot` (default `~/.local/share/mud`). The shipped `appsettings.json` has it disabled. To turn it on, the owner edits the
-host: the release's `appsettings.json` is replaced by every deploy, so use the unit's environment. Core reads environment variables with the `MUD_` prefix, so
-a drop-in `~/.config/systemd/user/planar-realms.service.d/update.conf` holding `[Service]` and `Environment=MUD_WorldSettings__Update__Enabled=true`, then
-`systemctl --user daemon-reload` and a restart of `planar-realms`, turns it on. Nothing in a request names a path, command
-or ref. The ref must match `^[A-Za-z0-9._/-]+$` with no leading dash and no `..`, paths must be absolute and made of safe characters, else the feature
-is "not configured". Not configured, or `scripts/update-run.sh` / `scripts/deploy.sh` missing under `RepoPath`: both rpcs answer REFUSED with
-"Updating from the website is not configured on this host." and the page shows that sentence instead of a button.
+**Configuration** (core, `WorldSettings:Update`, see specs/CONFIGURATION.md): `Enabled` (default **false**), `RepoPath` (default `~/Repos/MUD`), `Branch` (the DEFAULT branch,
+default `hermes`; `Ref` is the older name for the same thing), `DeployRoot` (default `~/.local/share/mud`), `CountdownSeconds` (default 30, held to 10..300). The shipped
+`appsettings.json` has it disabled. To turn it on the owner uses the unit's environment (a release's `appsettings.json` is replaced by every deploy): a drop-in
+`~/.config/systemd/user/planar-realms.service.d/update.conf` with `[Service]` and `Environment=MUD_WorldSettings__Update__Enabled=true`, then `systemctl --user daemon-reload`
+and a restart of `planar-realms`. Paths must be absolute and made of safe characters, else the feature is "not configured": both rpcs answer REFUSED with "Updating from the
+website is not configured on this host." and the page shows that sentence instead of the sections.
 
-**What happens on Start.** In this order: role check (admin) on the game thread; refuse if an update is running or one started in the last 2 minutes
-(in-process reservation plus `update-status.json`; a "running" status whose unit no longer exists, or that is older than 60 minutes, counts as
-failed); **audit row** (entity `deployment`, field `update`, new value `<ref> by <admin name>`; if it cannot be written nothing starts); write
-`update-status.json` as running; start the transient unit:
+### The branch
+
+Which branch Update Core, Update Website and (later) the Modules page compare against and build is the **effective branch**: `<deploy root>/update-settings.json`
+(`{branch, changedAt, changedBy}`, written by core through a temp file and a rename, mode 600) when it holds a valid branch, else `WorldSettings:Update:Branch`. It lives in the deploy root
+because core must not rewrite its configuration and a release is replaced by every deploy. Core reads it on every use (so it survives a core restart) and tells the repository inspector
+when it changes. The page shows the branch and where it comes from ("config default" or "set on the website"). `SetUpdateBranch(branch)` (admin only):
+
+1. pattern `^[A-Za-z0-9._/-]+$`, no leading dash, no `..`, at most 100 characters (else INVALID, before anything else happens);
+2. refused while an operation runs (REFUSED "An operation is running..."), also when one starts while the remote is being asked (the same reservation);
+3. the branch must EXIST on the remote: `git ls-remote --heads -- <repository> refs/heads/<branch>`, 15 s, argv, no shell (NOT_FOUND, or FAILED "The remote could not be asked...");
+4. **audit row first** (entity `deployment`, field `branch`, old -> new), then the file is written, then the inspector switches (its snapshot is emptied: the next read fetches the new branch).
+
+Changing the branch does nothing else: no fetch-and-deploy, no restart, no operations record (the audit row is the record). Core, website and modules then show as out of date until each is updated.
+The update wrapper is handed the effective branch by core as its first argument; it never reads `update-settings.json` and no request field reaches it.
+
+### What happens on Start
+
+In this order, on the game thread: role check (admin); refuse when an operation runs or one started in the last 2 minutes; **audit row** (entity `deployment`, field `update`, new value
+`<component> at <head sha10> on <branch> by <admin>`; if it cannot be written nothing starts); `update-status.json` written as running (phase check); then the transient unit:
 
 ```
 systemd-run --user --collect --quiet --unit=planar-realms-update-<yyyymmdd-HHMMSS> --property=RuntimeMaxSec=3600 \
-    --setenv=MUD_DEPLOY_ROOT=<deploy root> <RepoPath>/scripts/update-run.sh <ref> <stamp>
+    --setenv=MUD_DEPLOY_ROOT=<deploy root> <RepoPath>/scripts/update-run.sh <branch> <stamp> <core|web> <countdown seconds>
 ```
 
-It is an argv, never a shell string. **Why a transient unit:** the deploy restarts `planar-realms` and `planar-realms-web`; a process started by either
-would die with its unit's cgroup. The transient unit is its own cgroup under the user manager, so it survives the restarts it causes. It has no extra
-privileges (no sudo, no Mongo credentials: the wrapper never reads `mongo.env`; the environment is the user manager's plus `MUD_DEPLOY_ROOT`).
+An argv, never a shell string. **Why a transient unit:** a deploy restarts `planar-realms` or `planar-realms-web`; a process started by either would die with its unit's cgroup. The
+transient unit is its own cgroup under the user manager, so it survives the restarts it causes. No sudo, no Mongo credentials (the wrapper never reads `mongo.env`).
 
-**`scripts/update-run.sh <ref> <stamp>`**: validates its arguments (exit 64), takes `<deploy root>/update.lock` (`flock`, non-blocking, exit 75), exports
-`DOTNET_ROOT` (resolved from `/usr/local/bin/dotnet` like `kanban_auto_deploy.py`, default `/usr/share/dotnet`) and `PATH`, writes `update-status.json` (running),
-runs `scripts/deploy.sh <ref>` with all output to `<deploy root>/update-logs/<stamp>.log`, waits 15 s for the restarts, then checks: the three units active,
-`http://127.0.0.1:5080/login` answers 200, the telnet banner on `127.0.0.1:7680` says "Planar Realms". It writes the final state `ok` or `failed` with the
-problems. It never rolls back by itself (`deploy.sh` already restores the previous release when a restart fails; a failed health check is only reported).
-If the unit is stopped or killed the state becomes `failed` ("The update was interrupted."). The last 10 logs are kept. The status file, log files and lock are
-mode 600 in the owner's deploy root.
+### The flow (`scripts/update-run.sh <branch> <stamp> <component> <countdown>`)
 
-`update-status.json`: `{state: running|ok|failed, ref, startedAt, finishedAt, fromRelease, toRelease, exitCode, logPath, unit, problems[]}`.
+It validates its arguments (exit 64), takes `<deploy root>/update.lock` (flock, non-blocking, exit 75), and runs these phases, each written to `update-status.json` (`phase`, `phaseMessage`)
+and to `operations.json` (specs "Deploy records"):
 
-**What the page shows.** Status (live release from `current/RELEASE`, the remote head from `git ls-remote origin <ref>` with a 5 s timeout, empty on failure;
-"up to date" or "a newer commit is available", last result and time), the Update now button, and the log tail: the last 60 lines of the log, at most 12000
-characters and 300 per line, newest lines win. Filtering before anything leaves core: control and escape sequences are removed; a `mongodb://` URI, `user:password@`
-in a URL, `name=value` / `name: value` where the name contains token, secret, password, api key, authorization, bearer, credential or mongo (including a `Bearer`
-value), and any other run of 32 or more letters, digits and `_-+/=` (token-looking text; a full 40-character commit sha is kept) become `[hidden]`. Environment
-values are never read or returned. Only a plain `*.log` file name inside `update-logs/` is ever opened.
+1. **check**: `git ls-remote` of the branch head. Head equals the deployed AND the running commit of the component: state **`up_to_date`** ("Already up to date at <sha10>"), nothing built, nothing restarted.
+   Head equals the deployed commit but the running process is older (built earlier, never restarted): the build is skipped and it goes straight to the restart (the log says so).
+2. **build**: `deploy.sh <branch> --component <core|web> --build-only` (card A). The game keeps running: no downtime. A failed build changes nothing: state **`failed`**, the build output in the log,
+   "Nothing was changed; the game keeps running."
+3. **countdown** (core only): status shows phase `countdown`, `countdownEndsAt` and `countdownSeconds`. **Core announces it** (see below); the wrapper only keeps the clock. During it an admin can press
+   **Abort restart**: core writes `<deploy root>/update-abort` holding the unit name (mode 600, audited first); the wrapper sees it, removes it and ends with state **`cancelled`**: the new release stays built
+   but is not switched (`Restart cancelled. Release <id> is built but not switched; the game keeps running.`). A marker naming another unit is ignored. A last look at the marker is taken before the cutover.
+4. **cutover**: `deploy.sh --cutover <release id>` switches `current` and restarts what the build needs (core: `planar-realms` and `planar-realms-telnet`; web: `planar-realms-web` only). The graceful stop of the game is
+   the unit's SIGTERM handling, which is `ShutdownCoordinator` (stop accepting, notify clients, save and drain, close; 10 s save timeout). The cutover refuses a component build whose base release is no longer `current`
+   (card A). `deploy.sh` restores the previous release when a restart fails; the wrapper never rolls back by itself.
+5. **health** (waits `MUD_UPDATE_WAIT`, default 15 s, then retries up to `MUD_UPDATE_HEALTH_TIMEOUT`, default 90 s): core: both units active, the telnet banner, core accepts a connection on `frontends.sock`, and
+   `running/core.json` holds the target commit. Web: the unit active, `/login` answers 200 and `running/web.json` holds the target commit. A problem: state **`failed`** with the problems and
+   `Roll back with: <RepoPath>/scripts/deploy.sh --rollback`. Nothing is rolled back automatically.
+
+A unit that is stopped or killed leaves state `failed` ("The update was interrupted.") and the open operation entry `failed`, never `running`. The last 10 logs are kept. Files are mode 600.
+Called with only `<branch> <stamp>` the wrapper does the older whole-release update (`deploy.sh <branch>`, a fixed wait, the three units, `/login`, the banner) exactly as before; the page does not use it.
+
+`update-status.json`: `{state: running|ok|failed|up_to_date|cancelled, ref, startedAt, finishedAt, fromRelease, toRelease, exitCode, logPath, unit, problems[], component, phase, phaseMessage, targetCommit,
+countdownEndsAt, countdownSeconds, resultMessage}`.
+
+### The countdown, announced by core
+
+Core reads the status once a second (`CountdownAnnouncer`, `MUD.Core/Deployment`) and, through `World.BroadcastToPlayers` (a message to every connected player on the game thread, so telnet and every front end get it
+as they get any message), says "The game will restart for an update in N seconds." at the start (N = `Update:CountdownSeconds`) and again at 20, 10, 5, 4, 3, 2 and 1 second(s) before the restart (those are for 30 s;
+other lengths scale them, always below the length). A step skipped by a slow tick is not said late. An abort says "The restart was cancelled. The game keeps running." Core, the website and the page therefore show the
+same countdown from the one status file. The timing is driven by an injected clock in the tests.
+
+### When core restarts
+
+A restart of core ends the web sessions: sessions live in core's memory, so after the restart the old token is refused and the admin signs in again (the page says so: "The game restarted and ended your session. Sign in
+again to see the result of the update."). While core is gone the website shows "Restarting... waiting for the game to come back" on the Update page and in the banner (an unreachable core in the middle of an operation is the
+restart, not an error) and keeps asking until core answers; a page opened cold while core is down shows the normal "not reachable" message. An Update Website restarts the website itself: the circuit drops, the browser
+reconnects (or reloads) and the page resumes from the status file and the operations record.
+
+### Progress everywhere (admins)
+
+A scoped `UpdateStatusService` reads `GetUpdateStatus` (every 3 s while something runs, every 30 s otherwise) and an admin-only banner under the top bar says "Updating core: building..." / "restart in 17 s" /
+"health check" with a link to `/admin/update`. Only an admin's circuit starts the service; core refuses everyone else anyway.
 
 **Recovery and reading the log.** `scripts/deploy.sh --rollback` switches back to the previous release (also from the shell if the website is down). The log of every run is
-`<deploy root>/update-logs/<stamp>.log` (also `journalctl --user -u planar-realms-update-<stamp>` while the transient unit exists). A failed update with
-"The deploy failed (exit N)" means `deploy.sh` stopped; the previous release is restored if a restart failed. "Another deploy is running" means the lock was held
-(exit 75): nothing was changed.
+`<deploy root>/update-logs/<stamp>.log` (also `journalctl --user -u planar-realms-update-<stamp>` while the transient unit exists). "Another deploy is running" means `deploy.lock` was held (exit 75): nothing was changed.
+The log tail the page shows is the last 60 lines, at most 12000 characters and 300 per line, with control sequences removed and anything token-like, a `mongodb://` URI, `user:password@` or a `name=value` whose name
+mentions token, secret, password, api key, authorization, bearer, credential or mongo replaced by `[hidden]` (a 40-character commit sha is kept). Only a plain `*.log` name inside `update-logs/` is ever opened.
 
-**User bus.** `systemd-run --user` needs `XDG_RUNTIME_DIR` and the user bus. Verified on this host by reading `/proc/<pid>/environ` of the running `planar-realms`
-unit: `XDG_RUNTIME_DIR=/run/user/1000` is set and `/run/user/1000/bus` exists (mode 666 socket), and a transient unit started from another transient unit works.
-If a host's unit has no bus, the smallest alternative is a path-activated oneshot unit shipped in the repo (core touches a file, systemd starts
-`update-run.sh`); that is not built.
+**User bus.** `systemd-run --user` needs `XDG_RUNTIME_DIR` and the user bus. Verified on this host by reading `/proc/<pid>/environ` of the running `planar-realms` unit: `XDG_RUNTIME_DIR=/run/user/1000` is set and
+`/run/user/1000/bus` exists, and a transient unit started from another transient unit works.
 
-**Tests** (nothing in them runs `deploy.sh`, `systemd-run` or git for real): `MUD.Tests/UpdateTests.cs` (core, with a fake runner),
-`MUD.Web.Tests/UpdatePageTests.cs` (presenter with a fake client that goes Unavailable then Ok, page, menu), and
-`scripts/tests/update-scripts-test.sh` (the wrapper and the `deploy.sh` lock against a temp deploy root with fake `systemctl`, `curl` and `dotnet` on `PATH`).
+**Tests** (nothing runs `deploy.sh`, `systemd-run` or the real git of the host): `MUD.Tests/UpdateTests.cs` and `MUD.Tests/UpdateComponentTests.cs` (core: fake runner, fake clock, branch store, branch change, abort),
+`MUD.Web.Tests/UpdatePageTests.cs` (presenter states, restart and circuit loss, status service, banner for admins only, page markup),
+`scripts/tests/update-scripts-test.sh` (the older wrapper call and the `deploy.sh` lock) and `scripts/tests/update-component-test.sh` (the component flow: up to date, deployed but not running, build failure,
+countdown, abort, health failures, lock, kill; fake `deploy.sh`, `systemctl`, `curl`, a temp git remote and a fake core socket).
 
 ## Triggering deploys after merges to `hermes`
 
@@ -479,3 +518,8 @@ arguments, component reuse with hard links, build-only versus cutover, prune pro
 - `RunningRecord` in the running services (the web `ApplicationStarted` hook, the telnet and core calls) and the module `ModuleBecameReady` hook were built and unit tested, not started as services.
 - The `systemd` side: the units were not changed; no transient unit was started.
 - `SystemGitRunner` against a real network remote (the tests fetch from local repositories).
+
+### The Update page (card B of the deploy series)
+
+Tested with fakes only (see "Tests" above). Not verified: a real update started from the page, the real countdown with players connected, the live restart of core and of the website, the
+behaviour of the web circuit and of `ShutdownCoordinator` under a real `systemctl restart`, the telnet reconnect, and the 360px layout in a browser.
