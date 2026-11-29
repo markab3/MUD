@@ -265,18 +265,28 @@ namespace MUD.Main
             // The website's Update page (specs/DEPLOYMENT.md "Updating from the website"): disabled unless WorldSettings:Update:Enabled is true.
             bool updateEnabled;
             if (!bool.TryParse(config["WorldSettings:Update:Enabled"], out updateEnabled)) { updateEnabled = false; }
-            adminApi.WithUpdates(
-                new MUD.Core.Administration.UpdateManager(
-                    new MUD.Core.Administration.UpdateSettings { Enabled = updateEnabled, RepoPath = config["WorldSettings:Update:RepoPath"], Ref = config["WorldSettings:Update:Ref"], DeployRoot = config["WorldSettings:Update:DeployRoot"] },
-                    new MUD.Core.Administration.SystemUpdateRunner(), null, Console.WriteLine),
-                () => _gameWorld.Players.Count);
+            int countdownSeconds;
+            if (!int.TryParse(config["WorldSettings:Update:CountdownSeconds"], out countdownSeconds)) { countdownSeconds = 0; }
+            string updateDeployRoot = string.IsNullOrWhiteSpace(config["WorldSettings:Update:DeployRoot"]) ? MUD.Contracts.RunningRecord.DefaultDeployRoot() : config["WorldSettings:Update:DeployRoot"].Trim();
+            // The branch every comparison and update uses: update-settings.json in the deploy root (set on the website) wins; WorldSettings:Update:Branch (else Ref, else hermes) is the default.
+            string defaultBranch = !string.IsNullOrWhiteSpace(config["WorldSettings:Update:Branch"]) ? config["WorldSettings:Update:Branch"].Trim() : (!string.IsNullOrWhiteSpace(config["WorldSettings:Update:Ref"]) ? config["WorldSettings:Update:Ref"].Trim() : "hermes");
+            var branchStore = new MUD.Core.Deployment.UpdateBranchStore(updateDeployRoot, defaultBranch);
+            var updateManager = new MUD.Core.Administration.UpdateManager(
+                new MUD.Core.Administration.UpdateSettings { Enabled = updateEnabled, RepoPath = config["WorldSettings:Update:RepoPath"], Ref = config["WorldSettings:Update:Ref"], Branch = config["WorldSettings:Update:Branch"], DeployRoot = config["WorldSettings:Update:DeployRoot"], CountdownSeconds = countdownSeconds },
+                new MUD.Core.Administration.SystemUpdateRunner(), null, Console.WriteLine, null, branchStore);
+            adminApi.WithUpdates(updateManager, () => _gameWorld.Players.Count);
+            // The restart countdown is announced to every player about once a second while the wrapper says one is running (nothing starts or stops here).
+            var countdownAnnouncer = new MUD.Core.Deployment.CountdownAnnouncer(() => updateManager.ReadCountdown(), text => _gameWorld.BroadcastToPlayers(text));
+            var countdownTimer = new System.Threading.Timer(_ => { if (updateEnabled) { countdownAnnouncer.Tick(); } }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            GC.KeepAlive(countdownTimer);
             // Deployment status (specs/DEPLOYMENT.md "Deploy records"): the repository inspector keeps a bare cache under the deploy root and is only asked
             // when an admin opens the status. WorldSettings:Update:Repo (default: the checkout's origin) and :Branch (default hermes); nothing here comes from a request.
             string deployRoot = string.IsNullOrWhiteSpace(config["WorldSettings:Update:DeployRoot"]) ? MUD.Contracts.RunningRecord.DefaultDeployRoot() : config["WorldSettings:Update:DeployRoot"].Trim();
             string checkoutPath = string.IsNullOrWhiteSpace(config["WorldSettings:Update:RepoPath"]) ? (Environment.GetEnvironmentVariable("HOME") ?? string.Empty) + "/Repos/MUD" : config["WorldSettings:Update:RepoPath"].Trim();
-            string inspectedBranch = string.IsNullOrWhiteSpace(config["WorldSettings:Update:Branch"]) ? "hermes" : config["WorldSettings:Update:Branch"].Trim();
+            string inspectedBranch = branchStore.Effective().Branch;
             var repoInspector = new MUD.Core.Deployment.RepoInspector(new MUD.Core.Deployment.SystemGitRunner(), deployRoot, config["WorldSettings:Update:Repo"], checkoutPath, inspectedBranch);
-            adminApi.WithDeploymentStatus(new MUD.Core.Deployment.DeploymentStatusService(repoInspector, deployRoot));
+            adminApi.WithDeploymentStatus(new MUD.Core.Deployment.DeploymentStatusService(repoInspector, deployRoot).WithBranchSource(() => branchStore.Effective().Source));
+            adminApi.WithBranchInspector(repoInspector);
             // The Session service (card P7-1) is served on frontends.sock for a telnet front end in its own process (D66). The token file is
             // created with mode 600 on first start; the front end reads it at its own start. The in-process telnet server below keeps working.
             var frontEndTokenFile = FrontEndTokenFile.LoadOrCreate(FrontEndTokenFile.ResolvePath(config["FrontEnds:TokenFile"]));

@@ -102,7 +102,13 @@ public interface IAdminClient
     // Deployment status (creator or admin, read-only; specs/ADMIN_API.md "Deployment status"): what runs, what is deployed and what the branch holds.
     Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default);
 
-    Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default);
+    // Update Core / Update Website (admin only). The request carries the component and nothing else; the branch is core's. A countdown can be aborted
+    // (AbortUpdateAsync) and the branch changed (SetUpdateBranchAsync, which builds and restarts nothing). Same exceptions as the room calls.
+    Task<StartUpdateReply> StartUpdateAsync(string token, UpdateComponent component, CancellationToken cancellation = default);
+
+    Task<AbortUpdateReply> AbortUpdateAsync(string token, CancellationToken cancellation = default);
+
+    Task<SetUpdateBranchReply> SetUpdateBranchAsync(string token, string branch, CancellationToken cancellation = default);
 
     // Terrain library (creator or admin; specs/TERRAIN_GENERATORS.md section 6). Same exceptions as the room calls. Get returns null when
     // no entity has the id. Create/update/delete answer in the reply's result (Ok, NoChange, Invalid, NotFound, AlreadyExists, Refused,
@@ -427,8 +433,15 @@ public sealed class GrpcAdminClient : IAdminClient
         Call(() => _client.GetUpdateStatusAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
 
     // The request carries the token only: no field can name a path, command or ref.
-    public Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default) =>
-        Call(() => _client.StartUpdateAsync(new StartUpdateRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+    public Task<StartUpdateReply> StartUpdateAsync(string token, UpdateComponent component, CancellationToken cancellation = default) =>
+        Call(() => _client.StartUpdateAsync(new StartUpdateRequest { Token = token ?? string.Empty, Component = component }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+
+    public Task<AbortUpdateReply> AbortUpdateAsync(string token, CancellationToken cancellation = default) =>
+        Call(() => _client.AbortUpdateAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+
+    // Core asks the remote whether the branch exists (up to 15 s), so this call gets a longer deadline.
+    public Task<SetUpdateBranchReply> SetUpdateBranchAsync(string token, string branch, CancellationToken cancellation = default) =>
+        Call(() => _client.SetUpdateBranchAsync(new SetUpdateBranchRequest { Token = token ?? string.Empty, Branch = branch ?? string.Empty }, deadline: DateTime.UtcNow + TimeSpan.FromSeconds(30), cancellationToken: cancellation));
 
     private static DateTime Deadline() => DateTime.UtcNow + CallDeadline;
 

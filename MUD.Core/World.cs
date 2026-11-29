@@ -286,6 +286,23 @@ namespace MUD.Core
             return string.Join("; ", parts);
         }
 
+        /// <summary>
+        /// Tells every connected player one line (the update countdown). Runs on the game thread through the same path as any message to a player, so it
+        /// reaches telnet and every other front end. Safe from any thread; never blocks; false when the game is not accepting work.
+        /// </summary>
+        public bool BroadcastToPlayers(string text)
+        {
+            if (string.IsNullOrEmpty(text)) { return false; }
+            return Post(() =>
+            {
+                foreach (Player player in Players.ToList())
+                {
+                    try { player.ReceiveMessage("%^Bold%^%^Yellow%^" + text + "%^Reset%^"); }
+                    catch (Exception ex) { Console.WriteLine("Broadcast to " + player.PlayerName + " failed: " + ex.Message); }
+                }
+            });
+        }
+
         /// <summary>Queues a callback to run on the game thread. Safe from any thread; never blocks.</summary>
         public bool Post(Action action)
         {

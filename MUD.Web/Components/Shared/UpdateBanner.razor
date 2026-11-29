@@ -1,0 +1,54 @@
+@* The slim banner under the top bar while an update operation runs (admins only; WEB_BLAZOR.md "Update banner"). The AuthorizeView means a creator,
+   a player or an anonymous visitor never gets the inner component, so their circuit never asks core for the update status. *@
+@implements IDisposable
+@inject UpdateStatusService Updates
+<AuthorizeView Policy="@WebPolicies.AdminOnly">
+    <Authorized>
+        @if (Updates.BannerText is { } text)
+        {
+            <div class="mud-updatebanner" id="mud-update-banner" role="status" aria-live="polite">
+                <span class="mud-updatebanner-text">@text</span>
+                <a class="mud-updatebanner-link" href="@WebRoutes.Update">Open the Update page</a>
+            </div>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    private PeriodicTimer? _second;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Updates.Changed += OnChanged;
+        if (AuthState == null) { return; }
+        var user = (await AuthState).User;
+        if (user.Identity?.IsAuthenticated == true && user.IsInRole(nameof(AccountRole.Admin)))
+        {
+            Updates.Start(user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty);
+            _second = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            _ = TickAsync(_second);
+        }
+    }
+
+    // The countdown ("restart in 17 s") is counted down here every second between the 3-second reads.
+    private async Task TickAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync())
+            {
+                if (Updates.OperationRunning) { await InvokeAsync(StateHasChanged); }
+            }
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Updates.Changed -= OnChanged;
+        _second?.Dispose();
+    }
+}

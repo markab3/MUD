@@ -389,7 +389,11 @@ public class FakeAdminClient : IAdminClient
     public Queue<object> UpdateScript { get; } = new();   // UpdateStatusReply, or an Exception to throw
     public StartUpdateReply StartUpdateResult { get; set; } = new StartUpdateReply { Result = AdminResult.Ok, Message = "The update has started." };
     public List<string> UpdateStatusCalls { get; } = new();
-    public List<string> StartUpdateCalls { get; } = new();
+    public List<(string Token, UpdateComponent Component)> StartUpdateCalls { get; } = new();
+    public AbortUpdateReply AbortUpdateResult { get; set; } = new AbortUpdateReply { Result = AdminResult.Ok, Message = "The restart is being cancelled." };
+    public List<string> AbortUpdateCalls { get; } = new();
+    public SetUpdateBranchReply SetBranchResult { get; set; } = new SetUpdateBranchReply { Result = AdminResult.Ok, Branch = "hermes", BranchSource = "set on the website" };
+    public List<(string Token, string Branch)> SetBranchCalls { get; } = new();
 
     public DeploymentStatusReply DeploymentStatus { get; set; } = new DeploymentStatusReply { Result = AdminResult.Ok };
     public Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default) => Task.FromResult(DeploymentStatus);
@@ -408,9 +412,25 @@ public class FakeAdminClient : IAdminClient
         return Task.FromResult(UpdateStatus);
     }
 
-    public Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default)
+    public Task<AbortUpdateReply> AbortUpdateAsync(string token, CancellationToken cancellation = default)
     {
-        StartUpdateCalls.Add(token);
+        AbortUpdateCalls.Add(token);
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(AbortUpdateResult);
+    }
+
+    public Task<SetUpdateBranchReply> SetUpdateBranchAsync(string token, string branch, CancellationToken cancellation = default)
+    {
+        SetBranchCalls.Add((token, branch));
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(SetBranchResult);
+    }
+
+    public Task<StartUpdateReply> StartUpdateAsync(string token, UpdateComponent component, CancellationToken cancellation = default)
+    {
+        StartUpdateCalls.Add((token, component));
         if (Unavailable) { throw new CoreUnavailableException(); }
         if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
         return Task.FromResult(StartUpdateResult);

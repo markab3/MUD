@@ -136,9 +136,10 @@ below). The owner enables it in a systemd drop-in on the live host (`~/.config/s
 |---|---|---|
 | `WorldSettings:Update:Enabled` | `false` | Whether the Admin > Update page may start an update. Off: the page says it is not configured. |
 | `WorldSettings:Update:RepoPath` | `~/Repos/MUD` | Absolute path of the checkout holding `scripts/deploy.sh` and `scripts/update-run.sh`. |
-| `WorldSettings:Update:Ref` | `hermes` | The branch to build and deploy. Must match `^[A-Za-z0-9._/-]+$`, no leading dash, no `..`. |
+| `WorldSettings:Update:Ref` | `hermes` | The older name of `Branch` (used when `Branch` is empty). |
+| `WorldSettings:Update:CountdownSeconds` | `30` | Seconds of warning before Update Core restarts the game; held to 10..300. The warning is repeated at 20/10/5/4/3/2/1 seconds before (scaled for other lengths). |
 | `WorldSettings:Update:DeployRoot` | `~/.local/share/mud` | The deploy root (releases, `current`, `update-status.json`, `update-logs/`, locks). |
 | `WorldSettings:Update:Repo` | the `origin` of `RepoPath` | Where core's repository inspector fetches from (deployment status only; never used to start an update). |
-| `WorldSettings:Update:Branch` | `hermes` | The branch the inspector compares against. Plain branch name only, else the inspector stays inert. |
+| `WorldSettings:Update:Branch` | `hermes` | The DEFAULT branch every comparison and update uses (a branch an admin set on the Update page, stored in `<deploy root>/update-settings.json`, wins). Must match `^[A-Za-z0-9._/-]+$`, no leading dash, no `..`, at most 100 characters; else `hermes`. |
 
 An invalid ref or path, or a missing script, counts as "not configured". See specs/DEPLOYMENT.md "Updating from the website".

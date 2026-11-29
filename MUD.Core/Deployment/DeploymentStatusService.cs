@@ -36,6 +36,8 @@ namespace MUD.Core.Deployment
         public string Branch = string.Empty;
         public string CurrentRelease = string.Empty;
         public string HeadCommit = string.Empty;
+        public string HeadSubject = string.Empty;
+        public string BranchSource = string.Empty;
         public string FetchedAt = string.Empty;
         public string Error = string.Empty;
         public List<ComponentStatus> Components = new List<ComponentStatus>();
@@ -54,6 +56,7 @@ namespace MUD.Core.Deployment
         private readonly IRepoInspector _inspector;
         private readonly string _deployRoot;
         private readonly Func<int, bool> _pidAlive;
+        private Func<string> _branchSource;
 
         public DeploymentStatusService(IRepoInspector inspector, string deployRoot, Func<int, bool> pidAlive = null)
         {
@@ -61,6 +64,9 @@ namespace MUD.Core.Deployment
             _deployRoot = deployRoot;
             _pidAlive = pidAlive;
         }
+
+        /// <summary>Where the effective branch comes from ("config default" / "set on the website"), shown with the branch.</summary>
+        public DeploymentStatusService WithBranchSource(Func<string> branchSource) { _branchSource = branchSource; return this; }
 
         public DeploymentStatus Get()
         {
@@ -76,6 +82,8 @@ namespace MUD.Core.Deployment
                 Branch = head.Branch,
                 CurrentRelease = deployed == null ? string.Empty : deployed.Release,
                 HeadCommit = head.HeadCommit,
+                HeadSubject = head.HeadSubject,
+                BranchSource = _branchSource == null ? string.Empty : _branchSource(),
                 FetchedAt = head.FetchedAtUtc.HasValue ? head.FetchedAtUtc.Value.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture) : string.Empty,
                 Error = head.Error,
                 Operations = operations ?? new List<OperationEntry>()

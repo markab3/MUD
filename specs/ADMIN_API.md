@@ -39,7 +39,7 @@ Messages are fixed sentences. No token, password or stored value is put in a sta
 | `WebAuthenticate`, `Logout` | none |
 | `GetSession`, `GetOwnPlayer`, `ChangePassword` | any signed-in player |
 | `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
-| `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule` | admin only |
+| `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` | admin only |
 
 Not in this card: `GetRoomMap` (the map is laid out by the web from `ListRooms`, as `RoomMapLayout` does today), `GetStats` and `Flush` (sketched in
 CORE_API 7.2, not needed by any page). Each is a later addition if a page turns out to need it.
@@ -361,28 +361,34 @@ an in-memory fake in tests) in `MUD.Core/NpcTemplates/NpcTemplateStore.cs`; rule
   `DeleteNpcTemplateAsync`; `FakeAdminClient` implements them (`AddNpcTemplate`, `NpcTemplateResult`).
 - Tests: `MUD.Tests/NpcTemplateTests.cs` (rules, documents, every rpc branch and role, validation, version bump, area delete refusal), `MUD.Web.Tests/NpcTemplateWebTests.cs` (gRPC client over a socket, fake client).
 
-## Update (`GetUpdateStatus`, `StartUpdate`)
+## Update (`GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch`)
 
-Backend of the website's Admin > Update page. How the update itself runs, its configuration and recovery: `specs/DEPLOYMENT.md` "Updating from the website".
-Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`UpdateManager.cs`); the host seam is `IUpdateRunner` (`SystemUpdateRunner` in production, a
-fake in tests). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService.cs`, `AdminApi.WithUpdates` (called from `MUD.Main/Program.cs`), and the web client
-(`IAdminClient.GetUpdateStatusAsync` / `StartUpdateAsync`, `GrpcAdminClient`, `FakeAdminClient`).
+Backend of the website's Admin > Update page. How the update itself runs, its configuration, the branch and recovery: `specs/DEPLOYMENT.md` "Updating from the website".
+Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`UpdateManager.cs`), `UpdateBranchStore` and `CountdownAnnouncer` (`MUD.Core/Deployment`); the host seam is `IUpdateRunner`
+(`SystemUpdateRunner` in production, a fake in tests) and `IBranchInspector` (the repository inspector). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService.cs`, `AdminApi.WithUpdates` and
+`WithBranchInspector` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient`, `GrpcAdminClient`, `FakeAdminClient`).
 
-- **Roles.** Both calls: **admin only** (`PermissionDenied` for a creator or player, `Unauthenticated` for a bad token). The request has no field that names a path,
-  command or ref (`StartUpdateRequest` is the token only); they come from core's configuration (`WorldSettings:Update`).
-- **`GetUpdateStatus(TokenRequest) -> UpdateStatusReply`**: read-only, nothing is audited or written. `REFUSED` with "Updating from the website is not configured on this host."
-  when disabled, the ref or a path is invalid, or a script is missing. Otherwise `OK` with `enabled`, `running`, `configured_ref`, `live_ref` / `live_sha` / `live_release`
-  (the `RELEASE` file), the latest `state` (`""`, `running`, `ok`, `failed`; a stale running state reads as failed), `started_at`, `finished_at`, `from_release`,
-  `to_release`, `exit_code`, `problems[]` (at most 10, 200 characters each), `log_tail[]` (60 lines, 12000 characters, secrets filtered, see DEPLOYMENT.md), `remote_head`
-  (`git ls-remote origin <ref>`, 5 s, empty on failure) and `players_online` (the game's player list counted on the game thread; -1 when it could not be).
-- **`StartUpdate(StartUpdateRequest) -> StartUpdateReply`**: role check, the refusals and the audit run on the game thread through `Mutate`; the launch does not (it only starts a unit).
-  Result: `OK` (started), `REFUSED` (not configured / "An update is already running." / "An update was started a moment ago. Wait two minutes before starting another."),
-  `AUDIT_FAILED` (the audit row could not be written: nothing started, the reservation is given back), `FAILED` ("The update could not be started."; the audit row is marked rejected).
-  Audit first: entity `deployment`, `entity_id` `update`, field `update`, old null, new `<ref> by <admin name>`, marked applied after a successful launch. At most one start per
-  2 minutes, also when the previous run ended (in-process, and from `startedAt` in the status file so a core restart does not reset it).
+- **Roles.** All four calls: **admin only** (`PermissionDenied` for a creator or player, `Unauthenticated` for a bad token). The role is checked before anything else, so a non-admin cannot make core ask the remote.
+- **`GetUpdateStatus(TokenRequest) -> UpdateStatusReply`**: read-only, nothing is audited or written. `REFUSED` with "Updating from the website is not configured on this host." when disabled, the branch or a path is
+  invalid, or a script is missing. Otherwise `OK` with `enabled`, `running`, `configured_ref` / `branch` (the effective branch) and `branch_source` ("config default" / "set on the website"), `remote_branches[]` (cached
+  `git ls-remote --heads`, empty when unknown), `live_ref` / `live_sha` / `live_release`, the latest `state` (`""`, `running`, `ok`, `failed`, `up_to_date`, `cancelled`; a stale running state reads as failed),
+  `component` (`core` | `web`), `phase` (`check` | `build` | `countdown` | `cutover` | `health`), `phase_message`, `target_commit`, `countdown_ends_at` and `countdown_seconds` (while counting), `can_abort`
+  (the countdown has more than 2 s left), `result_message`, `configured_countdown_seconds`, `started_at`, `finished_at`, `from_release`, `to_release`, `exit_code`, `problems[]` (at most 10, 200 characters each),
+  `log_tail[]` (60 lines, secrets filtered), `remote_head` and `players_online` (-1 when unknown).
+- **`StartUpdate(StartUpdateRequest) -> StartUpdateReply`**: the request is the token and `component` (enum `UPDATE_COMPONENT_CORE` | `UPDATE_COMPONENT_WEB`; nothing else, no ref, no path). Role check, refusals and audit run on
+  the game thread through `Mutate`; the launch does not. Result: `OK` (started), `INVALID` (no component; fixed message), `REFUSED` (not configured / "An update is already running." / "An update was started a moment
+  ago. Wait two minutes before starting another."), `AUDIT_FAILED` (nothing started, the reservation is given back), `FAILED` ("The update could not be started."; the audit row is marked rejected). Audit first:
+  entity `deployment`, `entity_id` `update`, field `update`, old null, new `<core|web> at <head sha10> on <branch> by <admin>`, marked applied after a successful launch. One operation at a time (the in-process
+  reservation and the status file), at most one start per 2 minutes.
+- **`AbortUpdate(TokenRequest) -> AbortUpdateReply`**: cancels the restart countdown. `OK` (the marker was written; the wrapper ends with state `cancelled` at its next look), `REFUSED` ("There is no restart
+  countdown to cancel." / "The restart is about to happen and can no longer be cancelled." when 2 s or less are left / not configured), `AUDIT_FAILED` (no marker), `FAILED`. Audit first (field `update-abort`).
+- **`SetUpdateBranch(SetUpdateBranchRequest{token, branch}) -> SetUpdateBranchReply{result, message, branch, branch_source}`**: `OK`, `NO_CHANGE` (already that branch), `INVALID` (pattern `^[A-Za-z0-9._/-]+$`, no
+  leading dash, no `..`, at most 100 characters), `NOT_FOUND` (not on the remote), `REFUSED` (an operation is running / not configured), `AUDIT_FAILED`, `FAILED` (the remote could not be asked within 15 s, or the file
+  could not be written). Audit first (field `branch`, old -> new). Builds and restarts nothing, writes no operations record. The reply carries the effective branch and its source.
+- **`GetDeploymentStatus`** (above) also carries `head_subject` (first line of the head commit's message, at most 200 characters) and `branch_source`.
 - Messages are fixed sentences: no stack trace, path, token or environment value is put in a reply.
-- During the deploy core restarts, so the web's calls throw `CoreUnavailableException` for a while and the session table is lost (the web user signs in again).
-- Tests: `MUD.Tests/UpdateTests.cs`. Not verified: `SystemUpdateRunner` (real `systemd-run`, `systemctl`, `git ls-remote`) was not run by the tests.
+- During a core restart the web's calls throw `CoreUnavailableException` for a while and the session table is lost (the web user signs in again).
+- Tests: `MUD.Tests/UpdateTests.cs`, `MUD.Tests/UpdateComponentTests.cs`. Not verified: `SystemUpdateRunner` (real `systemd-run`, `systemctl`) and the real `git ls-remote` of a live remote were not run by the tests.
 
 ## Deployment status (`GetDeploymentStatus`)
 

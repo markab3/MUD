@@ -93,6 +93,7 @@ internal static class Harness
             services.AddSingleton<IJSRuntime>(new NoJs());
             services.AddSingleton<DraftStore>();
             services.AddSingleton<AreaNavService>();
+            services.AddScoped<UpdateStatusService>();
             services.AddScoped<RoomDirectory>();
             services.AddSingleton(new AssetVersions(new Microsoft.Extensions.FileProviders.NullFileProvider()));
             services.AddAuthorization(WebPolicies.Configure);

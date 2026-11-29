@@ -77,6 +77,8 @@ namespace MUD.Core.Deployment
     {
         public string Branch = string.Empty;
         public string HeadCommit = string.Empty;
+        /// <summary>The head commit's subject (first line of its message, at most 200 characters, no control characters); empty when unknown.</summary>
+        public string HeadSubject = string.Empty;
         /// <summary>When the data was last fetched (UTC); null when it came from an earlier cache without a known time.</summary>
         public DateTime? FetchedAtUtc;
         /// <summary>The last fetch failed: the data is the last good data and this says why. Empty when the data is fresh.</summary>
@@ -127,6 +129,25 @@ namespace MUD.Core.Deployment
         }
     }
 
+    /// <summary>The configured branch and what the remote knows about branches (card B of the deploy series). Separate from IRepoInspector so that interface is unchanged.</summary>
+    public interface IBranchInspector
+    {
+        /// <summary>The branch the inspector reads now.</summary>
+        string Branch { get; }
+
+        /// <summary>The head commit of the last read (full sha), empty before the first one. Never runs git.</summary>
+        string CachedHeadCommit { get; }
+
+        /// <summary>Switches the branch (already validated by the caller). The snapshot is emptied; the next refresh reads the new branch.</summary>
+        void SetBranch(string branch);
+
+        /// <summary>The branch names the remote had at the last successful refresh (git ls-remote --heads); empty when it could not be read. Never runs git.</summary>
+        IReadOnlyList<string> CachedRemoteBranches { get; }
+
+        /// <summary>True/false when the remote answered whether refs/heads/&lt;branch&gt; exists; null when it could not be asked (15 s limit).</summary>
+        bool? BranchExistsOnRemote(string branch);
+    }
+
     public interface IRepoInspector
     {
         /// <summary>The last result without any git call (empty snapshot with an error before the first refresh).</summary>
@@ -151,10 +172,11 @@ namespace MUD.Core.Deployment
     /// the branch and the paths come from configuration, never from a request. Settings: WorldSettings:Update:Repo (default: the checkout's origin) and
     /// :Branch (default hermes).
     /// </summary>
-    public sealed class RepoInspector : IRepoInspector
+    public sealed class RepoInspector : IRepoInspector, IBranchInspector
     {
         public static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(30);
         public static readonly TimeSpan PlumbingTimeout = TimeSpan.FromSeconds(20);
+        public static readonly TimeSpan RemoteListTimeout = TimeSpan.FromSeconds(15);
         public const string FetchFailedMessage = "The repository could not be fetched.";
         public const string NotConfiguredMessage = "The repository inspection is not configured.";
 
@@ -166,7 +188,8 @@ namespace MUD.Core.Deployment
 
         private readonly IGitRunner _git;
         private readonly string _cachePath;
-        private readonly string _branch;
+        private string _branch;
+        private IReadOnlyList<string> _remoteBranches = new List<string>();
         private readonly string _repoOrNull;
         private readonly string _checkoutPath;
         private readonly Func<DateTime> _now;
@@ -181,7 +204,7 @@ namespace MUD.Core.Deployment
         {
             _git = git ?? throw new ArgumentNullException(nameof(git));
             _cachePath = string.IsNullOrEmpty(deployRoot) ? null : deployRoot.TrimEnd('/') + "/repo-cache.git";
-            _branch = branch != null && Branches.IsMatch(branch) && branch[0] != '-' && !branch.Contains("..") && !branch.EndsWith("/") && !branch.EndsWith(".lock") ? branch : null;
+            _branch = ValidBranch(branch);
             _repoOrNull = string.IsNullOrWhiteSpace(repo) ? null : repo.Trim();
             _checkoutPath = checkoutPath;
             _now = utcNow ?? (() => DateTime.UtcNow);
@@ -189,6 +212,67 @@ namespace MUD.Core.Deployment
         }
 
         public string CachePath { get { return _cachePath; } }
+
+        public static string ValidBranch(string branch)
+        {
+            return branch != null && Branches.IsMatch(branch) && branch[0] != '-' && !branch.Contains("..") && !branch.EndsWith("/") && !branch.EndsWith(".lock") ? branch : null;
+        }
+
+        public string Branch { get { lock (_gate) { return _branch ?? string.Empty; } } }
+
+        public string CachedHeadCommit { get { lock (_gate) { return _current.HeadCommit; } } }
+
+        public IReadOnlyList<string> CachedRemoteBranches { get { lock (_gate) { return _remoteBranches; } } }
+
+        public void SetBranch(string branch)
+        {
+            string valid = ValidBranch(branch);
+            if (valid == null) { return; }
+            lock (_gate)
+            {
+                _branch = valid;
+                _lastGood = null;
+                _lastAttemptUtc = DateTime.MinValue;
+                _remoteBranches = new List<string>();
+                _current = new RepoSnapshot { Branch = valid, Error = _cachePath == null ? NotConfiguredMessage : "The repository has not been fetched yet." };
+            }
+        }
+
+        public bool? BranchExistsOnRemote(string branch)
+        {
+            string valid = ValidBranch(branch);
+            if (valid == null || _cachePath == null) { return null; }
+            string source;
+            lock (_gate) { source = ResolveSource(); }
+            if (source == null) { return null; }
+            GitResult result = _git.Run(new[] { "ls-remote", "--heads", "--", source, "refs/heads/" + valid }, null, RemoteListTimeout);
+            if (!result.Ok) { return null; }
+            string wanted = "refs/heads/" + valid;
+            foreach (string line in result.Output.Split('\n'))
+            {
+                string[] parts = line.Trim().Split('\t');
+                if (parts.Length == 2 && parts[1] == wanted && Hex.IsMatch(parts[0])) { return true; }
+            }
+            return false;
+        }
+
+        private void ReadRemoteBranches(string source)
+        {
+            var names = new List<string>();
+            GitResult result = _git.Run(new[] { "ls-remote", "--heads", "--", source }, null, RemoteListTimeout);
+            if (result.Ok)
+            {
+                foreach (string line in result.Output.Split('\n'))
+                {
+                    string[] parts = line.Trim().Split('\t');
+                    if (parts.Length != 2 || !parts[1].StartsWith("refs/heads/", StringComparison.Ordinal)) { continue; }
+                    string name = ValidBranch(parts[1].Substring("refs/heads/".Length));
+                    if (name != null && names.Count < 300) { names.Add(name); }
+                }
+                names.Sort(StringComparer.Ordinal);
+                _remoteBranches = names;
+            }
+        }
 
         public RepoSnapshot Current { get { lock (_gate) { return _current; } } }
 
@@ -211,6 +295,7 @@ namespace MUD.Core.Deployment
             if (_branch == null || _cachePath == null) { return Current; }
             lock (_gate)
             {
+                string branch = _branch;
                 _lastAttemptUtc = _now();
                 string error = null;
                 try
@@ -226,7 +311,7 @@ namespace MUD.Core.Deployment
                         }
                         if (error == null)
                         {
-                            GitResult fetch = _git.Run(new[] { "-C", _cachePath, "fetch", "--quiet", "--no-tags", "--force", "--", source, "+refs/heads/" + _branch + ":refs/heads/" + _branch }, null, FetchTimeout);
+                            GitResult fetch = _git.Run(new[] { "-C", _cachePath, "fetch", "--quiet", "--no-tags", "--force", "--", source, "+refs/heads/" + branch + ":refs/heads/" + branch }, null, FetchTimeout);
                             if (!fetch.Ok) { error = fetch.TimedOut ? "The repository did not answer within 30 seconds." : FetchFailedMessage; }
                         }
                     }
@@ -235,15 +320,21 @@ namespace MUD.Core.Deployment
 
                 if (error == null)
                 {
-                    RepoSnapshot fresh = Build(_now());
-                    if (fresh != null) { _lastGood = fresh; _current = fresh; return fresh; }
+                    RepoSnapshot fresh = Build(_now(), branch);
+                    if (fresh != null)
+                    {
+                        _lastGood = fresh; _current = fresh;
+                        string listSource = ResolveSource();
+                        if (listSource != null) { ReadRemoteBranches(listSource); }
+                        return fresh;
+                    }
                     error = "The repository could not be read.";
                 }
                 // Failed: the last good data, marked stale with the reason. With none in memory, the cache from an earlier run is the last good data.
-                RepoSnapshot basis = _lastGood ?? (Directory.Exists(_cachePath) ? Build(null) : null);
+                RepoSnapshot basis = _lastGood ?? (Directory.Exists(_cachePath) ? Build(null, branch) : null);
                 if (basis != null && _lastGood == null) { _lastGood = basis; }
                 _current = basis == null
-                    ? new RepoSnapshot { Branch = _branch, Error = error }
+                    ? new RepoSnapshot { Branch = branch, Error = error }
                     : Copy(basis, error);
                 return _current;
             }
@@ -263,16 +354,18 @@ namespace MUD.Core.Deployment
 
         private static RepoSnapshot Copy(RepoSnapshot s, string error)
         {
-            return new RepoSnapshot { Branch = s.Branch, HeadCommit = s.HeadCommit, FetchedAtUtc = s.FetchedAtUtc, Error = error, ComponentTrees = s.ComponentTrees, Modules = s.Modules };
+            return new RepoSnapshot { Branch = s.Branch, HeadCommit = s.HeadCommit, HeadSubject = s.HeadSubject, FetchedAtUtc = s.FetchedAtUtc, Error = error, ComponentTrees = s.ComponentTrees, Modules = s.Modules };
         }
 
         /// <summary>Reads the branch head out of the cache. Null when the branch is not in it or git failed.</summary>
-        private RepoSnapshot Build(DateTime? fetchedAt)
+        private RepoSnapshot Build(DateTime? fetchedAt, string branch)
         {
-            GitResult head = Cache("rev-parse", "--verify", "--quiet", "refs/heads/" + _branch + "^{commit}");
+            GitResult head = Cache("rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}");
             string commit = head.Ok ? head.Output.Trim() : string.Empty;
             if (!Regex.IsMatch(commit, "^[0-9a-f]{40}$")) { return null; }
-            var snapshot = new RepoSnapshot { Branch = _branch, HeadCommit = commit, FetchedAtUtc = fetchedAt };
+            var snapshot = new RepoSnapshot { Branch = branch, HeadCommit = commit, FetchedAtUtc = fetchedAt };
+            GitResult subject = Cache("log", "-1", "--format=%s", commit);
+            if (subject.Ok) { snapshot.HeadSubject = CleanSubject(subject.Output); }
             string[] top = TopLevelEntries(commit);
             if (top == null) { return null; }
             foreach (string spec in new[] { "core", "web", "telnet" })
@@ -293,6 +386,15 @@ namespace MUD.Core.Deployment
             }
             snapshot.Modules = snapshot.Modules.OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
             return snapshot;
+        }
+
+        private static string CleanSubject(string text)
+        {
+            string first = (text ?? string.Empty).Split('\n')[0];
+            var sb = new StringBuilder();
+            foreach (char c in first) { sb.Append(c < ' ' || c == '\x7f' ? ' ' : c); }
+            string clean = sb.ToString().Trim();
+            return clean.Length > 200 ? clean.Substring(0, 200) : clean;
         }
 
         private string[] TopLevelEntries(string commit)

@@ -319,6 +319,16 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-keylist { margin: 4px 0 8px; padding-left: 20px; }
 
 /* Update page: the log tail is monospace and scrolls inside its own box (no page-wide horizontal scroll at 360px). Palette variables only. */
+/* The update banner under the top bar (admins only, while an update runs) and the phase list on the Update page. Palette variables only. */
+.mud-updatebanner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: var(--mud-hit); box-sizing: border-box; padding: 4px 12px; background: var(--mud-warn-bg); color: var(--mud-text); border-bottom: 2px solid var(--mud-warn-border); max-width: 100%; overflow-wrap: anywhere; }
+.mud-updatebanner-text { flex: 1 1 12rem; min-width: 0; font-weight: 600; }
+.mud-updatebanner-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); padding: 0 4px; color: var(--mud-cyan-ink); text-decoration: underline; }
+.mud-phases { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.mud-phase { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-height: var(--mud-hit); box-sizing: border-box; align-items: center; padding: 4px 12px; border: 1px solid var(--mud-border-soft); border-radius: 6px; background: var(--mud-surface); }
+.mud-phase-current { border: 2px solid var(--mud-cyan-ink); font-weight: 600; }
+.mud-phase-done { color: var(--mud-ok); }
+.mud-phase-failed { border-color: var(--mud-red); color: var(--mud-red); }
+.mud-phase-skipped, .mud-phase-pending { color: var(--mud-text-soft); }
 .mud-updatelog { font-family: monospace; font-size: 0.85rem; white-space: pre; overflow: auto; max-width: 100%; max-height: 24rem; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; color: var(--mud-text); }
 
 /* Behaviors catalogue (read-only): one collapsible entry per behavior; the summary line wraps, labels are small chips, never a horizontal scroll at 360px. */

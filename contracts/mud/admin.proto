@@ -54,6 +54,11 @@ service Admin {
   // GetUpdateStatus is read-only; StartUpdate is audited first (entity deployment) and starts a transient systemd user unit.
   rpc GetUpdateStatus(TokenRequest) returns (UpdateStatusReply);
   rpc StartUpdate(StartUpdateRequest) returns (StartUpdateReply);
+  // Card B of the deploy series. StartUpdate takes a component (core or web) and nothing else. AbortUpdate cancels a running restart countdown
+  // (admin only, audited first). SetUpdateBranch changes the branch every comparison and update uses (admin only, audited first, refused while an
+  // operation runs, no build, no restart); it stores the branch in <deploy root>/update-settings.json.
+  rpc AbortUpdate(TokenRequest) returns (AbortUpdateReply);
+  rpc SetUpdateBranch(SetUpdateBranchRequest) returns (SetUpdateBranchReply);
 
   // What runs, what is deployed and what the configured branch holds, per component and per module (specs/DEPLOYMENT.md "Deploy records"). Read-only,
   // no audit, creator or admin (like ListModules). The request carries the token only. Never REFUSED: when the repository cannot be reached the reply
@@ -514,6 +519,27 @@ message UpdateStatusReply {
   string remote_head = 17;
   // Players online now (best effort; -1 when unknown).
   int32 players_online = 18;
+  // The operation in the status file (card B). component: core | web | "" when there is none.
+  string component = 19;
+  // check | build | countdown | cutover | health | "" ; phase_message is one short line ("building...", "restart in 30 s").
+  string phase = 20;
+  string phase_message = 21;
+  // The full sha the operation builds or restarts into (empty until the check has run).
+  string target_commit = 22;
+  // While phase is countdown: when the restart happens (UTC, ISO) and how long the countdown is.
+  string countdown_ends_at = 23;
+  int32 countdown_seconds = 24;
+  // The effective branch and where it comes from: "config default" or "set on the website" (specs/DEPLOYMENT.md "The branch").
+  string branch = 25;
+  string branch_source = 26;
+  // Branches on the remote (git ls-remote --heads, cached); empty when it could not be read (the page then offers the text box only).
+  repeated string remote_branches = 27;
+  // The restart countdown is running and can still be aborted.
+  bool can_abort = 28;
+  // A final line for the page: "Already up to date at <sha>", "Restart cancelled...", or a failure summary.
+  string result_message = 29;
+  // The configured countdown length in seconds (10..300).
+  int32 configured_countdown_seconds = 30;
 }
 
 // ---- GetDeploymentStatus (specs/ADMIN_API.md "Deployment status") ----
@@ -583,6 +609,10 @@ message DeploymentStatusReply {
   string fetched_at = 5;
   // Non-empty when the last fetch failed: everything above is then the last good data (stale).
   string repo_error = 6;
+  // The head commit's subject line (first line of its message, at most 200 characters); empty when unknown.
+  string head_subject = 10;
+  // "config default" or "set on the website".
+  string branch_source = 11;
   // The release folder `current` points at.
   string current_release = 7;
   // core, web, telnet, then every module found in the repo, on disk or in a running record, by name.
@@ -591,13 +621,45 @@ message DeploymentStatusReply {
   repeated OperationInfo operations = 9;
 }
 
-message StartUpdateRequest { string token = 1; }
+enum UpdateComponent {
+  UPDATE_COMPONENT_UNSPECIFIED = 0;
+  UPDATE_COMPONENT_CORE = 1;
+  UPDATE_COMPONENT_WEB = 2;
+}
 
-// result: OK (started), REFUSED (message: not configured, already running, or started less than two minutes ago),
+// The request names a component from this fixed enum and nothing else: the branch comes from core's configuration or the stored setting.
+message StartUpdateRequest {
+  string token = 1;
+  UpdateComponent component = 2;
+}
+
+// result: OK (started), INVALID (no component chosen), REFUSED (message: not configured, already running, or started less than two minutes ago),
 // AUDIT_FAILED (nothing started), FAILED (the unit could not be started).
 message StartUpdateReply {
   AdminResult result = 1;
   string message = 2;
+}
+
+// result: OK (the abort was recorded; the wrapper cancels at its next check), REFUSED (there is no restart countdown to abort, or it is about to
+// finish; or not configured), AUDIT_FAILED, FAILED (the abort marker could not be written).
+message AbortUpdateReply {
+  AdminResult result = 1;
+  string message = 2;
+}
+
+message SetUpdateBranchRequest {
+  string token = 1;
+  string branch = 2;
+}
+
+// result: OK (changed; branch and branch_source are the new effective values), NO_CHANGE (it already is that branch), INVALID (the pattern: only
+// letters, digits and . _ / -, no leading dash, no "..", at most 100 characters), NOT_FOUND (the branch does not exist on the remote), REFUSED (an
+// operation is running, or not configured), AUDIT_FAILED, FAILED (the remote could not be asked, or the setting could not be written).
+message SetUpdateBranchReply {
+  AdminResult result = 1;
+  string message = 2;
+  string branch = 3;
+  string branch_source = 4;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

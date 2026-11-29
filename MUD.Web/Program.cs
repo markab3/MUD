@@ -38,6 +38,8 @@ builder.Services.AddFluentUIComponents();
 builder.Services.AddStaticAssetCompression();
 builder.Services.AddSingleton(sp => new AssetVersions(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
 builder.Services.AddScoped<NoticeService>();
+// The admin-only banner under the top bar reads the update status through this (one per circuit); only an admin's circuit ever starts it.
+builder.Services.AddScoped<UpdateStatusService>();
 builder.Services.AddScoped<DraftStore>();
 builder.Services.AddScoped<AreaNavService>();
 builder.Services.AddScoped<RoomDirectory>();

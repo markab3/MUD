@@ -120,14 +120,14 @@ namespace MUD.Tests
         [Fact]
         public void Argv_IsBuiltExactly_NoShell_FromConfigurationOnly()
         {
-            var argv = Manager().BuildArgv("20261128-120000");
+            var argv = Manager().BuildArgv("20261128-120000", UpdateTarget.Core);
             Assert.Equal(new[]
             {
                 "systemd-run", "--user", "--collect", "--quiet",
                 "--unit=planar-realms-update-20261128-120000",
                 "--property=RuntimeMaxSec=3600",
                 "--setenv=MUD_DEPLOY_ROOT=" + Root,
-                Repo + "/scripts/update-run.sh", "hermes", "20261128-120000"
+                Repo + "/scripts/update-run.sh", "hermes", "20261128-120000", "core", "30"
             }, argv.ToArray());
             Assert.DoesNotContain(argv, a => a == "sh" || a == "bash" || a == "-c" || a.Contains("sudo"));
         }
@@ -140,7 +140,7 @@ namespace MUD.Tests
             string seen = null;
             Runner.Launched.Clear();
             Runner.ActiveUnits.Add("planar-realms-update-20261128-120000");   // the unit exists once systemd-run has started it
-            Assert.True(m.Launch());
+            Assert.True(m.Launch(UpdateTarget.Core));
             Assert.Single(Runner.Launched);
             var s = m.ReadStatus();
             Assert.Equal("running", s.State);
@@ -156,7 +156,7 @@ namespace MUD.Tests
             Runner.LaunchResult = false;
             var m = Manager();
             m.Reserve();
-            Assert.False(m.Launch());
+            Assert.False(m.Launch(UpdateTarget.Core));
             var s = m.ReadStatus();
             Assert.Equal("failed", s.State);
             Assert.Equal(new[] { UpdateManager.LaunchFailedMessage }, s.Problems.ToArray());
@@ -213,7 +213,7 @@ namespace MUD.Tests
         public void RateLimit_OnePerTwoMinutes_EvenAfterTheRunEnded()
         {
             var m = Manager();
-            m.Reserve(); m.Launch();
+            m.Reserve(); m.Launch(UpdateTarget.Core);
             // The run ended at once.
             WriteStatus(StatusJson("ok", Now));
             Now = Now.AddSeconds(119);
@@ -496,13 +496,13 @@ namespace MUD.Tests
             Api(m);
             var token = Login("Ada", admin: true);
             _audit.OnInsert = () => Assert.Empty(Runner.Launched);   // nothing started before the audit row exists
-            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token });
+            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core });
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(UpdateManager.StartedMessage, reply.Message);
             var row = Assert.Single(_audit.Rows);
             Assert.Equal("deployment", row.Entity);
             Assert.Equal("update", row.Field);
-            Assert.Equal("hermes by Ada", row.New.AsString);
+            Assert.Equal("core at unknown head on hermes by Ada", row.New.AsString);
             Assert.Equal("web", row.Source);
             Assert.True(_audit.Outcomes[row.Id]);
             Assert.Single(Runner.Launched);
@@ -515,12 +515,12 @@ namespace MUD.Tests
             Api(m);
             var token = Login("Ada", admin: true);
             _audit.Fail = true;
-            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token });
+            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core });
             Assert.Equal(AdminResult.AuditFailed, reply.Result);
             Assert.Empty(Runner.Launched);
             Assert.False(File.Exists(Root + "/update-status.json"));
             _audit.Fail = false;
-            Assert.Equal(AdminResult.Ok, _api.StartUpdate(new StartUpdateRequest { Token = token }).Result);
+            Assert.Equal(AdminResult.Ok, _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core }).Result);
         }
 
         [Fact]
@@ -529,7 +529,7 @@ namespace MUD.Tests
             Runner.LaunchResult = false;
             Api(Manager());
             var token = Login("Ada", admin: true);
-            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token });
+            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core });
             Assert.Equal(AdminResult.Failed, reply.Result);
             Assert.Equal(UpdateManager.LaunchFailedMessage, reply.Message);
             Assert.False(_audit.Outcomes[_audit.Rows[0].Id]);
@@ -540,7 +540,7 @@ namespace MUD.Tests
         {
             Api(Manager(Settings(enabled: false)));
             var token = Login("Ada", admin: true);
-            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token });
+            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core });
             Assert.Equal(AdminResult.Refused, reply.Result);
             Assert.Equal("Updating from the website is not configured on this host.", reply.Message);
             Assert.Empty(_audit.Rows);
@@ -552,7 +552,7 @@ namespace MUD.Tests
         {
             Api(null, attach: false);
             var token = Login("Ada", admin: true);
-            Assert.Equal(AdminResult.Refused, _api.StartUpdate(new StartUpdateRequest { Token = token }).Result);
+            Assert.Equal(AdminResult.Refused, _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core }).Result);
             Assert.Equal(AdminResult.Refused, _api.GetUpdateStatus(new TokenRequest { Token = token }).Result);
         }
 
@@ -563,7 +563,7 @@ namespace MUD.Tests
             WriteStatus(StatusJson("running", Now.AddMinutes(-1), "planar-realms-update-20261128-115900"));
             Api(Manager());
             var token = Login("Ada", admin: true);
-            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token });
+            var reply = _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core });
             Assert.Equal(AdminResult.Refused, reply.Result);
             Assert.Equal(UpdateManager.AlreadyRunningMessage, reply.Message);
             Assert.Empty(_audit.Rows);
@@ -575,9 +575,9 @@ namespace MUD.Tests
         {
             Api(Manager());
             var token = Login("Ada", admin: true);
-            Assert.Equal(AdminResult.Ok, _api.StartUpdate(new StartUpdateRequest { Token = token }).Result);
+            Assert.Equal(AdminResult.Ok, _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core }).Result);
             WriteStatus(StatusJson("ok", Now));
-            var second = _api.StartUpdate(new StartUpdateRequest { Token = token });
+            var second = _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core });
             Assert.Equal(AdminResult.Refused, second.Result);
             Assert.Equal(UpdateManager.RateLimitedMessage, second.Message);
             Assert.Single(_audit.Rows);
@@ -591,7 +591,7 @@ namespace MUD.Tests
         {
             Api(Manager());
             var token = Login("Cora", creator: creator, admin: admin);
-            var ex = Assert.Throws<AdminCallException>(() => _api.StartUpdate(new StartUpdateRequest { Token = token }));
+            var ex = Assert.Throws<AdminCallException>(() => _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core }));
             Assert.Equal(AdminFailure.Forbidden, ex.Failure);
             ex = Assert.Throws<AdminCallException>(() => _api.GetUpdateStatus(new TokenRequest { Token = token }));
             Assert.Equal(AdminFailure.Forbidden, ex.Failure);
@@ -613,7 +613,7 @@ namespace MUD.Tests
             Api(Manager());
             var token = Login("Ada", admin: true);
             _host.Available = false;
-            Assert.Equal(AdminFailure.Unavailable, Assert.Throws<AdminCallException>(() => _api.StartUpdate(new StartUpdateRequest { Token = token })).Failure);
+            Assert.Equal(AdminFailure.Unavailable, Assert.Throws<AdminCallException>(() => _api.StartUpdate(new StartUpdateRequest { Token = token, Component = UpdateComponent.Core })).Failure);
             Assert.Empty(Runner.Launched);
         }
 
@@ -686,7 +686,8 @@ namespace MUD.Tests
         [Fact]
         public void NoRequestField_CanReachTheCommand_TheMessagesHaveNoRefOrPath()
         {
-            Assert.Empty(typeof(StartUpdateRequest).GetProperties().Select(p => p.Name).Except(new[] { "Token", "Parser", "Descriptor" }));
+            Assert.Empty(typeof(StartUpdateRequest).GetProperties().Select(p => p.Name).Except(new[] { "Token", "Component", "Parser", "Descriptor" }));
+            Assert.Equal(typeof(UpdateComponent), typeof(StartUpdateRequest).GetProperty("Component").PropertyType);   // a fixed enum, no free text
         }
     }
 }

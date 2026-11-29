@@ -62,6 +62,10 @@ namespace MUD.Core.Administration
 
         public override Task<StartUpdateReply> StartUpdate(StartUpdateRequest request, ServerCallContext context) { return Run(() => _api.StartUpdate(request)); }
 
+        public override Task<AbortUpdateReply> AbortUpdate(TokenRequest request, ServerCallContext context) { return Run(() => _api.AbortUpdate(request)); }
+
+        public override Task<SetUpdateBranchReply> SetUpdateBranch(SetUpdateBranchRequest request, ServerCallContext context) { return Run(() => _api.SetUpdateBranch(request)); }
+
         public override Task<DeploymentStatusReply> GetDeploymentStatus(TokenRequest request, ServerCallContext context) { return Run(() => _api.GetDeploymentStatus(request)); }
 
         public override Task<ListFragmentsReply> ListFragments(ListLibraryRequest request, ServerCallContext context) { return Run(() => _api.ListFragments(request)); }
