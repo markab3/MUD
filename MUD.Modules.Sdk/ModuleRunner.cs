@@ -134,7 +134,7 @@ namespace MUD.Modules.Sdk
             var metadata = definition.Behaviors.Values
                 .Where(b => b.Metadata != null)
                 .OrderBy(b => b.Type, StringComparer.Ordinal)
-                .Select(b => b.Metadata.ToDescribeEntry(b.Type))
+                .Select(b => b.Metadata.ToDescribeEntry(b.Type, b.SourceFile))
                 .ToList();
             if (metadata.Count > 0) { description["behaviors"] = metadata; }
             return JsonSerializer.Serialize(description);

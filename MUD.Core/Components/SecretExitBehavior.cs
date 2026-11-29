@@ -23,6 +23,9 @@ namespace MUD.Core.Components
     {
         public const string Module = "secretexit";
         public const string Type = "SecretExit";
+
+        // The catalogue entry of this behavior; SourceFile is this file, captured at build time (MUD.Contracts.SourcePaths).
+        public static MUD.Core.Behaviors.BehaviorInfo Info() { var info = MUD.Core.Behaviors.CoreBehaviorCatalogue.SecretExit(); info.SourceFile = MUD.Contracts.SourcePaths.Capture(); return info; }
         public const int DefaultOpenForSeconds = 60;
 
         public void Handle(EventDelivery delivery)

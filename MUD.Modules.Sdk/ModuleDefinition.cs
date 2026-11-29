@@ -73,12 +73,12 @@ namespace MUD.Modules.Sdk
         }
 
         /// <summary>Provides one behavior type, run for the given hooks. The handler runs one delivery at a time (D62).</summary>
-        public ModuleDefinition Behavior(string type, string[] hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler, BehaviorMetadata metadata = null)
+        public ModuleDefinition Behavior(string type, string[] hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler, BehaviorMetadata metadata = null, [System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
         {
             if (string.IsNullOrWhiteSpace(type)) { throw new ArgumentException("A behavior needs a type name.", nameof(type)); }
             if (handler == null) { throw new ArgumentNullException(nameof(handler)); }
             if (_behaviors.ContainsKey(type)) { throw new InvalidOperationException("The behavior type '" + type + "' is already registered."); }
-            _behaviors[type] = new BehaviorRegistration(type, hooks ?? new string[0], handler, metadata);
+            _behaviors[type] = new BehaviorRegistration(type, hooks ?? new string[0], handler, metadata, MUD.Contracts.SourcePaths.Relative(sourceFile));
             return this;
         }
 
@@ -118,12 +118,13 @@ namespace MUD.Modules.Sdk
 
     public sealed class BehaviorRegistration
     {
-        internal BehaviorRegistration(string type, IReadOnlyList<string> hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler, BehaviorMetadata metadata = null)
+        internal BehaviorRegistration(string type, IReadOnlyList<string> hooks, Func<BehaviorCall, ModuleContext, Task<BehaviorResult>> handler, BehaviorMetadata metadata = null, string sourceFile = "")
         {
             Type = type;
             Hooks = hooks;
             Handler = handler;
             Metadata = metadata;
+            SourceFile = sourceFile ?? string.Empty;
         }
 
         public string Type { get; }
@@ -132,6 +133,9 @@ namespace MUD.Modules.Sdk
 
         /// <summary>What the module says about the behavior for the catalogue (optional); null prints only the type name.</summary>
         public BehaviorMetadata Metadata { get; }
+
+        /// <summary>The file that registered the behavior, relative to the repository root, captured at build time with [CallerFilePath] (empty when it cannot be told). Printed as source_file in --describe.</summary>
+        public string SourceFile { get; }
     }
 
     /// <summary>One delivery to a behavior: a read-only view of a CoreEvent.</summary>

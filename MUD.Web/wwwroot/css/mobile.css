@@ -231,7 +231,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-refs { list-style: none; padding: 0; margin: 0 0 12px; }
 .mud-refs li { border: 1px solid var(--mud-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; min-width: 0; overflow-wrap: anywhere; background: var(--mud-surface); }
 .mud-refs a { display: inline-flex; align-items: center; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; }
-.mud-config summary { display: flex; align-items: center; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; cursor: pointer; font-weight: 600; color: var(--mud-cyan-ink); }
+.mud-config summary { display: flex; align-items: center; gap: 8px; list-style: none; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; cursor: pointer; font-weight: 600; color: var(--mud-cyan-ink); }
 .mud-config pre { margin: 4px 0 0; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; white-space: pre; font-size: 0.875rem; }
 .mud-empty { color: var(--mud-text-soft); }
 .mud-search-summary { margin: 0 0 8px; overflow-wrap: anywhere; }
@@ -240,9 +240,9 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 /* Room edit sections: native details, one summary per section (the h2 inside it keeps the heading role). Palette variables only. */
 .mud-collapse { border: 1px solid var(--mud-border); border-radius: 8px; background: var(--mud-surface); min-width: 0; }
 .mud-collapse > summary { display: flex; align-items: center; gap: 8px; min-height: var(--mud-hit); box-sizing: border-box; padding: 0 12px; cursor: pointer; list-style: none; color: var(--mud-cyan-ink); }
-.mud-collapse > summary::-webkit-details-marker { display: none; }
-.mud-collapse > summary::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; }
-.mud-collapse[open] > summary::before { transform: rotate(45deg); }
+.mud-collapse > summary::-webkit-details-marker, .mud-config > summary::-webkit-details-marker { display: none; }
+.mud-collapse > summary::before, .mud-config > summary::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; }
+.mud-collapse[open] > summary::before, .mud-config[open] > summary::before { transform: rotate(45deg); }
 .mud-collapse > summary:hover { background: var(--mud-hover); }
 .mud-collapse > summary h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; min-width: 0; overflow-wrap: break-word; color: inherit; }
 .mud-collapse > .mud-section-body { padding: 4px 12px 12px; min-width: 0; }
@@ -292,7 +292,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 /* Item templates: one collapsible group per area; the count sits at the end of the summary row. */
 .mud-itemgroup { margin-bottom: 8px; }
 .mud-itemgroup > summary { justify-content: space-between; }
-.mud-itemgroup-title { min-width: 0; overflow-wrap: anywhere; }
+.mud-itemgroup-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .mud-itemgroup-count { flex: 0 0 auto; min-width: 2ch; text-align: right; color: var(--mud-text-soft); }
 .mud-code { font-family: monospace; }
 .mud-preview-long { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -323,7 +323,13 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 
 /* Behaviors catalogue (read-only): one collapsible entry per behavior; the summary line wraps, labels are small chips, never a horizontal scroll at 360px. */
 .mud-bh { border: 1px solid var(--mud-border); border-radius: 8px; margin-bottom: 8px; background: var(--mud-surface); min-width: 0; }
-.mud-bh > summary { display: flex; flex-direction: column; gap: 4px; min-height: var(--mud-hit); box-sizing: border-box; padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
+/* The summary is a row: the arrow (.mud-collapse > summary::before, at the left) then one column (.mud-bh-main) that starts after it, so the title line carries the arrow and the chips and text align with the title. */
+.mud-bh > summary { align-items: flex-start; gap: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
+.mud-bh > summary::before { margin-top: 0.5em; }
+.mud-bh-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; }
+.mud-bh-path { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.8rem; color: var(--mud-text-soft); }
+.mud-bh-file code { overflow-wrap: anywhere; }
+.mud-itemgroup-title h2 { display: inline; }
 .mud-bh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .mud-bh-title { font-size: 1.05rem; }
 .mud-bh-id { overflow-wrap: anywhere; color: var(--mud-text-soft); }

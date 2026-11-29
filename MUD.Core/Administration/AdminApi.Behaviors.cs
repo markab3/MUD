@@ -169,6 +169,7 @@ namespace MUD.Core.Administration
                 ExampleJson = Cap(info.ExampleJson, BehaviorLimits.ExampleMax),
                 Notes = Cap(info.Notes, BehaviorLimits.NotesMax),
                 Since = Cap(info.Since, BehaviorLimits.SinceMax),
+                SourceFile = Cap(info.SourceFile, SourcePaths.MaxLength),
                 HasMetadata = info.HasMetadata,
                 Source = source,
                 State = state,

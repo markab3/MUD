@@ -111,10 +111,10 @@ namespace MUD.Core.Components
         internal static InProcessBehaviorRegistry CreateShared()
         {
             var registry = new InProcessBehaviorRegistry();
-            registry.Register(CoreBehaviorCatalogue.Bleeding(), new BleedingBehavior());
-            registry.Register(CoreBehaviorCatalogue.Food(), new FoodBehavior());
-            registry.Register(CoreBehaviorCatalogue.SecretExit(), new SecretExitBehavior());
-            registry.Register(CoreBehaviorCatalogue.Wand(), new WandBehavior());
+            registry.Register(BleedingBehavior.Info(), new BleedingBehavior());
+            registry.Register(FoodBehavior.Info(), new FoodBehavior());
+            registry.Register(SecretExitBehavior.Info(), new SecretExitBehavior());
+            registry.Register(WandBehavior.Info(), new WandBehavior());
             return registry;
         }
     }

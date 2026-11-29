@@ -499,12 +499,99 @@ async function worldNavPhase(browser, vp) {
   await ctx.close();
 }
 
+// ---- live filters: typing in the box changes what is listed (card behaviorspage2) -----------------------------------------
+async function filtersPhase(browser, vp) {
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[vp] });
+  const page = await ctx.newPage();
+  const shotsDir = path.join(OUT, 'filters');
+  fs.mkdirSync(shotsDir, { recursive: true });
+  const slug = s => s.replace(/\W+/g, '-');
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('  [console ' + m.type() + '] ' + m.text().slice(0, 200)); });
+  page.on('pageerror', e => console.log('  [pageerror] ' + String(e.message).slice(0, 200)));
+  const shotTo = async name => { await page.screenshot({ path: path.join(shotsDir, `${vp}-${name}.png`), fullPage: true }); };
+  await step(vp, 'filters: login', page, async () => {
+    await page.goto(BASE + '/login'); await page.fill('#login-name', USER); await page.fill('#login-password', PW);
+    await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
+  });
+  const visibleRows = rowSel => page.locator(rowSel).evaluateAll(els => els.filter(e => e.offsetParent !== null).length);
+  const statusOf = inputSel => page.locator(inputSel + '-status [role=status]').innerText().then(t => t.trim());
+  // Types like a user (real key events), waits past the debounce, reads the live-region count and the visible row count.
+  const countOf = t => { const m = /^(\d+)/.exec(t); return m ? +m[1] : -1; };
+  const typeAndRead = async (inputSel, statusSel, text, rowSel) => {
+    await page.click(inputSel); await page.fill(inputSel, ''); await page.type(inputSel, text, { delay: 40 });
+    await page.waitForTimeout(1200);
+    return { status: await statusOf(statusSel), rows: await visibleRows(rowSel) };
+  };
+  // The filter must change what is listed: the live-region count follows the typed text (no match -> 0; a matching text -> 1 or more, at most the unfiltered count).
+  // statusSel is the filter whose live region carries the count (terrain: the tag box).
+  const check = async (name, url, inputSel, statusSel, rowSel, text) => {
+    await step(vp, 'filters: ' + name, page, async () => {
+      await open(page, url, inputSel);
+      await page.waitForTimeout(800);
+      const before = { status: await statusOf(statusSel), rows: await visibleRows(rowSel) };
+      const none = await typeAndRead(inputSel, statusSel, 'zzzqqxx', rowSel);
+      await shotTo(slug(name) + '-nomatch');
+      if (none.status === before.status && none.rows === before.rows) throw new Error(`nothing changed (before ${JSON.stringify(before)}, after ${JSON.stringify(none)})`);
+      if (countOf(none.status) !== 0) throw new Error(`no-match text shows "${none.status}"`);
+      let note = `before "${before.status}" (${before.rows} visible rows); no match -> "${none.status}" (${none.rows} rows)`;
+      if (text) {
+        const some = await typeAndRead(inputSel, statusSel, text, rowSel);
+        await shotTo(slug(name) + '-match');
+        if (countOf(some.status) < 1 || countOf(some.status) > countOf(before.status)) throw new Error(`"${text}" shows "${some.status}" (before "${before.status}")`);
+        note += `; "${text}" -> "${some.status}" (${some.rows} rows)`;
+      }
+      return note;
+    });
+  };
+  // Arrow rule: the arrow (summary::before) is first in a row, so the label starts to its right on the first line; a count stays at the right end.
+  const arrowCheck = async (label, sel, titleSel, countSel) => {
+    const m = await page.locator(sel).first().evaluate((det, a) => {
+      const s = det.querySelector(':scope > summary'), cs = getComputedStyle(s), t = s.querySelector(a.t).getBoundingClientRect(), r = s.getBoundingClientRect();
+      const c = a.c ? s.querySelector(a.c).getBoundingClientRect() : null;
+      return { display: cs.display, dir: cs.flexDirection, pad: parseFloat(cs.paddingLeft), titleLeft: t.left - r.left, titleTop: t.top - r.top, countRight: c ? r.right - c.right : null, countLeft: c ? c.left - r.left : null };
+    }, { t: titleSel, c: countSel });
+    if (m.display !== 'flex' || m.dir !== 'row') throw new Error(label + ': summary is ' + m.display + ' ' + m.dir);
+    if (m.titleLeft < m.pad + 8) throw new Error(label + ': the label starts at ' + Math.round(m.titleLeft) + 'px, not after the left arrow');
+    if (m.titleTop > 30) throw new Error(label + ': the label is not on the first line (' + Math.round(m.titleTop) + 'px down)');
+    if (m.countRight !== null && (m.countRight > m.pad + 2 || m.countLeft < m.titleLeft)) throw new Error(label + ': the count is not at the right end');
+    return `${label}: label ${Math.round(m.titleLeft)}px from the left, ${Math.round(m.titleTop)}px from the top` + (m.countRight !== null ? `, count ${Math.round(m.countRight)}px from the right` : '');
+  };
+  await step(vp, 'arrows: behaviors page (group + entry summaries) and the screenshots', page, async () => {
+    await open(page, '/creator/behaviors', '#bh-filter');
+    await page.waitForTimeout(500);
+    const notes = [await arrowCheck('group', 'details.mud-bh-group', '.mud-itemgroup-title', '.mud-itemgroup-count'), await arrowCheck('entry', 'details.mud-bh', '.mud-bh-title', null)];
+    await shotTo('behaviors-groups');
+    await page.locator('details.mud-bh summary').nth(2).click();
+    await page.waitForTimeout(300);
+    await shotTo('behaviors-expanded-with-path');
+    const file = (await page.locator('details.mud-bh[open] .mud-bh-file').first().innerText()).trim();
+    if (!/MUD\.Core\/Components\/\w+\.cs/.test(file)) throw new Error('no file path in the expanded entry: ' + file);
+    const groupsText = await page.locator('details.mud-bh-group > summary .mud-itemgroup-title').allInnerTexts();
+    return notes.join('; ') + '; ' + file.replace(/\s+/g, ' ') + '; groups: ' + groupsText.map(t => t.replace(/\s+/g, ' ').trim()).join(' | ');
+  });
+  await step(vp, 'arrows: item template list group', page, async () => {
+    await open(page, '/creator/items', '#it-filter');
+    await page.waitForTimeout(500);
+    const note = await arrowCheck('item group', 'details.mud-itemgroup', '.mud-itemgroup-title', '.mud-itemgroup-count');
+    await page.locator('details.mud-itemgroup summary').first().click();
+    await page.waitForTimeout(300);
+    await shotTo('item-templates-group');
+    return note;
+  });
+  await check('behaviors', '/creator/behaviors', '#bh-filter', '#bh-filter', '.mud-bh', 'secret');
+  await check('players', '/creator/players', '#pl-q', '#pl-q', '.mud-table tbody tr', 'eeto');
+  await check('item templates', '/creator/items', '#it-filter', '#it-filter', '.mud-itemgroup', '');
+  await check('terrain', '/creator/terrain', '#tl-text', '#tl-tag', '.mud-table tbody tr', 'a');
+  await ctx.close();
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
   if (PHASES.includes('main')) for (const vp of Object.keys(VIEWPORTS)) await mainPhase(browser, vp);
   if (PHASES.includes('disconnect')) for (const vp of Object.keys(VIEWPORTS)) await disconnectPhase(browser, vp);
   if (PHASES.includes('worldnav')) for (const vp of Object.keys(VIEWPORTS)) await worldNavPhase(browser, vp);
+  if (PHASES.includes('filters')) for (const vp of Object.keys(VIEWPORTS)) await filtersPhase(browser, vp);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');

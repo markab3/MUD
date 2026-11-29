@@ -16,7 +16,7 @@ else
         <p role="alert" class="mud-error">@(_liveError ?? p.Error)</p>
     }
     <div class="mud-filter">
-        <LiveFilter Id="pl-q" Label="Name contains" Value="@p.Filter" MaxLength="@PlayerListPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
+        <LiveFilter Id="pl-q" Applied="@(() => { })" Label="Name contains" Value="@p.Filter" MaxLength="@PlayerListPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
                     ResultText="@LiveFilterRunner.Count(p.Total, "player")" />
         <div class="mud-actions">
             <a class="mud-btn" href="@p.UrlFor(1, !p.Descending)">Name @(p.Descending ? "(Z-A)" : "(A-Z)")</a>
