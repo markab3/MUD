@@ -91,10 +91,12 @@ public class DisclosureArrowTests
     }
 
     [Fact]
-    public void TheNavDisclosure_HasItsArrowFirst_InARow_AtTheLeft()
+    public void TheSideNav_HasNoDisclosureAtAll_EachAreaIsAPlainLink()
     {
         var shell = File.ReadAllText(Path.Combine(Harness.Root(), "MUD.Web", "Components", "Layout", "NavShell.razor"));
-        Assert.True(shell.IndexOf("mud-nav-arrow", StringComparison.Ordinal) < shell.IndexOf("mud-nav-areaname", StringComparison.Ordinal));
-        Assert.Matches("\\.mud-drawer button\\.mud-nav-areabtn \\{[^}]*display: flex;[^}]*text-align: left;", Css());
+        Assert.DoesNotContain("mud-nav-arrow", shell);
+        Assert.DoesNotContain("aria-expanded=\"@(open", shell);
+        Assert.Contains("class=\"mud-nav-arealink", shell);
+        Assert.DoesNotContain("mud-nav-arrow", Css());
     }
 }

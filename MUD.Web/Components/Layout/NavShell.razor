@@ -31,8 +31,8 @@
                     {
                         @if (sec.IsAreas)
                         {
-                            @* Areas: the heading is a link to the hub, a plus button at the right edge of the row goes to the new-area page, and each area is a
-                               disclosure (a real button) with its four links. Toggling never closes the drawer; a link click does. *@
+                            @* Areas: the heading is a link to the hub, a plus button at the right edge of the row goes to the new-area page, and each area is one
+                               plain link to its edit page (which carries the area's items). A link click closes the drawer. *@
                             <div class="mud-nav-headrow">
                                 <h2 id="mud-nav-@sec.Id" class="mud-nav-heading"><a href="@sec.HeadingHref" @onclick="CloseForNavigation">@sec.Heading</a></h2>
                                 <a class="mud-nav-plus" id="mud-nav-newarea" href="@sec.Action!.Href" aria-label="@sec.Action.Label" @onclick="CloseForNavigation"><span class="mud-nav-plus-glyph" aria-hidden="true"></span></a>
@@ -52,21 +52,12 @@
                                 <ul aria-labelledby="mud-nav-@sec.Id" class="mud-nav-arealist">
                                     @foreach (var entry in NavMenu.AreaEntries(Areas.Areas))
                                     {
-                                        var open = Areas.IsExpanded(entry.Id);
-                                        var panel = "mud-area-" + AreaDomId(entry.Id);
+                                        var current = _located.Area == entry.Id;
                                         <li @key="entry.Id" class="mud-nav-area">
-                                            <button type="button" class="mud-nav-areabtn" aria-expanded="@(open ? "true" : "false")" aria-controls="@panel" @onclick="() => ToggleArea(entry.Id)">
-                                                <span class="mud-nav-arrow@(open ? " mud-nav-arrow-open" : null)" aria-hidden="true"></span>
+                                            <a href="@entry.Href" class="mud-nav-arealink@(current ? " active" : null)" aria-current="@(current ? "page" : null)" @onclick="CloseForNavigation">
                                                 <span class="mud-nav-areaname">@entry.Name</span>
                                                 @if (entry.ShowId) { <span class="mud-nav-areaid">(@entry.Id)</span> }
-                                            </button>
-                                            <ul id="@panel" class="mud-nav-arealinks" hidden="@(!open)">
-                                                @foreach (var link in entry.Links)
-                                                {
-                                                    var current = _located.Area == entry.Id && NavMenu.IsCurrent(link, _located.Path);
-                                                    <li><a href="@link.Href" class="@(current ? "active" : null)" aria-current="@(current ? "page" : null)" @onclick="CloseForNavigation">@link.Label</a></li>
-                                                }
-                                            </ul>
+                                            </a>
                                         </li>
                                     }
                                 </ul>
@@ -135,12 +126,8 @@
         Areas.Invalidated -= OnAreasInvalidated;
     }
 
-    // The page the user is on: its area (if it is area-scoped) is expanded and its link marked current.
-    private void Locate()
-    {
-        _located = NavMenu.Locate(Navigation.Uri);
-        if (_located.Area != null) { Areas.Expand(_located.Area); }
-    }
+    // The page the user is on: its area (if it is area-scoped) has its link marked current.
+    private void Locate() => _located = NavMenu.Locate(Navigation.Uri);
 
     // Navigation closes the menu; FocusOnNavigate then puts focus on the new page's heading, so focus is not sent back to the button.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -155,11 +142,6 @@
         if (_creator) { await Areas.LoadAsync(_token, force: true); }
         StateHasChanged();
     });
-
-    private static string AreaDomId(string id) => System.Text.RegularExpressions.Regex.Replace(id, "[^A-Za-z0-9_-]", "_");
-
-    // Expanding or collapsing never closes the drawer and does not move focus (the clicked button stays focused through the re-render).
-    private void ToggleArea(string id) => Areas.Toggle(id);
 
     private async Task LoadAreasAsync()
     {

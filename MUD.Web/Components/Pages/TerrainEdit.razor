@@ -281,15 +281,14 @@ else
         _busy = true;
         try
         {
-            var wasNew = p.IsNew;
-            var newId = (p.NewId ?? string.Empty).Trim();
+            var area = p.Area;
             var outcome = await p.SaveAsync();
             if (outcome == TerrainEditOutcome.Ok)
             {
+                // Saving (create or edit) returns to the parent list: the area's terrain types, with the notice.
                 await Drafts.RemoveAsync(_draftKey);
                 Notices.Set(p.Notice ?? "Saved.");
-                if (wasNew) { Navigation.NavigateTo(WebRoutes.TerrainEdit(p.Kind!, newId)); }
-                else { await LoadAsync(Notices.Take()); }
+                Navigation.NavigateTo(string.IsNullOrEmpty(area) ? WebRoutes.TerrainTypes : WebRoutes.TerrainTypesFor(area));
             }
             else if (outcome == TerrainEditOutcome.NoChange)
             {

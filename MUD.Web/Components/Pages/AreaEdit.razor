@@ -35,6 +35,46 @@ else
             <input id="ar-desc" value="@p.FormDescription" @onchange="e => p.FormDescription = e.Value?.ToString()" maxlength="@MUD.Data.AreaRules.MaxDescription" autocomplete="off" />
             <span class="mud-hint">(optional, at most @MUD.Data.AreaRules.MaxDescription characters)</span></div>
     </form>
+    @* What belongs to the area: one collapsed section per kind (arrow at the left, count in the summary), loaded once with the page; a group that
+       cannot be loaded says so and the rest of the page works. *@
+    @if (_contents != null)
+    {
+        @foreach (var g in _contents.Groups)
+        {
+            <details class="mud-section mud-collapse mud-itemgroup" id="ar-g-@g.Id" @key="g.Id">
+                <summary>
+                    <span class="mud-itemgroup-title"><strong>@g.Title</strong></span>
+                    <span class="mud-itemgroup-count">@g.CountText</span>
+                </summary>
+                <div class="mud-section-body">
+                    @if (!g.Available)
+                    {
+                        <p role="status" class="mud-hint" id="ar-@g.Id-unavailable">@AreaContentsPresenter.Unavailable</p>
+                    }
+                    else
+                    {
+                        @if (g.Stub != null) { <p class="mud-hint" id="ar-@g.Id-stub">@g.Stub</p> }
+                        @if (g.Count == 0) { <p class="mud-empty">None yet.</p> }
+                        <ul class="mud-linklist">
+                            @foreach (var e in g.Entries)
+                            {
+                                <li><a href="@e.Href">@e.Label</a></li>
+                            }
+                        </ul>
+                        @if (g.More > 0)
+                        {
+                            <p class="mud-hint" id="ar-@g.Id-more">and @g.More more</p>
+                        }
+                    }
+                    <a class="mud-btn mud-btn-block" id="ar-@g.Id-all" href="@g.ListHref">@g.ListLabel</a>
+                    @if (g.NewHref != null)
+                    {
+                        <a class="mud-btn mud-btn-block" id="ar-@g.Id-new" href="@g.NewHref">@g.NewLabel</a>
+                    }
+                </div>
+            </details>
+        }
+    }
     <a class="mud-btn mud-btn-block" id="ar-back" href="@WebRoutes.Areas">Back to areas</a>
     <PinnedSave FormId="ar-form" Id="ar-save" Busy="_busy" />
 }
@@ -45,6 +85,7 @@ else
     [SupplyParameterFromQuery(Name = "id")] public string? Id { get; set; }
 
     private AreaFormPresenter? _presenter;
+    private AreaContentsPresenter? _contents;
     private bool _busy;
 
     protected override async Task OnInitializedAsync()
@@ -52,6 +93,12 @@ else
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         var presenter = new AreaFormPresenter(Core, token);
         await presenter.LoadAsync(Id);
+        if (presenter.EditingId != null)
+        {
+            var contents = new AreaContentsPresenter(Core, token);
+            await contents.LoadAsync(presenter.EditingId);
+            _contents = contents;
+        }
         _presenter = presenter;
     }
 

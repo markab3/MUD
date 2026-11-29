@@ -2,6 +2,8 @@
 @attribute [Authorize(Policy = WebPolicies.AdminOnly)]
 @inject IAdminClient Core
 @inject DraftStore Drafts
+@inject NavigationManager Navigation
+@inject NoticeService Notices
 <PageTitle>Edit player - Planar Realms</PageTitle>
 <h1>Edit player</h1>
 @if (_presenter == null)
@@ -204,6 +206,12 @@ else
             {
                 _stored = Snapshot();
                 await Drafts.RemoveAsync(_draftKey);
+            }
+            if (outcome == PlayerEditOutcome.Ok)
+            {
+                // Saving returns to the parent list (the players), with the notice.
+                Notices.Set(_presenter.Notice ?? Messages.PlayerSaved);
+                Navigation.NavigateTo(WebRoutes.Players);
             }
         }
         finally { _busy = false; }

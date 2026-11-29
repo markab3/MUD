@@ -428,64 +428,83 @@ async function worldNavPhase(browser, vp) {
     await openMenu();
     const heads = await page.$$eval('.mud-nav-heading', els => els.map(e => e.innerText.trim()));
     if (heads.join(',') !== 'Player,Creator,Areas,Admin' && heads.join(',') !== 'PLAYER,CREATOR,AREAS,ADMIN') throw new Error('headings: ' + heads.join(','));
-    const open_ = await page.$$eval('.mud-nav-areabtn[aria-expanded="true"]', e => e.length);
-    if (open_ !== 0) throw new Error('areas open on a non-area page: ' + open_);
+    const open_ = await page.$$eval('.mud-drawer button[aria-expanded], .mud-nav-arrow, .mud-nav-arealinks', e => e.length);
+    if (open_ !== 0) throw new Error('disclosure markup left in the drawer: ' + open_);
     const plus = await page.locator('#mud-nav-newarea').boundingBox();
     if (plus.width < 44 || plus.height < 44) throw new Error('plus target ' + plus.width + 'x' + plus.height);
     await shotTo('drawer-collapsed');
     return heads.join(',') + '; plus ' + Math.round(plus.width) + 'x' + Math.round(plus.height);
   });
-  await step(vp, 'worldnav: expand one area; drawer stays open; four links in order; no horizontal scroll', page, async () => {
-    const btn = page.locator('.mud-nav-areabtn').nth(2);
-    await btn.click();
-    await page.waitForTimeout(250);
-    if (!(await page.locator('.mud-drawer-wrap.mud-open').count())) throw new Error('toggle closed the drawer');
-    if ((await btn.getAttribute('aria-expanded')) !== 'true') throw new Error('not expanded');
-    const focused = await page.evaluate(() => document.activeElement?.className || '');
-    if (!focused.includes('mud-nav-areabtn')) throw new Error('focus moved to ' + focused);
-    const links = await btn.evaluate(b => [...document.getElementById(b.getAttribute('aria-controls')).querySelectorAll('a')].map(a => a.innerText.trim()));
-    if (links.join('|') !== 'Item Templates|NPC Templates|Terrain Types|Seed Maps') throw new Error('links: ' + links.join('|'));
+  await step(vp, 'worldnav: each area is a plain link (44px, no overflow, the drawer scrolls inside itself)', page, async () => {
+    const links = await page.$$eval('.mud-nav-arealink', els => els.map(a => ({ href: a.getAttribute('href'), h: a.getBoundingClientRect().height, tag: a.tagName })));
+    if (links.length < 10) throw new Error('area links: ' + links.length);
+    if (links.some(l => l.tag !== 'A' || !l.href.startsWith('/creator/areas/edit?id='))) throw new Error('bad area link: ' + JSON.stringify(links.find(l => l.tag !== 'A' || !l.href.startsWith('/creator/areas/edit?id='))));
+    if (links.some(l => l.h < 43.5)) throw new Error('target under 44px: ' + Math.min(...links.map(l => l.h)));
     const over = await page.evaluate(() => { const d = document.querySelector('.mud-drawer'); return d.scrollWidth - d.clientWidth; });
     if (over > 1) throw new Error('drawer overflows horizontally by ' + over);
-    await shotTo('drawer-expanded');
-    return links.join(', ');
+    const scrolls = await page.evaluate(() => { const d = document.querySelector('.mud-drawer'); return getComputedStyle(d).overflowY + ' ' + (d.scrollHeight > d.clientHeight); });
+    await shotTo('drawer-area-links');
+    return links.length + ' links; drawer overflowY/scrollable ' + scrolls;
   });
-  await step(vp, 'worldnav: keyboard Enter and Space toggle; Tab trap cycles inside the drawer', page, async () => {
-    const btn = page.locator('.mud-nav-areabtn').nth(3);
-    await btn.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
-    if ((await btn.getAttribute('aria-expanded')) !== 'true') throw new Error('Enter did not expand');
-    await page.keyboard.press('Space'); await page.waitForTimeout(150);
-    if ((await btn.getAttribute('aria-expanded')) !== 'false') throw new Error('Space did not collapse');
+  await step(vp, 'worldnav: Tab trap cycles inside the drawer', page, async () => {
     for (let i = 0; i < 60; i++) { await page.keyboard.press('Tab'); }
     const inside = await page.evaluate(() => document.getElementById('mud-menu').contains(document.activeElement));
     if (!inside) throw new Error('focus escaped the drawer');
     return 'ok';
   });
-  await step(vp, 'worldnav: a link click closes the drawer and the area page marks the current link', page, async () => {
-    const first = page.locator('.mud-nav-areabtn').nth(2);
-    const area = (await first.getAttribute('aria-controls')).replace('mud-area-', '');
-    await page.locator(`#mud-area-${area} a:has-text("Terrain Types")`).click();
-    await page.waitForURL(`**/creator/terrain-types?area=${area}`, { timeout: 15000 });
-    await page.waitForSelector('#tt-new');
-    await expectText(page, 'Area:');
+  await step(vp, 'worldnav: an area link opens its edit page, closes the drawer and is marked current', page, async () => {
+    const first = page.locator('.mud-nav-arealink').nth(2);
+    const href = await first.getAttribute('href');
+    await first.click();
+    await page.waitForURL('**' + href, { timeout: 15000 });
+    await page.waitForSelector('#ar-g-items');
+    if (await page.locator('.mud-drawer-wrap.mud-open').count()) throw new Error('drawer stayed open');
     await openMenu();
-    const cur = await page.$$eval('.mud-drawer a[aria-current="page"]', e => e.map(a => a.innerText.trim()));
-    if (cur.join() !== 'Terrain Types') throw new Error('current: ' + cur.join());
-    const opened = await page.$$eval('.mud-nav-areabtn[aria-expanded="true"]', e => e.length);
-    if (opened !== 1) throw new Error('expanded areas: ' + opened);
+    const cur = await page.$$eval('.mud-drawer a.mud-nav-arealink[aria-current="page"]', e => e.map(a => a.getAttribute('href')));
+    if (cur.join() !== href) throw new Error('current: ' + cur.join() + ' expected ' + href);
     await shotTo('drawer-current-area');
     await page.keyboard.press('Escape');
-    return 'current link marked in ' + area;
+    return 'current link marked: ' + href;
+  });
+  await step(vp, 'worldnav: edit area page groups collapsed, then one open', page, async () => {
+    await open(page, '/creator/areas/edit?id=default', '#ar-g-items');
+    const titles = await page.$$eval('details[id^="ar-g-"] > summary', els => els.map(s => s.innerText.replace(/\s+/g, ' ').trim()));
+    if (titles.length !== 5) throw new Error('groups: ' + titles.join('|'));
+    const openCount = await page.$$eval('details[id^="ar-g-"][open]', e => e.length);
+    if (openCount !== 0) throw new Error('groups open by default: ' + openCount);
+    const arrows = await page.$$eval('details[id^="ar-g-"] > summary', els => els.map(s => { const a = getComputedStyle(s, '::before'); const r = s.getBoundingClientRect(); const t = s.querySelector('.mud-itemgroup-title').getBoundingClientRect(); return a.content !== 'none' && t.left > r.left && Math.abs((t.top + t.height / 2) - (r.top + r.height / 2)) < 8; }));
+    if (arrows.some(x => !x)) throw new Error('arrow not left of the label on its line: ' + arrows.join());
+    await shotTo('area-edit-collapsed');
+    await page.click('#ar-g-items > summary');
+    await page.waitForTimeout(200);
+    const btns = await page.$$eval('#ar-g-items .mud-btn-block', els => els.map(b => ({ t: b.innerText.trim(), w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })));
+    const body = await page.evaluate(() => document.querySelector('#ar-g-items .mud-section-body').getBoundingClientRect().width);
+    if (btns.length !== 2 || btns.some(b => b.w < body - 30 || b.h < 43.5)) throw new Error('buttons: ' + JSON.stringify(btns) + ' body ' + body);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 0) throw new Error('horizontal scroll ' + over);
+    await shotTo('area-edit-one-open');
+    return titles.join(' / ') + '; ' + btns.map(b => b.t).join(', ');
+  });
+  await step(vp, 'worldnav: a new item template saves back to the area list with the notice', page, async () => {
+    await open(page, '/creator/items/edit?area=default', '#it-form');
+    await setv(page, '#it-local', 'e2e_loaf' + (vp === 'desktop' ? 'd' : 'p'));
+    await setv(page, '#it-short', 'a loaf of bread'); await setv(page, '#it-long', 'A crusty loaf.');
+    await page.click('#it-save');
+    await page.waitForURL('**/creator/items?area=default', { timeout: 15000 });
+    await expectText(page, 'Item template created.');
+    await shotTo('item-saved-returns-to-list');
+    return 'on the list: ' + page.url().replace(BASE, '');
   });
   await step(vp, 'worldnav: terrain types list, items, npcs, seed maps pages', page, async () => {
-    await open(page, '/creator/terrain-types?area=default', '#tt-new');
+    const at = async (url, sel) => { try { await open(page, url, sel); } catch (e) { throw new Error(url + ' waiting for ' + sel + ': ' + String(e.message).split('\n')[0]); } };
+    await at('/creator/terrain-types?area=default', '#tt-new');
     await shotTo('terrain-types');
-    await open(page, '/creator/items?area=default', '#it-new');
+    await at('/creator/items?area=default', '#it-new');
     await expectText(page, 'Area:');
-    await open(page, '/creator/npcs?area=default', '#npc-notice');
-    await open(page, '/creator/seed-maps?area=default', '#sm-notice');
+    await at('/creator/npcs?area=default', '#npc-notice');
+    await at('/creator/seed-maps?area=default', '#area-line');   // was #sm-notice, which only exists after a save or delete since the seed map pages replaced the stub
     await shotTo('seed-maps');
-    await open(page, '/creator/terrain-types?area=nope', '#area-unknown');
+    await at('/creator/terrain-types?area=nope', '#area-unknown');
     return 'ok';
   });
   await step(vp, 'worldnav: edit area page', page, async () => {

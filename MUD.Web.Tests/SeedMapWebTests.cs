@@ -585,8 +585,6 @@ public class SeedMapWebTests
         Assert.Equal("/creator/seed-maps/edit", WebRoutes.SeedMapEdit());
         Assert.Equal(("a", "/creator/seed-maps/edit"), NavMenu.Locate("/creator/seed-maps/edit?name=ruins&area=a"));
         Assert.Equal(("a", "/creator/seed-maps/edit"), NavMenu.Locate("/creator/seed-maps/edit?area=a"));
-        var links = NavMenu.AreaLinks("a");
-        Assert.Contains(links, l => l.Label == "Seed Maps" && NavMenu.IsCurrent(l, "/creator/seed-maps/edit"));
     }
 
     [Fact]

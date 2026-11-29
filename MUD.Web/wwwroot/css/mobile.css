@@ -269,7 +269,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-combo-opt:not(.mud-combo-active) .mud-combo-short, .mud-combo-opt:not(.mud-combo-active) .mud-combo-area { color: var(--mud-text-soft); }
 .mud-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Areas section of the pull-out menu: a heading row (the word is a link to the hub, a plus link at the right edge goes to the new-area page),
-   then one disclosure per area (a real button; the arrow is a CSS triangle, right when collapsed, down when expanded) with its four links.
+   then one plain link per area to its edit-area page (no arrows, no panels).
    Palette variables only; 44px targets; names truncate with an ellipsis and never push the drawer wider. The drawer itself scrolls (overflow-y). */
 .mud-nav-headrow { display: flex; align-items: stretch; margin-top: 12px; }
 .mud-nav-headrow .mud-nav-heading { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; display: flex; }
@@ -282,13 +282,13 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-nav-plus-glyph::after { left: 0; top: 7px; width: 16px; height: 2px; }
 .mud-nav-note { margin: 0; padding: 8px 16px; color: var(--mud-on-dark); font-size: 0.9rem; }
 .mud-nav-areas:empty { display: none; }
-.mud-drawer button.mud-nav-areabtn { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 16px; text-align: left; background: none; color: var(--mud-on-dark); border: 0; border-radius: 0; cursor: pointer; }
-.mud-nav-arrow { flex: 0 0 auto; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 8px solid currentColor; transition: transform 0.15s ease; }
-.mud-nav-arrow-open { transform: rotate(90deg); }
+.mud-drawer a.mud-nav-arealink { gap: 8px; min-width: 0; min-height: var(--mud-hit); box-sizing: border-box; }
 .mud-nav-areaname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mud-nav-areaid { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mud-border-soft); font-size: 0.875rem; }
-.mud-drawer ul.mud-nav-arealinks a { padding-left: 48px; }
-.mud-nav-arealinks[hidden] { display: none; }
+/* The edit-area page's groups: a list of links with 44px targets, then the full-width buttons. */
+.mud-linklist { list-style: none; margin: 0 0 8px; padding: 0; }
+.mud-linklist a { display: flex; align-items: center; min-height: var(--mud-hit); box-sizing: border-box; overflow-wrap: anywhere; }
+.mud-section-body > .mud-btn-block { margin-top: 8px; }
 /* Item templates: one collapsible group per area; the count sits at the end of the summary row. */
 .mud-itemgroup { margin-bottom: 8px; }
 .mud-itemgroup > summary { justify-content: space-between; }

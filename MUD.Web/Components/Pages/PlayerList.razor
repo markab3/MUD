@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = WebPolicies.AdminOnly)]
 @inject IAdminClient Core
 @inject NavigationManager Navigation
+@inject NoticeService Notices
 <PageTitle>Players - Planar Realms</PageTitle>
 <h1>Players</h1>
 @if (_presenter == null)
@@ -11,6 +12,7 @@
 else
 {
     var p = _presenter;
+    @if (_notice != null) { <p role="status" class="mud-ok" id="pl-notice">@_notice</p> }
     @if ((_liveError ?? p.Error) != null)
     {
         <p role="alert" class="mud-error">@(_liveError ?? p.Error)</p>
@@ -90,6 +92,7 @@ else
 
     private PlayerListPresenter? _presenter;
     private string? _liveError;
+    private string? _notice;
     private string _token = string.Empty;
     private readonly LiveUrlEchoes _echoes = new();
     private string? _currentKey;
@@ -108,6 +111,7 @@ else
         _presenter = presenter;
         _liveError = null;
         _currentKey = key;
+        _notice = Notices.Take() ?? _notice;
     }
 
     // Called once per settled value (the debounce), never twice at once (latest wins). Starts again from page one, keeping the sort order.
