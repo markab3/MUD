@@ -384,6 +384,25 @@ fake in tests). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService
 - During the deploy core restarts, so the web's calls throw `CoreUnavailableException` for a while and the session table is lost (the web user signs in again).
 - Tests: `MUD.Tests/UpdateTests.cs`. Not verified: `SystemUpdateRunner` (real `systemd-run`, `systemctl`, `git ls-remote`) was not run by the tests.
 
+## Deployment status (`GetDeploymentStatus`)
+
+Read-only status of what runs, what is deployed and what the configured branch holds. Records and rules: `specs/DEPLOYMENT.md` "Deploy records and component deploys".
+Logic: `MUD.Core/Administration/AdminApi.Deployment.cs` over `DeploymentStatusService` (`MUD.Core/Deployment/`). Touch points: `admin.proto`, `AdminApi.Deployment.cs`,
+`AdminService.cs`, `AdminApi.WithDeploymentStatus` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient.GetDeploymentStatusAsync`, `GrpcAdminClient`, `FakeAdminClient`).
+No page uses it yet (cards B and D).
+
+- **Role.** Creator or admin (like `ListModules`); a player gets `PermissionDenied`, a bad token `Unauthenticated`. The request is the token only. Nothing is audited or written (the first
+  call may fetch into `repo-cache.git`, which is core's own cache).
+- **`GetDeploymentStatus(TokenRequest) -> DeploymentStatusReply`**: `branch`, `head_commit` (full sha, empty when the repository was never read), `fetched_at`, `repo_error` (non-empty = the
+  last fetch failed and everything is the last good data), `current_release`, `components[]` and `operations[]` (newest first, at most 20).
+  `components[]` holds `core`, `web`, `telnet`, then every module found in the repo, in the manifest of `current` or in a running record, by name. Each has `name`, `kind` (`core|web|telnet|module`),
+  `state` (`up_to_date|out_of_date|deployed_not_running|not_deployed|orphan|unknown`), `running {present, alive, branch, commit, release, started_at, pid}`,
+  `deployed {present, branch, commit, source_tree, release, legacy}`, `head_source_tree`, `commits_behind` (-1 unknown), `changed_areas[]` (top-level folders and files) and `touches_own_paths`.
+- Compare rule: core, web by commit; telnet and modules by source tree. See DEPLOYMENT.md for the states.
+- **Results.** `OK` always when it could answer (an unreachable repository is `OK` with `repo_error` and `unknown` states). `REFUSED` with "Deployment status is not available on this host." when the
+  host did not attach it; `FAILED` with the same sentence if building the answer threw (nothing else is put in the reply: no path, command, exception text or environment value).
+- Tests: `MUD.Tests/DeploymentFoundationTests.cs` (roles, the full read path over a real temp repository and records, read-only check, unreachable repo, thrown inspector).
+
 ## Area export (`ExportArea`)
 
 Logic: `MUD.Core/Administration/AdminApi.Export.cs` over `MUD.Core/Import/AreaExporter.cs` (the exporter behind the creator command `export area`).

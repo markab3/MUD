@@ -55,6 +55,11 @@ service Admin {
   rpc GetUpdateStatus(TokenRequest) returns (UpdateStatusReply);
   rpc StartUpdate(StartUpdateRequest) returns (StartUpdateReply);
 
+  // What runs, what is deployed and what the configured branch holds, per component and per module (specs/DEPLOYMENT.md "Deploy records"). Read-only,
+  // no audit, creator or admin (like ListModules). The request carries the token only. Never REFUSED: when the repository cannot be reached the reply
+  // says so in repo_error and the states are "unknown".
+  rpc GetDeploymentStatus(TokenRequest) returns (DeploymentStatusReply);
+
   // Terrain library (specs/TERRAIN_GENERATORS.md section 6). Creator or admin. Reads answer from the stored documents; writes are
   // audited first (entity terrain_fragment, terrain_feature or terrain_neighbor_phrase), then written, then the library version is
   // incremented. Create answers ALREADY_EXISTS for a taken id; update and delete answer NOT_FOUND for an unknown id. REFUSED means the
@@ -509,6 +514,81 @@ message UpdateStatusReply {
   string remote_head = 17;
   // Players online now (best effort; -1 when unknown).
   int32 players_online = 18;
+}
+
+// ---- GetDeploymentStatus (specs/ADMIN_API.md "Deployment status") ----
+
+// What an executable was built from and when it started; empty strings when there is no record.
+message RunningInfo {
+  bool present = 1;
+  // The recorded process still exists. A record whose process is gone is a leftover.
+  bool alive = 2;
+  string branch = 3;
+  string commit = 4;
+  string release = 5;
+  string started_at = 6;
+  int32 pid = 7;
+}
+
+message DeployedInfo {
+  bool present = 1;
+  string branch = 2;
+  // Full sha (a release made by the old script only knows the short sha; legacy is then true and source_tree is empty).
+  string commit = 3;
+  string source_tree = 4;
+  string release = 5;
+  bool legacy = 6;
+}
+
+message ComponentDeployment {
+  // core, web, telnet, or the module's name.
+  string name = 1;
+  // core | web | telnet | module
+  string kind = 2;
+  // up_to_date | out_of_date | deployed_not_running | not_deployed | orphan | unknown
+  string state = 3;
+  RunningInfo running = 4;
+  DeployedInfo deployed = 5;
+  // What the branch head holds for this component (head_source_tree is empty for an orphan).
+  string head_source_tree = 6;
+  // Commits between the deployed commit and the branch head; -1 when it could not be told.
+  int32 commits_behind = 7;
+  // The distinct top-level folders and files those commits changed, sorted.
+  repeated string changed_areas = 8;
+  // Informational: those commits touch this component's own source folders.
+  bool touches_own_paths = 9;
+}
+
+message OperationInfo {
+  string id = 1;
+  string component = 2;
+  string kind = 3;
+  string phase = 4;
+  // running | ok | failed | up_to_date | cancelled
+  string state = 5;
+  string started_at = 6;
+  string finished_at = 7;
+  string from_commit = 8;
+  string to_commit = 9;
+  string message = 10;
+  string log_path = 11;
+}
+
+message DeploymentStatusReply {
+  AdminResult result = 1;
+  string message = 2;
+  // The configured branch and its head commit (full sha; empty when the repository has never been read).
+  string branch = 3;
+  string head_commit = 4;
+  string fetched_at = 5;
+  // Non-empty when the last fetch failed: everything above is then the last good data (stale).
+  string repo_error = 6;
+  // The release folder `current` points at.
+  string current_release = 7;
+  // core, web, telnet, then every module found in the repo, on disk or in a running record, by name.
+  repeated ComponentDeployment components = 8;
+  // The last operations, newest first (at most 20).
+  repeated OperationInfo operations = 9;
 }
 
 message StartUpdateRequest { string token = 1; }

@@ -391,6 +391,9 @@ public class FakeAdminClient : IAdminClient
     public List<string> UpdateStatusCalls { get; } = new();
     public List<string> StartUpdateCalls { get; } = new();
 
+    public DeploymentStatusReply DeploymentStatus { get; set; } = new DeploymentStatusReply { Result = AdminResult.Ok };
+    public Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default) => Task.FromResult(DeploymentStatus);
+
     public Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default)
     {
         UpdateStatusCalls.Add(token);

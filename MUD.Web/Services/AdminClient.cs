@@ -99,6 +99,9 @@ public interface IAdminClient
     // while core restarts during an update these throw CoreUnavailableException.
     Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default);
 
+    // Deployment status (creator or admin, read-only; specs/ADMIN_API.md "Deployment status"): what runs, what is deployed and what the branch holds.
+    Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default);
+
     Task<StartUpdateReply> StartUpdateAsync(string token, CancellationToken cancellation = default);
 
     // Terrain library (creator or admin; specs/TERRAIN_GENERATORS.md section 6). Same exceptions as the room calls. Get returns null when
@@ -416,6 +419,9 @@ public sealed class GrpcAdminClient : IAdminClient
 
     public Task<ModuleActionReply> RestartModuleAsync(string token, string name, CancellationToken cancellation = default) =>
         Call(() => _client.RestartModuleAsync(new ModuleRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+
+    public Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default) =>
+        Call(() => _client.GetDeploymentStatusAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
 
     public Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default) =>
         Call(() => _client.GetUpdateStatusAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));

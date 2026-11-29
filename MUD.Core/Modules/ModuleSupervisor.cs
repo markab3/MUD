@@ -999,8 +999,16 @@ namespace MUD.Core.Modules
             }
         }
 
+        /// <summary>
+        /// Called (outside the supervisor's lock, errors swallowed) when a module became Ready, with its name, the executable it was started from and
+        /// the build stamp its --describe reported (Unstamped when it reported none). The host uses it to write running/modules/&lt;name&gt;.json.
+        /// </summary>
+        public Action<string, string, MUD.Contracts.BuildStamp> ModuleBecameReady { get; set; }
+
         private void onReady(ModuleConnection connection)
         {
+            string readyName = null, readyExecutable = null;
+            MUD.Contracts.BuildStamp readyBuild = null;
             lock (_lock)
             {
                 Record record;
@@ -1009,6 +1017,15 @@ namespace MUD.Core.Modules
                 if (record.ConnectionId != connection.ConnectionId) { return; }
                 record.State = ModuleState.Ready;
                 record.Detail = "";
+                readyName = record.Name;
+                readyExecutable = record.ExecutablePath;
+                readyBuild = record.Description == null ? MUD.Contracts.BuildStamp.Unstamped : record.Description.Build;
+            }
+            Action<string, string, MUD.Contracts.BuildStamp> hook = ModuleBecameReady;
+            if (hook != null)
+            {
+                try { hook(readyName, readyExecutable, readyBuild); }
+                catch (Exception ex) { _log("Could not record the running module '" + readyName + "': " + ex.GetType().Name); }
             }
         }
 
