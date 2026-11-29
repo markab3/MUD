@@ -168,6 +168,13 @@ manifest_built() {
     case "$built" in all|core|web|module:*) echo "$built" ;; *) echo all ;; esac
 }
 
+# The manifest's "basedOn" release id ("" when none or unreadable).
+manifest_based_on() {
+    [ -f "$1/manifest.json" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]+"/manifest.json")).get("basedOn",""))' "$1" 2>/dev/null || true
+}
+
 # Which units a build of <built> restarts: "all", "core" (service + telnet), "web" or "none".
 restart_set() {
     case "$1" in
@@ -260,7 +267,18 @@ if [ -n "$CUTOVER_ID" ]; then
     [ -d "$TARGET" ] || die "release $CUTOVER_ID does not exist"
     [ -f "$TARGET/MUD.Main.dll" ] || [ -x "$TARGET/MUD.Main" ] || die "release $CUTOVER_ID is not a complete release"
     [ "$(readlink -f "$CURRENT" 2>/dev/null || true)" != "$(readlink -f "$TARGET")" ] || die "release $CUTOVER_ID is already current"
-    cutover "$TARGET" "$(manifest_built "$TARGET")"
+    T_BUILT="$(manifest_built "$TARGET")"
+    if [ "$T_BUILT" != "all" ]; then
+        # A component build carries the other components over from the release that was current when it was built. If current moved since,
+        # switching would silently undo that deploy.
+        T_BASE="$(manifest_based_on "$TARGET")"
+        if [ -z "$T_BASE" ] || [ "$T_BASE" != "$(basename "$(readlink -f "$CURRENT" 2>/dev/null || true)")" ]; then
+            ops_begin "$T_BUILT" cutover switch "" "" ""
+            ops_update "$OPS_ID" failed "release was built on an older release; build again"
+            die "release was built on an older release; build again"
+        fi
+    fi
+    cutover "$TARGET" "$T_BUILT"
     prune_releases
     echo "Deployed $CUTOVER_ID (previous: ${PREVIOUS:-none})."
     print_rollback

@@ -158,6 +158,19 @@ eq "cutover restarted what core needs" "$(restarts)" "planar-realms planar-realm
 "$DEPLOY" --cutover '../etc' >"$T/out" 2>&1; eq "cutover with a path is refused" "$?" 1
 check "nothing was written for the bad id" bash -c "! grep -q '\.\./etc' '$ROOT/operations.json'"
 
+echo "== cutover refused when current moved since the build"
+sleep 1.1; commit_change MUD.Core core
+"$DEPLOY" hermes --component core --build-only >"$T/out" 2>&1; eq "second build-only succeeds" "$?" 0
+STALE="$(sed -n 's/^BUILT_RELEASE //p' "$T/out")"
+sleep 1.1; commit_change MUD.Web web
+"$DEPLOY" hermes --component web >"$T/out" 2>&1; eq "a deploy moves current meanwhile" "$?" 0
+AFTER="$(curname)"; : > "$FAKE_STATE/systemctl.log"
+"$DEPLOY" --cutover "$STALE" >"$T/out" 2>&1; eq "stale cutover refused" "$?" 1
+check "fixed message" grep -q "release was built on an older release; build again" "$T/out"
+eq "current unchanged by refused cutover" "$(curname)" "$AFTER"
+eq "nothing restarted by refused cutover" "$(restarts)" ""
+check "refusal recorded as failed cutover" bash -c "python3 -I -c 'import json; o=json.load(open(\"$ROOT/operations.json\"))[\"operations\"][-1]; assert o[\"kind\"]==\"cutover\" and o[\"state\"]==\"failed\"'"
+
 echo "== argument checks"
 for bad in "--component" "--component x" "--component module:A" "--component module:a/b" "--component 'core;ls'" "--bogus" "--build-only --rollback"; do
     eval "\"$DEPLOY\" hermes $bad" >"$T/out" 2>&1; eq "refused: $bad" "$?" 1
