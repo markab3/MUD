@@ -151,7 +151,8 @@ public class BehaviorsPageTests
         await using var page = await Open(Core());
         var html = await page.Html();
         var group = html.Substring(html.IndexOf("data-source=\"module:ghostly\"", StringComparison.Ordinal));
-        group = group.Substring(0, group.IndexOf("</section>", StringComparison.Ordinal));
+        var next = group.IndexOf("data-source=\"", 10, StringComparison.Ordinal);   // the group is a collapsible details now: it ends where the next group starts
+        group = next > 0 ? group.Substring(0, next) : group;
         Assert.Contains(BehaviorsPresenter.NeverDescribed, group);
     }
 
@@ -222,6 +223,100 @@ public class BehaviorsPageTests
         core.BehaviorsReply.UsageUnavailable = true;
         await using var page = await Open(core);
         Assert.Contains("id=\"bh-usage-error\"", await page.Html());
+    }
+
+    // ---- module grouping, paths, the live filter (card behaviorspage2) ----
+
+    private static ListBehaviorsReply Grouped()
+    {
+        var reply = new ListBehaviorsReply();
+        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Built into the game", State = BehaviorSourceState.Available, Described = true });
+        reply.Sources.Add(new BehaviorSourceInfo { Source = "module:zeta", Label = "zeta", State = BehaviorSourceState.Running, Described = true });
+        reply.Sources.Add(new BehaviorSourceInfo { Source = "module:alpha", Label = "alpha", State = BehaviorSourceState.Stopped, Described = true });
+        foreach (var (module, type, path) in new[] { ("wand", "Wand", "MUD.Core/Components/WandBehavior.cs"), ("status", "Bleeding", "MUD.Core/Components/BleedingBehavior.cs"), ("secretexit", "SecretExit", "MUD.Core/Components/SecretExitBehavior.cs"), ("food", "Food", "MUD.Core/Components/FoodBehavior.cs") })
+        {
+            var e = Entry(module, type, "core", BehaviorSourceState.Available, type, "Core " + type);
+            e.SourceFile = path;
+            reply.Behaviors.Add(e);
+        }
+        var b = Entry("zeta", "Beta", "module:zeta", BehaviorSourceState.Running, "Beta thing", "s"); b.SourceFile = "MUD.Modules.Zeta/ZetaModule.cs"; reply.Behaviors.Add(b);
+        var a = Entry("zeta", "Zed", "module:zeta", BehaviorSourceState.Running, "Aardvark thing", "s"); a.SourceFile = "MUD.Modules.Zeta/ZetaModule.cs"; reply.Behaviors.Add(a);
+        reply.Behaviors.Add(Entry("alpha", "Old", "module:alpha", BehaviorSourceState.Stopped, "Old module behavior", "s"));   // an older module: no source_file
+        var dormant = Entry("typo", "Nope", "dormant", BehaviorSourceState.Dormant, meta: false);
+        reply.Behaviors.Add(dormant);
+        return reply;
+    }
+
+    [Fact]
+    public async Task Groups_CoreIsOneGroupSortedByModuleThenType_ModulesByName_EntriesByTitle_DormantLast()
+    {
+        var p = new BehaviorsPresenter(new FakeAdminClient { BehaviorsReply = Grouped() }, "t");
+        await p.LoadAsync();
+        Assert.Equal(new[] { "core", "module:alpha", "module:zeta", "dormant" }, p.Groups.Select(g => g.Source).ToArray());
+        Assert.Equal("Built into the game", p.Groups[0].Heading);
+        Assert.Equal(new[] { "food.Food", "secretexit.SecretExit", "status.Bleeding", "wand.Wand" }, p.Groups[0].Entries.Select(e => e.Module + "." + e.Type).ToArray());
+        Assert.Equal(new[] { "Aardvark thing", "Beta thing" }, p.Groups[2].Entries.Select(e => e.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task EveryGroup_IsACollapsibleDetails_WithACountAndTheStateBadge_CoreShowsItsModuleNamesPerBehavior()
+    {
+        await using var page = await Open(new FakeAdminClient { BehaviorsReply = Grouped() });
+        var html = await page.Html();
+        foreach (var source in new[] { "core", "module:alpha", "module:zeta", "dormant" })
+        {
+            var group = Regex.Match(html, "<details class=\"mud-section mud-collapse mud-itemgroup mud-bh-group\" data-source=\"" + source + "\" open>.*?</summary>", RegexOptions.Singleline).Value;
+            Assert.NotEmpty(group);
+            Assert.Contains("mud-itemgroup-count", group);
+            Assert.Contains("mud-badge", group);
+        }
+        Assert.Matches("data-source=\"core\".*?mud-itemgroup-count\" aria-label=\"4 behaviors\">4<", html.Replace("\n", " "));
+        Assert.Contains("<code class=\"mud-bh-id\">secretexit.SecretExit</code>", html);
+    }
+
+    [Fact]
+    public async Task ThePath_IsInTheExpandedContent_AndInTheSummaryOnlyWhenItFits_AndDormantShowsNone()
+    {
+        await using var page = await Open(new FakeAdminClient { BehaviorsReply = Grouped() });
+        var html = WebUtility.HtmlDecode(await page.Html());
+        string Entry(string id) => Regex.Match(html, "<details class=\"mud-collapse mud-bh\" id=\"" + id + "\".*?</details>", RegexOptions.Singleline).Value;
+        var food = Entry("bh-zeta--Beta");
+        var summary = food.Substring(0, food.IndexOf("</summary>", StringComparison.Ordinal));
+        Assert.Contains("<p class=\"mud-bh-file\"><strong>File:</strong> <code>MUD.Modules.Zeta/ZetaModule.cs</code></p>", food);
+        Assert.Contains("mud-bh-path", summary);                                            // 30 characters: on the summary row too
+        var secret = Entry("bh-secretexit--SecretExit");
+        Assert.DoesNotContain("mud-bh-path", secret.Substring(0, secret.IndexOf("</summary>", StringComparison.Ordinal)));   // 42 characters (longer than 34): expanded only
+        Assert.Contains("MUD.Core/Components/SecretExitBehavior.cs</code>", secret);
+        var older = Entry("bh-alpha--Old");
+        Assert.Contains("<code>" + BehaviorsPresenter.NoPath + "</code>", older);
+        var dormant = Entry("bh-typo--Nope");
+        Assert.DoesNotContain("mud-bh-file", dormant);
+        Assert.DoesNotContain("mud-bh-path", dormant);
+        Assert.DoesNotContain(BehaviorsPresenter.NoPath, dormant);
+    }
+
+    [Fact]
+    public void TheSummaryPathLimit_MatchesWhatFitsAt360px_AndTheLineIsNeverAllowedToWrap()
+    {
+        // 360px viewport - 2 x 16px page padding - 2 x 12px summary padding - 2px border - 8px gap - 8px arrow = 270px for the column;
+        // 0.8rem monospace is about 7.7px per character, so 34 characters (262px) is the most that fits. The line is nowrap and clipped as a second guard.
+        Assert.Equal(34, BehaviorsPresenter.SummaryPathMaxChars);
+        var css = File.ReadAllText(Path.Combine(Harness.Root(), "MUD.Web", "wwwroot", "css", "mobile.css"));
+        Assert.Matches("\\.mud-bh-path \\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;", css);
+    }
+
+    [Fact]
+    public async Task TheLiveFilter_OnThePage_ChangesWhatTheGroupsShow_WithoutAnyOtherAction()
+    {
+        await using var page = await Open(new FakeAdminClient { BehaviorsReply = Grouped() });
+        Assert.Contains("8 behaviors", await page.Html());
+        await page.Settle("secretexit", "ApplyFilterAsync");
+        var html = await page.Html();
+        Assert.Contains("1 behavior", html);
+        Assert.DoesNotContain("Aardvark thing", html);
+        Assert.Contains("bh-secretexit--SecretExit", html);
+        await page.Settle("zzz-nothing", "ApplyFilterAsync");
+        Assert.Contains("id=\"bh-nomatch\"", await page.Html());
     }
 
     // ---- the presenter ----

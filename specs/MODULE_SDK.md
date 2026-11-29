@@ -144,3 +144,7 @@ as a child process with its token in the environment.
 `ModuleRunner.Describe` prints it as the optional `behaviors` array of `--describe`; a behavior without metadata prints nothing extra, and `behavior_types` is unchanged.
 The metadata describes the behavior only: it grants nothing and does not change how the handler runs. Keep the field names equal to the keys the handler reads from
 `call.Config`; the tests of the three modules check that. Details, limits and what core does with bad metadata: `specs/BEHAVIOR_CATALOGUE.md`.
+
+## Source file of a behavior (card t_30857e54)
+
+`ModuleDefinition.Behavior(type, hooks, handler, metadata)` also captures the file that called it (`[CallerFilePath]`, a trailing optional parameter you do not pass) and `ModuleRunner.Describe` prints it as `source_file` of that behavior's entry in `behaviors`, relative to the repository root (`MUD.Modules.Desert/DesertModule.cs`). Register each behavior in the file that implements it, so the page shows the right file; if you register from a helper in another file, that file is what shows. The conversion lives in one place, `MUD.Contracts.SourcePaths` (a Windows and a Linux build both give `/` separated paths). The field is optional: a module built before it has none and the Behaviors page shows "path not provided". Core drops a `source_file` that is not a plain relative path (rooted, `..`, markup characters, over 200 characters) and keeps the rest of the entry. Behavior without metadata prints no `source_file` (there is no entry to put it in).

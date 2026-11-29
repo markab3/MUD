@@ -26,6 +26,8 @@
     [Parameter] public string? Value { get; set; }
     // Takes the settled text; returns the publish action (see LiveFilterRunner) or null.
     [Parameter, EditorRequired] public Func<string, CancellationToken, Task<Action?>> Apply { get; set; } = default!;
+    // Raised after the publish action ran. Every page binds it (Applied="@(() => { })"): the callback makes the page render the new result.
+    [Parameter, EditorRequired] public EventCallback Applied { get; set; }
     [Parameter] public string? ResultText { get; set; }
     [Parameter] public string? Hint { get; set; }
     [Parameter] public int MaxLength { get; set; } = 100;
@@ -48,7 +50,9 @@
         _runner = new LiveFilterRunner(
             (text, cancellation) => Apply(text, cancellation),
             TimeSpan.FromMilliseconds(DelayMs),
-            work => InvokeAsync(work),
+            // The publish step changes the PAGE's state (its presenter), not this component's, and InvokeAsync does not render anything:
+            // Applied is an EventCallback, which re-renders the component that owns it (the page).
+            work => InvokeAsync(async () => { await work(); await Applied.InvokeAsync(); }),
             Delayer,
             () => _ = InvokeAsync(StateHasChanged));
     }

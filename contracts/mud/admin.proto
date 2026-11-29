@@ -965,6 +965,8 @@ message BehaviorEntry {
   string source = 13;
   BehaviorSourceState state = 14;
   BehaviorUsage usage = 15;
+  // The file that declares the behavior, relative to the repository root with "/" separators (for example MUD.Core/Components/FoodBehavior.cs). Empty when the provider did not say (an older module, a dormant entry): the page shows "path not provided".
+  string source_file = 16;
 }
 
 // sources is the module list in name order, so the page can show a group for a module that has no behavior names (never described).

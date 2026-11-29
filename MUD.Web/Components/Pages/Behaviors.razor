@@ -18,7 +18,7 @@ else
         @if (p.ShowAddBanner) { <p class="mud-hint" id="bh-banner">@BehaviorsPresenter.AddHint</p> }
         @if (p.UsageUnavailable) { <p role="alert" class="mud-error" id="bh-usage-error">Where the behaviors are used could not be read right now, so the usage lists are empty and the dormant list may be incomplete.</p> }
         <div class="mud-filter">
-            <LiveFilter Id="bh-filter" Label="Filter" Value="@p.Filter" MaxLength="@BehaviorsPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
+            <LiveFilter Id="bh-filter" Applied="@(() => { })" Label="Filter" Value="@p.Filter" MaxLength="@BehaviorsPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
                         Hint="(matches the title, type, module, summary and setting names)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "behavior")" />
         </div>
 
@@ -33,8 +33,12 @@ else
         }
         @foreach (var g in groups)
         {
-            <section class="mud-section mud-bh-group" data-source="@g.Source" aria-labelledby="@GroupId(g)">
-                <h2 id="@GroupId(g)">@g.Heading @if (g.IsModule || g.Source == "dormant") { <span class="@BehaviorsPresenter.StateClass(g.State)">@BehaviorsPresenter.StateText(g.State)</span> }</h2>
+            <details class="mud-section mud-collapse mud-itemgroup mud-bh-group" data-source="@g.Source" open @key="@("group|" + g.Source)">
+                <summary>
+                    <span class="mud-itemgroup-title"><h2 id="@GroupId(g)">@g.Heading</h2> <span class="@BehaviorsPresenter.StateClass(g.State)">@BehaviorsPresenter.StateText(g.State)</span></span>
+                    <span class="mud-itemgroup-count" aria-label="@LiveFilterRunner.Count(g.Entries.Count, "behavior")">@g.Entries.Count</span>
+                </summary>
+                <div class="mud-section-body">
                 @if (!string.IsNullOrEmpty(g.Note)) { <p class="mud-hint">@g.Note</p> }
                 else if (g.Entries.Count == 0) { <p class="mud-empty">This module provides no behaviors.</p> }
                 @foreach (var b in g.Entries)
@@ -42,18 +46,24 @@ else
                     var anchor = BehaviorsPresenter.AnchorId(b.Module, b.Type);
                     <details class="mud-collapse mud-bh" id="@anchor" open="@(p.Filtering || anchor == _target)" @key="@(g.Source + "|" + b.Module + "|" + b.Type)">
                         <summary>
-                            <span class="mud-bh-head">
-                                <strong class="mud-bh-title">@b.Title</strong>
-                                <code class="mud-bh-id">@b.Module.@b.Type</code>
-                                <span class="@BehaviorsPresenter.StateClass(b.State)">@BehaviorsPresenter.StateText(b.State)</span>
-                            </span>
-                            @if (!string.IsNullOrEmpty(b.Summary)) { <span class="mud-bh-summary">@b.Summary</span> }
-                            <span class="mud-bh-labels">
-                                @foreach (var h in b.Hooks) { <span class="mud-label mud-label-hook">@h.Hook</span> }
-                                @foreach (var k in b.AppliesTo) { <span class="mud-label mud-label-kind">@k</span> }
+                            @* The arrow (summary::before) is the first flex item, on the title line; everything else is in one column that starts after it, so chips and text align with the title. *@
+                            <span class="mud-bh-main">
+                                <span class="mud-bh-head">
+                                    <strong class="mud-bh-title">@b.Title</strong>
+                                    <code class="mud-bh-id">@b.Module.@b.Type</code>
+                                    <span class="@BehaviorsPresenter.StateClass(b.State)">@BehaviorsPresenter.StateText(b.State)</span>
+                                </span>
+                                @if (BehaviorsPresenter.ShowPathInSummary(b)) { <code class="mud-bh-path">@b.SourceFile</code> }
+                                @if (!string.IsNullOrEmpty(b.Summary)) { <span class="mud-bh-summary">@b.Summary</span> }
+                                <span class="mud-bh-labels">
+                                    @foreach (var h in b.Hooks) { <span class="mud-label mud-label-hook">@h.Hook</span> }
+                                    @foreach (var k in b.AppliesTo) { <span class="mud-label mud-label-kind">@k</span> }
+                                </span>
                             </span>
                         </summary>
                         <div class="mud-section-body">
+                            @{ var pathText = BehaviorsPresenter.PathText(b); }
+                            @if (pathText != null) { <p class="mud-bh-file"><strong>File:</strong> <code>@pathText</code></p> }
                             @if (!b.HasMetadata) { <p class="mud-empty">@BehaviorsPresenter.NoMetadata</p> }
                             @foreach (var para in BehaviorsPresenter.Paragraphs(b.Description)) { <p>@para</p> }
 
@@ -152,7 +162,8 @@ else
                         </div>
                     </details>
                 }
-            </section>
+                </div>
+            </details>
         }
     }
 }

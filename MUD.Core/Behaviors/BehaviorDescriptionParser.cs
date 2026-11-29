@@ -10,6 +10,7 @@ namespace MUD.Core.Behaviors
     /// Never throws for bad input.
     ///
     ///   { "type": "DesertStormRoom", "title": "...", "summary": "...", "description": "...", "since": "1.0.0",
+    ///     "source_file": "MUD.Modules.Desert/DesertModule.cs",
     ///     "hooks": [ { "hook": "heartbeat", "required": true, "note": "..." } ],
     ///     "applies_to": [ "room" ],
     ///     "config": [ { "name": "step_s", "type": "integer", "required": false, "default": 10, "min": 1, "max": 600, "values": [], "description": "..." } ],
@@ -59,6 +60,8 @@ namespace MUD.Core.Behaviors
                 info.Description = Text(entry, "description") ?? string.Empty;
                 info.Notes = Text(entry, "notes") ?? string.Empty;
                 info.Since = Text(entry, "since") ?? string.Empty;
+                string sourceFile = Text(entry, "source_file");
+                if (!string.IsNullOrEmpty(sourceFile) && MUD.Contracts.SourcePaths.IsSafeRelative(sourceFile)) { info.SourceFile = sourceFile; }   // optional and additive; a path that is not a plain relative one is dropped, the entry stays
 
                 if (entry.TryGetProperty("hooks", out JsonElement hooks) && hooks.ValueKind == JsonValueKind.Array)
                 {

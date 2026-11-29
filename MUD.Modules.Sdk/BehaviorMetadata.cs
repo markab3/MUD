@@ -104,7 +104,7 @@ namespace MUD.Modules.Sdk
         }
 
         /// <summary>The JSON object for one entry of the "behaviors" array of --describe.</summary>
-        internal Dictionary<string, object> ToDescribeEntry(string type)
+        internal Dictionary<string, object> ToDescribeEntry(string type, string sourceFile = "")
         {
             var entry = new Dictionary<string, object>
             {
@@ -112,6 +112,7 @@ namespace MUD.Modules.Sdk
                 { "hooks", _hooks }, { "applies_to", _appliesTo }, { "config", _config }, { "notes", Notes }
             };
             if (Since.Length > 0) { entry["since"] = Since; }
+            if (!string.IsNullOrEmpty(sourceFile)) { entry["source_file"] = sourceFile; }
             if (ExampleJson.Length > 0)
             {
                 try { entry["example"] = JsonDocument.Parse(ExampleJson).RootElement.Clone(); }

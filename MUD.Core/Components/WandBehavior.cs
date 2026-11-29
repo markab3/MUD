@@ -12,6 +12,9 @@ namespace MUD.Core.Components
     {
         public const string Module = "wand";
         public const string Type = "Wand";
+
+        // The catalogue entry of this behavior; SourceFile is this file, captured at build time (MUD.Contracts.SourcePaths).
+        public static MUD.Core.Behaviors.BehaviorInfo Info() { var info = MUD.Core.Behaviors.CoreBehaviorCatalogue.Wand(); info.SourceFile = MUD.Contracts.SourcePaths.Capture(); return info; }
         public const string ComponentFullName = "wand.charges";
         public const string CurrentField = "current";
         public const string MaxField = "max";

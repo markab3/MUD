@@ -61,31 +61,51 @@ public sealed class BehaviorsPresenter
         return false;
     }
 
-    // The matches of the filter as groups. Core group first, then modules by name, then the dormant group. A group with no match is left out
-    // while filtering; without a filter a module that has no behaviors (stopped and never described, or none) still shows, with its note.
+    // The matches of the filter as groups, module being the primary grouping: 'Built into the game' first (core behaviors of different module names such as
+    // bleeding, food, secretexit and wand are ONE group, listed by module then type), then one group per module by name, then the dormant group. Inside a
+    // module group the entries are by title. A group with no match is left out while filtering; without a filter a module that has no behaviors (stopped
+    // and never described, or none) still shows, with its note. Computed on every call from the filter, never cached.
     public IReadOnlyList<BehaviorGroup> Groups
     {
         get
         {
             var groups = new List<BehaviorGroup>();
-            foreach (var source in _reply.Sources)
+            var core = _reply.Sources.FirstOrDefault(s => s.Source == "core");
+            if (core != null)
             {
-                var entries = _reply.Behaviors.Where(b => b.Source == source.Source && Matches(b)).OrderBy(b => b.Type, StringComparer.Ordinal).ToList();
+                var entries = _reply.Behaviors.Where(b => b.Source == "core" && Matches(b))
+                    .OrderBy(b => b.Module, StringComparer.Ordinal).ThenBy(b => b.Type, StringComparer.Ordinal).ToList();
+                if (!(Filtering && entries.Count == 0)) { groups.Add(new BehaviorGroup("core", CoreHeading, string.Empty, entries, false, core.State)); }
+            }
+            foreach (var source in _reply.Sources.Where(s => s.Source != "core").OrderBy(s => s.Label, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Source, StringComparer.Ordinal))
+            {
+                var entries = _reply.Behaviors.Where(b => b.Source == source.Source && Matches(b)).OrderBy(b => b.Title, StringComparer.OrdinalIgnoreCase).ThenBy(b => b.Type, StringComparer.Ordinal).ToList();
                 if (Filtering && entries.Count == 0) { continue; }
-                var isModule = source.Source != "core";
-                var note = isModule && !source.Described ? NeverDescribed : string.Empty;
-                groups.Add(new BehaviorGroup(source.Source, isModule ? source.Label : CoreHeading, note, entries, isModule, source.State));
+                var note = !source.Described ? NeverDescribed : string.Empty;
+                groups.Add(new BehaviorGroup(source.Source, source.Label, note, entries, true, source.State));
             }
             // Behaviors whose source is not in the list (a defensive case): shown under their source name rather than lost.
             foreach (var orphan in _reply.Behaviors.Where(b => b.Source != "dormant" && _reply.Sources.All(s => s.Source != b.Source) && Matches(b)).GroupBy(b => b.Source))
             {
-                groups.Add(new BehaviorGroup(orphan.Key, orphan.Key, string.Empty, orphan.OrderBy(b => b.Type, StringComparer.Ordinal).ToList(), true, BehaviorSourceState.Unspecified));
+                groups.Add(new BehaviorGroup(orphan.Key, orphan.Key, string.Empty, orphan.OrderBy(b => b.Title, StringComparer.OrdinalIgnoreCase).ThenBy(b => b.Type, StringComparer.Ordinal).ToList(), true, BehaviorSourceState.Unspecified));
             }
             var dormant = _reply.Behaviors.Where(b => b.Source == "dormant" && Matches(b)).OrderBy(b => b.Module, StringComparer.Ordinal).ThenBy(b => b.Type, StringComparer.Ordinal).ToList();
             if (dormant.Count > 0) { groups.Add(new BehaviorGroup("dormant", DormantHeading, DormantNote, dormant, false, BehaviorSourceState.Dormant)); }
             return groups;
         }
     }
+
+    // The summary row shows the path only when it fits on one line at 360px (the path line is nowrap and clipped, so it can never wrap): at most this many characters.
+    public const int SummaryPathMaxChars = 34;
+    public const string NoPath = "path not provided";
+
+    // The path line of the expanded content; null for a dormant entry (nothing provides it, so there is no file).
+    public static string? PathText(BehaviorEntry entry) =>
+        entry.Source == "dormant" ? null : string.IsNullOrEmpty(entry.SourceFile) ? NoPath : entry.SourceFile;
+
+    // The muted path line of the summary row: only a real path that fits.
+    public static bool ShowPathInSummary(BehaviorEntry entry) =>
+        entry.Source != "dormant" && entry.SourceFile.Length > 0 && entry.SourceFile.Length <= SummaryPathMaxChars;
 
     public int MatchCount => Groups.Sum(g => g.Entries.Count);
 

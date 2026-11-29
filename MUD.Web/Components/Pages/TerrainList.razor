@@ -48,8 +48,8 @@ else
     @if (p.Terrain != null)
     {
         <div class="mud-filter">
-            <LiveFilter Id="tl-text" Label="Text" Value="@p.TextFilter" MaxLength="100" Apply="ApplyTextAsync" />
-            <LiveFilter Id="tl-tag" Label="Tag" Value="@p.TagFilter" MaxLength="100" Apply="ApplyTagAsync"
+            <LiveFilter Id="tl-text" Applied="@(() => { })" Label="Text" Value="@p.TextFilter" MaxLength="100" Apply="ApplyTextAsync" />
+            <LiveFilter Id="tl-tag" Applied="@(() => { })" Label="Tag" Value="@p.TagFilter" MaxLength="100" Apply="ApplyTagAsync"
                         ResultText="@LiveFilterRunner.Count(p.Rows.Count, "entry", "entries")" />
         </div>
     }

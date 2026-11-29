@@ -466,6 +466,9 @@ namespace MUD.Tests
             Assert.Equal(new[] { "t.apple" }, reply.Behaviors.Single(b => b.Type == "Food").Usage.ItemTemplateIds.ToArray());
             Assert.Equal(0, reply.Behaviors.Single(b => b.Type == "Wand").Usage.RoomCount);
             Assert.All(reply.Behaviors.Where(b => b.Source == "core"), b => Assert.True(b.HasMetadata));
+            // the declaring file travels on the wire (captured at build time, relative to the repository root)
+            Assert.Equal("MUD.Core/Components/SecretExitBehavior.cs", secret.SourceFile);
+            Assert.Equal("MUD.Core/Components/FoodBehavior.cs", reply.Behaviors.Single(b => b.Type == "Food").SourceFile);
         }
 
         [Fact]

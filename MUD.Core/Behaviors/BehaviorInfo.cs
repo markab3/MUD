@@ -92,6 +92,8 @@ namespace MUD.Core.Behaviors
         public string Notes { get; set; } = string.Empty;
         /// <summary>Optional: the version the behavior appeared in.</summary>
         public string Since { get; set; } = string.Empty;
+        /// <summary>Optional: the file that declares the behavior, relative to the repository root with "/" separators (captured at build time, see MUD.Contracts.SourcePaths). Empty when the provider did not say.</summary>
+        public string SourceFile { get; set; } = string.Empty;
 
         /// <summary>False for a behavior whose provider sent no metadata (a module that only lists type names).</summary>
         public bool HasMetadata { get { return !string.IsNullOrEmpty(Summary) || !string.IsNullOrEmpty(Description) || Hooks.Count > 0 || Config.Count > 0; } }

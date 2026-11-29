@@ -127,6 +127,15 @@ internal static class Harness
 
         public Task Run(Func<Task> action) => _renderer.Dispatcher.InvokeAsync(action);
 
+        // What a live filter does when a typed value settles: the page's Apply callback, its publish action, then the page renders (the filter's Applied callback).
+        public Task Settle(string text, string method) => _renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var m = typeof(T).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!;
+            var publish = await (Task<Action?>)m.Invoke(Component, new object?[] { text, CancellationToken.None })!;
+            publish?.Invoke();
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Component, null);
+        });
+
         public TPresenter Presenter<TPresenter>() => (TPresenter)typeof(T).GetField("_presenter", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Component)!;
 
         public ValueTask DisposeAsync() => Dispose();
