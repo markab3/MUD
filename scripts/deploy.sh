@@ -112,7 +112,8 @@ REPO_URL="${MUD_REPO_URL:-$(git -C "$SRC_REPO" remote get-url origin)}"
 
 mkdir -p "$RELEASES"
 BUILD_DIR="$(mktemp -d "$DEPLOY_ROOT/build.XXXXXX")"
-trap 'rm -rf "$BUILD_DIR"' EXIT
+# A failed build, or a module that does not describe, must not leave a half-built <release>.partial next to the releases (rollback and prune list that directory).
+trap 'rm -rf "$BUILD_DIR" "${RELEASE_DIR:-/nonexistent}.partial"' EXIT
 
 echo "Fetching $REF from $REPO_URL into clean build directory"
 git -C "$BUILD_DIR" init -q

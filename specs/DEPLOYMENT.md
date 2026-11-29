@@ -54,7 +54,22 @@ Modules are separate programs that core starts and supervises. They need no unit
 
 - **Directory.** `ModuleHost:ModulesDirectory` in `appsettings.json` (default `modules` next to `MUD.Main`; a relative path is
   relative to the release). One folder per module, the executable inside named after the folder: `modules/desert/desert`.
-  The deploy script does not publish modules yet (a later card does); until then the directory is empty or missing and the game starts as before.
+  `scripts/deploy.sh` publishes every module into `<release>/modules/<name>/` (framework-dependent). A module is every
+  `MUD.Modules.*` project except `MUD.Modules.Sdk` whose OutputType is Exe; the folder and the executable are the project's
+  AssemblyName, so a new module needs no script edit. Before `current` is switched the script runs each `<exe> --describe`
+  with the host's dotnet (`DOTNET_ROOT`, or the directory of the `dotnet` found on PATH) and requires valid JSON that names the
+  module; a build failure, a missing executable or a module that does not describe fails the deploy and leaves `current` alone. The
+  output lists what was published (`Published modules (3): desert hello temple`).
+- **Which modules start.** `ModuleHost:EnabledModules` (comma separated; default `desert,temple`) names the modules core starts
+  by itself. Every published module is still scanned and described, so its behaviors show in the catalogue (Behaviors page);
+  one that is not listed (`hello`, the SDK sample) stays Stopped until an admin runs `modules start hello`. Blank or missing
+  starts every module found (the earlier behaviour). MODULES.md had no such setting (every launch entry always runs).
+- **Grants.** Modules get capabilities only from `~/.config/mud/module-grants.yaml` (see MODULE_DESERT.md and MODULE_TEMPLE.md
+  for the lists). With no file or no entry a module starts, logs why and does nothing. The deploy does not create this file.
+- **A module that fails to start does not stop the game.** Only a module whose `--describe` says `required: true` holds the
+  front-end gate and can make core exit. desert, temple and hello are not required, so a crash, a hang or a refused start is
+  logged and retried with backoff (then Failed) while the game starts normally (tests: ANonRequiredModuleThatNeverConnectsDoesNotHoldTheGate,
+  ANonRequiredModuleThatFailsToStartDoesNotStopTheGateOpening).
 - **`--describe`.** Every module executable prints one JSON document for `--describe` and exits without connecting:
   `{"name","version","contract_version","arguments","behavior_types","required"}`. Core refuses a contract version that differs
   from its own at scan time. The `required` flag comes from this output.
