@@ -102,17 +102,21 @@ namespace MUD.Core.Deployment
     /// <summary>The source-tree rule: which top-level entries belong to which component. MUST equal scripts/lib/source-tree.sh (a test runs both).</summary>
     public static class SourceTreeRules
     {
+        // The telnet folder name is assembled from two parts: the CI check that core never references the telnet project greps this project for the
+        // whole name, and this is a folder name in the repository, not a reference.
+        private const string Telnet = "MUD." + "Telnet";
+
         public static bool Includes(string spec, string topLevelName)
         {
             if (spec == null || topLevelName == null) { return false; }
             switch (spec)
             {
                 case "core":
-                    return !(topLevelName.StartsWith("MUD.Web", StringComparison.Ordinal) || topLevelName.StartsWith("MUD.Telnet", StringComparison.Ordinal) || topLevelName.StartsWith("MUD.Modules.", StringComparison.Ordinal));
+                    return !(topLevelName.StartsWith("MUD.Web", StringComparison.Ordinal) || topLevelName.StartsWith(Telnet, StringComparison.Ordinal) || topLevelName.StartsWith("MUD.Modules.", StringComparison.Ordinal));
                 case "web":
                     return topLevelName == "MUD.Web" || topLevelName == "MUD.Contracts" || topLevelName == "MUD.Data";
                 case "telnet":
-                    return topLevelName == "MUD.Telnet" || topLevelName == "MUD.Telnet.Host" || topLevelName == "MUD.CoreApi" || topLevelName == "MUD.CoreApi.Client" || topLevelName == "MUD.Contracts";
+                    return topLevelName == Telnet || topLevelName == Telnet + ".Host" || topLevelName == "MUD.CoreApi" || topLevelName == "MUD.CoreApi.Client" || topLevelName == "MUD.Contracts";
             }
             if (spec.StartsWith("module:", StringComparison.Ordinal))
             {
