@@ -247,6 +247,19 @@ version bump. `StartModuleHandOver` is an additive rpc on the admin service (web
 
 Not run with the real Desert and Temple modules against live state: see the pull request and DEPLOYMENT.md "Not verified".
 
+### 5.3c Updating a module from the website (card D of the deploy series)
+
+The Modules page (`/creator/modules`) lists the modules of the configured branch and updates them: build the module, put the new release in place, hand the running module over (5.3b). Full flow, statuses and failure rules: DEPLOYMENT.md
+"Module updates". What this section adds to the module model:
+
+- **A module exists when the branch has it** (a `MUD.Modules.*` project except `MUD.Modules.Sdk` whose `OutputType` is `Exe`; its name is the `AssemblyName`, else the lower-cased suffix). A module that is in the branch but has no folder in the
+  current release is **Not deployed**; one deployed but no longer in the branch is an **orphan** (core keeps running it until it is stopped or core restarts; nothing offers to update it).
+- **Deployment status** of a module, from the manifest of `current`, the `running/modules/<name>.json` record, the branch head and the folder: *up to date* (the deployed source tree is the head's), *out of date*, *not deployed*,
+  *wrong place* (a folder exists but not `modules/<name>/<name>` or without an execute bit), *deployed, not running the deployed build* (the process runs a commit the deployed build does not have: it has to be handed over), *orphan*, *unknown*.
+- **Only a running enabled module is handed over.** An enabled module that is not running, and a module that is not in `ModuleHost:EnabledModules`, is built and placed only; it starts from the new release when core next starts it
+  (reported as "Deployed; not enabled, not started." / "Deployed; not running."). `SupervisorModuleControl.IsEnabled` answers the enabled question (a host with no list enables every module found).
+- **One at a time.** The update of several modules hands them over sequentially in alphabetical order, each finished (ok or failed) before the next; a failure leaves that module on its old build and the others go on.
+
 ### 5.4 Data lifetimes in one sentence
 
 Module data belongs to the world, not to the process: stopping a module never deletes world data; the module's live effects simply stop being maintained.

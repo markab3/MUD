@@ -675,6 +675,19 @@ the banner counts the countdown down between reads. Core refusing the token (a r
 
 Behaviour spec: specs/WEB.md "Update page". Not verified here: layout at 360px, touch targets, reconnect in a real browser (no browser in the sandbox).
 
+## Appendix G. Modules page driven by the repo, as built (card t_3205f6a5, deploy series card D)
+
+`/creator/modules` (`Modules.razor`, `ModulesPresenter`, `UpdateProgress`; `CreatorOrAdmin`). The old table is gone: a `<ul class="mud-modlist">` of `<details class="mud-section mud-collapse mud-module">` entries,
+so the same markup serves 360px and desktop (arrow at the left from the shared `.mud-collapse > summary::before`; the summary is a flex row with `.mud-module-name` and a `.mud-badge` that wraps only for a name too long
+for the line). Badge kinds: `.mud-badge-ok|warn|bad` (words carry the meaning, colour is only styling; `.mud-badge-bad` is new). **Update module** and **Update all modules** are `mud-btn mud-btn-danger mud-btn-block` with
+`data-mutating`, open `ConfirmDialog` first (its Cancel is the only Cancel). The phase list reuses `.mud-phases`; the log is the Update page's `<pre class="mud-updatelog">`, inside a collapsible section the entry links to
+(`#mod-log-sec`). Polling and circuit loss are the Update page's pattern (a 3 s `PeriodicTimer` while something runs, a 60 s one for the head, both cancelled on dispose; an unreachable core keeps the last good data and
+keeps polling; `UpdateProgress` holds the shared phase/banner functions). `UpdateBanner` links to the Modules page for a module operation. Creators' circuits never call `GetUpdateStatus`.
+
+Measured with the real `mobile.css` in headless Chromium (rendered HTML of the page for idle, running, partial and creator states): no horizontal scroll at 360px or 1280px, every button and summary at least 44px high,
+the block buttons span their container. Not run through `scripts/e2e` (that rig needs a throwaway Mongo and a Playwright build matching the cached browser; the cached Chromium here is build 1228 while the installed
+Playwright wants 1255), so the page was not driven against a real core: see DEPLOYMENT.md "Module updates / Not verified".
+
 ## Behaviors page grouping, source file, filter re-render and the arrow rule (card t_30857e54)
 
 - **Filter fix (all live filters).** `LiveFilter` has a new `EventCallback Applied` (`EditorRequired`), raised after the publish action ran; every page binds it (`Applied="@(() => { })"`) so the page re-renders. Without it the page's own state changed but only the filter was redrawn: Behaviors and the item template list did nothing visible (measured in a headless Chromium against the real circuit, desktop and 360px, before and after); the players and terrain filters already worked because their publish calls `NavigateTo`. `LiveFilterRerenderTests` (component level, fails without the binding, also a grep test that no `<LiveFilter` lacks `Applied`) and the `filters` phase of `scripts/e2e/driver.mjs` (types with real key events and reads the live count and the visible entries; run it with `E2E_PHASES=filters scripts/e2e/run.sh`). The rooms and seed map pages have no live filter box (grep: only the four pages above use `<LiveFilter`); the NPC template list has none.

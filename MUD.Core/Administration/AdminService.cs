@@ -60,6 +60,10 @@ namespace MUD.Core.Administration
 
         public override Task<ModuleActionReply> StartModuleHandOver(ModuleRequest request, ServerCallContext context) { return Run(() => _api.StartModuleHandOver(request)); }
 
+        public override Task<StartUpdateReply> StartModuleUpdate(ModuleRequest request, ServerCallContext context) { return Run(() => _api.StartModuleUpdate(request)); }
+
+        public override Task<StartUpdateReply> StartModulesUpdateAll(TokenRequest request, ServerCallContext context) { return Run(() => _api.StartModulesUpdateAll(request)); }
+
         public override Task<UpdateStatusReply> GetUpdateStatus(TokenRequest request, ServerCallContext context) { return Run(() => _api.GetUpdateStatus(request)); }
 
         public override Task<StartUpdateReply> StartUpdate(StartUpdateRequest request, ServerCallContext context) { return Run(() => _api.StartUpdate(request)); }

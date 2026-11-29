@@ -33,6 +33,9 @@ namespace MUD.Core.Administration
 
         /// <summary>Gives up a reservation (the audit row could not be written).</summary>
         void CancelHandOver(string name) { }
+
+        /// <summary>True when the module is in ModuleHost:EnabledModules (core starts it by itself); a host with no list enables every module found.</summary>
+        bool IsEnabled(string name) { return true; }
     }
 
     /// <summary>The real thing: the World's supervisor, looked up on each call because it is attached after the Admin service is built.</summary>
@@ -58,5 +61,7 @@ namespace MUD.Core.Administration
         public string BeginHandOver(string name) { return _supervisor()?.BeginHandOver(name); }
 
         public void CancelHandOver(string name) { _supervisor()?.CancelHandOver(name); }
+
+        public bool IsEnabled(string name) { ModuleSupervisor s = _supervisor(); return s == null || s.IsEnabled(name); }
     }
 }

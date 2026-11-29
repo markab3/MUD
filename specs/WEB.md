@@ -41,7 +41,7 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/players` | `AdminOnly` | player list (see "Player pages") |
 | `/creator/players/{nameKey}` | `AdminOnly` | player edit page (see "Player pages") |
 | `/creator/behaviors` | `CreatorOrAdmin` | the behavior catalogue (see "Behaviors page") |
-| `/creator/modules` | list: `CreatorOrAdmin`; start/stop/restart buttons: admin only | module list with state (see "Modules page") |
+| `/creator/modules` | list: `CreatorOrAdmin`; update, start, stop, restart buttons and the log: admin only | the branch's modules with their deployment status and Update module / Update all modules (see "Modules page") |
 | `/creator/terrain?area=&terrain=&tab=` | `CreatorOrAdmin` | terrain library by area and terrain type: dropdowns, collapsible sections (`tab` opens one), Delete (see "Terrain library pages") |
 | `/creator/terrain/edit?kind=&id=&area=&terrain=` | `CreatorOrAdmin` | create or edit one library entity (see "Terrain library pages") |
 | `/creator/world?area=&z=` | `CreatorOrAdmin` | the live room map of the game world (see "Room map"); `/creator/map` and `/creator/map/export` redirect here (308, query kept) |
@@ -339,9 +339,34 @@ appears (its map is empty); when core cannot list the records the rooms alone gi
 
 ## Modules page (`/creator/modules`)
 
-Built (`Components/Pages/Modules.razor`, `ModulesPresenter`). Policy `CreatorOrAdmin` (there is no `/admin` area). Its backend is in
-`specs/ADMIN_API.md` ("Modules"); the web reaches it only through `IAdminClient` (`ListModulesAsync`, `StartModuleAsync`, `StopModuleAsync`,
-`RestartModuleAsync`).
+**Card D of the deploy series replaced the table below with a list driven by the repository** (the older description follows it, kept for the Start/Stop/Restart rules, which did not change).
+
+Built (`Components/Pages/Modules.razor`, `ModulesPresenter`, `UpdateProgress`). Policy `CreatorOrAdmin`. Backend: `specs/ADMIN_API.md` "Module updates" and "Deployment status"; the page reaches it
+through `IAdminClient` (`GetDeploymentStatusAsync` for everyone, `GetUpdateStatusAsync`, `StartModuleUpdateAsync`, `StartModulesUpdateAllAsync`, `StartModuleAsync`, `StopModuleAsync`, `RestartModuleAsync` for admins).
+
+- **The list is the branch.** One entry per module that exists in the CURRENT STATE of the configured branch (core's repository inspector), merged with what core's supervisor knows about it, plus modules
+  core or the disk has that the branch no longer has (shown as orphans). Sorted by name. A module added to the branch appears as "Not deployed" with no restart; a removed one becomes "Not in the repo (orphan)"; a
+  rename is both (the new name not deployed, the old one an orphan).
+- **Header**: branch (and "config default" / "set on the website"), the head's short sha and subject, "fetched <time>", and an error line (`repo_error`) when the last fetch failed; the entries then show the last good
+  data with the note "The repository could not be reached; this is the last data that was read." The head is read when the page opens and every 60 s while it is open and nothing runs (core fetches; the page only reads).
+- **Entry** (`<details class="mud-section mud-collapse mud-module">`, arrow at the left, then the name and a state badge on the first line; open by default when it needs an update or is being updated): repo path
+  (`MUD.Modules.<X>` or "not in the branch"), Enabled / Not enabled (`ModuleHost:EnabledModules`), the run state with `[+]`/`[-]` (core's state words, or "Not started by core" when it has no record), version, Required /
+  Optional, last failure, and **Deployment** in words: *In place and up to date* | *Out of date* (with deployed and head short shas, commits behind and the changed paths) | *Not deployed* | *Wrong place* (a folder that
+  is not `modules/<name>/<name>`, or no execute bit) | *Deployed, not running the deployed build* | *Not in the repo (orphan)* | *Unknown* (the repository was never reachable). Meaning and compare rule: DEPLOYMENT.md "Module updates".
+- **Update module** (admin only; `mud-btn mud-btn-danger mud-btn-block`, `data-mutating`): shown when the status is Out of date, Not deployed or Deployed-not-running; asks first (`ConfirmDialog`); disabled while ANY
+  operation runs (also a core or website update, and a second click: core's lock refuses it too). **Update all modules** (admin only, full width, at the top of the list): the label carries the count ("Update all modules (3)", only the
+  modules that need it), and with nothing to do it is disabled and says "All modules are up to date". Both send nothing but the module name / nothing at all; core works the targets out from a fresh fetch.
+- **In progress.** While an operation names a module its entry shows the badge "Updating", the phase list (`.mud-phases`: check, build, verify, place release, start new, switch, stop old, health check, the current one with
+  `aria-current="step"`), "Updating for 1 min 05 s" and a link to the log (admin only). A box "Update" at the top shows the operation line ("Updating 3 modules: handing over desert: switch (1 of 3 modules)"), the overall
+  phase list, the per-module results and the log tail. Start, Stop and Restart of a module being updated are disabled; the other modules keep theirs. A failure shows "Failed at <step>: <log line>. The old build keeps serving."
+  A module that is not enabled shows "Deployed; not enabled, not started." The end state `partial` shows each module's result ("Updated", "Deployed; not enabled, not started.", "Failed at switch: ...").
+- **Banner and resume.** The admin banner (UpdateBanner) shows module operations on every page ("Updating module desert: building...") with a link to this page. Polling is every 3 s while an operation runs; the page keeps the last
+  good data when core cannot be reached (the world restarted, the circuit dropped), says so, keeps polling, and a new circuit rebuilds everything from core's files.
+- **Creators** read the list and the deployment status; they get no update button, no Start/Stop/Restart and no log, and their circuit never asks for the update status. Core refuses non-admins on both update calls.
+- Tests: `MUD.Web.Tests/ModulesPageTests.cs` (list, statuses, every phase and failing step, not-enabled, partial, disabled buttons, admin vs creator, polling, circuit loss and resume, banner, markup rules).
+  Not verified: a real update on the live host (see DEPLOYMENT.md "Module updates").
+
+### Older description (before card D; Start, Stop and Restart behave as described here)
 
 - Table columns: name (with "(folder missing)" when core says so), version ("unknown" if empty), status text (the run state in words),
   Running / Not running (words with a `[+]`/`[-]` prefix, never colour alone), Required / Optional, and core's last-failure text.

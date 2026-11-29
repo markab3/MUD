@@ -3,7 +3,7 @@
 # release and restart the user services (the web and telnet units only if they are enabled).
 #
 # Usage: scripts/deploy.sh [ref]                                  everything (default ref: hermes), exactly as before
-#        scripts/deploy.sh <ref> --component core|web|module:<name>   build ONLY that component, carry the rest over, restart what it needs
+#        scripts/deploy.sh <ref> --component core|web|module:<name>|modules:<a>,<b>   build ONLY that component (or those modules in one pass), carry the rest over, restart what it needs
 #        scripts/deploy.sh <ref> [--component C] --build-only     build and verify into a new release folder; do NOT switch or restart
 #        scripts/deploy.sh --cutover <release id>                 switch `current` to a built release and restart what its build needs
 #        scripts/deploy.sh --rollback                             switch back to the previous release
@@ -62,7 +62,10 @@ done
 case "$COMPONENT" in
     all|core|web) ;;
     module:*) [[ "${COMPONENT#module:}" =~ ^[a-z0-9_]+$ ]] || die "bad module name in --component" ;;
-    *) die "--component must be all, core, web or module:<name>" ;;
+    modules:*)
+        # Several modules in ONE build pass and ONE release folder (the Modules page's "Update all"): modules:<a>,<b>,... each name checked.
+        [[ "${COMPONENT#modules:}" =~ ^[a-z0-9_]+(,[a-z0-9_]+){0,19}$ ]] || die "bad module list in --component" ;;
+    *) die "--component must be all, core, web, module:<name> or modules:<a>,<b>" ;;
 esac
 if [ -n "$CUTOVER_ID" ]; then
     [[ "$CUTOVER_ID" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{10}$ ]] || die "bad release id for --cutover"
@@ -165,7 +168,7 @@ manifest_built() {
     if command -v python3 >/dev/null 2>&1 && [ -f "$1/manifest.json" ]; then
         built="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]+"/manifest.json")).get("built","all"))' "$1" 2>/dev/null || true)"
     fi
-    case "$built" in all|core|web|module:*) echo "$built" ;; *) echo all ;; esac
+    case "$built" in all|core|web|module:*|modules:*) echo "$built" ;; *) echo all ;; esac
 }
 
 # The manifest's "basedOn" release id ("" when none or unreadable).
@@ -431,6 +434,23 @@ case "$COMPONENT" in
                 publish "$BUILD_DIR/$proj_dir/$proj_dir.csproj" "$PARTIAL/modules/$mod"
                 describe_check "$mod"
                 add_entry "module:$mod" "module:$proj_dir"
+                ;;
+            modules:*)
+                # One pass over several modules: every name must exist in $REF, all are published, then all must describe; one failure fails the lot
+                # (nothing is switched, the .partial folder is removed by the exit trap).
+                IFS=',' read -r -a MOD_NAMES <<< "${COMPONENT#modules:}"
+                mkdir -p "$PARTIAL/modules"
+                for mod in "${MOD_NAMES[@]}"; do
+                    proj_dir="$(module_project_dir "$mod")"
+                    [ -n "$proj_dir" ] || die "module '$mod' does not exist in $REF"
+                    echo "Publishing module $mod $SHA"
+                    rm -rf "$PARTIAL/modules/$mod"
+                    publish "$BUILD_DIR/$proj_dir/$proj_dir.csproj" "$PARTIAL/modules/$mod"
+                done
+                for mod in "${MOD_NAMES[@]}"; do
+                    describe_check "$mod"
+                    add_entry "module:$mod" "module:$(module_project_dir "$mod")"
+                done
                 ;;
         esac
         ;;
