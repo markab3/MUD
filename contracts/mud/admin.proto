@@ -48,6 +48,11 @@ service Admin {
   rpc StartModule(ModuleRequest) returns (ModuleActionReply);
   rpc StopModule(ModuleRequest) returns (ModuleActionReply);
   rpc RestartModule(ModuleRequest) returns (ModuleActionReply);
+  // Card C of the deploy series (specs/MODULES.md 5.3b). Admin only, audited first. Takes ONLY the module name: core finds the new build in the
+  // release `current` points at. OK = the hand-over was queued (its phases start-new, switch, stop-old appear in operations.json); NO_CHANGE = the
+  // running build is already that version; NOT_FOUND = no such module; REFUSED = the module is not running (build only), the new build is not usable,
+  // another hand-over runs, or hand-over is not available; AUDIT_FAILED.
+  rpc StartModuleHandOver(ModuleRequest) returns (ModuleActionReply);
 
   // Update page (specs/DEPLOYMENT.md "Updating from the website"). Admin only. Nothing in a request names a path, command or ref: core takes
   // them from its own configuration (WorldSettings:Update). Both answer REFUSED with a fixed message when updating is not configured on the host.

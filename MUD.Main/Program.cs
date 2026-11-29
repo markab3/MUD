@@ -317,6 +317,8 @@ namespace MUD.Main
             Console.Write("Starting modules...");
             var supervisorOptions = ModuleSupervisorSettings.Read(config, AppContext.BaseDirectory, Console.WriteLine);
             _moduleSupervisor = new ModuleSupervisor(moduleRegistry, supervisorOptions, _runDirectory.ModulesSocketPath);
+            supervisorOptions.DeployRoot = deployRoot;
+            _moduleSupervisor.GameThreadRunner = work => { bool ok; return _gameWorld.TryRunOnGameThread(work, out ok) && ok; };
             _gameWorld.ModuleSupervisor = _moduleSupervisor;
             // Each module that reaches Ready is recorded in running/modules/<name>.json (release folder it was started from, its commit).
             _moduleSupervisor.ModuleBecameReady = (moduleName, executable, build) =>

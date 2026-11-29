@@ -25,6 +25,9 @@ namespace MUD.Core.Modules
     /// </summary>
     public sealed class ModuleDispatcher : IEventHandlerResolver
     {
+        /// <summary>What a standby (hand-over candidate) is told when it tries to change the world or its state before the game points at it.</summary>
+        public const string StandbyRefusal = "This instance is on standby while core hands the module over to it; it cannot change the world or its state until the switch.";
+
         /// <summary>How long a delivery that nobody answered stays in the table after the chain deadline, before it is forgotten.</summary>
         private static readonly TimeSpan PendingGrace = TimeSpan.FromSeconds(5);
 
@@ -77,6 +80,17 @@ namespace MUD.Core.Modules
         public long DroppedVerdicts { get; private set; }
 
         public int PendingVerdictCount { get { lock (_lock) { return _pending.Count; } } }
+
+        /// <summary>
+        /// True for the old instance after a restart or hand-over switched the module's routing to a newer one. It is not the routing entry and
+        /// not the pending one, so it no longer owns the module's state documents (MODULES 5.3b): its writes would overwrite the new instance's.
+        /// </summary>
+        private bool IsSuperseded(ModuleConnection connection)
+        {
+            if (connection.IsPending) { return false; }
+            ModuleConnection active = _registry.FindByModule(connection.ModuleName);
+            return active != null && !ReferenceEquals(active, connection);
+        }
 
         public int TimerCount(ModuleConnection connection)
         {
@@ -295,6 +309,15 @@ namespace MUD.Core.Modules
         public EmitReply Emit(ModuleConnection connection, EmitRequest request)
         {
             var reply = new EmitReply();
+            if (connection.IsStandby)
+            {
+                // A hand-over candidate is not live yet (MODULES 5.3b): nothing it emits reaches the world, and each event says so.
+                for (int index = 0; index < request.Events.Count; index++)
+                {
+                    reply.Refusals.Add(new EmitRefusal { Index = (uint)index, EventName = request.Events[index].Name, Reason = StandbyRefusal });
+                }
+                return reply;
+            }
             List<EmittedEvent> accepted;
             List<int> originalPositions;
             PrepareEmitted(connection, request.Events, reply.Refusals, out accepted, out originalPositions);
@@ -389,6 +412,8 @@ namespace MUD.Core.Modules
         /// <summary>Replaces the module's document under the key. Null on success, otherwise the reason.</summary>
         public string SetState(ModuleConnection connection, string key, Struct document)
         {
+            if (connection.IsStandby) { return StandbyRefusal; }
+            if (IsSuperseded(connection)) { return "This instance of the module was replaced by a newer one; its state writes are no longer accepted."; }
             return _state.Set(connection.ModuleName, key, StructConversion.ToBson(document));
         }
 

@@ -24,7 +24,8 @@ namespace MUD.Core.Modules
         // The newest token sequence accepted per module, so a token is good for one connection only.
         private readonly Dictionary<string, long> _lastAcceptedSequence = new Dictionary<string, long>(StringComparer.Ordinal);
         // Modules whose supervisor started an overlapping restart: the next Hello of the module becomes a pending connection (MODULES 5.3a).
-        private readonly HashSet<string> _handoversExpected = new HashSet<string>(StringComparer.Ordinal);
+        // The value is true for a module hand-over (MODULES 5.3b): the pending connection is then also a standby, read-only toward the world.
+        private readonly Dictionary<string, bool> _handoversExpected = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         public ModuleRegistry(ModuleTokenRegistry tokens, ModuleGrants grants, uint coreContractVersion, ModuleHostOptions options = null, Action<string> log = null)
         {
@@ -36,6 +37,12 @@ namespace MUD.Core.Modules
         }
 
         public ModuleHostOptions Options { get { return _options; } }
+
+        /// <summary>
+        /// The delivery core sends first to the new instance of a module hand-over, in the same step that points the game at it (MODULES 5.3b).
+        /// An SDK module runs its start-up (reconcile) again, live. A module that does not know it ignores it.
+        /// </summary>
+        public const string ActivatedEventName = "module.activated";
 
         public ModuleTokenRegistry Tokens { get { return _tokens; } }
 
@@ -83,9 +90,9 @@ namespace MUD.Core.Modules
         /// The supervisor is starting a new instance while the old one keeps running (MODULES 5.3a). The next accepted Hello of this module
         /// becomes a pending connection: the old connection stays the routing entry and is not closed.
         /// </summary>
-        public void ExpectHandover(string moduleName)
+        public void ExpectHandover(string moduleName, bool standby = false)
         {
-            lock (_lock) { _handoversExpected.Add(moduleName); }
+            lock (_lock) { _handoversExpected[moduleName] = standby; }
         }
 
         /// <summary>The overlapping restart is over (done or abandoned). Safe to call more than once.</summary>
@@ -109,7 +116,21 @@ namespace MUD.Core.Modules
                 _byModuleName.TryGetValue(pending.ModuleName, out previous);
                 _byModuleName[pending.ModuleName] = pending;
                 pending.IsPending = false;
+                pending.IsStandby = false;
             }
+            return true;
+        }
+
+        /// <summary>
+        /// The switch of a module hand-over (MODULES 5.3b). Game thread. Makes the candidate the module's routing entry (<see cref="Promote"/>) and queues
+        /// <see cref="ActivatedEventName"/> as the first thing it is ever sent, in the same step: nothing is delivered to it before that message and
+        /// nothing is delivered to the old connection after the step. False (and nothing changed) when the candidate is gone.
+        /// </summary>
+        public bool SwitchTo(ModuleConnection candidate, out ModuleConnection previous)
+        {
+            if (!Promote(candidate, out previous)) { return false; }
+            var activated = new CoreEvent { EventId = "activated", Name = ActivatedEventName, Phase = Phase.After, Payload = new Google.Protobuf.WellKnownTypes.Struct() };
+            if (!candidate.TryEnqueue(activated)) { _log("Module '" + candidate.ModuleName + "' hand-over: the activation message could not be queued; the new instance runs without its live start-up."); }
             return true;
         }
 
@@ -193,10 +214,13 @@ namespace MUD.Core.Modules
                 connection = new ModuleConnection(Guid.NewGuid().ToString("N"), moduleName, request.ModuleVersion ?? "", sequence,
                     manifest, granted, rejected, _options.OutboundQueueCapacity);
                 _byConnectionId[connection.ConnectionId] = connection;
-                if (replaced != null && !replaced.IsClosed && _handoversExpected.Remove(moduleName))
+                bool standbyExpected;
+                if (replaced != null && !replaced.IsClosed && _handoversExpected.TryGetValue(moduleName, out standbyExpected))
                 {
-                    // Overlapping restart (MODULES 5.3a): the old connection keeps routing until the supervisor promotes this one.
+                    // Overlapping restart (MODULES 5.3a) or module hand-over (5.3b): the old connection keeps routing until the supervisor promotes this one.
+                    _handoversExpected.Remove(moduleName);
                     connection.IsPending = true;
+                    connection.IsStandby = standbyExpected;
                     replaced = null;
                 }
                 else
