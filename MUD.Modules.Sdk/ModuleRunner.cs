@@ -268,6 +268,14 @@ namespace MUD.Modules.Sdk
         {
             try
             {
+                if (delivery.Name == "module.activated" && delivery.Behavior == null)
+                {
+                    // Core's module hand-over (MODULES 5.3b) pointed the game at this instance. Until now it was on standby: its world and state writes were
+                    // refused. Run the start-up again, live (idempotent, D13): read the state the old instance left, reconcile, recreate timers.
+                    _log("Core made this instance the live one; running the start-up again.");
+                    if (_definition.OnStart != null) { await _definition.OnStart(context); }
+                    return;
+                }
                 if (delivery.Name == "timer.fired" && delivery.Behavior == null)
                 {
                     if (_definition.OnTimer != null)

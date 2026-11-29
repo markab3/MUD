@@ -156,6 +156,64 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public async Task TheRealHelloModuleIsHandedOverToANewInstanceThatCatchesUpWithTheStateTheOldOneLeft()
+        {
+            using (var harness = new ModuleTestHarness("hello", AllCapabilities))
+            {
+                var oldHello = new HelloModule();
+                await harness.StartAsync(HelloModule.Define(oldHello));
+                Room hall = harness.NewRoom("test.hall");
+                harness.Attach(hall, BehaviorHooks.LivingEnter, HelloModule.BehaviorType);
+                Mover ann = harness.Place(harness.NewRoom("test.start"), "ann");
+                await harness.MoveAsync(ann, hall);
+                await harness.WaitForAsync(() => oldHello.Moves == 1 && harness.StateRepository.Docs.ContainsKey("hello/moves"), "the first count");
+                ModuleConnection oldConnection = harness.Connection;
+
+                // Standby: the new instance connects and is Ready. It read the state (count 1) in its start-up, and the old instance keeps serving.
+                var newHello = new HelloModule();
+                await harness.StartCandidateAsync(HelloModule.Define(newHello));
+                Assert.True(harness.CandidateConnection.IsStandby);
+                Assert.Equal(1, newHello.Moves);
+                Assert.Same(oldConnection, harness.Connection);
+                await harness.MoveAsync(harness.Place(harness.NewRoom("test.start2"), "bob"), hall);
+                await harness.WaitForAsync(() => oldHello.Moves == 2 && harness.StateRepository.Docs["hello/moves"]["Document"]["count"].ToInt64() == 2, "the old instance counting the second move");
+                Assert.Equal(1, newHello.Moves);                                      // the standby saw no event: its count is still what it read
+                Assert.Equal(0, harness.Candidate.HandledCount);                      // and handled nothing at all
+
+                // The switch: the new instance is told it is live and runs its start-up again, so it picks up count 2 from the state document.
+                ModuleConnection previous = harness.SwitchToCandidate();
+                Assert.Same(oldConnection, previous);
+                await harness.WaitForAsync(() => newHello.Moves == 2, "the new instance catching up after the activation");
+                Assert.Contains(harness.LogLines(), line => line.Contains("running the start-up again"));
+                Assert.Equal(ModuleRunner.ExitOk, await harness.StopOldInstanceAsync(previous));
+
+                // From now on the new instance serves: the third move is greeted as move 3 by it, and the old one's count is unchanged.
+                await harness.MoveAsync(harness.Place(harness.NewRoom("test.start3"), "cy"), hall);
+                await harness.WaitForAsync(() => newHello.Moves == 3, "the new instance handling the next move");
+                Assert.Equal(2, oldHello.Moves);
+                await harness.WaitForAsync(() => harness.StateRepository.Docs["hello/moves"]["Document"]["count"].ToInt64() == 3, "the state document written by the new instance");
+            }
+        }
+
+        [Fact]
+        public async Task AnOldModuleThatKnowsNothingOfActivationIgnoresTheMessageAndKeepsWorking()
+        {
+            // A module built before module.activated existed: it has no start-up and simply ignores the delivery (contract unchanged, MODULES 5.3b).
+            using (var harness = new ModuleTestHarness("quiet", "emit:message.send"))
+            {
+                ModuleDefinition Quiet() { return ModuleDefinition.Create("quiet", "1.0").Request("emit:message.send").Behavior("QuietGreeter", new[] { "living.enter" }, (call, context) => Task.FromResult(BehaviorResult.Allow())); }
+                await harness.StartAsync(Quiet());
+                await harness.StartCandidateAsync(Quiet());
+                ModuleConnection previous = harness.SwitchToCandidate();
+                await harness.WaitForAsync(() => harness.Candidate.HandledCount >= 1, "the candidate having been handed the activation message");
+                Assert.DoesNotContain(harness.LogLines(), l => l.Contains("failed") || l.Contains("does not provide"));
+                Assert.Equal(ModuleRunner.ExitOk, await harness.StopOldInstanceAsync(previous));
+                Assert.Same(harness.CandidateConnection, harness.Connection);
+                Assert.False(harness.CandidateConnection.IsClosed);
+            }
+        }
+
+        [Fact]
         public async Task ATimerFiresToTheModuleAndTheModuleSchedulesTheNextOne()
         {
             using (var harness = new ModuleTestHarness("hello", AllCapabilities))

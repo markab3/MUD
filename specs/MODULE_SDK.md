@@ -117,6 +117,17 @@ public class MyModuleTests
 `HelloModuleTests` also includes one test where core's real `ModuleSupervisor` starts the real Hello program from a published-style folder
 as a child process with its token in the environment.
 
+## Hand-over and `module.activated` (card C of the deploy series)
+
+When core hands a running module over to a new build (MODULES 5.3b) the new process starts on *standby*: it says Hello, subscribes, runs `OnStart` and calls `Ready` like any start, but core refuses
+its `Emit` and `SetState` calls until it points the game at it (`GetState`, `ScheduleTimer` and `Ping` work). `ModuleContext.EmitAsync` and the helpers on it therefore return refusals and `SetStateAsync`
+throws `ModuleCallException` during that time, which every shipped module already handles (Desert and Temple log "state document ... was not saved" and go on). The first delivery after the switch is a
+`CoreEvent` named `module.activated` (no behavior); `ModuleRunner` answers it by running `OnStart` once more, now live. **Rule for module authors:** keep `OnStart` idempotent (it already must be, D13) and
+do the world-changing part of the start-up in it, because it runs twice in a hand-over: once on standby (writes refused) and once live. Nothing else changes: the definition, the manifest, `Hello` and the
+contract number are the same. A module built with the previous SDK logs one "ignored" line for the message and keeps its standby state (see MODULES 5.3b).
+
+The harness has `StartCandidateAsync`, `SwitchToCandidate` and `StopOldInstanceAsync` to run a hand-over in process (see `TheRealHelloModuleIsHandedOverToANewInstanceThatCatchesUpWithTheStateTheOldOneLeft`).
+
 ## Notes and limits
 
 - Core fires no event when a player logs in (`World.AddPlayer` enters the room without `entity.move`), so the Hello greeting goes with the move

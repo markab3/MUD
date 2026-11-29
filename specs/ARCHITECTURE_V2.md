@@ -34,7 +34,9 @@ OPEN_QUESTIONS_V2.md lists as open or deferred; where a number is needed it is m
    persistence. It is the only process that talks to MongoDB.
 3. Composition over inheritance: core provides basic object types; behaviours come from modules and attach to entities as
    behavior list entries (D5). Behaviours hook pre-defined events and follow a general contract.
-4. Modules load and unload as needed. Each module is its own running process. Core starts them (D20).
+4. Modules load and unload as needed. Each module is its own running process. Core starts them (D20). A running module can be replaced by a new build without a gap: the new process starts on standby,
+   the game is pointed at it on the game thread in one step, and the old process ends (hand-over, MODULES 5.3b; `StartModuleHandOver`, ADMIN_API.md). One module name still has one routing entry; for a few
+   seconds a second, standby connection exists inside the same core.
 5. IPC is gRPC over Unix domain sockets (D16, D22). No network service calls.
 6. Prefer explicit, inspectable designs; explain trade-offs.
 

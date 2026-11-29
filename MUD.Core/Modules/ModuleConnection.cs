@@ -57,6 +57,13 @@ namespace MUD.Core.Modules
         public bool IsPending { get { return _isPending; } internal set { _isPending = value; } }
         private volatile bool _isPending;
 
+        /// <summary>
+        /// True for the candidate of a module hand-over until the game is pointed at it (MODULES 5.3b). A standby connection is pending and
+        /// also read-only toward the world: its Emit and SetState calls are refused (GetState and ScheduleTimer work). Cleared by Promote.
+        /// </summary>
+        public bool IsStandby { get { return _isStandby; } internal set { _isStandby = value; } }
+        private volatile bool _isStandby;
+
         /// <summary>True when the grants file allowed this capability for the connection's manifest (D65: exact string, for example "state" or "emit:entity.move").</summary>
         public bool HasCapability(string capability)
         {

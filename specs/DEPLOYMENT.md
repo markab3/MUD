@@ -209,7 +209,7 @@ them are later cards of the series). All of them live in the deploy root (`~/.lo
 | `releases/<id>/RELEASE` | `deploy.sh` (kept) | `<ref> <sha10>`, unchanged format |
 | `running/core.json`, `running/web.json`, `running/telnet.json` | each executable at start | what is RUNNING (not inferred from the symlink) |
 | `running/modules/<name>.json` | core, when the module reaches Ready | the release folder the module was started from, and its commit |
-| `operations.json` | scripts (`scripts/lib/ops.sh`); core only reads it | the last 20 deploy operations |
+| `operations.json` | scripts (`scripts/lib/ops.sh`); core reads it, and writes the `handover` entries of a module hand-over itself (`OperationsWriter`, same lock file, same schema) | the last 20 deploy operations |
 | `repo-cache.git/` | core's repository inspector | a bare clone of the configured branch (never a checkout) |
 
 **Manifest** (schema 1): `{"schema":1, "branch", "builtAt", "release", "basedOn", "built", "components":{"core":{commit, sourceTree}, "web":..., "telnet":...}, "modules":{"<name>":{commit, sourceTree}}}`.
@@ -518,6 +518,19 @@ arguments, component reuse with hard links, build-only versus cutover, prune pro
 - `RunningRecord` in the running services (the web `ApplicationStarted` hook, the telnet and core calls) and the module `ModuleBecameReady` hook were built and unit tested, not started as services.
 - The `systemd` side: the units were not changed; no transient unit was started.
 - `SystemGitRunner` against a real network remote (the tests fetch from local repositories).
+
+### Module hand-over (card C of the deploy series)
+
+A running module can be replaced by the build in the new `current` release without restarting core (MODULES 5.3b, `StartModuleHandOver`, ADMIN_API "Modules"). `scripts/deploy.sh --component module:<name>` (or a full
+deploy) puts the new build in a NEW release folder; after `--cutover` switches `current`, an admin hands the running module over: core starts the new process from `<current>/modules/<name>/<name>` on standby,
+and only when it is Ready points the game at it on the game thread and ends the old process. Core writes its progress into `operations.json` (`kind` handover, phases `start-new`, `switch`, `stop-old`) with the same
+lock the scripts use; a core that ended mid-hand-over leaves an entry `running`, which the next core start marks `failed`. The deploy root is `WorldSettings:Update:DeployRoot`. A core restart (full deploy or Update Core)
+starts every module from `current` as before, so the hand-over is for changing one module while the world keeps running; the live `current` of today has no `modules/` folder (old script), so nothing can be handed over
+until a deploy by the new script has produced one.
+
+Tested with a fake game thread and real shell-script modules over a real socket (`MUD.Tests/ModuleHandOverTests.cs`), the dispatcher with real gRPC streams (`ModuleDispatchTests`), the admin API with a fake module control
+(`AdminApiTests`) and the real Hello module in process (`HelloModuleTests`). **Not verified:** a hand-over in the live world, with the real Desert or Temple state and players present; a hand-over of a module published
+for .NET (`dotnet module.dll`) rather than a script; `systemd` stopping core while a hand-over runs; the Before-in-flight behaviour under real load (tested with one delivery); the website progress display (card D).
 
 ### The Update page (card B of the deploy series)
 

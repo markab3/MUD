@@ -63,7 +63,7 @@ namespace MUD.Core.Modules
     /// All process work (describe, spawn, terminate) happens on the supervisor's own thread, never on the game thread: the admin
     /// command only queues a request and returns. There is no development token and no hand-run module (D69).
     /// </summary>
-    public sealed class ModuleSupervisor : IDisposable
+    public sealed partial class ModuleSupervisor : IDisposable
     {
         private sealed class Record
         {
@@ -87,7 +87,9 @@ namespace MUD.Core.Modules
             public string RefusalReason;
             public string Detail = "";
             public bool RestartAfterStop;
-            public Handover Handover;                  // set while an overlapping restart is in progress (MODULES 5.3a)
+            public Handover Handover;                  // set while an overlapping restart or a hand-over is in progress (MODULES 5.3a, 5.3b)
+            public bool PinnedFolder;                  // the module runs from a folder core was handed over to: a rescan of the start-up modules directory must not move it back (5.3b)
+            public HandOverPlan Plan;                  // a hand-over was reserved or queued and has not finished
         }
 
         /// <summary>The new instance of an overlapping restart, from its spawn until it takes over or fails (MODULES 5.3a).</summary>
@@ -100,6 +102,13 @@ namespace MUD.Core.Modules
             public bool Ready;
             public bool ConnectionLost;
             public string RefusalReason;
+            // Module hand-over only (MODULES 5.3b):
+            public bool IsHandOver;
+            public string Directory;
+            public string ExecutablePath;
+            public ModuleDescription Description;
+            public string OperationId;
+            public OutputTail Tail;
         }
 
         private readonly ModuleRegistry _registry;
@@ -140,6 +149,7 @@ namespace MUD.Core.Modules
         public void Start()
         {
             if (_thread != null) { throw new InvalidOperationException("The module supervisor is already running."); }
+            if (!string.IsNullOrEmpty(_options.DeployRoot)) { MUD.Core.Deployment.OperationsWriter.FailRunning(_options.DeployRoot, "handover", "core was restarted while the hand-over ran"); }
             Enqueue(() => { Scan(); StartAllEligible(); });
             _thread = new Thread(run) { IsBackground = true, Name = "module-supervisor" };
             _thread.Start();
@@ -357,6 +367,7 @@ namespace MUD.Core.Modules
 
                 Record record;
                 bool isNew;
+                bool pinned;
                 lock (_lock)
                 {
                     isNew = !_records.TryGetValue(name, out record);
@@ -365,6 +376,12 @@ namespace MUD.Core.Modules
                         record = new Record { Name = name };
                         _records[name] = record;
                     }
+                    pinned = record.PinnedFolder;
+                }
+                // A module handed over to a newer release runs from that release's folder; the start-up directory still holds the old build (5.3b).
+                if (pinned) { continue; }
+                lock (_lock)
+                {
                     record.Directory = directory;
                     record.ExecutablePath = executable;
                     record.FolderMissing = false;
@@ -385,7 +402,7 @@ namespace MUD.Core.Modules
             {
                 foreach (Record record in _records.Values)
                 {
-                    if (!found.Contains(record.Name) && !record.FolderMissing)
+                    if (!found.Contains(record.Name) && !record.FolderMissing && !record.PinnedFolder)
                     {
                         record.FolderMissing = true;
                         _log("Module folder '" + record.Name + "' is gone from " + _options.ModulesDirectory + ". "
@@ -566,9 +583,9 @@ namespace MUD.Core.Modules
             lock (_lock)
             {
                 if (!_records.TryGetValue(name, out record)) { return; }
-                if (record.Handover != null)
+                if (record.Handover != null || record.Plan != null)
                 {
-                    _log("Module '" + name + "' is already being restarted; the second restart is ignored.");
+                    _log("Module '" + name + "' is already being restarted or handed over; the second restart is ignored.");
                     return;
                 }
                 overlap = record.State == ModuleState.Ready && record.Process != null;
@@ -593,7 +610,14 @@ namespace MUD.Core.Modules
         private void SpawnHandover(Record record)
         {
             Process process;
-            try { process = Spawn(record, record.ProcessId); }
+            try
+            {
+                Handover pending;
+                lock (_lock) { pending = record.Handover; }
+                process = pending != null && pending.IsHandOver
+                    ? SpawnFrom(record.Name, pending.ExecutablePath, pending.Directory, pending.Description, record.ProcessId, pending.Tail)
+                    : Spawn(record, record.ProcessId);
+            }
             catch (Exception ex)
             {
                 FailHandover(record, "the new process could not be started: " + ex.Message);
@@ -605,7 +629,7 @@ namespace MUD.Core.Modules
                 record.Handover.Process = process;
                 record.Handover.ProcessId = process.Id;
             }
-            _log("Module '" + record.Name + "' restart: new instance started as process " + process.Id + "; the running instance (process " + record.ProcessId + ") keeps serving until it is Ready.");
+            _log("Module '" + record.Name + "' " + (IsHandOverOf(record) ? "hand-over" : "restart") + ": new instance started as process " + process.Id + "; the running instance (process " + record.ProcessId + ") keeps serving until it is Ready.");
         }
 
         /// <summary>
@@ -624,7 +648,7 @@ namespace MUD.Core.Modules
             }
             if (running == null || HasExited(running) || oldLost)
             {
-                FailHandover(record, "the running instance ended during the restart");
+                FailHandover(record, "the running instance ended during the " + (IsHandOverOf(record) ? "hand-over" : "restart"));
                 return;
             }
             TickHandover(record, _utcNow());
@@ -644,12 +668,13 @@ namespace MUD.Core.Modules
             {
                 ready = handover.Ready;
                 if (handover.RefusalReason != null) { failure = "core refused the new instance: " + handover.RefusalReason; }
-                else if (HasExited(handover.Process)) { failure = "the new process exited (" + ExitDescription(handover.Process) + ")"; }
+                else if (HasExited(handover.Process)) { failure = "the new process exited (" + ExitDescription(handover.Process) + ")" + TailSuffix(handover); }
                 else if (handover.ConnectionLost) { failure = "the new instance lost its connection to core"; }
-                else if (!ready && now - handover.StartedUtc >= _options.StartupTimeout) { failure = "the new instance was not Ready within the start-up timeout of " + Format(_options.StartupTimeout); }
+                else if (!ready && now - handover.StartedUtc >= _options.StartupTimeout) { failure = "the new instance was not Ready within the start-up timeout of " + Format(_options.StartupTimeout) + TailSuffix(handover); }
             }
             if (failure != null) { FailHandover(record, failure); return true; }
             if (!ready) { return false; }
+            if (handover.IsHandOver) { CompleteHandOver(record, handover); return true; }
 
             ModuleConnection fresh = _registry.Find(handover.ConnectionId);
             ModuleConnection previous;
@@ -690,16 +715,19 @@ namespace MUD.Core.Modules
                 handover = record.Handover;
                 if (handover == null) { return; }
                 record.Handover = null;
-                if (report) { record.Detail = "restart failed: " + reason; }
+                if (handover.IsHandOver) { ReleaseHandOver(record); }
+                if (report) { record.Detail = (handover.IsHandOver ? "hand-over failed: " : "restart failed: ") + reason; }
             }
+            if (handover.IsHandOver) { RecordOperation(handover.OperationId, null, report ? "failed" : "cancelled", report ? reason : "cancelled by an admin stop or core stopping"); }
             _registry.EndHandover(record.Name);
             // The old instance is already authenticated, so dropping the token entry of the new spawn only closes the door on it.
             _registry.Tokens.Revoke(record.Name);
             if (handover.ConnectionId != null) { _registry.Disconnect(_registry.Find(handover.ConnectionId), "restart failed"); }
             if (handover.Process != null) { EndDetached(record.Name, handover.Process, handover.ProcessId); }
+            string what = handover.IsHandOver ? "hand-over" : "restart";
             _log(report
-                ? "Module '" + record.Name + "' restart failed: " + reason + ". The running instance was not touched."
-                : "Module '" + record.Name + "' restart cancelled.");
+                ? "Module '" + record.Name + "' " + what + " failed: " + reason + ". The running instance was not touched."
+                : "Module '" + record.Name + "' " + what + " cancelled.");
         }
 
         /// <summary>Ends a process that is no longer the record's: terminate signal, grace, kill. Does not touch the record or the token.</summary>
@@ -791,10 +819,15 @@ namespace MUD.Core.Modules
         /// </summary>
         private Process Spawn(Record record, int keepProcessId)
         {
-            string name = record.Name;
+            return SpawnFrom(record.Name, record.ExecutablePath, record.Directory, record.Description, keepProcessId, null);
+        }
+
+        /// <summary>As <see cref="Spawn"/> for an explicit executable (a hand-over candidate's folder). <paramref name="tail"/>, when given, keeps the last lines the process printed.</summary>
+        private Process SpawnFrom(string name, string executablePath, string directory, ModuleDescription description, int keepProcessId, OutputTail tail)
+        {
             try
             {
-                int stale = StaleModuleProcesses.Terminate(record.ExecutablePath, _options.TerminateGrace, _log, keepProcessId);
+                int stale = StaleModuleProcesses.Terminate(executablePath, _options.TerminateGrace, _log, keepProcessId);
                 if (stale > 0) { _log("Ended " + stale + " stale process(es) of module '" + name + "' before starting it."); }
             }
             catch (Exception ex)
@@ -803,15 +836,15 @@ namespace MUD.Core.Modules
             }
 
             string token = _registry.Tokens.Issue(name);
-            var startInfo = new ProcessStartInfo(record.ExecutablePath)
+            var startInfo = new ProcessStartInfo(executablePath)
             {
-                WorkingDirectory = record.Directory,
+                WorkingDirectory = directory,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = true
             };
-            foreach (string argument in record.Description.Arguments) { startInfo.ArgumentList.Add(argument); }
+            foreach (string argument in description.Arguments) { startInfo.ArgumentList.Add(argument); }
             ModuleProcessSupport.ApplyCleanEnvironment(startInfo);
             startInfo.Environment["MUD_MODULE_NAME"] = name;
             startInfo.Environment["MUD_MODULE_TOKEN"] = token;
@@ -820,8 +853,8 @@ namespace MUD.Core.Modules
             Process process = Process.Start(startInfo);
             // Module logs: the child's standard output and error are re-logged by core with a [module:name] prefix, so they
             // appear in core's own log (the systemd journal). Flagged for the owner in the pull request.
-            process.OutputDataReceived += (s, e) => { if (e.Data != null) { _log("[module:" + name + "] " + e.Data); } };
-            process.ErrorDataReceived += (s, e) => { if (e.Data != null) { _log("[module:" + name + "] " + e.Data); } };
+            process.OutputDataReceived += (s, e) => { if (e.Data != null) { _log("[module:" + name + "] " + e.Data); if (tail != null) { tail.Add(e.Data); } } };
+            process.ErrorDataReceived += (s, e) => { if (e.Data != null) { _log("[module:" + name + "] " + e.Data); if (tail != null) { tail.Add(e.Data); } } };
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             try { process.StandardInput.Close(); } catch (Exception) { }
@@ -882,6 +915,7 @@ namespace MUD.Core.Modules
         {
             List<Record> records;
             lock (_lock) { records = _records.Values.ToList(); }
+            ExpireHandOverReservations();
             foreach (Record record in records)
             {
                 if (_stopRequested) { return; }

@@ -169,6 +169,57 @@ namespace MUD.Tests
             await WaitForAsync(() => Connection != null && Connection.IsReady, "core marking the module ready");
         }
 
+        // ---- a module hand-over (MODULES 5.3b): a second instance of the module next to the running one ----
+
+        private CancellationTokenSource _candidateStop = new CancellationTokenSource();
+        private Task<int> _candidateTask;
+
+        /// <summary>The standby candidate's runner, once StartCandidateAsync has been called.</summary>
+        public ModuleRunner Candidate { get; private set; }
+
+        /// <summary>The candidate's connection on the core side (pending and standby until <see cref="SwitchToCandidate"/>).</summary>
+        public ModuleConnection CandidateConnection { get; private set; }
+
+        /// <summary>
+        /// What the supervisor does for a hand-over, minus the process: tells the registry to expect a standby, issues a fresh token and runs the new
+        /// build in process. Returns when the candidate has connected and called Ready (it is still pending: the old instance serves).
+        /// </summary>
+        public async Task StartCandidateAsync(ModuleDefinition definition)
+        {
+            Registry.ExpectHandover(definition.Name, standby: true);
+            var settings = new ModuleRunnerSettings
+            {
+                ModuleName = definition.Name,
+                Token = Tokens.Issue(definition.Name),
+                SocketPath = SocketPath,
+                PingInterval = TimeSpan.FromSeconds(1),
+                Log = line => Log("[candidate:" + definition.Name + "] " + line)
+            };
+            Candidate = new ModuleRunner(definition, settings);
+            _candidateTask = Candidate.RunAsync(_candidateStop.Token);
+            Task finished = await Task.WhenAny(Candidate.ReadyTask, _candidateTask, Task.Delay(TimeSpan.FromSeconds(10)));
+            Assert.True(Candidate.ReadyTask.IsCompletedSuccessfully, "The candidate did not become ready. Log: " + string.Join(" | ", LogLines()));
+            await WaitForAsync(() => Registry.Connections().Any(c => c.IsPending && c.IsReady), "core marking the candidate ready");
+            CandidateConnection = Registry.Connections().First(c => c.IsPending);
+        }
+
+        /// <summary>Points the game at the candidate on the game thread, as the supervisor does. Returns the connection of the old instance.</summary>
+        public ModuleConnection SwitchToCandidate()
+        {
+            ModuleConnection previous = null;
+            bool switched = _game.Run(() => { ModuleConnection p; bool ok = Registry.SwitchTo(CandidateConnection, out p); previous = p; return ok; });
+            Assert.True(switched, "The switch was refused.");
+            return previous;
+        }
+
+        /// <summary>Ends the old instance after the switch (its runner stops, its connection is dropped).</summary>
+        public async Task<int> StopOldInstanceAsync(ModuleConnection previous)
+        {
+            int code = await StopModuleAsync();
+            Registry.Disconnect(previous, "replaced by a hand-over");
+            return code;
+        }
+
         /// <summary>Stops the module and returns its exit code (ModuleRunner.ExitOk when it was stopped on purpose).</summary>
         public async Task<int> StopModuleAsync()
         {
@@ -240,6 +291,8 @@ namespace MUD.Tests
 
         public void Dispose()
         {
+            try { _candidateStop.Cancel(); } catch (Exception) { }
+            try { if (_candidateTask != null) { _candidateTask.Wait(TimeSpan.FromSeconds(5)); } } catch (Exception) { }
             try { _stop.Cancel(); } catch (Exception) { }
             try { if (_moduleTask != null) { _moduleTask.Wait(TimeSpan.FromSeconds(5)); } } catch (Exception) { }
             try { _runner?.Dispose(); } catch (Exception) { }

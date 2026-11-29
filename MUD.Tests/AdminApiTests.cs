@@ -121,6 +121,17 @@ namespace MUD.Tests
                 return this;
             }
 
+            public List<string> Prepared = new List<string>();
+            public List<string> Begun = new List<string>();
+            public List<string> Cancelled = new List<string>();
+            public HandOverPlanInfo Plan = new HandOverPlanInfo { Result = HandOverPlanResult.Ready, OldVersion = "1.0", NewVersion = "2.0" };
+            public Action OnPrepare;
+            public Action OnBegin;
+
+            public HandOverPlanInfo PrepareHandOver(string name) { if (!Running) { return null; } Prepared.Add(name); OnPrepare?.Invoke(); return Plan; }
+            public string BeginHandOver(string name) { if (!Running) { return null; } Begun.Add(name); OnBegin?.Invoke(); return "queued"; }
+            public void CancelHandOver(string name) { Cancelled.Add(name); }
+
             public IReadOnlyList<ModuleStatus> GetStatuses() { return Running ? Statuses : null; }
             public string RequestStart(string name) { if (!Running) { return null; } Starts.Add(name); return "queued"; }
             public string RequestStop(string name) { if (!Running) { return null; } Stops.Add(name); return "queued"; }
@@ -1633,6 +1644,104 @@ namespace MUD.Tests
             Assert.Equal(AdminResult.Refused, reply.Result);
             Assert.Contains("contract version mismatch", reply.Message);
             Assert.Equal(new[] { "broken" }, f.Modules.Restarts);
+        }
+
+        // ---- module hand-over (MODULES 5.3b) ----
+
+        [Fact]
+        public void HandOverIsAdminOnlyAndANonAdminStartsNothing()
+        {
+            Fixture f = ModuleFixture(out string anonymous, out string player, out string creator, out string admin);
+            foreach (string token in new[] { anonymous, player, creator })
+            {
+                AdminFailure expected = token == anonymous ? AdminFailure.Unauthenticated : AdminFailure.Forbidden;
+                Assert.Equal(expected, Refused(() => f.Api.StartModuleHandOver(new ModuleRequest { Token = token, Name = "alpha" })).Failure);
+            }
+            Assert.Empty(f.Modules.Prepared);
+            Assert.Empty(f.Modules.Begun);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void HandOverWritesTheAuditRowBeforeItStartsAndMarksItApplied()
+        {
+            Fixture f = ModuleFixture(out _, out _, out _, out string admin);
+            int rowsWhenBegun = -1;
+            f.Modules.OnBegin = () => rowsWhenBegun = f.Audit.Rows.Count;
+            ModuleActionReply reply = f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = "alpha" });
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            Assert.Equal(AdminApi.ModuleHandOverQueuedMessage, reply.Message);
+            Assert.Equal(1, rowsWhenBegun);                                           // the row existed when the hand-over began
+            AuditRecord row = Assert.Single(f.Audit.Rows);
+            Assert.Equal("module", row.Entity);
+            Assert.Equal("alpha", row.EntityId);
+            Assert.Equal("handover", row.Field);
+            Assert.Equal("1.0", row.Old.ToString());
+            Assert.Equal("2.0", row.New.ToString());
+            Assert.True(f.Audit.Outcomes[row.Id]);
+            Assert.Equal(new[] { "alpha" }, f.Modules.Begun);
+            Assert.Empty(f.Modules.Cancelled);
+        }
+
+        [Fact]
+        public void HandOverAuditFailureRefusesCancelsTheReservationAndStartsNothing()
+        {
+            Fixture f = ModuleFixture(out _, out _, out _, out string admin);
+            f.Audit.FailInsert = true;
+            Assert.Equal(AdminResult.AuditFailed, f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = "alpha" }).Result);
+            Assert.Empty(f.Modules.Begun);
+            Assert.Equal(new[] { "alpha" }, f.Modules.Cancelled);                     // the one slot is given back
+        }
+
+        [Theory]
+        [InlineData(HandOverPlanResult.Refused, AdminResult.Refused)]
+        [InlineData(HandOverPlanResult.NoChange, AdminResult.NoChange)]
+        [InlineData(HandOverPlanResult.NotFound, AdminResult.NotFound)]
+        public void HandOverRefusalsAndNoChangeAreAnsweredWithTheFixedMessageAndWriteNoAuditRow(HandOverPlanResult plan, AdminResult expected)
+        {
+            Fixture f = ModuleFixture(out _, out _, out _, out string admin);
+            f.Modules.Plan = new HandOverPlanInfo { Result = plan, Message = ModuleSupervisor.HandOverBuildOnlyMessage };
+            ModuleActionReply reply = f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = "alpha" });
+            Assert.Equal(expected, reply.Result);
+            if (plan != HandOverPlanResult.NotFound) { Assert.Equal(ModuleSupervisor.HandOverBuildOnlyMessage, reply.Message); }
+            Assert.Empty(f.Audit.Rows);
+            Assert.Empty(f.Modules.Begun);
+        }
+
+        [Fact]
+        public void HandOverOfAnUnknownNameIsNotFoundAndNeverReachesTheSupervisorCheck()
+        {
+            Fixture f = ModuleFixture(out _, out _, out _, out string admin);
+            foreach (string name in new[] { "nope", "", "../alpha", "alpha; rm -rf /" })
+            {
+                Assert.Equal(AdminResult.NotFound, f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = name }).Result);
+            }
+            Assert.Empty(f.Modules.Prepared);                                         // only a name the supervisor already knows is ever passed on
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void HandOverIsRefusedWhenTheSupervisorIsNotRunningAndTheReservationIsReleasedWhenTheGameThreadIsDown()
+        {
+            Fixture f = ModuleFixture(out _, out _, out _, out string admin);
+            f.Modules.Running = false;
+            ModuleActionReply reply = f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = "alpha" });
+            Assert.Equal(AdminResult.Refused, reply.Result);
+            Assert.Equal(AdminApi.ModulesUnavailableMessage, reply.Message);
+            f.Modules.Running = true;
+            f.Host.GameThreadAvailable = false;
+            Assert.Equal(AdminFailure.Unavailable, Refused(() => f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = "alpha" })).Failure);
+            Assert.Empty(f.Modules.Begun);
+            Assert.Equal(new[] { "alpha" }, f.Modules.Cancelled);                     // the check had reserved the slot: it is given back
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void TheHandOverRequestCarriesOnlyAModuleName()
+        {
+            // The message type has no field that could name a folder, a release, a path or a command: token and name only.
+            string[] fields = ModuleRequest.Descriptor.Fields.InFieldNumberOrder().Select(x => x.Name).ToArray();
+            Assert.Equal(new[] { "token", "name" }, fields);
         }
 
         [Fact]

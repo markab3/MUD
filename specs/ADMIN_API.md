@@ -39,7 +39,7 @@ Messages are fixed sentences. No token, password or stored value is put in a sta
 | `WebAuthenticate`, `Logout` | none |
 | `GetSession`, `GetOwnPlayer`, `ChangePassword` | any signed-in player |
 | `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
-| `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` | admin only |
+| `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleHandOver`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` | admin only |
 
 Not in this card: `GetRoomMap` (the map is laid out by the web from `ListRooms`, as `RoomMapLayout` does today), `GetStats` and `Flush` (sketched in
 CORE_API 7.2, not needed by any page). Each is a later addition if a page turns out to need it.
@@ -146,6 +146,16 @@ Backend of the website Modules page. All logic stays in `ModuleSupervisor` (D67,
   first and the old one ends only after the new one is Ready (MODULES 5.3a); a failed restart leaves the old instance running. Restart of
   a stopped module is a start: it is audited and answered as a start (`start` row, start message). A restart of a module that cannot start
   (scan problem, folder gone) is refused like a start, and a restart while it is stopping is refused. `rescan` is not exposed.
+- `StartModuleHandOver(ModuleRequest)` (card C of the deploy series; admin only, role re-read on the game thread) replaces a RUNNING module with the build in the release `current` points at,
+  without a gap (MODULES 5.3b). The request is the token and the module name and nothing else: core resolves the folder itself, so no field reaches a path or a command line. Order: the
+  name must be a module the supervisor knows (`NOT_FOUND` otherwise, nothing is passed on); the supervisor checks the new build and reserves the one hand-over slot (it runs the new build's
+  `--describe`, on its own thread, never the game thread); then on the game thread the audit row is written, and only then the hand-over starts. No row, no hand-over: an audit failure answers
+  `AUDIT_FAILED` and gives the slot back. Audit row: entity `module`, entity id the module name, field `handover`, old value the running version, new value the new version, source `web`.
+  Results: `OK` queued (progress is in `operations.json`: `kind` handover, `component` `module:<name>`, phases `start-new`, `switch`, `stop-old`, states running, ok, failed, cancelled; the website
+  reads it through `GetDeploymentStatus`); `NO_CHANGE` already the running version; `NOT_FOUND`; `REFUSED` with a fixed message: not running or not enabled (build only: nothing runs, nothing to hand
+  over), not Ready, stopping, another hand-over running, no current release, no build of the module in it, not executable, `--describe` failed, name or contract mismatch, not configured on this host,
+  no game thread, or the supervisor is not running; `AUDIT_FAILED`. Refusals and no-change write no audit row. `OK` only means queued: a new build that fails to start leaves the old module serving and
+  shows as a failed operation with the new process's last output.
 - Required modules: every module, required ones included, can be started, stopped and restarted. `ListModules` still returns `required`
   so the UI can mark them. D21/D70 gate only start-up (`ModuleSupervisor.WaitForRequiredModules`, called once from `Program.cs`): after the
   game is open nothing watches the required flag, so stopping a required module does not make core exit. The game keeps running without

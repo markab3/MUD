@@ -52,6 +52,18 @@ namespace MUD.Core.Deployment
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }
         }
 
+        /// <summary>The release folder <c>current</c> points at (its real path); null when there is no current release or it cannot be read.</summary>
+        public static string CurrentReleaseFolder(string deployRoot)
+        {
+            if (string.IsNullOrEmpty(deployRoot)) { return null; }
+            try
+            {
+                FileSystemInfo target = new DirectoryInfo(Path.Combine(deployRoot, "current")).ResolveLinkTarget(true);
+                return target != null && Directory.Exists(target.FullName) ? target.FullName : null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }
+        }
+
         /// <summary>The manifest of releases/&lt;name&gt;; null when the name is not a release id or the folder is missing.</summary>
         public static ReleaseManifest ReadRelease(string deployRoot, string releaseName)
         {

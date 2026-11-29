@@ -64,6 +64,15 @@ namespace MUD.Core.Modules
         /// </summary>
         public TimeSpan PingTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
+        /// <summary>
+        /// Hand-over (MODULES 5.3b): after the game was pointed at the new instance, how long the old instance may still answer the Before
+        /// deliveries it was already given before it is ended. Longer than the Before chain deadline (150 ms), so every answer it owes is in or too late.
+        /// </summary>
+        public TimeSpan HandOverDrain { get; set; } = TimeSpan.FromMilliseconds(500);
+
+        /// <summary>The deploy root (releases/, current, running/, operations.json). Null or empty: module hand-over is not configured.</summary>
+        public string DeployRoot { get; set; }
+
         /// <summary>How often the supervisor looks at timeouts and restart times.</summary>
         public TimeSpan TickInterval { get; set; } = TimeSpan.FromMilliseconds(200);
     }

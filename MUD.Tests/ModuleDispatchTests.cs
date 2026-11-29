@@ -835,6 +835,239 @@ namespace MUD.Tests
             Assert.Equal(0, second.Connection.PendingDeliveries); // nothing was fired to the new connection (D74)
         }
 
+        // ---- module hand-over (MODULES 5.3b): standby, the switch, in-flight work, state ownership ----
+
+        private async Task<(Connected Old, Connected Candidate)> OldAndStandbyAsync(string capabilities)
+        {
+            Connected old = await ConnectAsync(capabilities);
+            _registry.ExpectHandover(ModuleName, standby: true);
+            Connected candidate = await ConnectAsync(capabilities);
+            Assert.True(candidate.Connection.IsPending);
+            Assert.True(candidate.Connection.IsStandby);
+            Assert.Same(old.Connection, _registry.FindByModule(ModuleName));
+            return (old, candidate);
+        }
+
+        private bool Switch(Connected candidate, out ModuleConnection previous)
+        {
+            ModuleConnection captured = null;
+            bool switched = _game.Run(() => { ModuleConnection p; bool ok = _registry.SwitchTo(candidate.Connection, out p); captured = p; return ok; });
+            previous = captured;
+            return switched;
+        }
+
+        private void AfterMove(Room room)
+        {
+            _game.Run(() => _world.Events.EmitAfter("entity.move", new[] { new EventParty("to", room, new[] { BehaviorHooks.LivingEnter }) }, new Dictionary<string, object> { { "reason", "walk" } }));
+            Pump();
+        }
+
+        [Fact]
+        public async Task AStandbyCandidateReceivesNoEventsAndNoBehaviorResolvesToIt()
+        {
+            StartHost("");
+            var pair = await OldAndStandbyAsync("");
+            Room room = NewRoom("t.room");
+            Hook(room, BehaviorHooks.LivingEnter, "Trap");
+
+            // The candidate is Ready and subscribed, yet the (module, type) entry resolves to the old connection only.
+            Assert.True(pair.Candidate.Connection.IsReady);
+            Assert.True(pair.Candidate.Connection.IsSubscribed);
+            IEventHandler handler;
+            Assert.True(_dispatcher.TryResolve(ModuleName, "Trap", out handler));
+            for (int i = 0; i < 5; i++) { AfterMove(room); }
+            for (int i = 0; i < 5; i++) { Assert.Equal(Phase.After, (await NextAsync(pair.Old)).Phase); }
+            Assert.Equal(0, pair.Candidate.Connection.PendingDeliveries);
+            Assert.Equal(0, pair.Old.Connection.PendingDeliveries);
+        }
+
+        [Fact]
+        public async Task ASwitchSplitsTheEventsExactlyOnceNoneToBothAndNoneLost()
+        {
+            StartHost("");
+            var pair = await OldAndStandbyAsync("");
+            Room room = NewRoom("t.room");
+            Hook(room, BehaviorHooks.LivingEnter, "Trap");
+            const int total = 60;
+            int sent = 0;
+            bool switched = false;
+            ModuleConnection previous = null;
+
+            // Events keep coming on the game thread while the switch happens in the middle of them.
+            Task producer = Task.Run(() =>
+            {
+                for (; sent < total; sent++)
+                {
+                    AfterMove(room);
+                    if (sent == total / 2) { Thread.Sleep(20); }
+                }
+            });
+            Thread.Sleep(5);
+            switched = Switch(pair.Candidate, out previous);
+            await producer;
+            Assert.True(switched);
+            Assert.Same(pair.Old.Connection, previous);
+            const int afterSwitch = 3;                                                 // sent once the switch is done: these can only go to the new instance
+            for (int i = 0; i < afterSwitch; i++) { AfterMove(room); }
+
+            // Everything written to the old stream came before the switch, everything to the new one after it, and together they are every event.
+            List<CoreEvent> oldSeen = await ReadUntilIdleAsync(pair.Old);
+            List<CoreEvent> newSeen = await ReadUntilIdleAsync(pair.Candidate);
+            Assert.Equal(ModuleRegistry.ActivatedEventName, newSeen[0].Name);          // the first thing the new instance is ever sent
+            Assert.Equal(1ul, newSeen[0].Seq);
+            Assert.Equal(total + afterSwitch, oldSeen.Count + (newSeen.Count - 1));  // none lost, none to both
+            Assert.True(oldSeen.Count > 0 && newSeen.Count - 1 > afterSwitch, "the switch should have split the stream (old " + oldSeen.Count + ", new " + (newSeen.Count - 1) + ")");
+            Assert.True(oldSeen.Count <= total);                                       // the old one got nothing that was sent after the switch
+            Assert.All(oldSeen, e => Assert.Equal("entity.move", e.Name));
+            Assert.All(newSeen.Skip(1), e => Assert.Equal("entity.move", e.Name));
+            for (int i = 0; i < oldSeen.Count; i++) { Assert.Equal((ulong)(i + 1), oldSeen[i].Seq); }       // each stream is gap free and in order on its own
+            for (int i = 0; i < newSeen.Count; i++) { Assert.Equal((ulong)(i + 1), newSeen[i].Seq); }
+        }
+
+        // Reads what arrives on the stream until nothing has arrived for a short while.
+        private static async Task<List<CoreEvent>> ReadUntilIdleAsync(Connected connected)
+        {
+            var seen = new List<CoreEvent>();
+            while (true)
+            {
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(400)))
+                {
+                    try
+                    {
+                        if (!await connected.Stream.ResponseStream.MoveNext(timeout.Token)) { return seen; }
+                        seen.Add(connected.Stream.ResponseStream.Current);
+                    }
+                    catch (OperationCanceledException) { return seen; }
+                    catch (RpcException ex) when (ex.StatusCode == StatusCode.Cancelled) { return seen; }
+                }
+            }
+        }
+
+        [Fact]
+        public async Task ABeforeDeliveryAlreadyGivenToTheOldInstanceIsStillAnsweredByItAfterTheSwitch()
+        {
+            StartHost("");
+            var pair = await OldAndStandbyAsync("");
+            Room room = NewRoom("t.room");
+            Hook(room, BehaviorHooks.LivingEnter, "Trap");
+
+            Task<BeforeOutcome> inFlight = BeginBefore("entity.move", BehaviorHooks.LivingEnter, room);
+            CoreEvent delivery = await NextAsync(pair.Old);
+            Assert.Equal(Phase.Before, delivery.Phase);
+
+            ModuleConnection previous;
+            Assert.True(Switch(pair.Candidate, out previous));
+            Assert.False(previous.IsClosed);                                           // the old connection stays open while it answers
+
+            // The verdict is accepted from the old instance and counted: in-flight work FINISHES on the old instance.
+            VerdictReply reply = await pair.Old.Client.SubmitVerdictAsync(new VerdictRequest { ConnectionId = pair.Old.ConnectionId, EventId = delivery.EventId, Decision = Decision.Deny });
+            Assert.True(reply.Ok, reply.Error);
+            Assert.Equal(BeforeResult.Denied, (await inFlight).Result);
+            Assert.Equal(0, _dispatcher.PendingVerdictCount);
+
+            // The next Before goes to the new instance only.
+            Task<BeforeOutcome> next = BeginBefore("entity.move", BehaviorHooks.LivingEnter, room);
+            Assert.Equal(ModuleRegistry.ActivatedEventName, (await NextAsync(pair.Candidate)).Name);
+            CoreEvent second = await NextAsync(pair.Candidate);
+            Assert.Equal(Phase.Before, second.Phase);
+            Assert.Equal(0, pair.Old.Connection.PendingDeliveries);
+            Assert.True((await pair.Candidate.Client.SubmitVerdictAsync(new VerdictRequest { ConnectionId = pair.Candidate.ConnectionId, EventId = second.EventId, Decision = Decision.Allow })).Ok);
+            Assert.Equal(BeforeResult.Allowed, (await next).Result);
+        }
+
+        [Fact]
+        public async Task ABeforeDeliveryTheOldInstanceNeverAnswersEndsAsAMissUnderTheHooksFailPolicyAndALateVerdictIsDropped()
+        {
+            StartHost("");
+            var pair = await OldAndStandbyAsync("");
+            Room room = NewRoom("t.room");
+            Hook(room, BehaviorHooks.LivingEnter, "Trap");
+
+            Task<BeforeOutcome> inFlight = BeginBefore("entity.move", BehaviorHooks.LivingEnter, room);
+            CoreEvent delivery = await NextAsync(pair.Old);
+            ModuleConnection previous;
+            Assert.True(Switch(pair.Candidate, out previous));
+
+            // The old process is ended without answering: its connection closes, the chain ends at its deadline as a miss (D60: this hook fails open).
+            _registry.Disconnect(previous, "replaced by a hand-over");
+            _clock.Advance(TimeSpan.FromMilliseconds(200));
+            _game.Run(() => _world.Events.Pump());
+            Assert.Equal(BeforeResult.Allowed, (await inFlight).Result);
+            Assert.True(_world.Events.BeforeMisses >= 1);
+            Assert.Equal(0, _dispatcher.PendingVerdictCount);
+        }
+
+        [Fact]
+        public async Task AStandbyCandidateCannotChangeTheWorldOrItsStateUntilTheSwitchButCanReadState()
+        {
+            StartHost("emit:message.send state timer.schedule");
+            var pair = await OldAndStandbyAsync("emit:message.send state timer.schedule");
+            Room room = NewRoom("t.room");
+            Mover ann = Place(room, "ann");
+
+            // The old instance writes state; the candidate may read it (that is its start-up reconcile) but not write.
+            Assert.True((await pair.Old.Client.SetStateAsync(new SetStateRequest { ConnectionId = pair.Old.ConnectionId, Key = "k", Doc = Map(("n", Value.ForNumber(1))) })).Ok);
+            GetStateReply read = await pair.Candidate.Client.GetStateAsync(new GetStateRequest { ConnectionId = pair.Candidate.ConnectionId, Key = "k" });
+            Assert.True(read.Found);
+            Ack refusedState = await pair.Candidate.Client.SetStateAsync(new SetStateRequest { ConnectionId = pair.Candidate.ConnectionId, Key = "k", Doc = Map(("n", Value.ForNumber(2))) });
+            Assert.False(refusedState.Ok);
+            Assert.Contains("standby", refusedState.Error);
+            Assert.Equal(1, (await pair.Old.Client.GetStateAsync(new GetStateRequest { ConnectionId = pair.Old.ConnectionId, Key = "k" })).Doc.Fields["n"].NumberValue);
+
+            var emit = new EmitRequest { ConnectionId = pair.Candidate.ConnectionId };
+            emit.Events.Add(Record("message.send", Map(("text", Value.ForString("from standby"))), ann.Id));
+            EmitReply emitted = await pair.Candidate.Client.EmitAsync(emit);
+            Assert.Single(emitted.Refusals);
+            Assert.Contains("standby", emitted.Refusals[0].Reason);
+            Pump();
+            Assert.Empty(ann.Messages);                                                // nothing reached the world
+
+            // Timers may be scheduled on standby but do not fire (MODULES 5.3a rule 4).
+            Assert.True((await pair.Candidate.Client.ScheduleTimerAsync(new TimerRequest { ConnectionId = pair.Candidate.ConnectionId, TimerId = "t", AtUnixMs = UnixMilliseconds(_clock.Now.AddSeconds(1)) })).Ok);
+            _clock.Advance(TimeSpan.FromSeconds(2));
+            _game.Run(() => _dispatcher.Tick());
+            Assert.Equal(0, pair.Candidate.Connection.PendingDeliveries);
+            Assert.Equal(1, _dispatcher.TimerCount(pair.Candidate.Connection));
+
+            // After the switch the candidate can do all of it, and the old instance can no longer write state.
+            ModuleConnection previous;
+            Assert.True(Switch(pair.Candidate, out previous));
+            Assert.False(pair.Candidate.Connection.IsStandby);
+            Assert.True((await pair.Candidate.Client.SetStateAsync(new SetStateRequest { ConnectionId = pair.Candidate.ConnectionId, Key = "k", Doc = Map(("n", Value.ForNumber(3))) })).Ok);
+            Ack late = await pair.Old.Client.SetStateAsync(new SetStateRequest { ConnectionId = pair.Old.ConnectionId, Key = "k", Doc = Map(("n", Value.ForNumber(99))) });
+            Assert.False(late.Ok);
+            Assert.Contains("replaced", late.Error);
+            Assert.Equal(3, (await pair.Candidate.Client.GetStateAsync(new GetStateRequest { ConnectionId = pair.Candidate.ConnectionId, Key = "k" })).Doc.Fields["n"].NumberValue);
+            _clock.Advance(TimeSpan.FromSeconds(2));
+            _game.Run(() => _dispatcher.Tick());
+            Assert.Equal(ModuleRegistry.ActivatedEventName, (await NextAsync(pair.Candidate)).Name);
+            Assert.Equal("timer.fired", (await NextAsync(pair.Candidate)).Name);       // its timer now fires, on the new instance only
+        }
+
+        [Fact]
+        public async Task TheSwitchFailsCleanlyWhenTheCandidateIsGone()
+        {
+            StartHost("");
+            var pair = await OldAndStandbyAsync("");
+            _registry.Disconnect(pair.Candidate.Connection, "test");
+            ModuleConnection previous;
+            Assert.False(Switch(pair.Candidate, out previous));
+            Assert.Same(pair.Old.Connection, _registry.FindByModule(ModuleName));
+            Assert.False(pair.Old.Connection.IsClosed);
+        }
+
+        [Fact]
+        public async Task ARestartOverlapIsNotStandbyAndKeepsItsOwnRules()
+        {
+            StartHost("state");
+            Connected old = await ConnectAsync("state");
+            _registry.ExpectHandover(ModuleName);                                      // 5.3a: pending, not standby
+            Connected pending = await ConnectAsync("state");
+            Assert.True(pending.Connection.IsPending);
+            Assert.False(pending.Connection.IsStandby);
+            Assert.True((await pending.Client.SetStateAsync(new SetStateRequest { ConnectionId = pending.ConnectionId, Key = "k", Doc = new Struct() })).Ok);   // unchanged 5.3a behavior
+        }
+
         // ---- host wiring ----
 
         [Fact]

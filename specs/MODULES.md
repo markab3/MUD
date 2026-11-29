@@ -168,6 +168,85 @@ Residual risk (flagged to the owner; not blocking): module state is a whole docu
 
 Not run: all of this was tested with shell-script stand-in modules and a real Unix socket (no Mongo, no real module build); see the pull request.
 
+### 5.3b Hand-over to a new build (`StartModuleHandOver`; card C of the deploy series)
+
+Owner request: a module that is running gets a new build (a component deploy puts it in a NEW release folder and switches `current`) without a gap: start the new
+process, make sure it starts, point the game at it, kill the old one. This is the 5.3a overlap with three differences: the new process starts from a different
+folder, it connects in STANDBY, and the switch is made on the game thread. Nothing in the Hello contract changes (`contract_version` stays 1, see "Contract" below).
+
+**Request.** The admin rpc `StartModuleHandOver(ModuleRequest)` carries only a module name (`ModuleRequest` has a token and a name and nothing else). Core finds the new
+build itself: `<deploy root>/current` (`WorldSettings:Update:DeployRoot`) resolved to its release folder, then `modules/<name>/<name>`. No request field reaches a path or a command line.
+
+**Checks (all before anything starts; a refusal changes nothing).** The module must be known, `Ready` and running (a stopped, failed, starting or stopping module is not
+handed over; one that is not enabled and not running is "build only": the build exists in the release and nothing runs from it, and the rpc says so). The new folder must
+exist, the file must be executable, `--describe` must run and parse, name the module and carry contract version 1. If the running build and the new build are the same
+build (same release folder, or an equal source tree in the two manifests, or an equal commit in the two build stamps) the answer is `NO_CHANGE` "already the running version".
+One hand-over runs at a time (a second request is refused as busy; so is an overlapping `restart` of the same module, and the other way round). Core needs the game
+thread runner and the deploy root (`WorldSettings:Update:DeployRoot`, default `~/.local/share/mud`); without them hand-over is refused with a fixed message.
+Other options: `ModuleSupervisorOptions.HandOverDrain` (code default 500 ms, not read from configuration yet).
+
+**Phases** (each is written to `operations.json` by core, `kind` handover, `component` `module:<name>`, so the website can show progress):
+
+1. `start-new`. The supervisor reserves the one hand-over slot, tells the registry to expect a *standby* Hello, runs the D68 check on the NEW executable only (the old
+   process is a different file, so it is not touched), issues a new token and starts the process from the new folder. The old instance keeps routing and stays Ready.
+   Core keeps the last lines the new process printed. The new process must connect, handshake, open its stream and call Ready within `ModuleHost:StartupTimeoutSeconds`.
+   If it exits, is refused (contract, required capability), loses its connection or is late, core ends it, drops its connection and token, writes `hand-over failed: <why>
+   (its last output: ...)` into the module's detail and the operation as `failed` in `start-new`, and **nothing else changes**: same process, same connection, same folder,
+   same version, crash history untouched.
+2. `switch`. On the game thread (`World.TryRunOnGameThread`, so no event is being dispatched) one registry step (`ModuleRegistry.SwitchTo`) makes the candidate the
+   module's routing entry and queues the delivery `module.activated` as the first thing it is ever sent. Routing for a module is by name through the registry, and behavior
+   entries are looked up by name at each dispatch, so that one step moves the registry, the dispatcher's behavior lookup, timer delivery and state ownership together. If the
+   game thread does not run the switch within the call time, or the candidate is gone, the hand-over fails as in phase 1 (old keeps serving). After the step the supervisor's
+   record points at the new process, the new folder and the new description (so the reported version is the new one), and `running/modules/<name>.json` is rewritten with the
+   new pid and release (card A's record) through the same Ready hook a normal start uses.
+3. `stop-old`. The old process is given `ModuleSupervisorOptions.HandOverDrain` (500 ms, longer than the 150 ms Before deadline) and is then ended with the existing sequence
+   (terminate, `TerminateGraceSeconds`, kill). Its connection is closed and its token entry is already replaced. The operation ends `ok`.
+
+**Failure after the switch.** From the switch on the new process is the module's process. If it crashes, hangs or loses its connection the normal supervisor policy applies
+(backoff, crash loop, Failed) and **starts the new folder**: the record remembers the folder it runs from (`PinnedFolder`), and a rescan of the start-up modules directory
+(`modules rescan`) does not move it back. `modules restart` and `modules start` also use it. At core start nothing is remembered (it is a fresh supervisor): modules start
+from `current` as before, which is the same folder when the hand-over followed a deploy. If core stops during a hand-over both processes are ended and the operation is
+marked `cancelled`; if core itself dies, the next core start marks every `handover` operation still `running` as `failed`.
+
+**Standby (what the candidate can and cannot do).** A candidate's connection is *pending* (5.3a: no deliveries, no timers fire, behavior entries do not resolve to it) and
+also *standby*: `Emit` is refused for every event ("standby") and `SetState` is refused, so it cannot change the world or the module's state documents while the old instance
+is still live. `GetState`, `ScheduleTimer`, `CancelTimer`, `Ping` and `Ready` work; its timers are kept and start to count on the switch. This answers the 5.3a residual risk:
+the candidate reads the state, but cannot overwrite it behind the old instance's back.
+
+**Initial tasks run once.** The spec had no notion of "initial tasks" beyond `OnStart` (Desert reconciles storms, Temple rearms traps). The minimal rule: the candidate's `OnStart`
+runs while on standby (it reads state, builds its in-memory picture; its writes and emits are refused and logged, and `OnStart` already treats a refused write as non-fatal), and
+core then sends `module.activated` as the first delivery after the switch. The SDK runs `OnStart` again on that message, live, so the module reads the final state the old
+instance left (the old instance kept working until the switch) and its reconcile, which is idempotent (D13), applies. The world-changing part of start-up (set components, add
+features, schedule timers, save documents) therefore happens exactly once, after the switch, never on both instances. A module built with an SDK from before this message does not know it: that SDK logs "a delivery named the behavior type '' ... ignored" once and goes on,
+so such a module keeps what it built during standby (its writes during standby were refused and logged) and does not reconcile live. A hand-over of such a module works but is only as complete as
+its standby start-up; rebuild it with the current SDK (the hand-over builds every module from the same commit, so in practice they match).
+
+**In-flight work at the switch.**
+- *Deliveries the old instance was already given* (After notifications and timers queued before the step) are still written to its stream and handled; nothing is queued to it
+  after the step. Nothing is delivered to both and none is lost: events before the step go to the old instance, events after it to the new one, each stream gap free (tested with a
+  stream of events running while the switch happens).
+- *Before deliveries awaiting a verdict.* The old connection stays open through the drain, and a verdict is accepted from any open connection that owns the delivery, so an in-flight Before
+  **finishes on the old instance** (its verdict counts, tested). One that is not answered by the chain deadline is a miss under the hook's fail policy (D60), exactly as for a slow
+  module; a verdict that arrives later is dropped (D16). Core does not re-send an in-flight delivery to the new instance (no retry), because a behavior may already have acted.
+- *State writes.* After the switch the old instance's `SetState` is refused ("replaced by a newer one") so a late write cannot overwrite the new instance's document. Whole-document,
+  last-write-wins stays as D73.
+- *Timers.* Timers belong to the connection (D74). The old instance's timers are dropped (5.3a rule 4); the new instance's timers, created on standby and again by its live
+  start-up, fire on the new instance only.
+
+**Stale-process records.** Before the new spawn D68 ends other processes with the NEW executable's path only. The old process is never matched (different path), and after the switch
+it is ended explicitly by its pid. `running/modules/<name>.json` holds one record per module name: it names the new pid after the switch and the old one before it.
+
+**Single-instance assumption.** Unchanged: one core owns the modules directory and the run directory (`core.lock`); "two cores sharing one modules directory are not supported". A hand-over
+adds a second process of one module for a few seconds inside that one core, which the registry's one-routing-entry-per-name rule (D17, D67) now allows explicitly through the pending
+connection.
+
+**Contract.** No new proto message or field is used by modules: `module.activated` is an ordinary `CoreEvent` delivery (name, no behavior, After phase, empty payload) on the existing stream,
+`timer.fired` being the precedent. Section 5 of this file and D24 make `contract_version` the strict-equality number of the Hello contract; the Hello contract is unchanged, an old module
+still says Hello and Ready exactly as before (it does not know it is on standby; its refused writes are logged by its own error handling), and an old core never sends the message. So no
+version bump. `StartModuleHandOver` is an additive rpc on the admin service (website to core), which has its own forward-compatible rule (new rpcs are additive).
+
+Not run with the real Desert and Temple modules against live state: see the pull request and DEPLOYMENT.md "Not verified".
+
 ### 5.4 Data lifetimes in one sentence
 
 Module data belongs to the world, not to the process: stopping a module never deletes world data; the module's live effects simply stop being maintained.

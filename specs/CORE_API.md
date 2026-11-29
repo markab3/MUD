@@ -423,7 +423,7 @@ Mapping between today's web types and these RPCs is intentional: `RoomDetail`, `
 | Permissions | Mode 0600 inside the 0700 directory. The directory mode is the certain control; the socket file mode depends on the umask at bind time and Kestrel **(unverified)**, so core `chmod`s after bind and treats failure as fatal |
 | Stale socket | Core takes an exclusive `flock` on `core.lock` in that directory (second core fails fast), then deletes stale `*.sock`, then binds. Never delete a socket without the lock |
 | Module identity | Core spawns the child with `MUD_MODULE_NAME`, `MUD_MODULE_TOKEN` (random per spawn) and `MUD_CORE_SOCKET` in its environment and nothing else secret (D17). The first call (`Hello`) carries the token. A dev tool issues a token for a module started by hand (MODULES 4). No `SO_PEERCRED` |
-| Duplicate instance | A second `Hello` for a connected module name is refused unless it carries the token of a newer spawn core itself issued (restart overlap) |
+| Duplicate instance | A second `Hello` for a connected module name is refused unless it carries the token of a newer spawn core itself issued (restart overlap, or a hand-over, MODULES 5.3b: then the connection is also standby, its `Emit` and `SetState` refused until the switch) |
 | Front-end identity | Telnet and web present a token read from a mode-600 file under `~/.config/mud/` (G21); in phases 1 to 3 the telnet project is in-process and needs none |
 
 ### 7.4 Versioning (D24)

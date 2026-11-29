@@ -941,6 +941,53 @@ namespace MUD.Core.Administration
             });
         }
 
+        public const string ModuleHandOverQueuedMessage = "Hand-over requested. The new build starts next to the running one; follow the progress on the operations list.";
+
+        /// <summary>
+        /// Module hand-over (MODULES 5.3b). Admin only at the first look and again on the game thread. The request names the module and nothing else;
+        /// core finds the new build in the release `current` points at. Order: check and reserve (supervisor thread, may run --describe, never on the game
+        /// thread), then on the game thread the role again, the audit row, and only then the start. No row, no hand-over.
+        /// </summary>
+        public ModuleActionReply StartModuleHandOver(ModuleRequest request)
+        {
+            string name = request.Name ?? string.Empty;
+            Authorize(request.Token, AdminRole.Admin);
+            if (_modules == null) { return ModuleReply(AdminResult.Refused, ModulesUnavailableMessage, null); }
+            IReadOnlyList<ModuleStatus> all = _modules.GetStatuses();
+            if (all == null) { return ModuleReply(AdminResult.Refused, ModulesUnavailableMessage, null); }
+            ModuleStatus status = all.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.Ordinal));
+            if (status == null) { return ModuleReply(AdminResult.NotFound, ModuleNotFoundMessage, null); }
+
+            HandOverPlanInfo plan = _modules.PrepareHandOver(status.Name);
+            if (plan == null) { return ModuleReply(AdminResult.Refused, ModulesUnavailableMessage, status); }
+            if (plan.Result == HandOverPlanResult.NoChange) { return ModuleReply(AdminResult.NoChange, plan.Message, status); }
+            if (plan.Result == HandOverPlanResult.NotFound) { return ModuleReply(AdminResult.NotFound, ModuleNotFoundMessage, null); }
+            if (plan.Result != HandOverPlanResult.Ready) { return ModuleReply(AdminResult.Refused, plan.Message, status); }
+
+            try
+            {
+                return Mutate(request.Token, AdminRole.Admin, actor =>
+                {
+                    List<AuditRecord> entries = BuildEntries(actor, "module", status.Name, status.Name, new List<AuditChange>
+                    {
+                        new AuditChange("handover", plan.OldVersion ?? string.Empty, plan.NewVersion ?? string.Empty),
+                    });
+                    if (!TryAudit(entries)) { _modules.CancelHandOver(status.Name); return ModuleReply(AdminResult.AuditFailed, null, status); }
+                    string answer = _modules.BeginHandOver(status.Name);
+                    bool queued = answer != null;
+                    Finish(entries, queued);
+                    if (!queued) { return ModuleReply(AdminResult.Refused, ModulesUnavailableMessage, status); }
+                    return ModuleReply(AdminResult.Ok, ModuleHandOverQueuedMessage, status);
+                });
+            }
+            catch (AdminCallException)
+            {
+                // The role changed or the game did not run the call: the reservation must not keep the one slot.
+                _modules.CancelHandOver(status.Name);
+                throw;
+            }
+        }
+
         private static ModuleActionReply ModuleReply(AdminResult result, string message, ModuleStatus status)
         {
             var reply = new ModuleActionReply { Result = result, Message = message ?? string.Empty };
