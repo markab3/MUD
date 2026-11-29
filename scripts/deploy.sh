@@ -112,7 +112,8 @@ REPO_URL="${MUD_REPO_URL:-$(git -C "$SRC_REPO" remote get-url origin)}"
 
 mkdir -p "$RELEASES"
 BUILD_DIR="$(mktemp -d "$DEPLOY_ROOT/build.XXXXXX")"
-trap 'rm -rf "$BUILD_DIR"' EXIT
+# A failed build, or a module that does not describe, must not leave a half-built <release>.partial next to the releases (rollback and prune list that directory).
+trap 'rm -rf "$BUILD_DIR" "${RELEASE_DIR:-/nonexistent}.partial"' EXIT
 
 echo "Fetching $REF from $REPO_URL into clean build directory"
 git -C "$BUILD_DIR" init -q
@@ -133,6 +134,42 @@ dotnet publish "$BUILD_DIR/MUD.PlanarRealms/MUD.PlanarRealms.csproj" -c Release 
 dotnet publish "$BUILD_DIR/MUD.Web/MUD.Web.csproj" -c Release -o "$RELEASE_DIR.partial/web" 9>&-
 # The telnet host (phase 7) goes in the telnet/ subdirectory for the same reason: the planar-realms-telnet unit runs current/telnet/MUD.Telnet.Host.
 dotnet publish "$BUILD_DIR/MUD.Telnet.Host/MUD.Telnet.Host.csproj" -c Release -o "$RELEASE_DIR.partial/telnet" 9>&-
+# Modules (specs/MODULES.md, DEPLOYMENT.md "Modules"): core scans <release>/modules/<name>/<name>. Every MUD.Modules.* project except
+# MUD.Modules.Sdk whose OutputType is Exe is a module, so a new module needs no edit here. The folder (and the executable) is the
+# project's AssemblyName. Which modules core starts is ModuleHost:EnabledModules, not this script: every module is published.
+MODULE_NAMES=()
+for proj in "$BUILD_DIR"/MUD.Modules.*/MUD.Modules.*.csproj; do
+    [ -f "$proj" ] || continue
+    proj_name="$(basename "$proj" .csproj)"
+    [ "$proj_name" != "MUD.Modules.Sdk" ] || continue
+    grep -q '<OutputType>Exe</OutputType>' "$proj" || continue
+    mod="$(sed -n 's|.*<AssemblyName>\(.*\)</AssemblyName>.*|\1|p' "$proj" | tr -d '\r' | head -n 1)"
+    [ -n "$mod" ] || mod="$(echo "${proj_name#MUD.Modules.}" | tr '[:upper:]' '[:lower:]')"
+    dotnet publish "$proj" -c Release -o "$RELEASE_DIR.partial/modules/$mod" 9>&-
+    MODULE_NAMES+=("$mod")
+done
+
+# Each module must have its executable and must describe itself with the host's dotnet before the release can go live (a module that
+# cannot is a failed deploy: core would only log it and start without the module).
+DESCRIBE_DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}"
+for mod in ${MODULE_NAMES[@]+"${MODULE_NAMES[@]}"}; do
+    exe="$RELEASE_DIR.partial/modules/$mod/$mod"
+    [ -f "$exe" ] && [ -x "$exe" ] || die "module '$mod' publish produced no executable modules/$mod/$mod"
+    desc="$(DOTNET_ROOT="$DESCRIBE_DOTNET_ROOT" timeout 30 "$exe" --describe 2>&1)" \
+        || die "module '$mod' did not describe itself ('modules/$mod/$mod --describe' failed): $desc"
+    if command -v python3 >/dev/null 2>&1; then
+        printf '%s' "$desc" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d,dict) and d.get("name")==sys.argv[1], "name is not "+sys.argv[1]' "$mod" 2>/dev/null \
+            || die "module '$mod' --describe did not print valid JSON naming '$mod': $desc"
+    else
+        printf '%s' "$desc" | grep -q "\"name\" *: *\"$mod\"" || die "module '$mod' --describe did not name '$mod': $desc"
+    fi
+done
+if [ "${#MODULE_NAMES[@]}" -gt 0 ]; then
+    echo "Published modules (${#MODULE_NAMES[@]}): ${MODULE_NAMES[*]}"
+else
+    echo "Published modules: none found"
+fi
+
 [ -x "$RELEASE_DIR.partial/MUD.Main" ] || [ -f "$RELEASE_DIR.partial/MUD.Main.dll" ] \
     || die "publish produced no MUD.Main"
 [ -f "$RELEASE_DIR.partial/MUD.PlanarRealms.dll" ] || die "publish produced no MUD.PlanarRealms.dll"

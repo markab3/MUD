@@ -45,6 +45,15 @@ cat > "$BIN/dotnet" <<'EOF'
 out=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
 mkdir -p "$out"
 case "$out" in
+  */modules/*)
+    # a module: an executable named after the folder that answers --describe (FAKE_STATE/bad-module names one that does not)
+    n="$(basename "$out")"
+    if [ -f "$FAKE_STATE/bad-module" ] && [ "$(cat "$FAKE_STATE/bad-module")" = "$n" ]; then
+      printf '#!/usr/bin/env bash\necho "not json"\n' > "$out/$n"
+    else
+      printf '#!/usr/bin/env bash\n[ "$1" = "--describe" ] && echo '"'"'{"name":"%s","version":"1.0.0","contract_version":1,"required":false}'"'"'\n' "$n" > "$out/$n"
+    fi
+    chmod +x "$out/$n" ;;
   */web) : > "$out/MUD.Web.dll" ;;
   */telnet) : > "$out/MUD.Telnet.Host.dll" ;;
   *) : > "$out/MUD.Main.dll"; : > "$out/MUD.PlanarRealms.dll" ;;
@@ -190,6 +199,11 @@ check "the newest log is kept" test -f "$ROOT/update-logs/20260108-000000.log"
 
 echo "== deploy.sh: lock (real script, fake dotnet and systemctl, temp repo)"
 REPO="$T/repo"; mkdir -p "$REPO/scripts"; cp "$SCRIPTS/deploy.sh" "$REPO/scripts/deploy.sh"
+# module projects: two Exe modules (AssemblyName differs from the project name), the SDK library and a non-Exe library
+for pair in "Alpha:alpha:Exe" "Beta:beta:Exe" "Sdk::Library" "Helper::Library"; do
+    IFS=: read -r pn an ot <<< "$pair"; mkdir -p "$REPO/MUD.Modules.$pn"
+    { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>$ot</OutputType>"; [ -n "$an" ] && echo "<AssemblyName>$an</AssemblyName>"; echo "</PropertyGroup></Project>"; } > "$REPO/MUD.Modules.$pn/MUD.Modules.$pn.csproj"
+done
 ( cd "$REPO" && git init -q -b hermes && git -c user.email=t@t -c user.name=t add -A && git -c user.email=t@t -c user.name=t commit -q -m init && git remote add origin "$REPO" ) >/dev/null 2>&1
 newroot dep
 export MUD_REPO_URL="$REPO"
@@ -206,6 +220,10 @@ wait "$HOLD"
 "$REPO/scripts/deploy.sh" hermes >"$T/deploy.out" 2>&1; rc=$?
 eq "deploy.sh succeeds once the lock is free" "$rc" 0
 check "a new release exists" bash -c "test \$(ls '$ROOT/releases' | wc -l) -eq 2"
+check "modules/alpha/alpha published" test -x "$ROOT/current/modules/alpha/alpha"
+check "modules/beta/beta published" test -x "$ROOT/current/modules/beta/beta"
+eq "only the two Exe module projects were published (not the SDK or the library)" "$(ls "$ROOT/current/modules" | tr '\n' ' ')" "alpha beta "
+check "the deploy output lists the published modules" grep -q "Published modules (2): alpha beta" "$T/deploy.out"
 check "RELEASE file written" bash -c "grep -q '^hermes ' '$ROOT/current/RELEASE'"
 check "the three units were restarted in order" bash -c "grep restart '$FAKE_STATE/systemctl.log' | tr '\n' ' ' | grep -q 'restart planar-realms --user\|restart planar-realms restart\|--user restart planar-realms'"
 check "lock released after deploy (can be taken)" bash -c "exec 9>'$ROOT/deploy.lock'; flock -n 9"
@@ -216,6 +234,16 @@ sleep 1.1
 "$REPO/scripts/deploy.sh" hermes >"$T/deploy2.out" 2>&1; rc=$?
 eq "deploy exits 1 on a restart failure (behaviour unchanged)" "$rc" 1
 eq "previous release restored" "$(basename "$(readlink -f "$ROOT/current")")" "$PREV"
+echo "a module that does not describe fails the deploy before current is switched"
+PREV="$(basename "$(readlink -f "$ROOT/current")")"
+rm -f "$FAKE_STATE/restart-fails"; echo beta > "$FAKE_STATE/bad-module"
+sleep 1.1
+"$REPO/scripts/deploy.sh" hermes >"$T/deploy3.out" 2>&1; rc=$?
+eq "deploy exits 1 when a module does not describe" "$rc" 1
+check "the message names the module" grep -q "module 'beta' --describe did not print valid JSON" "$T/deploy3.out"
+eq "current still points at the previous release" "$(basename "$(readlink -f "$ROOT/current")")" "$PREV"
+check "no half-built release was left" bash -c "! ls '$ROOT/releases' | grep -q partial"
+rm -f "$FAKE_STATE/bad-module"
 unset MUD_REPO_URL
 
 echo

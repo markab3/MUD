@@ -60,7 +60,7 @@ This section describes the code as it is today and is unchanged by the decisions
 | `MUD.PlanarRealms` | Content assembly: one room subclass `TowerOfAellioc_1` (feature setup in constructor, its search lambda commented out) | `MUD.PlanarRealms/Planes/AstralCentrum/Rooms/TowerOfAellioc_1.cs`; loaded by name in `World.LoadTypes()` |
 | `MUD.Web` | ASP.NET Core Razor Pages site (login, character, creator room create/edit/map, player list/edit, password change) | Talks to MongoDB directly: `MUD.Web/Program.cs` registers `IMongoClient`, `MongoAccountStore`, `MongoRoomReader`, `MongoRoomEditStore`, `MongoPlayerEditStore`, `MongoAuditLog`. References only `MUD.Data` |
 | `MUD.Tests`, `MUD.Web.Tests` | xunit | 28 test files in `MUD.Tests`, 8 in `MUD.Web.Tests` |
-| `scripts/` | `deploy.sh` (publishes Main, PlanarRealms, Web), `seed-admin.sh` (mongosh straight into the DB) | `scripts/deploy.sh:100-104`, `scripts/seed-admin.sh` |
+| `scripts/` | `deploy.sh` (publishes Main, PlanarRealms, Web, the telnet host and every module under `modules/`), `seed-admin.sh` (mongosh straight into the DB) | `scripts/deploy.sh:100-104`, `scripts/seed-admin.sh` |
 
 Runtime: .NET 8 (`net8.0`; SDK 8.0.128 and runtime 8.0.28 under `/usr/share/dotnet` on this host). Two systemd user
 units: `planar-realms.service` and `planar-realms-web.service`.

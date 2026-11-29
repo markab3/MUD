@@ -526,7 +526,15 @@ namespace MUD.Core.Modules
         {
             List<string> names;
             lock (_lock) { names = _records.Values.Where(r => r.State == ModuleState.Stopped && r.Problem == null && !r.FolderMissing).Select(r => r.Name).OrderBy(n => n, StringComparer.Ordinal).ToList(); }
-            foreach (string name in names) { StartModule(name, true); }
+            foreach (string name in names)
+            {
+                if (_options.EnabledModules != null && !_options.EnabledModules.Contains(name, StringComparer.Ordinal))
+                {
+                    _log("Module '" + name + "' is found but not in ModuleHost:EnabledModules; it is not started (`modules start " + name + "` starts it).");
+                    continue;
+                }
+                StartModule(name, true);
+            }
         }
 
         private void StartByAdmin(string name)

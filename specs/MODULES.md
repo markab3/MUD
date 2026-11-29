@@ -195,7 +195,7 @@ Restart=on-failure
 ```
 
 Front-end units (phase 7): `planar-realms-telnet.service`; the web unit loses `mongo.env` when phase 6 lands. No systemd launcher for modules in the first cut (D20).
-Publishing modules: extend `scripts/deploy.sh` (it publishes `MUD.Main`, `MUD.PlanarRealms` and `MUD.Web` at lines 100-104) in the phase 4/5 cards.
+Publishing modules: `scripts/deploy.sh` publishes every module project to `<release>/modules/<name>/` and checks `--describe` (see DEPLOYMENT.md "Modules"). `ModuleHost:EnabledModules` limits which of them core starts by itself.
 
 ## 7. Worked example A: the desert and its sandstorm
 
