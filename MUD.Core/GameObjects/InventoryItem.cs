@@ -20,6 +20,39 @@ namespace MUD.Core.GameObjects
 
         private List<BehaviorRef> _behaviors;
 
+        // Gameplay properties (specs/ITEM_TEMPLATES.md "Item properties"). Stored flat as weight, hands, wearable and slots, each omitted
+        // when it has its default, so a stored item without them loads as 0 / 0 / false / empty and an item with defaults stores as before.
+        // Slots on an item that is not wearable are not stored (cleared on save). The rules live on ItemProperties.
+        [BsonIgnore]
+        public ItemProperties Properties
+        {
+            get { return _properties; }
+            set { _properties = value ?? new ItemProperties(); }
+        }
+
+        private ItemProperties _properties = new ItemProperties();
+
+        [BsonElement("weight")]
+        [BsonDefaultValue((short)0)]
+        [BsonIgnoreIfDefault]
+        public short Weight { get { return (short)_properties.Weight; } set { _properties.Weight = value; } }
+
+        [BsonElement("hands")]
+        [BsonDefaultValue((byte)0)]
+        [BsonIgnoreIfDefault]
+        public byte Hands { get { return (byte)_properties.Hands; } set { _properties.Hands = value; } }
+
+        [BsonElement("wearable")]
+        [BsonDefaultValue(false)]
+        [BsonIgnoreIfDefault]
+        public bool Wearable { get { return _properties.Wearable; } set { _properties.Wearable = value; } }
+
+        [BsonElement("slots")]
+        public List<string> Slots { get { return _properties.Slots; } set { _properties.Slots = value; } }
+
+        // Driver convention: slots are written only for a wearable item that has some.
+        public bool ShouldSerializeSlots() { return Wearable && Slots.Count > 0; }
+
         // The item template this item was copied from at import time (specs/ITEM_TEMPLATES.md "References"). Null when not copied from
         // a template. Gameplay never reads these; they let a creator see which copies are stale.
         [BsonElement("templateId")]

@@ -261,6 +261,27 @@ namespace MUD.Core.Import
             if (feature.TemplateVersion == null && Get(genMap, "templateVersion") == null) { _errors.Add(gctx + ": templateVersion is required."); }
         }
 
+        // The item property keys of a reward: weight, hands, wearable, slots. A key that is absent stays null. An inline reward is checked
+        // here by the item rules (ItemProperties.Check); a 'template:' reward is checked by the importer once the template's values are in.
+        private void ParseItemProperties(YamlMappingNode rewardMap, ItemDefinition reward, string rctx)
+        {
+            reward.Weight = Int(rewardMap, "weight", rctx);
+            reward.Hands = Int(rewardMap, "hands", rctx);
+            if (Get(rewardMap, "wearable") != null)
+            {
+                var text = Scalar(rewardMap, "wearable", rctx, false);
+                if (text == "true") { reward.Wearable = true; }
+                else if (text == "false") { reward.Wearable = false; }
+                else if (text != null) { _errors.Add(rctx + ": 'wearable' must be true or false."); }
+            }
+            if (Get(rewardMap, "slots") != null) { reward.Slots = StringList(rewardMap, "slots", rctx); }
+            if (reward.TemplateRef == null)
+            {
+                var problem = reward.PropertiesOver(null).Check();
+                if (problem != null) { _errors.Add(rctx + ": " + problem); }
+            }
+        }
+
         // Reward 'x-gen' (provenance of a reward the importer copied from an item template, written by the exporter): templateId and
         // templateVersion, both required when the key is present. A hand-written inline reward has none.
         private void ParseRewardGen(YamlMappingNode rewardMap, ItemDefinition reward, string rctx)
@@ -400,7 +421,7 @@ namespace MUD.Core.Import
                 if (rewardMap != null)
                 {
                     var rctx = sctx + ".reward";
-                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template" }, rctx);
+                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots" }, rctx);
                     if (Get(rewardMap, "template") != null)
                     {
                         // A reference to an item template (specs/ROOM_FILES.md): the importer copies the template's fields. Only short and
@@ -422,6 +443,7 @@ namespace MUD.Core.Import
                             Short = Text(rewardMap, "short", rctx, false),
                             Long = Text(rewardMap, "long", rctx, false),
                         };
+                        ParseItemProperties(rewardMap, prop.Reward, rctx);
                     }
                     else
                     {
@@ -433,6 +455,7 @@ namespace MUD.Core.Import
                             Adjectives = StringList(rewardMap, "adjectives", rctx),
                             Plurals = StringList(rewardMap, "plurals", rctx)
                         };
+                        ParseItemProperties(rewardMap, prop.Reward, rctx);
                         ParseRewardGen(rewardMap, prop.Reward, rctx);
                     }
                 }

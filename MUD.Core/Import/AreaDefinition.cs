@@ -129,6 +129,36 @@ namespace MUD.Core.Import
 
         public List<string> Plurals { get; set; } = new List<string>();
 
+        // Item properties as the file gives them (keys weight, hands, wearable, slots); null = the key is absent. With 'template:' an absent
+        // key takes the template's value and a given key wins, as short and long do.
+        public int? Weight { get; set; }
+
+        public int? Hands { get; set; }
+
+        public bool? Wearable { get; set; }
+
+        public List<string> Slots { get; set; }
+
+        // The item properties these keys describe on top of base (null = none): each given key replaces the base value.
+        public MUD.Core.GameObjects.ItemProperties PropertiesOver(MUD.Core.GameObjects.ItemProperties baseProperties)
+        {
+            var result = baseProperties == null ? new MUD.Core.GameObjects.ItemProperties() : baseProperties.Copy();
+            if (Weight.HasValue) { result.Weight = Weight.Value; }
+            if (Hands.HasValue) { result.Hands = Hands.Value; }
+            if (Wearable.HasValue) { result.Wearable = Wearable.Value; }
+            if (Slots != null) { result.Slots = new List<string>(Slots); }
+            return result;
+        }
+
+        // Replaces the keys with the values of properties (every key given).
+        public void SetProperties(MUD.Core.GameObjects.ItemProperties properties)
+        {
+            Weight = properties.Weight;
+            Hands = properties.Hands;
+            Wearable = properties.Wearable;
+            Slots = new List<string>(properties.Slots);
+        }
+
         // 'template: <area>.<local>' in a search reward (specs/ROOM_FILES.md): the id to resolve at import time. Null for an inline reward.
         // While it is set, Short and Long are the file's overrides (null = take the template's).
         public string TemplateRef { get; set; }

@@ -358,6 +358,11 @@ namespace MUD.Core.Import
                     reward.Plurals = new List<string>(template.Plurals ?? new List<string>());
                     reward.Components = template.ComponentsForItem();
                     reward.Behaviors = template.BehaviorsForItem();
+                    // The template's item properties, with the keys the file gave on top.
+                    var properties = reward.PropertiesOver(template.Properties);
+                    var propertiesProblem = properties.Check();
+                    if (propertiesProblem != null) { errors.Add(string.Format("{0}: reward template '{1}' with the file's keys: {2}", where, reward.TemplateRef, propertiesProblem)); continue; }
+                    reward.SetProperties(properties);
                     reward.TemplateId = template.Id;
                     reward.TemplateVersion = template.Version;
                     reward.TemplateRef = null;
@@ -533,7 +538,8 @@ namespace MUD.Core.Import
                     Components = def.Reward.Components ?? new Dictionary<string, Dictionary<string, BsonDocument>>(),
                     Behaviors = new List<MUD.Core.Behaviors.BehaviorRef>(def.Reward.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>()),
                     TemplateId = def.Reward.TemplateId,
-                    TemplateVersion = def.Reward.TemplateVersion
+                    TemplateVersion = def.Reward.TemplateVersion,
+                    Properties = def.Reward.PropertiesOver(null).Normalised()
                 },
                 Discovery = def.Discovery == null ? null : new MUD.Core.Components.SearchDiscovery { FlagId = def.Discovery.Id, Found = def.Discovery.Found, Again = def.Discovery.Again }
             };
