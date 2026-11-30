@@ -373,7 +373,7 @@ an in-memory fake in tests) in `MUD.Core/NpcTemplates/NpcTemplateStore.cs`; rule
 ## Update (`GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch`)
 
 Backend of the website's Admin > Update page. How the update itself runs, its configuration, the branch and recovery: `specs/DEPLOYMENT.md` "Updating from the website".
-Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`MUD.Core/Deployment/UpdateManager.cs`), `UpdateBranchStore` and `CountdownAnnouncer` (`MUD.Core/Deployment`); the host seam is `IUpdateRunner`
+Logic: `MUD.Core/Deployment/AdminApi.Update.cs` over `UpdateManager` (`MUD.Core/Deployment/UpdateManager.cs`), `UpdateBranchStore` and `CountdownAnnouncer` (`MUD.Core/Deployment`); the host seam is `IUpdateRunner`
 (`SystemUpdateRunner` in production, a fake in tests) and `IBranchInspector` (the repository inspector). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService.cs`, `AdminApi.WithUpdates` and
 `WithBranchInspector` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient`, `GrpcAdminClient`, `FakeAdminClient`).
 
@@ -401,7 +401,7 @@ Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`MUD.C
 
 ## Module updates (`StartModuleUpdate`, `StartModulesUpdateAll`; card D of the deploy series)
 
-Backend of the Modules page's **Update module** and **Update all modules**. How an update runs: `specs/DEPLOYMENT.md` "Module updates". Logic: `MUD.Core/Administration/AdminApi.ModuleUpdate.cs` over `UpdateManager`
+Backend of the Modules page's **Update module** and **Update all modules**. How an update runs: `specs/DEPLOYMENT.md` "Module updates". Logic: `MUD.Core/Deployment/AdminApi.ModuleUpdate.cs` over `UpdateManager`
 (`LaunchModules`), `DeploymentStatusService.GetFresh`, `ModuleDeployment` / `ModuleUpdateFiles` / `ModuleUpdateDriver` (`MUD.Core/Deployment`). Touch points: `admin.proto`, `AdminService.cs`, `IAdminClient`.
 
 - **Roles.** Both calls: **admin only**, checked before anything else on the calling thread and again on the game thread (`Mutate`); a creator or player gets `PermissionDenied`, a bad token `Unauthenticated`. A non-admin cannot make core fetch.
@@ -428,7 +428,7 @@ Backend of the Modules page's **Update module** and **Update all modules**. How 
 ## Deployment status (`GetDeploymentStatus`)
 
 Read-only status of what runs, what is deployed and what the configured branch holds. Records and rules: `specs/DEPLOYMENT.md` "Deploy records and component deploys".
-Logic: `MUD.Core/Administration/AdminApi.Deployment.cs` over `DeploymentStatusService` (`MUD.Core/Deployment/`). Touch points: `admin.proto`, `AdminApi.Deployment.cs`,
+Logic: `MUD.Core/Deployment/AdminApi.Deployment.cs` over `DeploymentStatusService` (`MUD.Core/Deployment/`). Touch points: `admin.proto`, `AdminApi.Deployment.cs`,
 `AdminService.cs`, `AdminApi.WithDeploymentStatus` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient.GetDeploymentStatusAsync`, `GrpcAdminClient`, `FakeAdminClient`).
 The Update page (card B) and the Modules page (card D) use it.
 
