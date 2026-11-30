@@ -46,13 +46,13 @@ else
                 </div>
                 <div class="mud-field"><label for="sm-yaml">Map text (YAML)</label>
                     <textarea id="sm-yaml" class="mud-code mud-mapyaml" value="@p.FormYaml" @oninput="e => p.FormYaml = e.Value?.ToString() ?? string.Empty"
-                              rows="@YamlRows(p.FormYaml)" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></textarea>
+                              rows="@SeedMapEditPresenter.YamlRows(p.FormYaml)" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></textarea>
                     <span class="mud-hint">The generator prefix must be <code>@p.AreaId</code>, the area of this page. The grid's first row is the north edge. Use spaces, not tabs, inside the grid.</span>
                 </div>
             </section>
         </details>
 
-        <details class="mud-section mud-collapse" open="@(p.Preview != null)" @key="@("preview:" + _previewGeneration)">
+        <details class="mud-section mud-collapse" open="@(p.Preview != null)" @key="@("preview:" + p.PreviewGeneration)">
             <summary><h2 id="sm-preview-h">Preview</h2></summary>
             <section class="mud-section-body" aria-labelledby="sm-preview-h">
                 <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="sm-check" disabled="@_busy" @onclick="CheckAsync">Check</button></div>
@@ -67,7 +67,7 @@ else
                     @foreach (var w in p.Preview.Warnings) { <p class="mud-hint">Note: @w</p> }
                     @if (p.Preview.Preview.Length > 0)
                     {
-                        <pre class="mud-gridpreview" id="sm-grid" aria-label="Grid preview">@RenderGrid(p.Preview)</pre>
+                        <pre class="mud-gridpreview" id="sm-grid" aria-label="Grid preview">@p.Preview.Preview</pre>
                     }
                     @if (p.Preview.Legend.Count > 0)
                     {
@@ -99,7 +99,7 @@ else
                 @if (p.RegenReport != null)
                 {
                     <div id="sm-regen-report" role="status">
-                        @foreach (var line in RegenLines(p.RegenReport)) { <p class="mud-hint">@line</p> }
+                        @foreach (var line in SeedMapEditPresenter.RegenLines(p.RegenReport)) { <p class="mud-hint">@line</p> }
                     </div>
                 }
                 @if (p.RegenDryRunShown)
@@ -117,7 +117,7 @@ else
         <details class="mud-section mud-collapse mud-danger">
             <summary><h2 id="sm-delete-h">Delete</h2></summary>
             <section class="mud-section-body" aria-labelledby="sm-delete-h">
-                @if (_confirmDelete)
+                @if (p.ConfirmDelete)
                 {
                     <ConfirmDialog Label="Confirm delete" Text="@(SeedMapEditPresenter.DeleteConfirm + " (" + p.EditingName + ")")" ConfirmText="Delete" Busy="_busy" OnConfirm="ConfirmDeleteAsync" OnCancel="CancelDelete" />
                 }
@@ -145,8 +145,6 @@ else
 
     private SeedMapEditPresenter? _presenter;
     private bool _busy;
-    private bool _confirmDelete;
-    private int _previewGeneration;
 
     protected override async Task OnInitializedAsync()
     {
@@ -156,80 +154,37 @@ else
         _presenter = presenter;
     }
 
-    // The textarea fits the grid: one row per line of the text, at least 12, at most 40 (it scrolls beyond that).
-    private static int YamlRows(string text) => Math.Clamp((text ?? string.Empty).Count(c => c == '\n') + 2, 12, 40);
-
-    // The grid as the generator reads it (rows are trimmed). Rendered as text; the legend below carries the colours.
-    private static string RenderGrid(MUD.Contracts.ValidateSeedMapReply reply) => reply.Preview;
-
-    private static IEnumerable<string> RegenLines(MUD.Contracts.GenerationReply report)
-    {
-        yield return (report.DryRun ? "Dry run: " + report.UpdatedCount + " rooms would be replaced, " : "Regenerated: " + report.UpdatedCount + " rooms replaced, ") + report.UnchangedCount + " unchanged.";
-        foreach (var e in report.Errors) { yield return "error: " + e; }
-        foreach (var r in report.Rooms.Take(50)) { yield return r.Key + ": " + r.Outcome.ToString().Replace("RoomGen", string.Empty) + (string.IsNullOrEmpty(r.Detail) ? string.Empty : " (" + r.Detail + ")"); }
-        if (report.Rooms.Count > 50) { yield return "... and " + (report.Rooms.Count - 50) + " more rooms."; }
-        foreach (var o in report.Orphans) { yield return "orphaned (kept): " + o; }
-    }
-
-    private async Task CheckAsync()
+    // One write at a time: a double tap cannot send two.
+    private async Task RunAsync(Func<Task> action)
     {
         if (_busy || _presenter == null) { return; }
         _busy = true;
-        try { await _presenter.CheckAsync(); _previewGeneration++; }
+        try { await action(); }
         finally { _busy = false; }
     }
 
-    private async Task SaveAsync()
+    private async Task Leave(Task<SeedMapNext?> write)
     {
-        if (_busy || _presenter == null) { return; }
-        _busy = true;
-        try
+        if (await write is { } next)
         {
-            if (await _presenter.SaveAsync() == SeedMapOutcome.Ok)
-            {
-                Notices.Set(_presenter.Notice ?? "Seed map saved.");
-                Navigation.NavigateTo(_presenter.BackUrl);
-            }
-            else { _previewGeneration++; }
+            Notices.Set(next.Notice);
+            Navigation.NavigateTo(next.Url);
         }
-        finally { _busy = false; }
     }
 
-    private async Task RegenDryRunAsync()
-    {
-        if (_busy || _presenter == null) { return; }
-        _busy = true;
-        try { await _presenter.RegenerateDryRunAsync(); }
-        finally { _busy = false; }
-    }
+    private Task CheckAsync() => RunAsync(() => _presenter!.CheckAndMarkAsync());
 
-    private async Task ConfirmRegenAsync()
-    {
-        if (_busy || _presenter == null) { return; }
-        _busy = true;
-        try { await _presenter.ConfirmRegenAsync(); }
-        finally { _busy = false; }
-    }
+    private Task SaveAsync() => RunAsync(() => Leave(_presenter!.SaveAndSettleAsync()));
+
+    private Task RegenDryRunAsync() => RunAsync(() => _presenter!.RegenerateDryRunAsync());
+
+    private Task ConfirmRegenAsync() => RunAsync(() => _presenter!.ConfirmRegenAsync());
 
     private void DismissRegen() => _presenter?.DismissRegen();
 
-    private void AskDelete() => _confirmDelete = true;
+    private void AskDelete() => _presenter?.AskDelete();
 
-    private void CancelDelete() => _confirmDelete = false;
+    private void CancelDelete() => _presenter?.CancelDelete();
 
-    private async Task ConfirmDeleteAsync()
-    {
-        if (_busy || _presenter == null) { return; }
-        _busy = true;
-        try
-        {
-            _confirmDelete = false;
-            if (await _presenter.DeleteAsync() == SeedMapOutcome.Ok)
-            {
-                Notices.Set(_presenter.Notice ?? "Seed map deleted.");
-                Navigation.NavigateTo(_presenter.BackUrl);
-            }
-        }
-        finally { _busy = false; }
-    }
+    private Task ConfirmDeleteAsync() => RunAsync(() => Leave(_presenter!.DeleteConfirmedAsync()));
 }

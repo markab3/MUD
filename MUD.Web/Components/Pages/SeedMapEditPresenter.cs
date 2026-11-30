@@ -4,6 +4,9 @@ using MUD.Web.Services;
 using MUD.Web.Components.Shared;
 namespace MUD.Web.Components.Pages;
 
+// Where the page goes after a finished write and the notice shown there.
+public sealed record SeedMapNext(string Url, string Notice);
+
 public enum SeedMapOutcome { Ok, Failed }
 
 // The one page for a new and an existing seed map (/creator/seed-maps/edit?name=<name> or ?area=<prefix>). Free of the renderer. Core validates
@@ -198,6 +201,51 @@ public sealed class SeedMapEditPresenter
     public Task<bool> ConfirmRegenAsync(CancellationToken cancellation = default) => RunRegenAsync(false, cancellation);
 
     public void DismissRegen() { RegenReport = null; RegenDryRunShown = false; }
+
+    // ---- what the page keeps between renders: the delete confirmation, the preview's render key, and the texts the form shows
+
+    public bool ConfirmDelete { get; private set; }
+
+    // Changes whenever the preview should be re-created (so it opens or closes with the new result).
+    public int PreviewGeneration { get; private set; }
+
+    public void AskDelete() => ConfirmDelete = true;
+
+    public void CancelDelete() => ConfirmDelete = false;
+
+    public async Task CheckAndMarkAsync(CancellationToken cancellation = default)
+    {
+        await CheckAsync(cancellation);
+        PreviewGeneration++;
+    }
+
+    // Saves; on Ok says where the page goes (the seed maps list) with the notice, otherwise the preview is re-created to show the problems.
+    public async Task<SeedMapNext?> SaveAndSettleAsync(CancellationToken cancellation = default)
+    {
+        if (await SaveAsync(cancellation) == SeedMapOutcome.Ok) { return new SeedMapNext(BackUrl, Notice ?? "Seed map saved."); }
+        PreviewGeneration++;
+        return null;
+    }
+
+    // The confirmed delete: closes the dialog; on Ok says where the page goes (the seed maps list) with the notice.
+    public async Task<SeedMapNext?> DeleteConfirmedAsync(CancellationToken cancellation = default)
+    {
+        ConfirmDelete = false;
+        if (await DeleteAsync(cancellation) == SeedMapOutcome.Ok) { return new SeedMapNext(BackUrl, Notice ?? "Seed map deleted."); }
+        return null;
+    }
+
+    // The textarea fits the grid: one row per line of the text, at least 12, at most 40 (it scrolls beyond that).
+    public static int YamlRows(string text) => Math.Clamp((text ?? string.Empty).Count(c => c == '\n') + 2, 12, 40);
+
+    public static IEnumerable<string> RegenLines(GenerationReply report)
+    {
+        yield return (report.DryRun ? "Dry run: " + report.UpdatedCount + " rooms would be replaced, " : "Regenerated: " + report.UpdatedCount + " rooms replaced, ") + report.UnchangedCount + " unchanged.";
+        foreach (var e in report.Errors) { yield return "error: " + e; }
+        foreach (var r in report.Rooms.Take(50)) { yield return r.Key + ": " + r.Outcome.ToString().Replace("RoomGen", string.Empty) + (string.IsNullOrEmpty(r.Detail) ? string.Empty : " (" + r.Detail + ")"); }
+        if (report.Rooms.Count > 50) { yield return "... and " + (report.Rooms.Count - 50) + " more rooms."; }
+        foreach (var o in report.Orphans) { yield return "orphaned (kept): " + o; }
+    }
 
     private async Task<bool> RunRegenAsync(bool dryRun, CancellationToken cancellation)
     {
