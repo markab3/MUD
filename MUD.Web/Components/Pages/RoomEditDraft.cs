@@ -1,0 +1,34 @@
+using MUD.Web.Services;
+using MUD.Web.Components.Shared;
+
+namespace MUD.Web.Components.Pages;
+
+// The editable fields of the room form kept in the browser while editing (WEB_BLAZOR.md 6.4). No secret is in here.
+public sealed class RoomEditDraft
+{
+    public string? Short { get; set; }
+    public string? Long { get; set; }
+    public int? X { get; set; }
+    public int? Y { get; set; }
+    public int? Z { get; set; }
+    public bool ConfirmDangling { get; set; }
+    public List<ExitInput> Exits { get; set; } = new();
+    public List<FeatureInput> Features { get; set; } = new();
+    // The behavior rows. Null in a draft saved before the behaviors editor existed: such a draft loads fine and leaves the rows alone.
+    public List<BehaviorDraftRow>? Behaviors { get; set; }
+
+    public bool SameAs(RoomEditDraft other) =>
+        System.Text.Json.JsonSerializer.Serialize(this) == System.Text.Json.JsonSerializer.Serialize(other);
+
+    public static RoomEditDraft From(RoomEditPresenter p) => new()
+    {
+        Short = p.Short, Long = p.Long, X = p.X, Y = p.Y, Z = p.Z,
+        ConfirmDangling = p.ConfirmDangling,
+        Exits = p.Exits.Select(e => new ExitInput { Dir = e.Dir, To = e.To }).ToList(),
+        Features = p.Features.Select(f => new FeatureInput
+        {
+            Short = f.Short, Long = f.Long, RoomLine = f.RoomLine, Handles = f.Handles, Adjectives = f.Adjectives, Plurals = f.Plurals,
+        }).ToList(),
+        Behaviors = p.BehaviorEdits.Select(BehaviorDraftRow.From).ToList(),
+    };
+}

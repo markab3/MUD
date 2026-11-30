@@ -69,11 +69,11 @@ else
                         <dt>State</dt><dd id="up-state-@component">@s.StateText</dd>
                         <dt>Last operation</dt><dd id="up-lastop-@component">@s.LastOperation</dd>
                     </dl>
-                    @if (_confirm == component)
+                    @if (p.Confirm == component)
                     {
                         <ConfirmDialog Label="@("Confirm " + s.Title)" Text="@p.ConfirmText(component)" ConfirmText="@s.ButtonText" Busy="p.Busy" OnConfirm="StartAsync" OnCancel="CancelConfirm" />
                     }
-                    <button type="button" id="up-start-@component" class="mud-btn mud-btn-danger mud-btn-block" data-mutating disabled="@(!p.CanStart || _confirm != null)" @onclick="@(() => Ask(component))">@s.ButtonText</button>
+                    <button type="button" id="up-start-@component" class="mud-btn mud-btn-danger mud-btn-block" data-mutating disabled="@(!p.CanStart || p.Confirm != null)" @onclick="@(() => Ask(component))">@s.ButtonText</button>
                     @if (!p.CanStart && p.Running)
                     {
                         <p class="mud-hint">An operation is running. The buttons come back when it has finished.</p>
@@ -88,10 +88,10 @@ else
                 <p class="mud-hint" id="up-branch-source">The branch Update Core, Update Website and the Modules page compare against: <strong>@p.ConfiguredRef</strong> (@p.BranchSource).</p>
                 @if (p.BranchNotice != null) { <p role="status" class="mud-ok" id="up-branch-notice">@p.BranchNotice</p> }
                 @if (p.BranchError != null) { <p role="alert" class="mud-error" id="up-branch-error">@p.BranchError</p> }
-                @if (_branchProblem != null) { <p role="alert" class="mud-error" id="up-branch-problem">@_branchProblem</p> }
+                @if (p.BranchProblemText != null) { <p role="alert" class="mud-error" id="up-branch-problem">@p.BranchProblemText</p> }
                 <div class="mud-field">
                     <label for="up-branch-input">Branch</label>
-                    <input id="up-branch-input" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" @bind="_branchText" @bind:event="oninput" />
+                    <input id="up-branch-input" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" @bind="p.BranchText" @bind:event="oninput" />
                 </div>
                 @if (p.RemoteBranches.Count > 0)
                 {
@@ -101,16 +101,16 @@ else
                             <option value="">Choose a branch...</option>
                             @foreach (var b in p.RemoteBranches)
                             {
-                                <option value="@b" selected="@(b == _branchText)">@b</option>
+                                <option value="@b" selected="@(b == p.BranchText)">@b</option>
                             }
                         </select>
                     </div>
                 }
-                @if (_confirm == "branch")
+                @if (p.Confirm == "branch")
                 {
-                    <ConfirmDialog Label="Confirm change of branch" Text="@UpdatePresenter.BranchConfirmText(_branchText.Trim())" ConfirmText="Change branch" Busy="p.BranchBusy" OnConfirm="ChangeBranchAsync" OnCancel="CancelConfirm" />
+                    <ConfirmDialog Label="Confirm change of branch" Text="@UpdatePresenter.BranchConfirmText(p.BranchText.Trim())" ConfirmText="Change branch" Busy="p.BranchBusy" OnConfirm="ChangeBranchAsync" OnCancel="CancelConfirm" />
                 }
-                <button type="button" id="up-branch-change" class="mud-btn mud-btn-primary mud-btn-block" data-mutating disabled="@(!p.CanChangeBranch || _confirm != null)" @onclick="AskBranch">Change branch</button>
+                <button type="button" id="up-branch-change" class="mud-btn mud-btn-primary mud-btn-block" data-mutating disabled="@(!p.CanChangeBranch || p.Confirm != null)" @onclick="AskBranch">Change branch</button>
             </div>
         </details>
 
@@ -138,9 +138,6 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private UpdatePresenter? _presenter;
-    private string? _confirm;           // "core", "web" or "branch": the confirmation dialog that is open
-    private string _branchText = string.Empty;
-    private string? _branchProblem;
     private CancellationTokenSource? _polling;
     private CancellationTokenSource? _headTimer;
 
@@ -149,34 +146,23 @@ else
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         _presenter = new UpdatePresenter(Core, token);
         await _presenter.LoadAsync();
-        _branchText = _presenter.ConfiguredRef;
+        _presenter.ShowConfiguredBranch();
         EnsurePolling();
         StartHeadRefresh();
     }
 
-    private void Ask(string component) { if (_presenter?.CanStart == true) { _confirm = component; } }
+    private void Ask(string component) => _presenter?.Ask(component);
 
-    private void AskBranch()
-    {
-        if (_presenter?.CanChangeBranch != true) { return; }
-        _branchProblem = UpdatePresenter.BranchProblem(_branchText);
-        if (_branchProblem == null) { _confirm = "branch"; }
-    }
+    private void AskBranch() => _presenter?.AskBranch();
 
-    private void CancelConfirm() => _confirm = null;
+    private void CancelConfirm() => _presenter?.CancelConfirm();
 
-    private void PickBranch(ChangeEventArgs e)
-    {
-        var value = e.Value?.ToString() ?? string.Empty;
-        if (value.Length > 0) { _branchText = value; }
-    }
+    private void PickBranch(ChangeEventArgs e) => _presenter?.PickBranch(e.Value?.ToString());
 
     private async Task StartAsync()
     {
-        var which = _confirm;
-        _confirm = null;
-        if (_presenter == null || which == null) { return; }
-        await _presenter.StartAsync(which);
+        if (_presenter == null) { return; }
+        await _presenter.StartConfirmedAsync();
         await Banner.NudgeAsync();
         EnsurePolling();
     }
@@ -184,18 +170,15 @@ else
     private async Task AbortAsync()
     {
         if (_presenter == null) { return; }
-        await _presenter.AbortAsync();
-        await _presenter.LoadAsync();
+        await _presenter.AbortAndReloadAsync();
         await Banner.NudgeAsync();
         EnsurePolling();
     }
 
     private async Task ChangeBranchAsync()
     {
-        _confirm = null;
         if (_presenter == null) { return; }
-        await _presenter.ChangeBranchAsync(_branchText);
-        _branchText = _presenter.ConfiguredRef;
+        await _presenter.ChangeBranchConfirmedAsync();
     }
 
     // About every 3 seconds while an update runs or core is restarting. The loop does not depend on the circuit surviving: if the circuit goes the

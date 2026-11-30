@@ -2,7 +2,9 @@ using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using MUD.Contracts;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Pages;
+using MUD.Web.Components.Shared;
 using MUD.Web.Services;
 using Xunit;
 
@@ -729,7 +731,7 @@ public class TerrainPresenterTests
         Assert.DoesNotContain("Detail", src);
         Assert.Contains("Look text (shown when a player looks at it)", src);
         var old = "{\"Short\":\"a rock\",\"Long\":\"Look.\",\"RoomLine\":\"r\",\"Detail\":\"old detail\",\"Weight\":2}";
-        var draft = System.Text.Json.JsonSerializer.Deserialize<Components.Pages.TerrainEdit.TerrainDraft>(old);
+        var draft = System.Text.Json.JsonSerializer.Deserialize<TerrainDraft>(old);
         Assert.NotNull(draft);
         Assert.Equal("Look.", draft!.Long);
         Assert.DoesNotContain("old detail", System.Text.Json.JsonSerializer.Serialize(draft));
@@ -800,7 +802,7 @@ public class TerrainPresenterTests
     [Fact]
     public void Sources_NeverReferencePassword_NeverUseRawHtml_NeverTouchTheDatabase()
     {
-        foreach (var f in new[] { "Components/Pages/TerrainList.razor", "Components/Pages/TerrainEdit.razor", "Pages/TerrainListPresenter.cs", "Pages/TerrainEditPresenter.cs" })
+        foreach (var f in new[] { "Components/Pages/TerrainList.razor", "Components/Pages/TerrainEdit.razor", "Components/Pages/TerrainListPresenter.cs", "Components/Pages/TerrainEditPresenter.cs" })
         {
             var text = Read("MUD.Web/" + f);
             Assert.DoesNotContain("Password", text, StringComparison.OrdinalIgnoreCase);
@@ -821,7 +823,10 @@ public class TerrainPresenterTests
         // No button deletes directly: the only DeleteAsync call is the confirm handler's.
         Assert.DoesNotContain("@onclick=\"() => ConfirmDeleteAsync", src);
         Assert.DoesNotContain("@onclick=\"() => p.DeleteAsync", src);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(src, @"\.DeleteAsync\("));
+        // The page holds no delete call of its own; the confirm handler asks the presenter, whose confirm method holds the one DeleteAsync call.
+        Assert.DoesNotContain(".DeleteAsync(", src);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(src, @"DeleteConfirmedEntryAndReloadAsync\("));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Read("MUD.Web/Components/Pages/TerrainListPresenter.cs"), @"\bDeleteAsync\(row\.Kind"));
         Assert.Contains("mud-table-wrap", src);
         Assert.Contains("mud-cards", src);
         // The tabs are gone: collapsible sections instead.
@@ -850,7 +855,7 @@ public class TerrainPresenterTests
     [Fact]
     public void TheNav_LinksToTheBlazorTerrainPage_UnderTheCreatorPolicy()
     {
-        var nav = Read("MUD.Web/Pages/NavMenu.cs");
+        var nav = Read("MUD.Web/Components/Layout/NavMenu.cs");
         var creator = nav.IndexOf("if (creatorOrAdmin)", StringComparison.Ordinal);
         Assert.True(creator >= 0);
         Assert.True(nav.IndexOf("WebRoutes.Terrain", StringComparison.Ordinal) > creator);

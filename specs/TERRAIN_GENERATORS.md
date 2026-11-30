@@ -82,7 +82,7 @@ Facts, with the file read. Each is relied on by a later section.
    `MUD.Core/Administration/AdminService.cs`, logic `AdminApi.cs`, specified in `specs/ADMIN_API.md`. `RoomFeature` has no provenance field;
    `UpdateRoom` with `features_present` replaces the Feature list matching by `short` and keeps unrepresentable stored fields
    (`MergedFeatureDocuments`). Rule refusals return in `result`; audit rows are written first, only web/creator edits (D34).
-10. **Web.** Razor Pages in `MUD.Web/Pages` (`CreatorMap`, `RoomEdit`, `Creator`, `Modules`, ...), authorised `CreatorOrAdmin`; the map is laid out in the
+10. **Web.** Blazor pages in `MUD.Web/Components/Pages` (`CreatorMap`, `RoomEdit`, `Creator`, `Modules`, ...), authorised `CreatorOrAdmin`; the map is laid out in the
     web from `ListRooms` (`CreatorMapModel`). The web never touches Mongo (P6-5).
 11. **Mongo.** Core is the only process that talks to Mongo (ADMIN_API.md). Room collection name `"room"`; audit collection `"audit"`
     (`AuditRepository`, collection `audit`). Raw-document access exists (`GetRawDocument`, `GetIdsByField`, `UpsertFields`).

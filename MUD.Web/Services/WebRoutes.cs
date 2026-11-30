@@ -63,7 +63,7 @@ public static class WebRoutes
     public const string Modules = Prefix + "/creator/modules";
     public const string Behaviors = Prefix + "/creator/behaviors";
     // The catalogue entry of one behavior (the room and item template pages link here). The id is built by BehaviorsPresenter.AnchorId.
-    public static string BehaviorEntry(string module, string type) => Behaviors + "#" + MUD.Web.Pages.BehaviorsPresenter.AnchorId(module, type);
+    public static string BehaviorEntry(string module, string type) => Behaviors + "#" + MUD.Web.Components.Pages.BehaviorsPresenter.AnchorId(module, type);
     public const string Update = Prefix + "/admin/update";
     public const string Areas = Prefix + "/creator/areas";
     public const string AreaNew = Areas + "/new";

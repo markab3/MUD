@@ -1,5 +1,5 @@
 using MUD.Contracts;
-using MUD.Web.Pages;
+using MUD.Web.Components.Shared;
 
 namespace MUD.Web.Services;
 
