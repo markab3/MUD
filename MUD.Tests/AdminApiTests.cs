@@ -93,6 +93,8 @@ namespace MUD.Tests
             public void CancelHandOver(string name) { Cancelled.Add(name); }
 
             public IReadOnlyList<ModuleStatus> GetStatuses() { return Running ? Statuses : null; }
+            public Dictionary<string, ModuleLog> Logs = new Dictionary<string, ModuleLog>();
+            public ModuleLog GetLog(string name) { return Running && Logs.TryGetValue(name, out ModuleLog log) ? log : null; }
             public string RequestStart(string name) { if (!Running) { return null; } Starts.Add(name); return "queued"; }
             public string RequestStop(string name) { if (!Running) { return null; } Stops.Add(name); return "queued"; }
             public string RequestRestart(string name) { if (!Running) { return null; } Restarts.Add(name); return "queued"; }
@@ -1446,6 +1448,89 @@ namespace MUD.Tests
             Fixture f = ModuleFixture(out _, out _, out string creator, out _);
             f.Modules.Running = false;
             Assert.Empty(f.Api.ListModules(new TokenRequest { Token = creator }).Modules);
+        }
+
+        private static ModuleLog FillLog(Fixture f, string name, int lines, string text = "line")
+        {
+            var log = new ModuleLog(1000);
+            for (int i = 1; i <= lines; i++) { log.Append(i % 2 == 0 ? ModuleLogSource.Err : ModuleLogSource.Out, text + " " + i); }
+            f.Modules.Logs[name] = log;
+            return log;
+        }
+
+        [Fact]
+        public void GetModuleLogAnswersTheNewestLinesOldestFirst_WithIdsSourcesAndTimes()
+        {
+            Fixture f = ModuleFixture(out _, out _, out string creator, out _);
+            FillLog(f, "alpha", 300);
+            ModuleLogReply reply = f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha" });
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            Assert.Equal(200, reply.Lines.Count);                    // the default
+            Assert.Equal(101, reply.Lines[0].Id);
+            Assert.Equal(300, reply.Lines[199].Id);
+            Assert.Equal("out", reply.Lines[0].Source);
+            Assert.Equal("err", reply.Lines[1].Source);
+            Assert.Equal("line 101", reply.Lines[0].Text);
+            Assert.Matches(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$", reply.Lines[0].Time);
+            Assert.True(reply.HasOlder);
+        }
+
+        [Fact]
+        public void GetModuleLogSinceAnIdAnswersOnlyWhatCameAfter_AndNothingWhenCaughtUp()
+        {
+            Fixture f = ModuleFixture(out _, out _, out string creator, out _);
+            ModuleLog log = FillLog(f, "alpha", 10);
+            ModuleLogReply reply = f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha", SinceId = 7 });
+            Assert.Equal(new long[] { 8, 9, 10 }, reply.Lines.Select(l => l.Id).ToArray());
+            Assert.False(reply.HasOlder);
+            Assert.Empty(f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha", SinceId = 10 }).Lines);
+            log.Append(ModuleLogSource.Out, "new");
+            Assert.Equal(new long[] { 11 }, f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha", SinceId = 10 }).Lines.Select(l => l.Id).ToArray());
+        }
+
+        [Fact]
+        public void GetModuleLogHonoursMaxLines_AndNeverAnswersMoreThan1000()
+        {
+            Fixture f = ModuleFixture(out _, out _, out string creator, out _);
+            FillLog(f, "alpha", 1000);
+            Assert.Equal(5, f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha", MaxLines = 5 }).Lines.Count);
+            Assert.Equal(1000, f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha", MaxLines = 50000 }).Lines.Count);
+        }
+
+        [Fact]
+        public void GetModuleLogKeepsAReplyUnderAbout200KB_DroppingTheOldestLines()
+        {
+            Fixture f = ModuleFixture(out _, out _, out string creator, out _);
+            FillLog(f, "alpha", 500, new string('x', 1500));        // 500 lines of about 1.5 KB = 750 KB
+            ModuleLogReply reply = f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha", MaxLines = 1000 });
+            Assert.True(reply.Lines.Sum(l => l.Text.Length) <= AdminApi.MaxModuleLogReplyCharacters);
+            Assert.True(reply.Lines.Count > 100 && reply.Lines.Count < 500);
+            Assert.Equal(500, reply.Lines[reply.Lines.Count - 1].Id);   // the newest lines are the ones kept
+            Assert.True(reply.HasOlder);
+        }
+
+        [Fact]
+        public void GetModuleLogOfAnUnknownModuleIsNotFound_AndWithNoSupervisorIsRefused()
+        {
+            Fixture f = ModuleFixture(out _, out _, out string creator, out _);
+            FillLog(f, "alpha", 3);
+            ModuleLogReply unknown = f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "nobody" });
+            Assert.Equal(AdminResult.NotFound, unknown.Result);
+            Assert.Empty(unknown.Lines);
+            f.Modules.Running = false;
+            Assert.Equal(AdminResult.Refused, f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha" }).Result);
+        }
+
+        [Fact]
+        public void GetModuleLogIsForCreatorOrAdmin_ReadOnly_AndWritesNoAuditRow()
+        {
+            Fixture f = ModuleFixture(out string anonymous, out string player, out string creator, out string admin);
+            FillLog(f, "alpha", 3);
+            Assert.Equal(AdminFailure.Unauthenticated, Refused(() => f.Api.GetModuleLog(new ModuleLogRequest { Token = anonymous, Name = "alpha" })).Failure);
+            Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.GetModuleLog(new ModuleLogRequest { Token = player, Name = "alpha" })).Failure);
+            Assert.Equal(3, f.Api.GetModuleLog(new ModuleLogRequest { Token = creator, Name = "alpha" }).Lines.Count);
+            Assert.Equal(3, f.Api.GetModuleLog(new ModuleLogRequest { Token = admin, Name = "alpha" }).Lines.Count);
+            Assert.Empty(f.Audit.Rows);
         }
 
         [Fact]

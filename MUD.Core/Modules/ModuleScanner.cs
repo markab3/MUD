@@ -16,13 +16,15 @@ namespace MUD.Core.Modules
         private readonly ModuleSupervisorOptions _options;
         private readonly ModuleDescriber _describer;
         private readonly Action<string> _log;
+        private readonly ModuleLogs _logs;
 
-        public ModuleScanner(ModuleTable table, ModuleSupervisorOptions options, ModuleDescriber describer, Action<string> log)
+        public ModuleScanner(ModuleTable table, ModuleSupervisorOptions options, ModuleDescriber describer, ModuleLogs logs, Action<string> log)
         {
             _table = table;
             _options = options;
             _describer = describer;
             _log = log;
+            _logs = logs;
         }
 
         public void Scan()
@@ -84,7 +86,7 @@ namespace MUD.Core.Modules
                     if (!found.Contains(record.Name) && !record.FolderMissing && !record.PinnedFolder)
                     {
                         record.FolderMissing = true;
-                        _log("Module folder '" + record.Name + "' is gone from " + _options.ModulesDirectory + ". "
+                        _logs.Report(record.Name, "Module folder '" + record.Name + "' is gone from " + _options.ModulesDirectory + ". "
                             + (record.State == ModuleState.Stopped ? "It is not running." : "Its process keeps running; stop it with `modules stop " + record.Name + "`."));
                     }
                 }
@@ -96,7 +98,7 @@ namespace MUD.Core.Modules
         {
             lock (_table.Lock)
             {
-                if (record.Problem != problem) { _log("Module '" + record.Name + "' cannot be started: " + problem + "."); }
+                if (record.Problem != problem) { _logs.Report(record.Name, "Module '" + record.Name + "' cannot be started: " + problem + "."); }
                 record.Problem = problem;
                 record.Description = null;
             }
@@ -126,7 +128,7 @@ namespace MUD.Core.Modules
             {
                 string message = "contract version mismatch: module '" + record.Name + "' reports version " + description.ContractVersion
                     + ", core speaks version " + MUD.Contracts.ContractVersion.Current + ". Strict equality is required; rebuild the module against the current contracts";
-                _log("Module scan refused: " + message + ".");
+                _logs.Report(record.Name, "Module scan refused: " + message + ".");
                 lock (_table.Lock) { record.Problem = message; record.Description = description; }
                 return;
             }
@@ -136,8 +138,8 @@ namespace MUD.Core.Modules
                 record.LastGoodDescription = description;
                 record.Problem = null;
             }
-            foreach (string warning in description.MetadataWarnings) { _log("Module '" + record.Name + "': " + warning); }
-            _log("Module '" + record.Name + "' (version " + description.Version + ", " + (description.Required ? "required" : "not required") + ") found at " + record.ExecutablePath + ".");
+            foreach (string warning in description.MetadataWarnings) { _logs.Report(record.Name, "Module '" + record.Name + "': " + warning); }
+            _logs.Report(record.Name, "Module '" + record.Name + "' (version " + description.Version + ", " + (description.Required ? "required" : "not required") + ") found at " + record.ExecutablePath + ".");
         }
     }
 }

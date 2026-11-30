@@ -20,12 +20,14 @@ namespace MUD.Core.Modules
         private readonly RestartPolicy _policy;
         private readonly Func<DateTime> _utcNow;
         private readonly Action<string> _log;
+        private readonly ModuleLogs _logs;
 
         public ModuleLifecycle(ModuleTable table, ModuleRegistry registry, ModuleSupervisorOptions options, ModuleProcessLauncher launcher,
             ModuleOverlap overlap, RestartPolicy policy, Func<DateTime> utcNow, Action<string> log)
         {
             _table = table;
             _registry = registry;
+            _logs = registry.Logs;
             _options = options;
             _launcher = launcher;
             _overlap = overlap;
@@ -42,7 +44,7 @@ namespace MUD.Core.Modules
             {
                 if (!_options.IsEnabled(name))
                 {
-                    _log("Module '" + name + "' is found but not in ModuleHost:EnabledModules; it is not started (`modules start " + name + "` starts it).");
+                    _logs.Report(name, "Module '" + name + "' is found but not in ModuleHost:EnabledModules; it is not started (`modules start " + name + "` starts it).");
                     continue;
                 }
                 StartModule(name);
@@ -57,7 +59,7 @@ namespace MUD.Core.Modules
                 if (!_table.TryGet(name, out record)) { return; }
                 if (record.State == ModuleState.Starting || record.State == ModuleState.Connected || record.State == ModuleState.Ready || record.State == ModuleState.Stopping)
                 {
-                    _log("Module '" + name + "' is already " + record.State + "; start ignored.");
+                    _logs.Report(name, "Module '" + name + "' is already " + record.State + "; start ignored.");
                     return;
                 }
                 record.Crashes.Clear();
@@ -100,7 +102,7 @@ namespace MUD.Core.Modules
             {
                 _launcher.End(record);
                 lock (_table.Lock) { record.State = ModuleState.Stopped; record.RestartAfterStop = false; }
-                _log("Module '" + name + "' stopped.");
+                _logs.Report(name, "Module '" + name + "' stopped.");
             }
             if (restart) { StartByAdmin(name); }
         }
@@ -114,7 +116,7 @@ namespace MUD.Core.Modules
                 if (!_table.TryGet(name, out record)) { return; }
                 if (record.Problem != null || record.FolderMissing || record.Description == null)
                 {
-                    _log("Module '" + name + "' is not started: " + (record.Problem ?? "its folder is gone") + ".");
+                    _logs.Report(name, "Module '" + name + "' is not started: " + (record.Problem ?? "its folder is gone") + ".");
                     return;
                 }
                 if (!record.FirstStartUtc.HasValue) { record.FirstStartUtc = _utcNow(); }
@@ -129,13 +131,13 @@ namespace MUD.Core.Modules
             try { process = _launcher.Launch(name, record.ExecutablePath, record.Directory, record.Description, 0, null); }
             catch (Exception ex)
             {
-                _log("Module '" + name + "' could not be started: " + ex.Message);
+                _logs.Report(name, "Module '" + name + "' could not be started: " + ex.Message);
                 OnProcessEnded(record, "could not be started: " + ex.Message);
                 return;
             }
 
             lock (_table.Lock) { record.Process = process; }
-            _log("Module '" + name + "' started as process " + process.Id + ".");
+            _logs.Report(name, "Module '" + name + "' started as process " + process.Id + ".");
         }
 
         /// <summary>Ends every module process on core stop: terminate signals first so the grace periods run side by side, then wait for each.</summary>
@@ -180,7 +182,7 @@ namespace MUD.Core.Modules
                     {
                         _launcher.End(record);
                         lock (_table.Lock) { record.State = ModuleState.Refused; }
-                        _log("Module '" + record.Name + "' was refused and is not restarted: " + refusal);
+                        _logs.Report(record.Name, "Module '" + record.Name + "' was refused and is not restarted: " + refusal);
                     }
                     else if (process != null && process.HasExited)
                     {
@@ -236,13 +238,13 @@ namespace MUD.Core.Modules
                 {
                     record.State = ModuleState.Failed;
                     record.NextStartUtc = null;
-                    _log("Module '" + record.Name + "' ended (" + reason + ") and has now crashed " + decision.Crashes + " times within " + Format(_options.CrashLoopWindow)
+                    _logs.Report(record.Name, "Module '" + record.Name + "' ended (" + reason + ") and has now crashed " + decision.Crashes + " times within " + Format(_options.CrashLoopWindow)
                         + ": marked failed. It is not restarted until an admin runs `modules start " + record.Name + "`.");
                     return;
                 }
                 record.State = ModuleState.Backoff;
                 record.NextStartUtc = now + decision.Delay;
-                _log("Module '" + record.Name + "' ended (" + reason + "). Restart " + decision.Crashes + " of " + (_options.CrashLoopMaxCrashes - 1) + " allowed in " + Format(_options.CrashLoopWindow) + ", in " + Format(decision.Delay) + ".");
+                _logs.Report(record.Name, "Module '" + record.Name + "' ended (" + reason + "). Restart " + decision.Crashes + " of " + (_options.CrashLoopMaxCrashes - 1) + " allowed in " + Format(_options.CrashLoopWindow) + ", in " + Format(decision.Delay) + ".");
             }
         }
 

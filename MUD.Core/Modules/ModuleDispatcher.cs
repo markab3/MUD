@@ -216,7 +216,7 @@ namespace MUD.Core.Modules
                 if (!_connection.TryEnqueue(message))
                 {
                     _owner.DroppedDeliveries++;
-                    _owner._log("Delivery " + delivery.Event.Name + " to module '" + _connection.ModuleName + "' dropped: its queue is full or its stream has ended.");
+                    _owner._registry.Logs.Report(_connection.ModuleName, "Delivery " + delivery.Event.Name + " to module '" + _connection.ModuleName + "' dropped: its queue is full or its stream has ended.");
                 }
             }
 
@@ -353,7 +353,7 @@ namespace MUD.Core.Modules
                 string refusal = Prepare(connection, record, out prepared);
                 if (refusal != null)
                 {
-                    _log("Module '" + connection.ModuleName + "' emitted event '" + record.Name + "' was refused: " + refusal);
+                    _registry.Logs.Report(connection.ModuleName, "Module '" + connection.ModuleName + "' emitted event '" + record.Name + "' was refused: " + refusal);
                     refusals.Add(new EmitRefusal { Index = (uint)index, EventName = record.Name, Reason = refusal });
                     continue;
                 }
@@ -525,7 +525,7 @@ namespace MUD.Core.Modules
                 if (!item.Key.TryEnqueue(message))
                 {
                     DroppedDeliveries++;
-                    _log("timer.fired '" + item.Value.Id + "' for module '" + item.Key.ModuleName + "' dropped: its queue is full or its stream has ended.");
+                    _registry.Logs.Report(item.Key.ModuleName, "timer.fired '" + item.Value.Id + "' for module '" + item.Key.ModuleName + "' dropped: its queue is full or its stream has ended.");
                 }
             }
         }

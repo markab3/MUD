@@ -16,13 +16,15 @@ namespace MUD.Core.Modules
         private readonly ModuleTable _table;
         private readonly Func<DateTime> _utcNow;
         private readonly Action<string> _log;
+        private readonly ModuleLogs _logs;
         private string _active;   // the module of the hand-over in progress; guarded by the table lock
 
-        public HandOverReservations(ModuleTable table, Func<DateTime> utcNow, Action<string> log)
+        public HandOverReservations(ModuleTable table, Func<DateTime> utcNow, ModuleLogs logs, Action<string> log)
         {
             _table = table;
             _utcNow = utcNow;
             _log = log;
+            _logs = logs;
         }
 
         /// <summary>True when a hand-over is reserved or running for any module, or the module already has a plan or an overlap. Call under the table lock.</summary>
@@ -80,7 +82,7 @@ namespace MUD.Core.Modules
                 {
                     if (record.Plan != null && !record.Plan.Begun && now - record.Plan.ReservedUtc > Life)
                     {
-                        _log("Module '" + record.Name + "' hand-over reservation expired unused.");
+                        _logs.Report(record.Name, "Module '" + record.Name + "' hand-over reservation expired unused.");
                         Release(record);
                     }
                 }

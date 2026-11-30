@@ -36,6 +36,8 @@ service Admin {
   rpc UpdatePlayer(UpdatePlayerRequest) returns (UpdatePlayerReply);
   // Every module core knows (directory discovery, D67), stopped and never-started ones included.
   rpc ListModules(TokenRequest) returns (ListModulesReply);
+  // The in-memory log of one module (specs/ADMIN_API.md "Module log"): what the module printed and what core said about it. Read-only, no audit, creator or admin (like ListModules).
+  rpc GetModuleLog(ModuleLogRequest) returns (ModuleLogReply);
   // The behavior catalogue (specs/BEHAVIOR_CATALOGUE.md): every behavior core ships and every module describes, plus the stored (module, type) pairs nothing provides. Read-only, no audit.
   rpc ListBehaviors(TokenRequest) returns (ListBehaviorsReply);
 
@@ -490,6 +492,33 @@ message ModuleInfo {
 }
 
 message ListModulesReply { repeated ModuleInfo modules = 1; }
+
+message ModuleLogRequest {
+  string token = 1;
+  string name = 2;
+  // 0 = the newest max_lines lines; otherwise only lines with an id above this one (the newest max_lines of them).
+  int64 since_id = 3;
+  // 0 = 200. Core never returns more than 1000 lines or about 200 KB of text per reply.
+  int32 max_lines = 4;
+}
+
+message ModuleLogLine {
+  // Rises by one per line for as long as core runs.
+  int64 id = 1;
+  // UTC, ISO 8601 ("2026-11-30T12:00:00.123Z").
+  string time = 2;
+  // out, err (the module process) or core (supervisor, registry, handshake, grants).
+  string source = 3;
+  string text = 4;
+}
+
+// result: OK, NOT_FOUND (no such module), REFUSED (no supervisor). lines are oldest first. has_older: the log still holds lines older than the first one returned (only answered when since_id is 0).
+message ModuleLogReply {
+  AdminResult result = 1;
+  string message = 2;
+  repeated ModuleLogLine lines = 3;
+  bool has_older = 4;
+}
 
 message ModuleRequest {
   string token = 1;

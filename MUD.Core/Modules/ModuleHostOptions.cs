@@ -51,5 +51,8 @@ namespace MUD.Core.Modules
 
         /// <summary>Earliest a timer may fire after it is scheduled: a timer set for the past or sooner than this fires after this delay. Timers are checked once per game tick (100 ms).</summary>
         public TimeSpan TimerMinimumDelay { get; set; } = TimeSpan.FromMilliseconds(100);
+
+        /// <summary>Lines kept in the in-memory log of each module (ModuleHost:LogLinesPerModule). Lost when core restarts.</summary>
+        public int LogLinesPerModule { get; set; } = 1000;
     }
 }

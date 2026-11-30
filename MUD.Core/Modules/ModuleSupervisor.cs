@@ -46,9 +46,9 @@ namespace MUD.Core.Modules
             _announcer = new ModuleReadyAnnouncer(_log);
             var describer = new ModuleDescriber(_options, _log);
             var launcher = new ModuleProcessLauncher(_table, _registry, _options, modulesSocketPath, _log);
-            _reservations = new HandOverReservations(_table, _utcNow, _log);
-            _scanner = new ModuleScanner(_table, _options, describer, _log);
-            _planner = new HandOverPlanner(_table, _options, describer, _reservations, _gameThread, _utcNow, _log);
+            _reservations = new HandOverReservations(_table, _utcNow, _registry.Logs, _log);
+            _scanner = new ModuleScanner(_table, _options, describer, _registry.Logs, _log);
+            _planner = new HandOverPlanner(_table, _options, describer, _reservations, _gameThread, _utcNow, _registry.Logs, _log);
             _overlap = new ModuleOverlap(_table, _registry, _options, launcher, _reservations, _gameThread, _announcer, _thread, _utcNow, _log);
             _lifecycle = new ModuleLifecycle(_table, _registry, _options, launcher, _overlap, new RestartPolicy(_options), _utcNow, _log);
             _gate = new RequiredModuleGate(_table, _options, _utcNow);
@@ -190,6 +190,12 @@ namespace MUD.Core.Modules
             return _table.Statuses(_utcNow(), _options.CrashLoopWindow);
         }
 
+        /// <summary>The in-memory log of a module the supervisor knows (its directory scan found it), or null for an unknown name.</summary>
+        public ModuleLog GetLog(string name)
+        {
+            return _table.Contains(name) ? _registry.Logs.For(name) : null;
+        }
+
         /// <summary>True when the module is in ModuleHost:EnabledModules; with no list every module found is enabled.</summary>
         public bool IsEnabled(string name)
         {
@@ -230,7 +236,7 @@ namespace MUD.Core.Modules
                 try { done.TrySetResult(_planner.Prepare(name)); }
                 catch (Exception ex)
                 {
-                    _log("Hand-over check of '" + name + "' failed: " + ex.GetType().Name);
+                    _registry.Logs.Report(name, "Hand-over check of '" + name + "' failed: " + ex.GetType().Name);
                     done.TrySetResult(new HandOverPlanInfo(HandOverPlanResult.Refused, HandOverPlanner.DescribeFailedMessage));
                 }
             });

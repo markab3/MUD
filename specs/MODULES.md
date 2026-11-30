@@ -128,6 +128,7 @@ Supervisor: a small hand-written loop inside core, one state machine per module:
 | `ModuleLifecycle` | start, stop, restart request and the watch of ONE module's process (refused, exited, connection lost, start-up timeout, hung) | supervisor / supervisor thread |
 | `RestartPolicy`, `CrashHistory` | the start limit: backoff steps and the crash-loop window that ends in Failed (`ModuleSupervisorOptions` holds the numbers) | lifecycle |
 | `ModuleProcessLauncher`, `ModuleProcess` | building a module process (clean environment, token, output re-logging), the stale-process check (D68, `StaleModuleProcesses`), and ending a process | lifecycle, overlap |
+| `ModuleLog`, `ModuleLogs`, `ModuleLogEntry` | the module log: one in-memory ring buffer per module NAME (see "Module log" below); `ModuleLogs` is owned by `ModuleRegistry` (`registry.Logs`), which the supervisor and every part already hold | registry creates; launcher, lifecycle, overlap, scanner, planner, registry, dispatcher write; admin API reads through `ModuleSupervisor.GetLog` |
 | `ModuleOverlap`, `StandbyInstance` | the orderly replacement of a running process by a second one: the overlapping restart (5.3a) and the hand-over phases start-new, switch, stop-old (5.3b), and their failure handling | lifecycle (restart, stop, core stop), supervisor (begin hand-over), watch each tick |
 | `HandOverPlanner`, `HandOverPlan`, `HandOverPlanInfo` | the pre-check (rule a): refusals with fixed messages, same-build test, reservation | supervisor (`PrepareHandOver`) |
 | `HandOverReservations` | the one hand-over slot and the expiry of an unbegun reservation | planner, overlap, supervisor |
@@ -136,6 +137,21 @@ Supervisor: a small hand-written loop inside core, one state machine per module:
 | `SupervisorThread`, `GameThreadBridge`, `ModuleReadyAnnouncer`, `OutputTail` | the thread and its request queue; the way back to the game thread; the host's Ready hook; the last lines a candidate printed | supervisor |
 
 The split is structure only: the hand-over ordering (reserve, audit row, spawn standby, standby Ready, switch on the game thread, record update, drain, end old, release), every log line, the admin replies and the `running/modules` records are unchanged. The tests (`ModuleSupervisorTests`, `ModuleHandOverTests`, `HelloModuleTests`) go through `ModuleSupervisor`, so none of the parts needs an interface for a fake; the fixed hand-over messages moved from `ModuleSupervisor` to `HandOverPlanner`. Repeated process-ending code in the launcher (`End` and `EndDetached` differ in whether the record is touched) and the repeated Hand-over/Restart branches in the overlap were left as they are: no single concept spans them.
+
+### 3b. Module log (card t_595d243b)
+
+So the owner can see what went wrong without the journal, core keeps the recent lines of every module in memory and the website's Modules page shows them (ADMIN_API.md "Module log"; WEB.md "Modules page").
+
+- **One log per module NAME** (`ModuleLog`, a ring buffer; `ModuleLogs` creates them on first use and is owned by the registry). Default 1000 lines (`ModuleHost:LogLinesPerModule`, `ModuleHostOptions.LogLinesPerModule`); the oldest line goes first. A line is cut to 2000 characters, the last three being `...`.
+  Each entry has an id (rises by one for the life of the log), a UTC time, a source and the text.
+- **Fed by** (a) the module process's standard output (`out`) and error (`err`), written by `ModuleProcessLauncher` next to the existing `[module:<name>] <line>` journal line; (b) core's own lines about the module (`core`):
+  supervisor, lifecycle, overlap, scanner, hand-over planner and reservations, registry handshake, grant, ready and disconnect lines, the dispatcher's drop and refusal lines. These call `ModuleLogs.Report(module, line)`, which
+  writes the line to the journal exactly as before and into the module's log. Lines that are about no one module (the grants file, the stop of all modules, a failed read of the modules directory) stay journal only.
+  `--describe` output is not logged (it is not the running module).
+- **Continuity.** The log belongs to the name, not the process: a restart, a crash restart and a hand-over append to the same log. When a process starts the launcher appends a `core` line
+  `process started: pid N, build <commit>` (`unstamped` when `--describe` reported no build stamp). The log is lost when core restarts (the page says so).
+- **Journal unchanged.** Every line that went to the journal before still goes there, with the same text.
+- **Not verified** (needs the live host): the real output of Desert and Temple in the log; the next deploy shows it.
 
 ## 4. Development workflow (run a module by hand against a core)
 

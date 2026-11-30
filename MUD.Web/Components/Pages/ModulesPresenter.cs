@@ -192,6 +192,24 @@ public sealed class ModulesPresenter
         _ => "plain",
     };
 
+    // ---- the module logs (one ModuleLogView per module; created when first asked for, loaded when its section is first opened) ----
+
+    private readonly Dictionary<string, ModuleLogView> _logs = new(StringComparer.Ordinal);
+
+    public ModuleLogView LogOf(string module)
+    {
+        if (!_logs.TryGetValue(module, out var view)) { view = _logs[module] = new ModuleLogView(_moduleClient, _token, module); }
+        return view;
+    }
+
+    public bool AnyLogOpen => _logs.Values.Any(v => v.Open);
+
+    // One timer step: every open log asks for the lines after its last one.
+    public async Task PollLogsAsync(CancellationToken cancellation = default)
+    {
+        foreach (var view in _logs.Values.Where(v => v.Open).ToList()) { await view.PollAsync(cancellation); }
+    }
+
     // ---- loading ----
 
     public async Task<ModulesOutcome> LoadAsync(CancellationToken cancellation = default)

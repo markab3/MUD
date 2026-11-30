@@ -38,7 +38,7 @@ Messages are fixed sentences. No token, password or stored value is put in a sta
 |---|---|
 | `WebAuthenticate`, `Logout` | none |
 | `GetSession`, `GetOwnPlayer`, `ChangePassword` | any signed-in player |
-| `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
+| `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `GetModuleLog`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
 | `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleHandOver`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` | admin only |
 
 ## The web's view of the Admin service: one interface per area
@@ -60,7 +60,7 @@ uses. All the classes share one `Admin.AdminClient` (one channel); `Program.cs` 
 | `ISeedMapClient` (`SeedMapClient.cs`) | the seed map calls, `ValidateSeedMap`, `RegenerateMap` |
 | `IBehaviorClient` (`BehaviorClient.cs`) | `ListBehaviors` |
 | `IGenerationClient` (`GenerationClient.cs`) | `RegenerateRooms`, `UpdateRooms` |
-| `IModuleClient` (`ModuleClient.cs`) | `ListModules`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleUpdate`, `StartModulesUpdateAll` |
+| `IModuleClient` (`ModuleClient.cs`) | `ListModules`, `GetModuleLog`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleUpdate`, `StartModulesUpdateAll` |
 | `IDeploymentClient` (`DeploymentClient.cs`) | `GetDeploymentStatus`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` |
 
 There is no interface for audit: the website has no audit page and the web client has never called an audit rpc; the audit rows are written by core
@@ -194,6 +194,22 @@ Backend of the website Modules page. All logic stays in `ModuleSupervisor` (D67,
   game is open nothing watches the required flag, so stopping a required module does not make core exit. The game keeps running without
   the module and whatever the module provided (its commands, rooms behaviour and timers) is simply absent until it is started again. Core
   restart is the only place a missing required module is fatal.
+
+## Module log (`GetModuleLog`)
+
+The log page of the Modules page: what each module printed and what core said about it, from core's memory (specs/MODULES.md "Module log"). Logic: `MUD.Core/Administration/AdminApi.ModuleLog.cs`.
+The five touch points: `admin.proto` (`GetModuleLog`, `ModuleLogRequest`, `ModuleLogReply`, `ModuleLogLine`), `AdminApi.ModuleLog.cs`, `AdminService.cs`, the `IModuleControl` seam (`GetLog`, so no new constructor
+parameter), and the web side (`IModuleClient.GetModuleLogAsync`, `FakeModuleClient`, the Modules page).
+
+- **Role.** Creator or admin, like `ListModules`; a player gets `PermissionDenied`, a bad token `Unauthenticated`. Read-only: nothing is audited or written.
+- **Request.** The token, the module `name`, `since_id` and `max_lines`. `since_id` 0 asks for the newest `max_lines` lines; otherwise only lines with a larger id (the newest `max_lines` of them), so the page polls with the last id it has.
+  `max_lines` 0 means 200; core never answers more than 1000 lines.
+- **Reply.** `result` `OK`, `NOT_FOUND` (the name is not a module the supervisor knows from its scan; nothing else is checked, the name reaches no path), or `REFUSED` (no supervisor, the "unavailable" message).
+  `lines` are oldest first, each with `id` (rises by one per line while core runs), `time` (UTC, `2026-11-30T12:00:00.123Z`), `source` (`out`, `err`, `core`) and `text`. `has_older` is true when the log still holds
+  lines older than the first one returned; it is only answered when `since_id` is 0 (a poller already has the older ones). "Show more" asks again with a larger `max_lines` and replaces what it shows.
+- **Size.** A reply carries at most about 200 KB of text (200 * 1024 characters of line text): the oldest lines of the answer are dropped first, the newest are always kept. A line is at most 2000 characters (cut by the log itself).
+- **Content.** Plain text, exactly what the module printed; nothing is redacted (the module's output is the owner's own code). The page prints it as text, never as markup.
+- Ids start again from 1 when core restarts (the log is memory only). A poller whose next reply starts at an id not above its last one treats the log as new (`ModuleLogView`).
 
 ## Terrain library (`List/Get/Create/Update/Delete` of fragments, feature templates and neighbour phrases)
 

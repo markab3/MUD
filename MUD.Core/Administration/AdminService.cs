@@ -50,6 +50,8 @@ namespace MUD.Core.Administration
 
         public override Task<ListModulesReply> ListModules(TokenRequest request, ServerCallContext context) { return Run(() => _api.ListModules(request)); }
 
+        public override Task<ModuleLogReply> GetModuleLog(ModuleLogRequest request, ServerCallContext context) { return Run(() => _api.GetModuleLog(request)); }
+
         public override Task<ListBehaviorsReply> ListBehaviors(TokenRequest request, ServerCallContext context) { return Run(() => _api.ListBehaviors(request)); }
 
         public override Task<ModuleActionReply> StartModule(ModuleRequest request, ServerCallContext context) { return Run(() => _api.StartModule(request)); }
