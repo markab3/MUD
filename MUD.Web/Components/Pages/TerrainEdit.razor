@@ -1,6 +1,7 @@
 @page "/creator/terrain/edit"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject ITerrainLibraryClient TerrainLibraryClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 @inject DraftStore Drafts
@@ -172,7 +173,7 @@ else
         _token = user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         _user = user.FindFirstValue(ClaimTypes.Name) ?? string.Empty;
         _draftKey = DraftStore.KeyFor(_user, WebRoutes.TerrainEdit(Kind ?? string.Empty, Id));
-        var presenter = new TerrainEditPresenter(Core, _token, Kind, Id, PrefillArea, PrefillTerrain);
+        var presenter = new TerrainEditPresenter(AreaClient, TerrainLibraryClient, _token, Kind, Id, PrefillArea, PrefillTerrain);
         await presenter.LoadAsync();
         presenter.Notice = Notices.Take();
         presenter.RememberStored();

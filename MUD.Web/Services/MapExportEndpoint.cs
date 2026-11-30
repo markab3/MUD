@@ -24,7 +24,7 @@ public static class MapExportEndpoint
         app.MapGet(WebRoutes.WorldExport, HandleAsync);
     }
 
-    public static async Task<IResult> HandleAsync(HttpContext http, IAdminClient core, IAuthorizationService authorization, string? area)
+    public static async Task<IResult> HandleAsync(HttpContext http, IRoomClient roomClient, IAuthorizationService authorization, string? area)
     {
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers.Pragma = "no-cache";
@@ -39,7 +39,7 @@ public static class MapExportEndpoint
         if (token.Length == 0) { token = http.User.FindFirst(SessionAuthentication.TokenClaim)?.Value ?? string.Empty; }
 
         MUD.Contracts.ExportAreaReply reply;
-        try { reply = await core.ExportAreaAsync(token, area!, http.RequestAborted); }
+        try { reply = await roomClient.ExportAreaAsync(token, area!, http.RequestAborted); }
         catch (CoreUnavailableException) { return Results.Redirect(WebRoutes.WorldExportNotice(area, KindUnavailable), false); }
         catch (CoreRefusedException) { return Results.Redirect(WebRoutes.WorldExportNotice(area, KindForbidden), false); }
 

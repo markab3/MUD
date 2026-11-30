@@ -29,12 +29,15 @@ public sealed class RoomEditPresenter
     // Same limit as core (AdminFeatureValidator.MaxFeatures).
     public const int MaxFormFeatures = 64;
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly IBehaviorClient _behaviorClient;
+    private readonly IGenerationClient _generationClient;
+    private readonly IRoomClient _roomClient;
     private readonly string _token;
 
-    public RoomEditPresenter(IAdminClient core, string token, string key)
+    public RoomEditPresenter(IAreaClient areaClient, IBehaviorClient behaviorClient, IGenerationClient generationClient, IRoomClient roomClient, string token, string key)
     {
-        _core = core;
+        _areaClient = areaClient; _behaviorClient = behaviorClient; _generationClient = generationClient; _roomClient = roomClient;
         _token = token;
         Key = key;
     }
@@ -88,7 +91,7 @@ public sealed class RoomEditPresenter
     {
         try
         {
-            var room = await _core.GetRoomAsync(_token, Key, cancellation);
+            var room = await _roomClient.GetRoomAsync(_token, Key, cancellation);
             if (room == null) { return NotFoundPage(); }
             Load(room);
             Provided = await LoadProvidedAsync(cancellation);
@@ -103,7 +106,7 @@ public sealed class RoomEditPresenter
     {
         try
         {
-            Catalogue = await _core.ListBehaviorsAsync(_token, cancellation);
+            Catalogue = await _behaviorClient.ListBehaviorsAsync(_token, cancellation);
             return BehaviorsPresenter.ProvidedKeys(Catalogue);
         }
         catch (Exception) { Catalogue = null; return null; }
@@ -150,7 +153,7 @@ public sealed class RoomEditPresenter
                 request.Behaviors.AddRange(BehaviorEditorModel.ToWire(BehaviorEdits));
             }
 
-            var reply = await _core.UpdateRoomAsync(_token, request, cancellation);
+            var reply = await _roomClient.UpdateRoomAsync(_token, request, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -246,7 +249,7 @@ public sealed class RoomEditPresenter
     {
         try
         {
-            return (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            return (await _areaClient.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
         }
         catch (CoreUnavailableException) { return Array.Empty<AreaRecord>(); }
         catch (CoreRefusedException) { return Array.Empty<AreaRecord>(); }
@@ -378,7 +381,7 @@ public sealed class RoomEditPresenter
         Reset();
         try
         {
-            var reply = await _core.MoveRoomAsync(_token, Key, (NewArea ?? string.Empty).Trim(), (NewLocalKey ?? string.Empty).Trim(), cancellation);
+            var reply = await _roomClient.MoveRoomAsync(_token, Key, (NewArea ?? string.Empty).Trim(), (NewLocalKey ?? string.Empty).Trim(), cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -426,7 +429,7 @@ public sealed class RoomEditPresenter
         Reset();
         try
         {
-            var reply = regen ? await _core.RegenerateRoomsAsync(_token, Key, cancellation) : await _core.UpdateRoomsAsync(_token, Key, cancellation);
+            var reply = regen ? await _generationClient.RegenerateRoomsAsync(_token, Key, cancellation) : await _generationClient.UpdateRoomsAsync(_token, Key, cancellation);
             var line = reply.Rooms.FirstOrDefault();
             if (line != null && line.Outcome == RoomGenOutcome.RoomGenNotGenerated)
             {
@@ -463,7 +466,7 @@ public sealed class RoomEditPresenter
         Reset();
         try
         {
-            var reply = await _core.DeleteRoomAsync(_token, Key, cancellation);
+            var reply = await _roomClient.DeleteRoomAsync(_token, Key, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -499,7 +502,7 @@ public sealed class RoomEditPresenter
         var fields = ProblemFields.ToList();
         try
         {
-            var room = await _core.GetRoomAsync(_token, Key);
+            var room = await _roomClient.GetRoomAsync(_token, Key);
             if (room == null) { return NotFoundPage(); }
             Load(room);
             Provided = await LoadProvidedAsync(default);

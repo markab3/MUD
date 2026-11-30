@@ -24,13 +24,13 @@ public sealed class BehaviorsPresenter
     public const int MaxFilterLength = 100;
     public const int MaxLinks = 50;
 
-    private readonly IAdminClient _core;
+    private readonly IBehaviorClient _behaviorClient;
     private readonly string _token;
     private ListBehaviorsReply _reply = new();
 
-    public BehaviorsPresenter(IAdminClient core, string token)
+    public BehaviorsPresenter(IBehaviorClient behaviorClient, string token)
     {
-        _core = core;
+        _behaviorClient = behaviorClient;
         _token = token;
     }
 
@@ -50,7 +50,7 @@ public sealed class BehaviorsPresenter
         Error = null;
         try
         {
-            _reply = await _core.ListBehaviorsAsync(_token, cancellation);
+            _reply = await _behaviorClient.ListBehaviorsAsync(_token, cancellation);
             Loaded = true;
             return true;
         }

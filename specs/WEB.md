@@ -184,7 +184,7 @@ Room edits made on this page change the live room in core at once (`AdminApi`). 
 ### Not run
 
 No MongoDB in the build sandbox: nothing here was run against a mongod, and no live browser session against a running
-core was done. The pages are tested over a fake `IAdminClient`, the real client over a Unix socket against a stand-in
+core was done. The pages are tested over the per-area fakes, the real clients over a Unix socket against a stand-in
 Admin service, and (in `MUD.Tests`, card P6-1) core's `AdminApi` over in-memory fakes.
 
 ## Player pages (`/creator/players`, `/creator/players/{nameKey}`)
@@ -215,13 +215,13 @@ or creator -> `/access-denied`). Owner decision: creators have no access to the 
 ### Not run (players)
 
 No MongoDB in the build sandbox: core's Mongo-backed player list, field update and audit store were not exercised against a mongod,
-and no signed-in browser render against a running core was done. The pages are tested over a fake `IAdminClient`; core's rules over
+and no signed-in browser render against a running core was done. The pages are tested over the per-area fakes; core's rules over
 in-memory fakes (`MUD.Tests/AdminApiTests.cs`).
 
 ## Room map, called World in the UI (`/creator/world`)
 
 Map of the rooms, protected by `CreatorOrAdmin` (anonymous -> `/login`, plain
-player -> `/access-denied`). Rooms come from `ListRooms` on the Admin service (via `IAdminClient`, with the session token),
+player -> `/access-denied`). Rooms come from `ListRooms` on the Admin service (via `IRoomClient`, with the session token),
 mapped to `RoomRecord`; only definition fields are used (short description, area, `X`, `Y`, `Z`, exits). A coordinate
 absent in the message is unplaced, never 0. The page does not reference MUD.Core. **The page is no longer purely read-only:** the line
 end clicks and the gray link arrow (below) write one exit through the audited `UpdateRoom`, so they need the same authorisation as editing
@@ -342,7 +342,7 @@ appears (its map is empty); when core cannot list the records the rooms alone gi
 **Card D of the deploy series replaced the table below with a list driven by the repository** (the older description follows it, kept for the Start/Stop/Restart rules, which did not change).
 
 Built (`Components/Pages/Modules.razor`, `ModulesPresenter`, `UpdateProgress`). Policy `CreatorOrAdmin`. Backend: `specs/ADMIN_API.md` "Module updates" and "Deployment status"; the page reaches it
-through `IAdminClient` (`GetDeploymentStatusAsync` for everyone, `GetUpdateStatusAsync`, `StartModuleUpdateAsync`, `StartModulesUpdateAllAsync`, `StartModuleAsync`, `StopModuleAsync`, `RestartModuleAsync` for admins).
+through `IDeploymentClient` and `IModuleClient` (`GetDeploymentStatusAsync` for everyone, `GetUpdateStatusAsync`, `StartModuleUpdateAsync`, `StartModulesUpdateAllAsync`, `StartModuleAsync`, `StopModuleAsync`, `RestartModuleAsync` for admins).
 
 - **The list is the branch.** One entry per module that exists in the CURRENT STATE of the configured branch (core's repository inspector), merged with what core's supervisor knows about it, plus modules
   core or the disk has that the branch no longer has (shown as orphans). Sorted by name. A module added to the branch appears as "Not deployed" with no restart; a removed one becomes "Not in the repo (orphan)"; a
@@ -380,12 +380,12 @@ through `IAdminClient` (`GetDeploymentStatusAsync` for everyone, `GetUpdateStatu
   results show a fixed message.
 - Core unavailable shows the usual "game is not reachable" message with a 503; a refused session shows a 403 message.
 - Manual refresh only (a Refresh link); no auto refresh, no JavaScript, no CDN. All text is Razor-encoded.
-- Tests: `MUD.Web.Tests/ModulesPageTests.cs`, over `FakeAdminClient` (`AddModule`, `ModuleStarts`, `ModuleStops`, `ModuleRestarts`).
+- Tests: `MUD.Web.Tests/ModulesPageTests.cs`, over `FakeModuleClient` and `FakeDeploymentClient` (`AddModule`, `ModuleStarts`, `ModuleStops`, `ModuleRestarts`).
 
 ## Areas page (`/creator/areas`)
 
 Built (`Components/Pages/AreaList.razor`, `AreaListPresenter`). Policy `CreatorOrAdmin`; the heading of the Areas menu section links here. Everything goes
-through `IAdminClient` (`ListAreas`, `CreateArea`, `UpdateArea`, `DeleteArea`; backend in `specs/ADMIN_API.md` "Areas"). An area is an
+through `IAreaClient` (`ListAreas`, `CreateArea`, `UpdateArea`, `DeleteArea`; backend in `specs/ADMIN_API.md` "Areas"). An area is an
 organisational label for the back end that usually lines up with a region of the game: prefix (its id), name, short description.
 
 - **Hub**: the page lists what an area contains TODAY, as links with counts: rooms (`ListAreas` room count, links to `/creator/world?area=<prefix>`), terrain types
@@ -407,7 +407,7 @@ organisational label for the back end that usually lines up with a region of the
 ## Item templates pages (`/creator/items`, `/creator/items/edit`)
 
 Built (`Components/Pages/ItemTemplateList.razor`, `ItemTemplateEdit.razor`, `ItemTemplateListPresenter`, `ItemTemplateEditPresenter`). Policy
-`CreatorOrAdmin`; Creator menu section, "Items", after Areas. Everything goes through `IAdminClient` (backend in `specs/ADMIN_API.md` "Item templates",
+`CreatorOrAdmin`; Creator menu section, "Items", after Areas. Everything goes through the per-area clients (`IItemTemplateClient`, `IAreaClient`) (backend in `specs/ADMIN_API.md` "Item templates",
 the entity in `specs/ITEM_TEMPLATES.md`).
 
 - **List** (`/creator/items`): one native `<details>` per area, in prefix order, collapsed by default (open while a filter is applied). The summary
@@ -431,7 +431,7 @@ the entity in `specs/ITEM_TEMPLATES.md`).
   alone and each adjective in front of each handle (at most 12, then "..."); with no handle it says a player cannot name the item.
 - Palette variables only, 44px targets (shared rules), no horizontal scroll at 360px (cards, wrapping text, `min-width: 0`). `.mud-itemgroup*` and
   `.mud-code` and `.mud-refs` in `mobile.css`.
-- Tests: `MUD.Web.Tests/ItemTemplateWebTests.cs` (gRPC client over a socket, fake client, both presenters, rendered pages). Not verified: the layout
+- Tests: `MUD.Web.Tests/Components/Pages/ItemTemplate{Client,Presenter,PageRender}Tests.cs` (gRPC client over a socket, fake client, both presenters, rendered pages). Not verified: the layout
   at 360px in a real browser.
 
 ## NPC templates page (`/creator/npcs`)
@@ -453,7 +453,7 @@ questions: `specs/NPC_TEMPLATES.md`; backend: `specs/ADMIN_API.md` "NPC template
 ## Terrain library pages (`/creator/terrain`, `/creator/terrain/edit`)
 
 Built (`Components/Pages/TerrainList.razor`, `TerrainEdit.razor`, `TerrainListPresenter`, `TerrainEditPresenter`, helpers in `Pages/TerrainLibrary.cs`). Policy `CreatorOrAdmin`. Everything goes through
-`IAdminClient` (the Create/Update/Delete/List/Get calls for fragments, feature templates and neighbour phrases; backend in
+`ITerrainLibraryClient` (the Create/Update/Delete/List/Get calls for fragments, feature templates and neighbour phrases; backend in
 `specs/ADMIN_API.md` and `specs/TERRAIN_GENERATORS.md` sections 6 and 11). Core validates every write and owns the feature version.
 
 - **List** (`?area=&terrain=&tab=&q=&tag=`, the query string is the only state, so links and the Back button work): at the top an **Area** dropdown (`#tl-area`,
@@ -490,7 +490,7 @@ Built (`Components/Pages/TerrainList.razor`, `TerrainEdit.razor`, `TerrainListPr
 - Result handling: `OK` redirects to the edit page with `TempData["Notice"] = "Saved."` (read null-safely); `NO_CHANGE`, `INVALID` (core's
   field errors in the validation summary, form values kept), `ALREADY_EXISTS`, `NOT_FOUND` (404), `REFUSED`, `AUDIT_FAILED`, `FORBIDDEN` and
   other failures show fixed sentences. Core unavailable is a 503 message and a refused session a 403 message.
-- Tests: `MUD.Web.Tests/BlazorTerrainTests.cs` (presenters) and `TerrainHierarchyPageTests.cs` (rendered pages, the grep that no trace of the retired terrains multi-select remains), over `FakeAdminClient`.
+- Tests: `MUD.Web.Tests/BlazorTerrainTests.cs` (presenters) and `TerrainHierarchyPageTests.cs` (rendered pages, the grep that no trace of the retired terrains multi-select remains), over `FakeTerrainLibraryClient` and `FakeAreaClient` (`FakeCore` for the pages).
 
 ## Auth model
 
@@ -498,7 +498,7 @@ Accounts and sign-in go through core's Admin service on `frontends.sock` (card P
 `contracts/mud/admin.proto`, behaviour in [ADMIN_API.md](ADMIN_API.md)). The web no longer reads the `player`
 collection for sign-in and holds no password or role of its own.
 
-- `IAdminClient` (`MUD.Web/Services/AdminClient.cs`; `GrpcAdminClient` in production, a fake in tests) wraps the
+- the per-area client interfaces (`MUD.Web/Services/<Area>Client.cs`; `Grpc<Area>Client` in production, `Fake<Area>Client` in tests; WEB_BLAZOR.md 4.1b) wrap the
   calls the pages need: `WebAuthenticate`, `Logout`, `GetSession`, `ChangePassword`, and for rooms `ListRooms`,
   `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`. Room calls throw `CoreRefusedException` when core answers
   Unauthenticated or PermissionDenied and `CoreUnavailableException` when core cannot answer. The socket is
@@ -531,7 +531,7 @@ also changes the telnet game; it is out of scope here.
 
 ## Tests
 
-`MUD.Web.Tests` (xunit) uses a fake `IAdminClient` for the account, room, map and player pages (plus tests of the real client
+`MUD.Web.Tests` (xunit) uses the per-area fakes for the account, room, map and player pages (plus tests of the real client
 over a Unix socket); no Mongo needed, and a test checks that the web assembly references no MongoDB assembly. Not run here: a browser
 sign-in against a live core (needs MongoDB). CI builds and tests `MUD.sln`, which includes both projects.
 
@@ -560,7 +560,7 @@ login works for telnet and the web. Defaults: name `maurlorn`, password `moocow`
 ## Seed maps pages
 
 Seed maps are the generator's ASCII map files (`specs/TERRAIN_GENERATORS.md` "Seed maps"), stored in MongoDB; the pages replace the stub of the worldnav card.
-Policy `CreatorOrAdmin`; all data through `IAdminClient` (`ListSeedMaps`, `GetSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `ValidateSeedMap`, `RegenerateMap`).
+Policy `CreatorOrAdmin`; all data through `ISeedMapClient` (`ListSeedMaps`, `GetSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `ValidateSeedMap`, `RegenerateMap`).
 
 - **List** `/creator/seed-maps?area=<prefix>` (`SeedMapList.razor`, `SeedMapListPresenter`): "Area: <name>" with the "All areas" link (or the "Unknown area" notice, HTTP 200),
   a full-width "New seed map" button (`#sm-new`, to `/creator/seed-maps/edit?area=<prefix>`), a count, and one card per map of the area: name, version, source ("file (not edited yet)" or "web"),
@@ -610,7 +610,7 @@ the session token and either a fixed component (`core` / `web`) or a branch name
   `/admin/update`. `UpdateBanner.razor` sits in `MainLayout`; its `AuthorizeView` uses the `AdminOnly` policy and only an admin's circuit starts the scoped `UpdateStatusService` (3 s while running, 30 s otherwise), so
   a creator or a player is never shown it and their circuit never asks core. Palette variables, 44px targets, wraps at 360px.
 - Mutating buttons carry `data-mutating` (disabled while the circuit reconnects). Log text is Blazor-encoded, never raw HTML.
-- Tests: `MUD.Web.Tests/UpdatePageTests.cs` (presenter over `FakeAdminClient`: every state, restart and circuit loss then resume, abort, branch change; the status service; the banner for admins only; page markup and
+- Tests: `MUD.Web.Tests/UpdatePageTests.cs` (presenter over `FakeDeploymentClient`: every state, restart and circuit loss then resume, abort, branch change; the status service; the banner for admins only; page markup and
   rules; menu). Not verified: the page in a browser, the layout at 360px, a real circuit reconnect, a real update from the page.
 
 ## Behaviors editor (room and item template pages)

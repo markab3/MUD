@@ -23,12 +23,13 @@ public sealed class SeedMapEditPresenter
     public const string DeleteConfirm = "Delete this seed map? Its file text is removed from the database.";
     public const string RegenConfirm = "Regenerate every room made from this seed map? Their descriptions, features and properties are replaced by the generator's output; hand edits are lost. Exits follow the map; items and occupants stay.";
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly ISeedMapClient _seedMapClient;
     private readonly string _token;
 
-    public SeedMapEditPresenter(IAdminClient core, string token)
+    public SeedMapEditPresenter(IAreaClient areaClient, ISeedMapClient seedMapClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _seedMapClient = seedMapClient;
         _token = token;
     }
 
@@ -88,10 +89,10 @@ public sealed class SeedMapEditPresenter
         Error = null;
         try
         {
-            var areas = await _core.ListAreasAsync(_token, cancellation);
+            var areas = await _areaClient.ListAreasAsync(_token, cancellation);
             if (!string.IsNullOrWhiteSpace(name))
             {
-                var reply = await _core.GetSeedMapAsync(_token, name.Trim(), cancellation);
+                var reply = await _seedMapClient.GetSeedMapAsync(_token, name.Trim(), cancellation);
                 if (reply == null) { Error = GoneError; Scope = AreaScope.Resolve(areas, area); return false; }
                 Stored = reply.SeedMap;
                 EditingName = reply.SeedMap.Name;
@@ -120,7 +121,7 @@ public sealed class SeedMapEditPresenter
         Problems.Clear();
         try
         {
-            var reply = await _core.ValidateSeedMapAsync(_token, IsNew ? FormName.Trim() : EditingName, AreaId, FormYaml, cancellation);
+            var reply = await _seedMapClient.ValidateSeedMapAsync(_token, IsNew ? FormName.Trim() : EditingName, AreaId, FormYaml, cancellation);
             Preview = reply;
             Problems.AddRange(reply.Problems);
             return reply.Valid;
@@ -141,8 +142,8 @@ public sealed class SeedMapEditPresenter
         {
             var creating = IsNew;
             var reply = creating
-                ? await _core.CreateSeedMapAsync(_token, FormName.Trim(), FormYaml, cancellation)
-                : await _core.UpdateSeedMapAsync(_token, EditingName!, FormYaml, cancellation);
+                ? await _seedMapClient.CreateSeedMapAsync(_token, FormName.Trim(), FormYaml, cancellation)
+                : await _seedMapClient.UpdateSeedMapAsync(_token, EditingName!, FormYaml, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -177,7 +178,7 @@ public sealed class SeedMapEditPresenter
         if (EditingName == null) { return SeedMapOutcome.Failed; }
         try
         {
-            var reply = await _core.DeleteSeedMapAsync(_token, EditingName, cancellation);
+            var reply = await _seedMapClient.DeleteSeedMapAsync(_token, EditingName, cancellation);
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;
             switch (reply.Result)
             {
@@ -254,7 +255,7 @@ public sealed class SeedMapEditPresenter
         if (EditingName == null) { return false; }
         try
         {
-            var reply = await _core.RegenerateMapAsync(_token, EditingName, dryRun, cancellation);
+            var reply = await _seedMapClient.RegenerateMapAsync(_token, EditingName, dryRun, cancellation);
             RegenReport = reply;
             RegenDryRunShown = false;
             switch (reply.Result)

@@ -6,7 +6,7 @@ namespace MUD.Web.Components.Pages;
 public enum AreaOutcome { Ok, Failed }
 
 // The areas page logic (/creator/areas): list, create, edit (name and description only) and delete. Free of HttpContext and IActionResult
-// (WEB_BLAZOR.md 4.1). Everything goes through IAdminClient; core enforces the role, validates every field and refuses a delete while
+// (WEB_BLAZOR.md 4.1). Everything goes through IAreaClient and the template, seed map and terrain clients; core enforces the role, validates every field and refuses a delete while
 // rooms still use the area. The id (prefix) is typed only for a new area and can never change afterwards: renaming an area means moving
 // its rooms, which this page does not do.
 public sealed class AreaListPresenter
@@ -22,12 +22,16 @@ public sealed class AreaListPresenter
     public const string Help = "An area is an organisational label for the back end; areas usually line up with regions of the game. "
         + "The prefix is the start of every room key in the area and cannot be changed once the area exists: renaming an area means moving its rooms, which is done on each room's page.";
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly IItemTemplateClient _itemTemplateClient;
+    private readonly INpcTemplateClient _npcTemplateClient;
+    private readonly ISeedMapClient _seedMapClient;
+    private readonly ITerrainLibraryClient _terrainLibraryClient;
     private readonly string _token;
 
-    public AreaListPresenter(IAdminClient core, string token)
+    public AreaListPresenter(IAreaClient areaClient, IItemTemplateClient itemTemplateClient, INpcTemplateClient npcTemplateClient, ISeedMapClient seedMapClient, ITerrainLibraryClient terrainLibraryClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _itemTemplateClient = itemTemplateClient; _npcTemplateClient = npcTemplateClient; _seedMapClient = seedMapClient; _terrainLibraryClient = terrainLibraryClient;
         _token = token;
     }
 
@@ -42,7 +46,7 @@ public sealed class AreaListPresenter
         Error = null;
         try
         {
-            Areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            Areas = (await _areaClient.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
             await LoadCountsAsync(cancellation);
             return AreaOutcome.Ok;
         }
@@ -73,22 +77,22 @@ public sealed class AreaListPresenter
         SeedMapCounts = null;
         try
         {
-            SeedMapCounts = (await _core.ListSeedMapsAsync(_token, null, cancellation)).GroupBy(m => m.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            SeedMapCounts = (await _seedMapClient.ListSeedMapsAsync(_token, null, cancellation)).GroupBy(m => m.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         }
         catch (Exception) { SeedMapCounts = null; }
         try
         {
-            TerrainTypeCounts = (await _core.ListTerrainTypesAsync(_token, null, cancellation)).GroupBy(t => t.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            TerrainTypeCounts = (await _terrainLibraryClient.ListTerrainTypesAsync(_token, null, cancellation)).GroupBy(t => t.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         }
         catch (Exception) { TerrainTypeCounts = null; }
         try
         {
-            ItemTemplateCounts = (await _core.ListItemTemplatesAsync(_token, null, cancellation)).GroupBy(i => i.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            ItemTemplateCounts = (await _itemTemplateClient.ListItemTemplatesAsync(_token, null, cancellation)).GroupBy(i => i.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         }
         catch (Exception) { ItemTemplateCounts = null; }
         try
         {
-            NpcTemplateCounts = (await _core.ListNpcTemplatesAsync(_token, null, cancellation)).GroupBy(i => i.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            NpcTemplateCounts = (await _npcTemplateClient.ListNpcTemplatesAsync(_token, null, cancellation)).GroupBy(i => i.Area, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         }
         catch (Exception) { NpcTemplateCounts = null; }
     }
@@ -107,7 +111,7 @@ public sealed class AreaListPresenter
         Notice = null;
         try
         {
-            var reply = await _core.DeleteAreaAsync(_token, id ?? string.Empty, cancellation);
+            var reply = await _areaClient.DeleteAreaAsync(_token, id ?? string.Empty, cancellation);
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;
             switch (reply.Result)
             {

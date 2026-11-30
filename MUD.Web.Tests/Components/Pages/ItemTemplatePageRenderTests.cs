@@ -1,0 +1,528 @@
+using System.Reflection;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.JSInterop;
+using MUD.Contracts;
+using MUD.Web.Components.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Shared;
+using MUD.Web.Services;
+using Xunit;
+
+namespace MUD.Web.Tests;
+
+// Item templates: the two pages rendered with HtmlRenderer over FakeCore (specs/WEB_BLAZOR.md "Item templates").
+public class ItemTemplatePageRenderTests
+{
+    private const string Token = "token-1";
+
+    private sealed class NoJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => default;
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => default;
+    }
+
+    private sealed class TestNav : NavigationManager
+    {
+        public static string? LastNavigation;
+        public TestNav() { Initialize("http://localhost/", "http://localhost/creator/items"); }
+        protected override void NavigateToCore(string uri, bool forceLoad) { LastNavigation = uri; }
+    }
+
+    private sealed class Host<T> : ComponentBase where T : IComponent
+    {
+        [Parameter] public Dictionary<string, object?> Parameters { get; set; } = new();
+        [Parameter] public Action<T>? Capture { get; set; }
+
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder b)
+        {
+            var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, "creator"), new Claim(SessionAuthentication.TokenClaim, Token) }, "test");
+            var state = Task.FromResult(new AuthenticationState(new ClaimsPrincipal(identity)));
+            b.OpenComponent<CascadingValue<Task<AuthenticationState>>>(0);
+            b.AddAttribute(1, "Value", state);
+            b.AddAttribute(2, "ChildContent", (RenderFragment)(inner =>
+            {
+                inner.OpenComponent<T>(0);
+                var seq = 1;
+                foreach (var kv in Parameters) { inner.AddAttribute(seq++, kv.Key, kv.Value); }
+                inner.AddComponentReferenceCapture(seq, o => Capture?.Invoke((T)o));
+                inner.CloseComponent();
+            }));
+            b.CloseComponent();
+        }
+    }
+
+    private sealed class Page<T> : IAsyncDisposable where T : ComponentBase
+    {
+        private readonly ServiceProvider _provider;
+        private readonly HtmlRenderer _renderer;
+        private readonly Func<string> _root;
+        private readonly T _component;
+
+        private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, T component) { _provider = provider; _renderer = renderer; _root = root; _component = component; }
+
+        public static async Task<Page<T>> OpenAsync(FakeCore core, Dictionary<string, object?>? parameters = null)
+        {
+            TestNav.LastNavigation = null;
+            var services = new ServiceCollection();
+            core.Register(services);
+            services.AddSingleton<NavigationManager, TestNav>();
+            services.AddSingleton<NoticeService>();
+            services.AddSingleton<IJSRuntime>(new NoJs());
+            services.AddSingleton<DraftStore>();
+            services.AddLogging();
+            var provider = services.BuildServiceProvider();
+            var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);
+            T? captured = null;
+            var root = await renderer.Dispatcher.InvokeAsync(async () =>
+                await renderer.RenderComponentAsync<Host<T>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Parameters"] = new Dictionary<string, object?>(),
+                    ["Capture"] = (Action<T>)(c => captured = c),
+                })));
+            var page = new Page<T>(provider, renderer, () => root.ToHtmlString(), captured!);
+            // Query-string parameters cannot be passed as component parameters: set them as the router would, then run the page's parameter hook.
+            if (parameters != null && parameters.Count > 0)
+            {
+                await renderer.Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var kv in parameters) { typeof(T).GetProperty(kv.Key)!.SetValue(captured, kv.Value); }
+                });
+                await page.Invoke("OnParametersSetAsync");
+            }
+            return page;
+        }
+
+        public Task<string> Html() => _renderer.Dispatcher.InvokeAsync(() => _root());
+
+        // Runs a private handler with arguments, then re-renders (what a UI event does).
+        public Task Invoke(string method, params object?[] args) => _renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var m = typeof(T).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!;
+            if (m.Invoke(_component, args) is Task t) { await t; }
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_component, null);
+        });
+
+        public Task Set(string field, object? value) => _renderer.Dispatcher.InvokeAsync(() =>
+            typeof(T).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_component, value));
+
+        // What the live filter does when a typed value settles: run the page's Apply callback and publish its result.
+        public Task InvokeApply(string text, string method = "ApplyFilterAsync") => _renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var m = typeof(T).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var publish = await (Task<Action?>)m.Invoke(_component, new object?[] { text, CancellationToken.None })!;
+            publish?.Invoke();
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_component, null);
+        });
+
+        public T Component => _component;
+        public NoticeService Notices => _provider.GetRequiredService<NoticeService>();
+        public ItemTemplateEditPresenter Presenter => (ItemTemplateEditPresenter)typeof(T).GetField("_presenter", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_component)!;
+        public ValueTask DisposeAsync() => DisposeAll();
+        private async ValueTask DisposeAll() { await _renderer.DisposeAsync(); await _provider.DisposeAsync(); }
+    }
+
+    private static FakeCore Seeded()
+    {
+        var core = new FakeCore().AddArea("a", "Ay land", "The first region.").AddArea("b", "Bee land").AddArea("empty", "Nothing yet")
+            .AddItemTemplate("a.sword", "a rusty sword").AddItemTemplate("b.honey", "a pot of honey");
+        core.ItemTemplate.ItemTemplates["a.sword"].Handles.Add("blade");
+        core.ItemTemplate.ItemTemplates["a.sword"].Version = 3;
+        return core;
+    }
+
+    // ---- routes and menu
+
+    [Fact]
+    public void TheRoutes_AreFixed_AndTheEditRouteEscapesTheId()
+    {
+        Assert.Equal("/creator/items", WebRoutes.ItemTemplates);
+        Assert.Equal("/creator/items/edit", WebRoutes.ItemTemplateEdit());
+        Assert.Equal("/creator/items/edit?id=a.sword", WebRoutes.ItemTemplateEdit("a.sword"));
+        Assert.Equal("/creator/items/edit?id=a%26b", WebRoutes.ItemTemplateEdit("a&b"));
+        Assert.Equal("/creator/items/edit?area=a", WebRoutes.ItemTemplateEdit(null, "a"));
+        Assert.Equal("/creator/items/edit?id=a.x", WebRoutes.ItemTemplateEdit("a.x", "a"));
+    }
+
+    [Theory]
+    [InlineData(typeof(ItemTemplateList), "/creator/items")]
+    [InlineData(typeof(ItemTemplateEdit), "/creator/items/edit")]
+    public void BothPages_RequireCreatorOrAdmin_OnTheirRoutes(Type type, string route)
+    {
+        Assert.Equal(WebPolicies.CreatorOrAdmin, type.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+        Assert.Equal(route, type.GetCustomAttribute<RouteAttribute>()!.Template);
+    }
+
+    // ---- the list page
+
+    [Fact]
+    public async Task ListPage_GroupsByArea_InNativeDetails_WithNameDescriptionAndCount()
+    {
+        await using var page = await Page<ItemTemplateList>.OpenAsync(Seeded());
+        var html = await page.Html();
+        Assert.Contains("<h1>Item templates</h1>", html);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(html, "<details").Count);
+        Assert.Contains("data-area=\"a\"", html);
+        Assert.Contains("<strong>Ay land</strong>", html);
+        Assert.Contains("(a)", html);
+        Assert.Contains("The first region.", html);
+        Assert.Contains("<span class=\"mud-itemgroup-count\">1</span>", html);
+        Assert.Contains("<span class=\"mud-itemgroup-count\">0</span>", html);
+        Assert.Contains("a rusty sword", html);
+        Assert.Contains("blade", html);
+        Assert.Contains("No item templates in this area.", html);
+        Assert.Contains("href=\"/creator/items/edit?id=a.sword\"", html);
+        Assert.Contains("href=\"/creator/items/edit?area=a\"", html);
+        Assert.Contains("id=\"it-new\"", html);
+        Assert.DoesNotContain(" open", html.Substring(html.IndexOf("<details", StringComparison.Ordinal), 60));   // collapsed without a filter
+        Assert.Contains("id=\"it-filter\"", html);
+    }
+
+    [Fact]
+    public async Task ListPage_Filter_ShowsOnlyMatchingGroups_Open_AndSaysWhenNothingMatches()
+    {
+        await using var page = await Page<ItemTemplateList>.OpenAsync(Seeded());
+        await page.InvokeApply("honey");
+        var html = await page.Html();
+        Assert.Contains("a pot of honey", html);
+        Assert.DoesNotContain("a rusty sword", html);
+        Assert.DoesNotContain("data-area=\"a\"", html);
+        Assert.Contains("open data-area=\"b\"", html);
+
+        await page.InvokeApply("nonsense");
+        Assert.Contains("No item template matches the filter.", await page.Html());
+    }
+
+    [Fact]
+    public async Task ListPage_WithNoAreas_SaysToCreateOneFirst_AndShowsLoadErrors()
+    {
+        await using (var none = await Page<ItemTemplateList>.OpenAsync(new FakeCore()))
+        {
+            Assert.Contains("There are no areas yet.", await none.Html());
+        }
+        await using var down = await Page<ItemTemplateList>.OpenAsync(new FakeCore { Unavailable = true });
+        Assert.Contains(ItemTemplateListPresenter.UnavailableError, await down.Html());
+    }
+
+    [Fact]
+    public async Task ListPage_Delete_AsksFirst_ThenDeletes_AndReloads()
+    {
+        var core = Seeded();
+        await using var page = await Page<ItemTemplateList>.OpenAsync(core);
+        await page.Invoke("Ask", core.ItemTemplate.ItemTemplates["a.sword"]);
+        var html = await page.Html();
+        Assert.Contains("Confirm delete", html);
+        Assert.Contains(ItemTemplateListPresenter.DeleteConfirm, html);
+        Assert.Contains("a.sword", core.ItemTemplate.ItemTemplates.Keys);
+
+        await page.Invoke("CancelDelete");
+        Assert.DoesNotContain("Confirm delete", await page.Html());
+        await page.Invoke("Ask", core.ItemTemplate.ItemTemplates["a.sword"]);
+        await page.Invoke("ConfirmDeleteAsync");
+        html = await page.Html();
+        Assert.DoesNotContain("a.sword", core.ItemTemplate.ItemTemplates.Keys);
+        Assert.Contains("Item template deleted.", html);
+        Assert.DoesNotContain("a rusty sword", html);
+    }
+
+    [Fact]
+    public async Task ListPage_DeleteRefused_ShowsCoresMessage_AndKeepsTheTemplate()
+    {
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplateResult = AdminResult.Refused; core.ItemTemplate.ItemTemplateMessage = "Two rooms use it.";
+        await using var page = await Page<ItemTemplateList>.OpenAsync(core);
+        await page.Invoke("Ask", core.ItemTemplate.ItemTemplates["a.sword"]);
+        await page.Invoke("ConfirmDeleteAsync");
+        var html = await page.Html();
+        Assert.Contains("Two rooms use it.", html);
+        Assert.Contains("a rusty sword", html);
+    }
+
+    [Fact]
+    public async Task ListPage_ConfirmWithNothingAsked_DoesNothing()
+    {
+        var core = Seeded();
+        await using var page = await Page<ItemTemplateList>.OpenAsync(core);
+        await page.Invoke("ConfirmDeleteAsync");
+        Assert.DoesNotContain(core.ItemTemplate.ItemTemplateCalls, c => c.StartsWith("DeleteItemTemplate"));
+    }
+
+    // ---- the edit page
+
+    private static Dictionary<string, object?> Query(string? id = null, string? area = null) => new() { ["Id"] = id, ["AreaQuery"] = area };
+
+    [Fact]
+    public async Task EditPage_New_HasTheAreaDropdown_ThePrefixKeyRow_TheListInputs_AndAnEmptyPreview()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query());
+        var html = await page.Html();
+        Assert.Contains("<h1>New item template</h1>", html);
+        Assert.Contains("<select id=\"it-area\"", html);
+        Assert.Contains("a - Ay land", html);
+        Assert.Contains("Choose an area...", html);
+        Assert.Contains("class=\"mud-keyprefix\"", html);
+        Assert.Contains("id=\"it-local\"", html);
+        foreach (var id in new[] { "it-short", "it-long", "it-handles", "it-adjectives", "it-plurals", "it-components", "it-bh-add" }) { Assert.Contains("id=\"" + id + "\"", html); }
+        Assert.Contains("(no short description yet)", html);
+        Assert.Contains("With no handles a player cannot name this item.", html);
+        Assert.Contains("starts at version 1", html);
+        Assert.DoesNotContain("id=\"it-id\"", html);
+    }
+
+    [Fact]
+    public async Task EditPage_New_FromAnAreaGroup_StartsWithThatAreaChosen_AndAnUnknownAreaIsIgnored()
+    {
+        await using (var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query(null, "b")))
+        {
+            Assert.Equal("b", page.Presenter.NewArea);
+            Assert.Contains("<span class=\"mud-keyprefix\" id=\"it-prefix\" aria-hidden=\"true\">b.</span>", await page.Html());
+        }
+        await using var unknown = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query(null, "nowhere"));
+        Assert.Null(unknown.Presenter.NewArea);
+    }
+
+    [Fact]
+    public async Task EditPage_Existing_ShowsTheFixedIdAreaAndVersion_AndThePreviewOfTheStoredValues()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("<h1>Edit item template</h1>", html);
+        Assert.Contains("id=\"it-id\" value=\"a.sword\" readonly", html);
+        Assert.DoesNotContain("id=\"it-area\"", html);
+        Assert.Contains("Version: 3.", html);
+        Assert.Contains("from 3 to 4", html);
+        Assert.Contains("<strong id=\"it-preview-short\">a rusty sword</strong>", html);
+        Assert.Contains("Long a.sword", html);
+        Assert.Contains("A player can type: &quot;blade&quot;", html);
+    }
+
+    private static ItemTemplateReferenceRecord Ref(string room, string entry, int version, bool stale) =>
+        new() { RoomKey = room, EntryId = entry, TemplateVersion = version, Stale = stale };
+
+    [Fact]
+    public async Task EditPage_Existing_ListsWhereTheTemplateIsUsed_MarksStaleCopies_AndSaysRefreshIsNotAvailable()
+    {
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplateReferences = new ListItemTemplateReferencesReply { CurrentVersion = 3 };
+        core.ItemTemplate.ItemTemplateReferences.References.Add(Ref("a.hall", "s1", 3, false));
+        core.ItemTemplate.ItemTemplateReferences.References.Add(Ref("a.vault", "s2", 1, true));
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-refs\"", html);
+        Assert.Contains("2 search rewards use this template; 1 hold an older version.", html);
+        Assert.Contains("<a href=\"/creator/rooms/a.vault\">a.vault</a> (search s2): version 1 - older than the template&#x27;s version 3", html.Replace("&#39;", "&#x27;"));
+        Assert.Contains("(search s1): version 3</li>", html);
+        Assert.Contains("refreshing them is not available yet", html);
+        Assert.Contains("ListItemTemplateReferences:a.sword", core.ItemTemplate.ItemTemplateCalls);
+        // Read-only: no control in the section writes anything.
+        var section = html.Substring(html.IndexOf("id=\"it-refs\"", StringComparison.Ordinal), html.IndexOf("id=\"it-preview\"", StringComparison.Ordinal) - html.IndexOf("id=\"it-refs\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("<button", section);
+        Assert.DoesNotContain("<input", section);
+    }
+
+    [Fact]
+    public async Task EditPage_Existing_WithNoCopies_SaysSo_AndTheNewFormHasNoUsedBySection()
+    {
+        await using (var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query("a.sword")))
+        {
+            var html = await page.Html();
+            Assert.Contains("No search reward uses this template yet.", html);
+            Assert.DoesNotContain("class=\"mud-refs\"", html);
+        }
+        await using var fresh = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query());
+        Assert.DoesNotContain("id=\"it-refs\"", await fresh.Html());
+    }
+
+    [Fact]
+    public async Task EditPage_Existing_WhenTheReferencesCannotBeRead_StillShowsTheTemplate_WithANote()
+    {
+        var core = Seeded();
+        core.ItemTemplate.CrashOnReferences = true;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-id\" value=\"a.sword\"", html);
+        Assert.Contains("id=\"it-refs-error\"", html);
+        Assert.Contains(ItemTemplateEditPresenter.ReferencesUnavailableText, html);
+        Assert.DoesNotContain("id=\"it-refs-summary\"", html);
+    }
+
+    [Fact]
+    public async Task TheUsedByCss_UsesPaletteVariablesOnly_AndAFullSizeTouchTarget()
+    {
+        var css = await File.ReadAllTextAsync(FindFile("MUD.Web/wwwroot/css/mobile.css"));
+        var block = string.Join("\n", css.Split('\n').Where(l => l.TrimStart().StartsWith(".mud-refs")));
+        Assert.Contains("min-height: var(--mud-hit)", block);
+        Assert.Contains("overflow-wrap: anywhere", block);
+        Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}\\b", block);
+        Assert.DoesNotMatch(@"rgb|hsl", block);
+    }
+
+    [Fact]
+    public async Task EditPage_Preview_ListsAdjectiveHandlePairs_AndNotesATruncatedList()
+    {
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplates["a.sword"].Handles.AddRange(new[] { "sword", "steel", "edge", "iron" });
+        core.ItemTemplate.ItemTemplates["a.sword"].Adjectives.AddRange(new[] { "rusty", "old" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("&quot;rusty sword&quot;", html);
+        Assert.EndsWith(", ...", System.Text.RegularExpressions.Regex.Match(html, "A player can type:[^<]*").Value);
+    }
+
+    [Fact]
+    public async Task EditPage_MissingTemplate_ShowsTheMessageAndABackLink()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query("a.nothing"));
+        var html = await page.Html();
+        Assert.Contains(ItemTemplateEditPresenter.GoneText, html);
+        Assert.Contains("href=\"/creator/items\"", html);
+        Assert.DoesNotContain("<form", html);
+    }
+
+    [Fact]
+    public async Task EditPage_Behaviors_ShowTheRowsAsEditorRows_WithHookModuleTypeAndAReadOnlyConfigWhenNothingProvidesThem()
+    {
+        // The editor card replaced the raw hook/module/type/priority inputs and the hook datalist by catalogue-driven rows.
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplates["a.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "desert", Type = "Trap", Priority = 7, ConfigJson = "{\"dc\":12}" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("Behaviors (1)", html);
+        Assert.Contains("desert.Trap", html);
+        Assert.Contains("item.take", html);
+        Assert.Contains("not in the catalogue (dormant)", html);
+        Assert.Contains("&quot;dc&quot;: 12", html);
+        Assert.Contains("id=\"it-bh-0-remove\"", html);
+        Assert.DoesNotContain("<datalist", html);
+        Assert.DoesNotContain("id=\"it-b-hook-0\"", html);
+    }
+
+    [Fact]
+    public async Task EditPage_AddingAndRemovingBehaviorRows_Works()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query("a.sword"));
+        Assert.Contains("Behaviors (0)", await page.Html());
+        await page.Invoke("OnParametersSetAsync");   // same query: nothing reloads, nothing breaks
+        page.Presenter.AddBehavior();
+        await page.Invoke("OnParametersSetAsync");
+        Assert.Contains("Behaviors (1)", await page.Html());
+        page.Presenter.RemoveBehavior(0);
+        await page.Invoke("OnParametersSetAsync");
+        Assert.Contains("Behaviors (0)", await page.Html());
+    }
+
+    [Fact]
+    public async Task EditPage_SaveNew_Creates_AndReturnsToThatAreasItemTemplateList()
+    {
+        var core = Seeded();
+        TestNav.LastNavigation = null;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query());
+        var p = page.Presenter;
+        p.NewArea = "b"; p.NewLocal = "comb"; p.Short = "a honeycomb"; p.Long = "Sticky.";
+        await page.Invoke("SaveAsync");
+        Assert.Contains("b.comb", core.ItemTemplate.ItemTemplates.Keys);
+        Assert.Equal("/creator/items?area=b", TestNav.LastNavigation);   // the parent list, not the edit page of the new id
+        Assert.Equal("Item template created.", page.Notices.Take());     // the list shows it once
+    }
+
+    [Fact]
+    public async Task EditPage_SaveExisting_Saves_AndReturnsToThatAreasItemTemplateList()
+    {
+        var core = Seeded();
+        TestNav.LastNavigation = null;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.Short = "a shiny sword";
+        await page.Invoke("SaveAsync");
+        Assert.Equal("a shiny sword", core.ItemTemplate.ItemTemplates["a.sword"].Short);
+        Assert.Equal("/creator/items?area=a", TestNav.LastNavigation);
+        Assert.Equal("Item template saved.", page.Notices.Take());
+    }
+
+    [Fact]
+    public async Task EditPage_CoreInvalid_ListsTheProblems_AndStaysOnThePage()
+    {
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplateResult = AdminResult.Invalid;
+        core.ItemTemplate.ItemTemplateErrors.Add(new FieldError { Field = "Area", Message = "There is no area with that prefix. Create the area first." });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query());
+        page.Presenter.NewArea = "a"; page.Presenter.NewLocal = "x"; page.Presenter.Short = "s"; page.Presenter.Long = "l";
+        await page.Invoke("SaveAsync");
+        var html = await page.Html();
+        Assert.Contains("Area: There is no area with that prefix.", html);
+        Assert.Null(TestNav.LastNavigation);
+        Assert.Contains("value=\"x\"", html);   // the input stays
+    }
+
+    [Fact]
+    public async Task EditPage_BadJson_IsShownByThePage_AndNothingIsSent()
+    {
+        var core = Seeded();
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.Components = "{broken";
+        await page.Invoke("SaveAsync");
+        Assert.Contains("Component data: is not valid JSON.", await page.Html());
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+    }
+
+    [Fact]
+    public async Task EditPage_SaveWithNoChange_SaysNothingChanged_AndStays()
+    {
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplateResult = AdminResult.NoChange;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        await page.Invoke("SaveAsync");
+        Assert.Contains("Nothing was changed.", await page.Html());
+        Assert.Null(TestNav.LastNavigation);
+    }
+
+    [Fact]
+    public async Task EditPage_PriorityIsNoLongerInTheForm_ButIsKeptAsStoredOnSave()
+    {
+        // The editor card (answer 2): the priority input is gone; an existing entry keeps its stored priority, a new one starts at 0.
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplates["a.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "desert", Type = "Trap", Priority = 7, ConfigJson = "{}" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        Assert.DoesNotContain("Priority", await page.Html());
+        await page.Invoke("SaveAsync");
+        Assert.Equal(7, core.ItemTemplate.ItemTemplateSaves.Last().Behaviors[0].Priority);
+    }
+
+    [Fact]
+    public async Task EditPage_ASecondSaveWhileBusy_IsIgnored()
+    {
+        var core = Seeded();
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        await page.Set("_busy", true);
+        page.Presenter.Short = "changed";
+        await page.Invoke("SaveAsync");
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+    }
+
+    // ---- phone layout rules (palette variables only; touch targets; no fixed widths)
+
+    [Fact]
+    public void TheNewCss_UsesPaletteVariablesOnly_AndNoHexColoursOrFixedWidths()
+    {
+        var css = File.ReadAllText(FindFile("MUD.Web/wwwroot/css/mobile.css"));
+        var block = css.Substring(css.IndexOf("/* Item templates:", StringComparison.Ordinal));
+        Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}\\b", block);
+        Assert.DoesNotMatch("width:\\s*\\d+px", block);   // no fixed pixel widths in the item rules
+        Assert.Contains("var(--mud-text-soft)", block);
+    }
+
+    private static string FindFile(string relative)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, relative))) { dir = dir.Parent; }
+        return Path.Combine(dir!.FullName, relative);
+    }
+}

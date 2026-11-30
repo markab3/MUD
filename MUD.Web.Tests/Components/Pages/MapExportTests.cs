@@ -40,8 +40,8 @@ public class MapExportEndpointTests
         return http;
     }
 
-    private static Task<IResult> Call(DefaultHttpContext http, FakeAdminClient core, string? area) =>
-        MapExportEndpoint.HandleAsync(http, core, Authorization(), area);
+    private static Task<IResult> Call(DefaultHttpContext http, FakeCore core, string? area) =>
+        MapExportEndpoint.HandleAsync(http, core.Room, Authorization(), area);
 
     private static string RedirectOf(IResult result) => Assert.IsType<RedirectHttpResult>(result).Url;
 
@@ -50,7 +50,7 @@ public class MapExportEndpointTests
     [InlineData(AccountRole.Admin)]
     public async Task CreatorAndAdmin_GetTheFile_WithDownloadHeaders_AndNoStore(AccountRole role)
     {
-        var core = new FakeAdminClient { ExportResult = new ExportAreaReply { Found = true, Yaml = "area:\n  prefix: a1\n", RoomCount = 2 } };
+        var core = new FakeCore { Room = { ExportResult = new ExportAreaReply { Found = true, Yaml = "area:\n  prefix: a1\n", RoomCount = 2 } } };
         var http = Http(role);
         var result = await Call(http, core, "a1");
 
@@ -59,7 +59,7 @@ public class MapExportEndpointTests
         Assert.Equal("a1.yaml", file.FileDownloadName);
         Assert.Equal("area:\n  prefix: a1\n", System.Text.Encoding.UTF8.GetString(file.FileContents.ToArray()));
         Assert.Equal("no-store", http.Response.Headers.CacheControl.ToString());
-        Assert.Equal(("tok-1", "a1"), Assert.Single(core.ExportCalls));
+        Assert.Equal(("tok-1", "a1"), Assert.Single(core.Room.ExportCalls));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class MapExportEndpointTests
         var http = Http(AccountRole.Creator);
         http.RequestServices = services;
         http.Response.Body = new MemoryStream();
-        var result = await Call(http, new FakeAdminClient(), "a1");
+        var result = await Call(http, new FakeCore(), "a1");
         await result.ExecuteAsync(http);
         var disposition = http.Response.Headers.ContentDisposition.ToString();
         Assert.StartsWith("attachment;", disposition);
@@ -81,22 +81,22 @@ public class MapExportEndpointTests
     [Fact]
     public async Task Anonymous_IsChallenged_AndCoreIsNeverCalled()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeCore();
         var http = Http(null);
         var result = await Call(http, core, "a1");
         Assert.IsType<ChallengeHttpResult>(result);
-        Assert.Empty(core.ExportCalls);
+        Assert.Empty(core.Room.ExportCalls);
         Assert.Equal("no-store", http.Response.Headers.CacheControl.ToString());
     }
 
     [Fact]
     public async Task APlainPlayer_Gets403_AndCoreIsNeverCalled()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeCore();
         var http = Http(AccountRole.Player);
         var result = await Call(http, core, "a1");
         Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<StatusCodeHttpResult>(result).StatusCode);
-        Assert.Empty(core.ExportCalls);
+        Assert.Empty(core.Room.ExportCalls);
     }
 
     [Theory]
@@ -112,14 +112,14 @@ public class MapExportEndpointTests
     [InlineData("a%0d%0ab")]
     public async Task AnAreaThatIsNotAPrefix_IsRefused_NoCoreCall_NoFile(string? area)
     {
-        var core = new FakeAdminClient();
+        var core = new FakeCore();
         var result = await Call(Http(AccountRole.Creator), core, area);
         var url = RedirectOf(result);
         Assert.StartsWith(WebRoutes.World + "?area=", url);
         Assert.Contains("export=" + MapExportEndpoint.KindInvalid, url);
         Assert.DoesNotContain("\r", url);
         Assert.DoesNotContain("\n", url);
-        Assert.Empty(core.ExportCalls);
+        Assert.Empty(core.Room.ExportCalls);
     }
 
     [Theory]
@@ -137,7 +137,7 @@ public class MapExportEndpointTests
         var reply = new ExportAreaReply { Found = true };
         for (int i = 1; i <= 8; i++) { reply.Errors.Add("Room 'a1.r" + i + "': LongDescription is required."); }
         var http = Http(AccountRole.Creator);
-        var result = await Call(http, new FakeAdminClient { ExportResult = reply }, "a1");
+        var result = await Call(http, new FakeCore { Room = { ExportResult = reply } }, "a1");
 
         var url = RedirectOf(result);
         Assert.StartsWith(WebRoutes.World + "?area=a1&export=failed&errors=8", url);
@@ -153,7 +153,7 @@ public class MapExportEndpointTests
     {
         var reply = new ExportAreaReply { Found = true };
         reply.Errors.Add("bad\r\n&export=x&e=" + new string('z', 1000));
-        var url = RedirectOf(await Call(Http(AccountRole.Creator), new FakeAdminClient { ExportResult = reply }, "a1"));
+        var url = RedirectOf(await Call(Http(AccountRole.Creator), new FakeCore { Room = { ExportResult = reply } }, "a1"));
         Assert.DoesNotContain("\r", url);
         Assert.DoesNotContain("\n", url);
         Assert.Equal(1, url.Split("&e=").Length - 1);
@@ -164,16 +164,16 @@ public class MapExportEndpointTests
     [Fact]
     public async Task AFoundReplyWithNoYaml_IsNotADownload()
     {
-        var url = RedirectOf(await Call(Http(AccountRole.Creator), new FakeAdminClient { ExportResult = new ExportAreaReply { Found = true } }, "a1"));
+        var url = RedirectOf(await Call(Http(AccountRole.Creator), new FakeCore { Room = { ExportResult = new ExportAreaReply { Found = true } } }, "a1"));
         Assert.Contains("export=failed", url);
     }
 
     [Fact]
     public async Task NotFound_Unavailable_AndRefused_RedirectToTheMap_WithAKind()
     {
-        Assert.Contains("export=notfound", RedirectOf(await Call(Http(AccountRole.Creator), new FakeAdminClient { ExportResult = new ExportAreaReply() }, "a1")));
-        Assert.Contains("export=unavailable", RedirectOf(await Call(Http(AccountRole.Creator), new FakeAdminClient { Unavailable = true }, "a1")));
-        Assert.Contains("export=forbidden", RedirectOf(await Call(Http(AccountRole.Creator), new FakeAdminClient { RefuseModuleCalls = true }, "a1")));
+        Assert.Contains("export=notfound", RedirectOf(await Call(Http(AccountRole.Creator), new FakeCore { Room = { ExportResult = new ExportAreaReply() } }, "a1")));
+        Assert.Contains("export=unavailable", RedirectOf(await Call(Http(AccountRole.Creator), new FakeCore { Unavailable = true }, "a1")));
+        Assert.Contains("export=forbidden", RedirectOf(await Call(Http(AccountRole.Creator), new FakeCore { RefuseRoomCalls = true }, "a1")));
     }
 
     [Fact]
@@ -223,11 +223,11 @@ public class MapExportButtonTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => default;
     }
 
-    private static async Task<string> Render(FakeAdminClient core, Dictionary<string, object?>? query = null)
+    private static async Task<string> Render(FakeCore core, Dictionary<string, object?>? query = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IAdminClient>(core);
-        services.AddSingleton<IRoomCreationService>(new RoomCreationService(core));
+        core.Register(services);
+        services.AddSingleton<IRoomCreationService>(new RoomCreationService(core.Area, core.Room));
         services.AddSingleton<NavigationManager, Nav>();
         services.AddSingleton<NoticeService>();
         services.AddSingleton<IJSRuntime>(new NoJs());
@@ -260,7 +260,7 @@ public class MapExportButtonTests
     [Fact]
     public async Task TheMapPage_ShowsAnExportLink_ToTheEndpoint_WithTheRoomCountInTheTitle_AndTheHelpLine()
     {
-        var core = new FakeAdminClient().AddArea("a1", "Alpha", rooms: 7).AddRoom("a1.x", "a1");
+        var core = new FakeCore().AddArea("a1", "Alpha", rooms: 7).AddRoom("a1.x", "a1");
         var html = await Render(core);
         Assert.Contains("id=\"map-export\"", html);
         Assert.Contains("href=\"/creator/world/export?area=a1\"", html);
@@ -277,7 +277,7 @@ public class MapExportButtonTests
     [Fact]
     public async Task TheButton_FollowsTheSelectedArea()
     {
-        var core = new FakeAdminClient().AddArea("a1", "Alpha").AddArea("b2", "Beta").AddRoom("a1.x", "a1").AddRoom("b2.x", "b2");
+        var core = new FakeCore().AddArea("a1", "Alpha").AddArea("b2", "Beta").AddRoom("a1.x", "a1").AddRoom("b2.x", "b2");
         var html = await Render(core, new Dictionary<string, object?> { ["Area"] = "b2" });
         Assert.Contains("href=\"/creator/world/export?area=b2\"", html);
         Assert.DoesNotContain("href=\"/creator/world/export?area=a1\"", html);
@@ -286,7 +286,7 @@ public class MapExportButtonTests
     [Fact]
     public async Task TheNotice_ShowsFixedText_TheCount_AndAtMostFiveLines_AndEscapesTheRest()
     {
-        var core = new FakeAdminClient().AddArea("a1", "Alpha").AddRoom("a1.x", "a1");
+        var core = new FakeCore().AddArea("a1", "Alpha").AddRoom("a1.x", "a1");
         var lines = Enumerable.Range(1, 8).Select(i => i == 1 ? "<b>bad</b> room" : "line " + i).ToArray();
         var html = await Render(core, new Dictionary<string, object?> { ["Export"] = "failed", ["Errors"] = 8, ["E"] = lines });
         Assert.Contains("id=\"map-export-notice\"", html);
@@ -301,7 +301,7 @@ public class MapExportButtonTests
     [Fact]
     public async Task AnUnknownNoticeKind_ShowsNothing()
     {
-        var core = new FakeAdminClient().AddArea("a1", "Alpha").AddRoom("a1.x", "a1");
+        var core = new FakeCore().AddArea("a1", "Alpha").AddRoom("a1.x", "a1");
         var html = await Render(core, new Dictionary<string, object?> { ["Export"] = "<script>alert(1)</script>" });
         Assert.DoesNotContain("map-export-notice", html);
         Assert.DoesNotContain("<script>alert", html);

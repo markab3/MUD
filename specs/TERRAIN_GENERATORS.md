@@ -634,7 +634,7 @@ Notes:
 
 ## 11. Web pages (MUD.Web, Razor Pages, `CreatorOrAdmin` policy)
 
-All through `IAdminClient`; the web never reads Mongo.
+All through the web's per-area client interfaces (`ITerrainLibraryClient`, WEB_BLAZOR.md 4.1b); the web never reads Mongo.
 
 1. **`/creator/terrain`** — library list with tabs Fragments / Features / Neighbour phrases; filter by terrain (a terrain type id) and tag; shows
    weight, and for features the version. Row actions Edit / Delete. (The earlier "Unassigned" tab and its "Not used by any generator" banner are retired, section 18.)
@@ -711,7 +711,7 @@ Implemented in `MUD.Core/Generation/Terrains/` and `MapGenerator.cs`; tests in `
 
 ## 16. Implementation status: library and admin API (card t_e62bb6f3, branch tglibrary)
 
-Implemented: library entities (already in `Library.cs`), `TerrainLibraryRepositories` (the library repositories) (collections of 6.3, multikey index on `terrains`, `$inc` version counter), `StoreLibrary` (`ILibrary` over a store, one cached snapshot, refreshed after every admin write), `LibrarySeed` (schema of 6.2, validation, seeds only when `terrain_meta` has no `library` document; the file ships as an embedded resource, Q3 default) with `MUD.Core/Generation/Library/terrain-library.yaml`, and the 15 CRUD rpcs plus `IAdminClient`/`GrpcAdminClient`/`FakeAdminClient`. The rpc set differs from section 10 (explicit List/Get/Create/Update/Delete per kind instead of `Save*`/`DeleteLibraryEntity`); see specs/ADMIN_API.md "Terrain library". Feature template `version` is server-owned (bumped when short/long/roomLine/handles/adjectives change). Not built here: `ResetTerrainLibrary`, `known_terrains`/filters in the list calls, map and regen/update rpcs, web pages. Mongo-backed code was not run against a database.
+Implemented: library entities (already in `Library.cs`), `TerrainLibraryRepositories` (the library repositories) (collections of 6.3, multikey index on `terrains`, `$inc` version counter), `StoreLibrary` (`ILibrary` over a store, one cached snapshot, refreshed after every admin write), `LibrarySeed` (schema of 6.2, validation, seeds only when `terrain_meta` has no `library` document; the file ships as an embedded resource, Q3 default) with `MUD.Core/Generation/Library/terrain-library.yaml`, and the 15 CRUD rpcs plus `ITerrainLibraryClient`/`GrpcTerrainLibraryClient`/`FakeTerrainLibraryClient`. The rpc set differs from section 10 (explicit List/Get/Create/Update/Delete per kind instead of `Save*`/`DeleteLibraryEntity`); see specs/ADMIN_API.md "Terrain library". Feature template `version` is server-owned (bumped when short/long/roomLine/handles/adjectives change). Not built here: `ResetTerrainLibrary`, `known_terrains`/filters in the list calls, map and regen/update rpcs, web pages. Mongo-backed code was not run against a database.
 
 ## 17. Implementation status: integration and map re-import (card t_d4afabb3, branch tgintegrate)
 

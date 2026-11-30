@@ -105,11 +105,12 @@ public interface IRoomCreationService
 /// whole room with the same rules, audits it and inserts it (insert-only, it never overwrites an existing room).</summary>
 public class RoomCreationService : IRoomCreationService
 {
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly IRoomClient _roomClient;
 
-    public RoomCreationService(IAdminClient core)
+    public RoomCreationService(IAreaClient areaClient, IRoomClient roomClient)
     {
-        _core = core;
+        _areaClient = areaClient; _roomClient = roomClient;
     }
 
     public async Task<RoomCreationResult> CreateAsync(RoomForm form, string token, CancellationToken cancellation = default)
@@ -144,7 +145,7 @@ public class RoomCreationService : IRoomCreationService
         RoomEditReply reply;
         try
         {
-            reply = await _core.CreateRoomAsync(token, request, cancellation);
+            reply = await _roomClient.CreateRoomAsync(token, request, cancellation);
         }
         catch (CoreRefusedException)
         {
@@ -164,7 +165,7 @@ public class RoomCreationService : IRoomCreationService
     {
         try
         {
-            return (await _core.ListAreasAsync(token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            return (await _areaClient.ListAreasAsync(token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
         }
         catch (CoreUnavailableException) { return Array.Empty<AreaRecord>(); }
         catch (CoreRefusedException) { return Array.Empty<AreaRecord>(); }

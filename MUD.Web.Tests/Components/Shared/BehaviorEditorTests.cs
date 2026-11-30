@@ -10,7 +10,7 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // The behaviors editor (specs/BEHAVIOR_CATALOGUE.md "The editor", WEB_BLAZOR.md): the model, the two presenters' save flows and the pages
-// rendered with HtmlRenderer over FakeAdminClient. No browser, no database.
+// rendered with HtmlRenderer over FakeCore. No browser, no database.
 public class BehaviorEditorModelTests
 {
     // One behavior with a field of every type, applying to rooms, with a required companion hook.
@@ -227,13 +227,13 @@ public class BehaviorEditorModelTests
 
 public class BehaviorEditorPageTests
 {
-    private static FakeAdminClient RoomCore(bool secretPair = false, params BehaviorEntry[] extra)
+    private static FakeCore RoomCore(bool secretPair = false, params BehaviorEntry[] extra)
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
-        core.BehaviorsReply = BehaviorEditorModelTests.Catalogue(new[] { BehaviorEditorModelTests.Gadget(), BehaviorEditorModelTests.SecretExit(), BehaviorEditorModelTests.Food(), BehaviorEditorModelTests.Wand() }.Concat(extra).ToArray());
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
+        core.Behavior.BehaviorsReply = BehaviorEditorModelTests.Catalogue(new[] { BehaviorEditorModelTests.Gadget(), BehaviorEditorModelTests.SecretExit(), BehaviorEditorModelTests.Food(), BehaviorEditorModelTests.Wand() }.Concat(extra).ToArray());
         if (secretPair)
         {
-            core.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "heartbeat", Module = "secretexit", Type = "SecretExit", Priority = 3, ConfigJson = "{\"discovery\":\"lever\",\"to\":\"t.x\"}" });
+            core.Room.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "heartbeat", Module = "secretexit", Type = "SecretExit", Priority = 3, ConfigJson = "{\"discovery\":\"lever\",\"to\":\"t.x\"}" });
         }
         return core;
     }
@@ -249,7 +249,7 @@ public class BehaviorEditorPageTests
     public async Task TheRoomForm_IsGeneratedFromTheSchema_OneControlPerFieldType()
     {
         var core = RoomCore();
-        core.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "demo", Type = "Gadget", ConfigJson = "{\"label\":\"x\",\"level\":\"high\",\"count\":4,\"on\":true,\"keys\":[\"a\",\"b\"],\"extra\":{\"k\":1}}" });
+        core.Room.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "demo", Type = "Gadget", ConfigJson = "{\"label\":\"x\",\"level\":\"high\",\"count\":4,\"on\":true,\"keys\":[\"a\",\"b\"],\"extra\":{\"k\":1}}" });
         await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new() { ["Key"] = "t.hall" });
         var s = Section(await page.Html());
         Assert.Matches("<input id=\"re-bh-0-f-label\" value=\"x\"", s);                                   // string -> text input
@@ -308,7 +308,7 @@ public class BehaviorEditorPageTests
     public async Task TheSecretExitPair_EndToEnd_AddedWithTheFakeClientAndSavedInOneRequest()
     {
         var core = RoomCore();
-        var p = new RoomEditPresenter(core, Harness.Token, "t.hall");
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, Harness.Token, "t.hall");
         await p.LoadAsync();
         var model = new BehaviorEditorModel(p.BehaviorEdits, "room", new BehaviorCatalogueView(p.Catalogue!));
         var entry = model.Add("secretexit", "SecretExit")!;
@@ -316,11 +316,11 @@ public class BehaviorEditorPageTests
         Assert.Equal(new[] { "heartbeat" }, BehaviorCatalogueView.MissingCompanionHooks(model.Catalogue.Find("secretexit", "SecretExit")!, p.BehaviorEdits));
         model.AddCompanion(entry, "heartbeat");
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
-        var sent = Assert.Single(core.RoomUpdates);
+        var sent = Assert.Single(core.Room.RoomUpdates);
         Assert.True(sent.BehaviorsSet);
         Assert.Equal(new[] { "command.entered", "heartbeat" }, sent.Behaviors.Select(b => b.Hook));
         Assert.All(sent.Behaviors, b => Assert.Equal(0, b.Priority));
-        Assert.Equal(2, core.Rooms["t.hall"].Behaviors.Count);
+        Assert.Equal(2, core.Room.Rooms["t.hall"].Behaviors.Count);
         Assert.Equal(2, p.BehaviorEdits.Count);
         Assert.All(p.BehaviorEdits, r => Assert.False(r.IsNew));
     }
@@ -338,10 +338,10 @@ public class BehaviorEditorPageTests
     [Fact]
     public async Task Remove_AsksFirst_WithTheComponentNoteForFood_AndOnlyChangesTheFormUntilSave()
     {
-        var core = new FakeAdminClient().AddArea("t", "Test");
+        var core = new FakeCore().AddArea("t", "Test");
         core.AddItemTemplate("t.apple", "an apple");
-        core.ItemTemplates["t.apple"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", ConfigJson = "{}" });
-        core.BehaviorsReply = BehaviorEditorModelTests.Catalogue(BehaviorEditorModelTests.Food());
+        core.ItemTemplate.ItemTemplates["t.apple"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", ConfigJson = "{}" });
+        core.Behavior.BehaviorsReply = BehaviorEditorModelTests.Catalogue(BehaviorEditorModelTests.Food());
         await using var page = await Harness.Page<ItemTemplateEdit>.OpenAsync(core, new() { ["Id"] = "t.apple" });
         var html = await page.Html();
         Assert.Contains("id=\"it-bh-0-remove\"", html);
@@ -354,16 +354,16 @@ public class BehaviorEditorPageTests
         Assert.Contains("role=\"alertdialog\"", html);
         Assert.Contains("food.servings", html);
         Assert.Contains("stays on the item", html);
-        Assert.Empty(core.ItemTemplateSaves);                                  // nothing written
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);                                  // nothing written
     }
 
     [Fact]
     public async Task ItemTemplate_FoodOffersTheStartingComponentData_AndAddingItGoesIntoTheComponentTextOnly()
     {
-        var core = new FakeAdminClient().AddArea("t", "Test");
+        var core = new FakeCore().AddArea("t", "Test");
         core.AddItemTemplate("t.apple", "an apple");
-        core.ItemTemplates["t.apple"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", ConfigJson = "{}" });
-        core.BehaviorsReply = BehaviorEditorModelTests.Catalogue(BehaviorEditorModelTests.Food());
+        core.ItemTemplate.ItemTemplates["t.apple"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", ConfigJson = "{}" });
+        core.Behavior.BehaviorsReply = BehaviorEditorModelTests.Catalogue(BehaviorEditorModelTests.Food());
         await using var page = await Harness.Page<ItemTemplateEdit>.OpenAsync(core, new() { ["Id"] = "t.apple" });
         Assert.Contains("id=\"it-bh-0-addcomponent-food.servings\"", await page.Html());
         var p = page.Presenter<ItemTemplateEditPresenter>();
@@ -377,8 +377,8 @@ public class BehaviorEditorPageTests
         Assert.DoesNotContain("addcomponent-food.servings", html);
         Assert.Contains("already has food.servings", html);
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
-        Assert.Contains("food", core.ItemTemplateSaves.Last().ComponentsJson);
-        Assert.Contains("\"servings\"", core.ItemTemplateSaves.Last().ComponentsJson);
+        Assert.Contains("food", core.ItemTemplate.ItemTemplateSaves.Last().ComponentsJson);
+        Assert.Contains("\"servings\"", core.ItemTemplate.ItemTemplateSaves.Last().ComponentsJson);
     }
 
     [Fact]
@@ -387,8 +387,8 @@ public class BehaviorEditorPageTests
         var core = RoomCore();
         var item = BehaviorEditorModelTests.Food();
         item.AppliesTo.Add("room");
-        core.BehaviorsReply = BehaviorEditorModelTests.Catalogue(item);
-        core.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", ConfigJson = "{}" });
+        core.Behavior.BehaviorsReply = BehaviorEditorModelTests.Catalogue(item);
+        core.Room.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", ConfigJson = "{}" });
         await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new() { ["Key"] = "t.hall" });
         Assert.Contains("This page cannot set it: set it another way", await page.Html());
     }
@@ -397,8 +397,8 @@ public class BehaviorEditorPageTests
     public async Task RefusedSave_MarksTheRowAndOpensTheSection_WithCoreSentenceNamingTheEntryAndField()
     {
         var core = RoomCore(secretPair: true);
-        core.RoomEditResult = AdminResult.Invalid;
-        core.RoomEditErrors.Add(new FieldError { Field = "Behaviors[0].Config", Message = "Behavior 1: config missing required key to." });
+        core.Room.RoomEditResult = AdminResult.Invalid;
+        core.Room.RoomEditErrors.Add(new FieldError { Field = "Behaviors[0].Config", Message = "Behavior 1: config missing required key to." });
         await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new() { ["Key"] = "t.hall" });
         await page.Invoke("SaveAsync");
         var html = await page.Html();
@@ -412,11 +412,11 @@ public class BehaviorEditorPageTests
     public async Task InvalidRawJson_BlocksSave_NamingTheEntryAndLine_AndSendsNothing()
     {
         var core = RoomCore(secretPair: true);
-        var p = new RoomEditPresenter(core, Harness.Token, "t.hall");
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, Harness.Token, "t.hall");
         await p.LoadAsync();
         p.BehaviorEdits[0].Config = "{\n  \"discovery\": \"x\",\n  oops\n}";
         Assert.Equal(RoomEditOutcome.Problem, await p.SaveAsync());
-        Assert.Empty(core.RoomUpdates);
+        Assert.Empty(core.Room.RoomUpdates);
         Assert.Contains("Behavior 1 config is not valid JSON (line 3)", Assert.Single(p.Problems));
         Assert.Equal("Behaviors[0].Config", Assert.Single(p.ProblemFields));
         Assert.NotNull(p.BehaviorEdits[0].Problem);
@@ -426,7 +426,7 @@ public class BehaviorEditorPageTests
     public async Task CatalogueUnavailable_FallsBackToTheReadOnlyList_WithANotice_AndASaveNeverSendsBehaviors()
     {
         var core = RoomCore(secretPair: true);
-        core.BehaviorsFail = true;
+        core.Behavior.BehaviorsFail = true;
         await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new() { ["Key"] = "t.hall" });
         var s = Section(await page.Html());
         Assert.Contains(BehaviorEditorText.CatalogueDown, s);
@@ -436,15 +436,15 @@ public class BehaviorEditorPageTests
         var p = page.Presenter<RoomEditPresenter>();
         p.Short = "edited";
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
-        Assert.False(Assert.Single(core.RoomUpdates).BehaviorsSet);
-        Assert.Single(core.Rooms["t.hall"].Behaviors);     // nothing lost
+        Assert.False(Assert.Single(core.Room.RoomUpdates).BehaviorsSet);
+        Assert.Single(core.Room.Rooms["t.hall"].Behaviors);     // nothing lost
     }
 
     [Fact]
     public async Task ADormantEntry_IsListedWithItsLabel_KeptOnSave_AndRemovable()
     {
         var core = RoomCore();
-        core.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "heartbeat", Module = "gone", Type = "Old", Priority = 9, ConfigJson = "{\"z\":1}" });
+        core.Room.Rooms["t.hall"].Behaviors.Add(new RoomBehavior { Hook = "heartbeat", Module = "gone", Type = "Old", Priority = 9, ConfigJson = "{\"z\":1}" });
         await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new() { ["Key"] = "t.hall" });
         var s = Section(await page.Html());
         Assert.Contains("not in the catalogue (dormant)", s);
@@ -452,7 +452,7 @@ public class BehaviorEditorPageTests
         Assert.DoesNotContain("re-bh-0-raw", s);           // not editable
         var p = page.Presenter<RoomEditPresenter>();
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
-        var kept = Assert.Single(core.RoomUpdates).Behaviors.Single();
+        var kept = Assert.Single(core.Room.RoomUpdates).Behaviors.Single();
         Assert.Equal(("gone", "Old", 9), (kept.Module, kept.Type, kept.Priority));
     }
 
@@ -474,7 +474,7 @@ public class BehaviorEditorPageTests
     public async Task TheWarningAfterASave_IsShownUnderTheEditor()
     {
         var core = RoomCore();
-        var p = new RoomEditPresenter(core, Harness.Token, "t.hall");
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, Harness.Token, "t.hall");
         await p.LoadAsync();
         // The fake answers no warnings; the presenter keeps what core sends.
         Assert.Empty(p.Warnings);

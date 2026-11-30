@@ -69,7 +69,7 @@ public class NpcTemplateGrpcClientTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "wn" + Guid.NewGuid().ToString("N").Substring(0, 8));
     private WebApplication? _app;
 
-    private async Task<GrpcAdminClient> Start()
+    private async Task<GrpcNpcTemplateClient> Start()
     {
         Directory.CreateDirectory(_directory);
         var socket = Path.Combine(_directory, "f.sock");
@@ -80,7 +80,7 @@ public class NpcTemplateGrpcClientTests : IDisposable
         _app = builder.Build();
         _app.MapGrpcService<StandIn>();
         await _app.StartAsync();
-        return new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
+        return new GrpcNpcTemplateClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
     }
 
     public void Dispose()
@@ -135,7 +135,7 @@ public class NpcTemplateGrpcClientTests : IDisposable
         Assert.True((await Assert.ThrowsAsync<CoreRefusedException>(() => client.ListNpcTemplatesAsync("stale"))).SessionEnded);
         Assert.False((await Assert.ThrowsAsync<CoreRefusedException>(() => client.GetNpcTemplateAsync("low", "t.a"))).SessionEnded);
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.DeleteNpcTemplateAsync("busy", "x"));
-        var dead = new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "nothing.sock"))));
+        var dead = new GrpcNpcTemplateClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "nothing.sock"))));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => dead.ListNpcTemplatesAsync("tok"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => dead.CreateNpcTemplateAsync("tok", new NpcTemplateRecord { Id = "x" }));
     }
@@ -146,7 +146,7 @@ public class FakeNpcTemplateClientTests
     [Fact]
     public async Task TheFakeStoresListsGetsAndRemoves_AndRecordsTheToken()
     {
-        var core = new FakeAdminClient().AddNpcTemplate("a.one").AddNpcTemplate("b.two");
+        var core = new FakeNpcTemplateClient().AddNpcTemplate("a.one").AddNpcTemplate("b.two");
         Assert.Equal(new[] { "a.one", "b.two" }, (await core.ListNpcTemplatesAsync("tok")).Select(i => i.Id));
         Assert.Equal(new[] { "b.two" }, (await core.ListNpcTemplatesAsync("tok", "b")).Select(i => i.Id));
         Assert.Equal("a.one", (await core.GetNpcTemplateAsync("tok", "a.one"))!.Id);
@@ -167,9 +167,9 @@ public class NpcTemplateListPresenterTests
     [Fact]
     public async Task Load_GroupsByArea_InIdOrder_ListsEmptyAreas_AndNamesAnOrphanByItsPrefix()
     {
-        var core = new FakeAdminClient().AddArea("b", "Bee land").AddArea("a", "Ay land", "First.").AddArea("empty", "Nothing")
+        var core = new FakeCore().AddArea("b", "Bee land").AddArea("a", "Ay land", "First.").AddArea("empty", "Nothing")
             .AddNpcTemplate("b.wasp", "a wasp").AddNpcTemplate("a.guard", "a guard").AddNpcTemplate("a.cook", "a cook").AddNpcTemplate("lost.ghost", "a ghost");
-        var p = new NpcTemplateListPresenter(core, Token);
+        var p = new NpcTemplateListPresenter(core.Area, core.NpcTemplate, Token);
         Assert.True(await p.LoadAsync());
         Assert.Null(p.Error);
         Assert.Equal(4, p.Total);
@@ -178,7 +178,7 @@ public class NpcTemplateListPresenterTests
         Assert.Equal(("Ay land", "First."), (p.Groups[0].Name, p.Groups[0].Description));
         Assert.Empty(p.Groups[2].Items);
         Assert.Equal("lost", p.Groups[3].Name);
-        Assert.All(core.NpcTemplateTokens, t => Assert.Equal(Token, t));
+        Assert.All(core.NpcTemplate.NpcTemplateTokens, t => Assert.Equal(Token, t));
     }
 
     [Theory]
@@ -187,9 +187,9 @@ public class NpcTemplateListPresenterTests
     [InlineData(2, NpcTemplateListPresenter.FailedError)]
     public async Task Load_Failures_GiveFixedMessages_AndNoData(int mode, string expected)
     {
-        var core = new FakeAdminClient().AddArea("a", "A").AddNpcTemplate("a.x");
-        if (mode == 0) { core.Unavailable = true; } else if (mode == 1) { core.RefuseNpcTemplateCalls = true; } else { core.Crash = true; }
-        var p = new NpcTemplateListPresenter(core, Token);
+        var core = new FakeCore().AddArea("a", "A").AddNpcTemplate("a.x");
+        if (mode == 0) { core.Unavailable = true; } else if (mode == 1) { core.NpcTemplate.RefuseNpcTemplateCalls = true; } else { core.Crash = true; }
+        var p = new NpcTemplateListPresenter(core.Area, core.NpcTemplate, Token);
         Assert.False(await p.LoadAsync());
         Assert.Equal(expected, p.Error);
         Assert.Empty(p.Groups);
@@ -226,10 +226,10 @@ public class NpcTemplatePageTests
         }
     }
 
-    private static async Task<string> Render(FakeAdminClient core)
+    private static async Task<string> Render(FakeCore core)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IAdminClient>(core);
+        core.Register(services);
         services.AddSingleton<NavigationManager, TestNav>();
         services.AddSingleton<NoticeService>();
         services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(new NoJs());
@@ -239,11 +239,11 @@ public class NpcTemplatePageTests
         return await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<Host>()).ToHtmlString());
     }
 
-    private static FakeAdminClient Seeded()
+    private static FakeCore Seeded()
     {
-        var core = new FakeAdminClient().AddArea("a", "Ay land", "The first region.").AddArea("b", "Bee land").AddArea("empty", "Nothing yet")
+        var core = new FakeCore().AddArea("a", "Ay land", "The first region.").AddArea("b", "Bee land").AddArea("empty", "Nothing yet")
             .AddNpcTemplate("a.guard", "a stern guard").AddNpcTemplate("b.wasp", "a wasp");
-        core.NpcTemplates["a.guard"].Version = 3;
+        core.NpcTemplate.NpcTemplates["a.guard"].Version = 3;
         return core;
     }
 
@@ -334,11 +334,11 @@ public class NpcTemplatePageTests
     [Fact]
     public async Task Page_WithNoTemplates_ShowsTheEmptyState_AndZero()
     {
-        var html = await Render(new FakeAdminClient().AddArea("a", "Ay land"));
+        var html = await Render(new FakeCore().AddArea("a", "Ay land"));
         Assert.Contains("0 NPC templates", html);
         Assert.Contains(NpcTemplateListPresenter.Empty, html);
         Assert.Contains("NPC templates are not available yet.", html);
-        var none = await Render(new FakeAdminClient());
+        var none = await Render(new FakeCore());
         Assert.Contains(NpcTemplateListPresenter.Empty, none);
         Assert.DoesNotContain("<details", none);
     }
@@ -346,25 +346,25 @@ public class NpcTemplatePageTests
     [Fact]
     public async Task Page_AnOneTemplateCount_IsSingular()
     {
-        Assert.Contains("1 NPC template<", await Render(new FakeAdminClient().AddArea("a", "A").AddNpcTemplate("a.x")));
+        Assert.Contains("1 NPC template<", await Render(new FakeCore().AddArea("a", "A").AddNpcTemplate("a.x")));
     }
 
     [Fact]
     public async Task Page_WhenCoreIsUnavailable_ShowsTheErrorAndTheNotice_NoCount()
     {
-        var html = await Render(new FakeAdminClient { Unavailable = true });
+        var html = await Render(new FakeCore { Unavailable = true });
         Assert.Contains(NpcTemplateListPresenter.UnavailableError, html);
         Assert.Contains("NPC templates are not available yet.", html);
         Assert.DoesNotContain("npc-count", html);
         Assert.DoesNotContain("<details", html);
-        var refused = await Render(new FakeAdminClient { RefuseNpcTemplateCalls = true });
+        var refused = await Render(new FakeCore { NpcTemplate = { RefuseNpcTemplateCalls = true } });
         Assert.Contains(NpcTemplateListPresenter.ForbiddenError, refused);
     }
 
     [Fact]
     public async Task Page_ListsATemplateWhoseAreaHasNoRecord_UnderItsPrefix()
     {
-        var html = await Render(new FakeAdminClient().AddNpcTemplate("lost.ghost", "a ghost"));
+        var html = await Render(new FakeCore().AddNpcTemplate("lost.ghost", "a ghost"));
         Assert.Contains("data-area=\"lost\"", html);
         Assert.Contains("a ghost", html);
     }
@@ -375,16 +375,16 @@ public class NpcTemplateAreaHubTests
     [Fact]
     public async Task TheAreasHub_CountsNpcTemplatesPerArea_AndAFailingListShowsNull()
     {
-        var core = new FakeAdminClient().AddArea("a", "A").AddArea("b", "B").AddNpcTemplate("a.x").AddNpcTemplate("a.y");
-        var p = new AreaListPresenter(core, "tok");
+        var core = new FakeCore().AddArea("a", "A").AddArea("b", "B").AddNpcTemplate("a.x").AddNpcTemplate("a.y");
+        var p = new AreaListPresenter(core.Area, core.ItemTemplate, core.NpcTemplate, core.SeedMap, core.TerrainLibrary, "tok");
         await p.LoadAsync();
         Assert.Equal(2, p.NpcTemplatesIn("a"));
         Assert.Equal(0, p.NpcTemplatesIn("b"));
         Assert.Equal("/creator/npcs?area=a", AreaListPresenter.NpcTemplatesUrl("a"));
 
-        var failing = new FakeAdminClient().AddArea("a", "A");
-        failing.RefuseNpcTemplateCalls = true;
-        var q = new AreaListPresenter(failing, "tok");
+        var failing = new FakeCore().AddArea("a", "A");
+        failing.NpcTemplate.RefuseNpcTemplateCalls = true;
+        var q = new AreaListPresenter(failing.Area, failing.ItemTemplate, failing.NpcTemplate, failing.SeedMap, failing.TerrainLibrary, "tok");
         await q.LoadAsync();
         Assert.Null(q.NpcTemplatesIn("a"));
         Assert.Null(q.Error);   // the page still loads without the count

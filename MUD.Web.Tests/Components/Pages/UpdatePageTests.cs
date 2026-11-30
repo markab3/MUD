@@ -52,8 +52,8 @@ public class UpdatePresenterTests
         return d;
     }
 
-    private static FakeAdminClient Core(UpdateStatusReply? status = null, DeploymentStatusReply? deployment = null) =>
-        new() { UpdateStatus = status ?? Reply("ok"), DeploymentStatus = deployment ?? Deployment() };
+    private static FakeCore Core(UpdateStatusReply? status = null, DeploymentStatusReply? deployment = null) =>
+        new() { Deployment = { UpdateStatus = status ?? Reply("ok"), DeploymentStatus = deployment ?? Deployment() } };
 
     // ---- the sections
 
@@ -61,7 +61,7 @@ public class UpdatePresenterTests
     public async Task Load_ShowsStatusAndBothSections_WithRunningDeployedAndHeadCommits()
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         Assert.Equal(UpdateOutcome.Ok, await p.LoadAsync());
         Assert.True(p.Loaded);
         Assert.True(p.CanStart);
@@ -77,7 +77,7 @@ public class UpdatePresenterTests
         Assert.Equal("fetched 2026-11-29T12:00:00Z", c.FetchedText);
         Assert.Equal("out of date", c.StateText);
         Assert.True(c.OutOfDate);
-        Assert.Equal(new[] { Token }, core.UpdateStatusCalls.ToArray());
+        Assert.Equal(new[] { Token }, core.Deployment.UpdateStatusCalls.ToArray());
         var w = p.Section("web");
         Assert.Equal("Update Website", w.ButtonText);
         Assert.Equal("up to date", w.BehindText);
@@ -93,7 +93,7 @@ public class UpdatePresenterTests
     [InlineData("unknown", "unknown")]
     public async Task TheDerivedState_HasWordsForEveryState(string state, string words)
     {
-        var p = new UpdatePresenter(Core(deployment: Deployment(coreState: state)), Token);
+        var p = new UpdatePresenter(Core(deployment: Deployment(coreState: state)).Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(words, p.Section("core").StateText);
         Assert.Equal(state, p.Section("core").StateCode);
@@ -102,11 +102,11 @@ public class UpdatePresenterTests
     [Fact]
     public async Task TheOutOfDateSectionOpensByDefault_TheUpToDateOneDoesNot()
     {
-        var p = new UpdatePresenter(Core(deployment: Deployment(coreState: "out_of_date", webState: "up_to_date")), Token);
+        var p = new UpdatePresenter(Core(deployment: Deployment(coreState: "out_of_date", webState: "up_to_date")).Deployment, Token);
         await p.LoadAsync();
         Assert.True(p.SectionOpenByDefault("core"));
         Assert.False(p.SectionOpenByDefault("web"));
-        var q = new UpdatePresenter(Core(deployment: Deployment(coreState: "up_to_date", webState: "deployed_not_running")), Token);
+        var q = new UpdatePresenter(Core(deployment: Deployment(coreState: "up_to_date", webState: "deployed_not_running")).Deployment, Token);
         await q.LoadAsync();
         Assert.False(q.SectionOpenByDefault("core"));
         Assert.True(q.SectionOpenByDefault("web"));
@@ -116,8 +116,8 @@ public class UpdatePresenterTests
     public async Task WithNoDeploymentData_TheSectionsSayUnknown_NotAnError()
     {
         var core = Core();
-        core.DeploymentStatus = new DeploymentStatusReply { Result = AdminResult.Ok, RepoError = "The repository could not be fetched." };
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.DeploymentStatus = new DeploymentStatusReply { Result = AdminResult.Ok, RepoError = "The repository could not be fetched." };
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         var c = p.Section("core");
         Assert.Equal("unknown", c.HeadCommit);
@@ -131,11 +131,11 @@ public class UpdatePresenterTests
     [Fact]
     public async Task ACommitOneBehind_IsSingular_AndALegacyDeployWithoutACountSaysSo()
     {
-        var p = new UpdatePresenter(Core(deployment: Deployment(behind: 1)), Token);
+        var p = new UpdatePresenter(Core(deployment: Deployment(behind: 1)).Deployment, Token);
         await p.LoadAsync();
         Assert.Equal("1 commit behind", p.Section("core").BehindText);
         var d = Deployment(); d.Components[0].CommitsBehind = -1;
-        var q = new UpdatePresenter(Core(deployment: d), Token);
+        var q = new UpdatePresenter(Core(deployment: d).Deployment, Token);
         await q.LoadAsync();
         Assert.Equal("behind by an unknown number of commits", q.Section("core").BehindText);
     }
@@ -143,7 +143,7 @@ public class UpdatePresenterTests
     [Fact]
     public async Task TheLastOperation_IsTheNewestEntryForThatComponent()
     {
-        var p = new UpdatePresenter(Core(), Token);
+        var p = new UpdatePresenter(Core().Deployment, Token);
         await p.LoadAsync();
         Assert.Equal("Health check: ok - healthy at bbbbbbbbbb (2026-11-29T11:00:00Z)", p.Section("web").LastOperation);
         Assert.Equal("none recorded", p.Section("core").LastOperation);
@@ -152,16 +152,16 @@ public class UpdatePresenterTests
     [Fact]
     public async Task NotConfigured_ShowsTheFixedSentence_AndNoButtonWorks()
     {
-        var core = new FakeAdminClient { UpdateStatus = new UpdateStatusReply { Result = AdminResult.Refused, Message = "x", PlayersOnline = -1 } };
-        var p = new UpdatePresenter(core, Token);
+        var core = new FakeCore { Deployment = { UpdateStatus = new UpdateStatusReply { Result = AdminResult.Refused, Message = "x", PlayersOnline = -1 } } };
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.True(p.NotConfigured);
         Assert.False(p.CanStart);
         Assert.False(p.CanChangeBranch);
         Assert.Equal(UpdateOutcome.Failed, await p.StartAsync("core"));
         Assert.Equal(UpdateOutcome.Failed, await p.ChangeBranchAsync("release-1"));
-        Assert.Empty(core.StartUpdateCalls);
-        Assert.Empty(core.SetBranchCalls);
+        Assert.Empty(core.Deployment.StartUpdateCalls);
+        Assert.Empty(core.Deployment.SetBranchCalls);
     }
 
     // ---- starting
@@ -172,10 +172,10 @@ public class UpdatePresenterTests
     public async Task Start_SendsTheTokenAndTheFixedComponent_AndSwitchesToRunning(string component, UpdateComponent expected)
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(UpdateOutcome.Ok, await p.StartAsync(component));
-        Assert.Equal(new[] { (Token, expected) }, core.StartUpdateCalls.ToArray());
+        Assert.Equal(new[] { (Token, expected) }, core.Deployment.StartUpdateCalls.ToArray());
         Assert.True(p.Running);
         Assert.True(p.ShouldPoll);
         Assert.False(p.CanStart);
@@ -191,16 +191,16 @@ public class UpdatePresenterTests
     public async Task Start_WithAnythingButTheTwoComponents_SendsNothing(string component)
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(UpdateOutcome.Failed, await p.StartAsync(component));
-        Assert.Empty(core.StartUpdateCalls);
+        Assert.Empty(core.Deployment.StartUpdateCalls);
     }
 
     [Fact]
     public async Task WhileRunning_BothButtonsAreOff_AndPollingContinues()
     {
-        var p = new UpdatePresenter(Core(Reply("running", running: true, component: "core", phase: "build")), Token);
+        var p = new UpdatePresenter(Core(Reply("running", running: true, component: "core", phase: "build")).Deployment, Token);
         await p.LoadAsync();
         Assert.True(p.Running);
         Assert.False(p.CanStart);
@@ -213,8 +213,8 @@ public class UpdatePresenterTests
     public async Task Start_Refused_ShowsCoresMessage_AsANotice()
     {
         var core = Core();
-        core.StartUpdateResult = new StartUpdateReply { Result = AdminResult.Refused, Message = "An update is already running." };
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.StartUpdateResult = new StartUpdateReply { Result = AdminResult.Refused, Message = "An update is already running." };
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(UpdateOutcome.Failed, await p.StartAsync("core"));
         Assert.Equal("An update is already running.", p.Notice);
@@ -227,8 +227,8 @@ public class UpdatePresenterTests
     public async Task Start_AuditFailedOrFailed_IsAFixedError_NeverCoresDetail(AdminResult result)
     {
         var core = Core();
-        core.StartUpdateResult = new StartUpdateReply { Result = result, Message = "internal detail" };
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.StartUpdateResult = new StartUpdateReply { Result = result, Message = "internal detail" };
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(UpdateOutcome.Failed, await p.StartAsync("core"));
         Assert.NotNull(p.Error);
@@ -240,7 +240,7 @@ public class UpdatePresenterTests
     public async Task Start_WhenCoreIsUnavailable_OrRefusesTheRole_IsAFixedError()
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         core.Unavailable = true;
         Assert.Equal(UpdateOutcome.Failed, await p.StartAsync("core"));
@@ -253,7 +253,7 @@ public class UpdatePresenterTests
     [Fact]
     public async Task TheConfirmText_NamesTheBranch_TheCountdown_ThePlayers_AndTheAbort()
     {
-        var p = new UpdatePresenter(Core(Reply("ok", players: 4)), Token);
+        var p = new UpdatePresenter(Core(Reply("ok", players: 4)).Deployment, Token);
         await p.LoadAsync();
         var text = p.ConfirmText("core");
         Assert.Contains("latest hermes", text);
@@ -270,11 +270,11 @@ public class UpdatePresenterTests
     public async Task Poll_Running_ThenUnavailable_ThenOk_ShowsRestartingAndThenTheResult()
     {
         var core = Core();
-        core.UpdateScript.Enqueue(Reply("running", running: true, component: "core", phase: "cutover"));
-        core.UpdateScript.Enqueue(new CoreUnavailableException());
-        core.UpdateScript.Enqueue(new CoreUnavailableException());
-        core.UpdateScript.Enqueue(Reply("ok", live: "bbbbbbbbbb", component: "core", phase: "health"));
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.UpdateScript.Enqueue(Reply("running", running: true, component: "core", phase: "cutover"));
+        core.Deployment.UpdateScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.UpdateScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.UpdateScript.Enqueue(Reply("ok", live: "bbbbbbbbbb", component: "core", phase: "health"));
+        var p = new UpdatePresenter(core.Deployment, Token);
 
         Assert.True(await p.PollAsync());
         Assert.True(p.Running); Assert.False(p.Restarting); Assert.Null(p.Error);
@@ -304,10 +304,10 @@ public class UpdatePresenterTests
     public async Task Poll_Running_ThenUnavailable_ThenFailed_ShowsTheProblemsAndTheRollbackCommand()
     {
         var core = Core();
-        core.UpdateScript.Enqueue(Reply("running", running: true, component: "web", phase: "health"));
-        core.UpdateScript.Enqueue(new CoreUnavailableException());
-        core.UpdateScript.Enqueue(Reply("failed", component: "web", phase: "health", problems: new[] { "planar-realms-web is inactive", "Roll back with: /r/scripts/deploy.sh --rollback" }));
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.UpdateScript.Enqueue(Reply("running", running: true, component: "web", phase: "health"));
+        core.Deployment.UpdateScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.UpdateScript.Enqueue(Reply("failed", component: "web", phase: "health", problems: new[] { "planar-realms-web is inactive", "Roll back with: /r/scripts/deploy.sh --rollback" }));
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.PollAsync(); await p.PollAsync();
         Assert.False(await p.PollAsync());
         Assert.Equal("failed", p.LastState);
@@ -320,10 +320,10 @@ public class UpdatePresenterTests
     public async Task AfterStart_AnUnreachableCore_IsTheRestart_EvenBeforeAnyPollSawRunning()
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         await p.StartAsync("core");
-        core.UpdateScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.UpdateScript.Enqueue(new CoreUnavailableException());
         Assert.True(await p.PollAsync());
         Assert.True(p.Restarting);
         Assert.Null(p.Error);
@@ -332,7 +332,7 @@ public class UpdatePresenterTests
     [Fact]
     public async Task ColdLoad_OfACoreThatIsDown_IsAnErrorNotARestart_AndTheButtonsStayOff()
     {
-        var p = new UpdatePresenter(new FakeAdminClient { Unavailable = true }, Token);
+        var p = new UpdatePresenter(new FakeDeploymentClient { Unavailable = true }, Token);
         Assert.Equal(UpdateOutcome.Failed, await p.LoadAsync());
         Assert.Equal(Messages.Unavailable, p.Error);
         Assert.False(p.Restarting);
@@ -345,7 +345,7 @@ public class UpdatePresenterTests
     {
         // A brand new presenter (the circuit was lost and the page reloaded) knows nothing; it rebuilds the state from core.
         var now = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
-        var p = new UpdatePresenter(Core(Reply("running", running: true, component: "core", phase: "countdown", ends: now.AddSeconds(17).ToString("yyyy-MM-ddTHH:mm:ssZ"), canAbort: true)), Token, () => now);
+        var p = new UpdatePresenter(Core(Reply("running", running: true, component: "core", phase: "countdown", ends: now.AddSeconds(17).ToString("yyyy-MM-ddTHH:mm:ssZ"), canAbort: true)).Deployment, Token, () => now);
         await p.LoadAsync();
         Assert.True(p.Running);
         Assert.True(p.ShouldPoll);
@@ -360,10 +360,10 @@ public class UpdatePresenterTests
     public async Task SessionEnded_DuringTheRestart_SaysSoAndStopsPolling()
     {
         var core = Core();
-        core.UpdateScript.Enqueue(Reply("running", running: true, component: "core", phase: "cutover"));
-        core.UpdateScript.Enqueue(new CoreUnavailableException());
-        core.UpdateScript.Enqueue(new CoreRefusedException(sessionEnded: true));
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.UpdateScript.Enqueue(Reply("running", running: true, component: "core", phase: "cutover"));
+        core.Deployment.UpdateScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.UpdateScript.Enqueue(new CoreRefusedException(sessionEnded: true));
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.PollAsync(); await p.PollAsync();
         Assert.False(await p.PollAsync());
         Assert.True(p.SessionEnded);
@@ -374,7 +374,7 @@ public class UpdatePresenterTests
     [Fact]
     public async Task ARefusedRole_OutsideAnUpdate_IsTheForbiddenSentence()
     {
-        var p = new UpdatePresenter(new FakeAdminClient { RefuseModuleCalls = true }, Token);
+        var p = new UpdatePresenter(new FakeDeploymentClient { RefuseModuleCalls = true }, Token);
         await p.LoadAsync();
         Assert.Equal(Messages.ModuleForbidden, p.Error);
         Assert.False(p.SessionEnded);
@@ -388,7 +388,7 @@ public class UpdatePresenterTests
     [InlineData("cancelled", "Cancelled (core) at 2026-11-29T12:10:00Z")]
     public async Task LastResult_ForEachFinalState(string state, string expected)
     {
-        var p = new UpdatePresenter(Core(Reply(state, component: "core", phase: "countdown")), Token);
+        var p = new UpdatePresenter(Core(Reply(state, component: "core", phase: "countdown")).Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(expected, p.LastResultText);
     }
@@ -396,7 +396,7 @@ public class UpdatePresenterTests
     [Fact]
     public async Task UpToDate_ShowsCoresSentence_AndNothingWasBuilt()
     {
-        var p = new UpdatePresenter(Core(Reply("up_to_date", component: "web", phase: "check", result: "Already up to date at bbbbbbbbbb")), Token);
+        var p = new UpdatePresenter(Core(Reply("up_to_date", component: "web", phase: "check", result: "Already up to date at bbbbbbbbbb")).Deployment, Token);
         await p.LoadAsync();
         Assert.StartsWith("Already up to date at bbbbbbbbbb (website)", p.LastResultText);
         Assert.Equal(PhaseMark.Done, p.Phases.Single(x => x.Name == "check").Mark);
@@ -407,7 +407,7 @@ public class UpdatePresenterTests
     [Fact]
     public async Task Cancelled_ShowsTheReleaseIsBuiltButNotSwitched_AndTheButtonsComeBack()
     {
-        var p = new UpdatePresenter(Core(Reply("cancelled", component: "core", phase: "countdown", result: "Restart cancelled. Release r is built but not switched; the game keeps running.")), Token);
+        var p = new UpdatePresenter(Core(Reply("cancelled", component: "core", phase: "countdown", result: "Restart cancelled. Release r is built but not switched; the game keeps running.")).Deployment, Token);
         await p.LoadAsync();
         Assert.Contains("built but not switched", p.ResultMessage);
         Assert.Equal(PhaseMark.Failed, p.Phases.Single(x => x.Name == "countdown").Mark);
@@ -468,13 +468,13 @@ public class UpdatePresenterTests
     public async Task Abort_SendsOnlyTheToken_WhileTheCountdownRuns_AndOnlyThen()
     {
         var core = Core(Reply("running", running: true, component: "core", phase: "countdown", ends: "2026-11-29T12:00:20Z", canAbort: true));
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.True(p.CanAbort);
         Assert.Equal(UpdateOutcome.Ok, await p.AbortAsync());
-        Assert.Equal(new[] { Token }, core.AbortUpdateCalls.ToArray());
+        Assert.Equal(new[] { Token }, core.Deployment.AbortUpdateCalls.ToArray());
         Assert.Equal("The restart is being cancelled.", p.Notice);
-        var building = new UpdatePresenter(Core(Reply("running", running: true, component: "core", phase: "build")), Token);
+        var building = new UpdatePresenter(Core(Reply("running", running: true, component: "core", phase: "build")).Deployment, Token);
         await building.LoadAsync();
         Assert.False(building.CanAbort);
         Assert.Equal(UpdateOutcome.Failed, await building.AbortAsync());
@@ -484,12 +484,12 @@ public class UpdatePresenterTests
     public async Task Abort_Refused_FailedAndUnavailable_AreFixedSentences()
     {
         var core = Core(Reply("running", running: true, component: "core", phase: "countdown", ends: "2026-11-29T12:00:20Z", canAbort: true));
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
-        core.AbortUpdateResult = new AbortUpdateReply { Result = AdminResult.Refused, Message = "The restart is about to happen and can no longer be cancelled." };
+        core.Deployment.AbortUpdateResult = new AbortUpdateReply { Result = AdminResult.Refused, Message = "The restart is about to happen and can no longer be cancelled." };
         Assert.Equal(UpdateOutcome.Failed, await p.AbortAsync());
         Assert.Equal("The restart is about to happen and can no longer be cancelled.", p.Notice);
-        core.AbortUpdateResult = new AbortUpdateReply { Result = AdminResult.Failed, Message = "internal detail" };
+        core.Deployment.AbortUpdateResult = new AbortUpdateReply { Result = AdminResult.Failed, Message = "internal detail" };
         await p.AbortAsync();
         Assert.Equal(UpdatePresenter.AbortFailedText, p.Error);
         core.Unavailable = true;
@@ -531,19 +531,19 @@ public class UpdatePresenterTests
     public async Task ChangeBranch_Ok_SendsTheBranchOnly_ThenReloadsAndShowsTheNewHead()
     {
         var core = Core();
-        core.SetBranchResult = new SetUpdateBranchReply { Result = AdminResult.Ok, Branch = "release-1", BranchSource = "set on the website" };
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.SetBranchResult = new SetUpdateBranchReply { Result = AdminResult.Ok, Branch = "release-1", BranchSource = "set on the website" };
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
-        core.UpdateStatus = Reply("ok"); core.UpdateStatus.Branch = "release-1"; core.UpdateStatus.BranchSource = "set on the website";
+        core.Deployment.UpdateStatus = Reply("ok"); core.Deployment.UpdateStatus.Branch = "release-1"; core.Deployment.UpdateStatus.BranchSource = "set on the website";
         Assert.Equal(UpdateOutcome.Ok, await p.ChangeBranchAsync("  release-1 "));
-        Assert.Equal(new[] { (Token, "release-1") }, core.SetBranchCalls.ToArray());
+        Assert.Equal(new[] { (Token, "release-1") }, core.Deployment.SetBranchCalls.ToArray());
         Assert.Equal("release-1", p.ConfiguredRef);
         Assert.Equal("set on the website", p.BranchSource);
         Assert.Equal("release-1", p.Section("core").Branch);
         Assert.Contains("Nothing was built or restarted.", p.BranchNotice);
-        Assert.Empty(core.StartUpdateCalls);        // changing the branch starts nothing
+        Assert.Empty(core.Deployment.StartUpdateCalls);        // changing the branch starts nothing
         Assert.False(p.Running);
-        Assert.Equal(2, core.UpdateStatusCalls.Count);   // the sections were refreshed after the change
+        Assert.Equal(2, core.Deployment.UpdateStatusCalls.Count);   // the sections were refreshed after the change
     }
 
     [Theory]
@@ -554,8 +554,8 @@ public class UpdatePresenterTests
     public async Task ChangeBranch_Refusals_ShowCoresFixedSentence(AdminResult result, string message)
     {
         var core = Core();
-        core.SetBranchResult = new SetUpdateBranchReply { Result = result, Message = message };
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.SetBranchResult = new SetUpdateBranchReply { Result = result, Message = message };
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(UpdateOutcome.Failed, await p.ChangeBranchAsync("nope"));
         Assert.Equal(message, p.BranchError);
@@ -567,25 +567,25 @@ public class UpdatePresenterTests
     public async Task ChangeBranch_AuditFailed_NoChange_AndABadNameNeverLeavesThePage()
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
-        core.SetBranchResult = new SetUpdateBranchReply { Result = AdminResult.AuditFailed, Message = "x" };
+        core.Deployment.SetBranchResult = new SetUpdateBranchReply { Result = AdminResult.AuditFailed, Message = "x" };
         await p.ChangeBranchAsync("release-1");
         Assert.Equal(Messages.PlayerAuditFailed, p.BranchError);
-        core.SetBranchResult = new SetUpdateBranchReply { Result = AdminResult.NoChange, Message = "That is already the branch." };
+        core.Deployment.SetBranchResult = new SetUpdateBranchReply { Result = AdminResult.NoChange, Message = "That is already the branch." };
         Assert.Equal(UpdateOutcome.Ok, await p.ChangeBranchAsync("hermes"));
         Assert.Equal("That is already the branch.", p.BranchNotice);
-        core.SetBranchCalls.Clear();
+        core.Deployment.SetBranchCalls.Clear();
         Assert.Equal(UpdateOutcome.Failed, await p.ChangeBranchAsync("a b"));
         Assert.NotNull(p.BranchError);
-        Assert.Empty(core.SetBranchCalls);
+        Assert.Empty(core.Deployment.SetBranchCalls);
     }
 
     [Fact]
     public async Task ChangeBranch_WhenCoreIsUnavailableOrRefusesTheRole_IsAFixedError()
     {
         var core = Core();
-        var p = new UpdatePresenter(core, Token);
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         core.Unavailable = true;
         await p.ChangeBranchAsync("release-1");
@@ -599,11 +599,11 @@ public class UpdatePresenterTests
     public async Task TheRemoteBranches_ComeFromCore_AndAreEmptyWhenCoreHasNone()
     {
         var core = Core();
-        core.UpdateStatus.RemoteBranches.AddRange(new[] { "hermes", "release-1" });
-        var p = new UpdatePresenter(core, Token);
+        core.Deployment.UpdateStatus.RemoteBranches.AddRange(new[] { "hermes", "release-1" });
+        var p = new UpdatePresenter(core.Deployment, Token);
         await p.LoadAsync();
         Assert.Equal(new[] { "hermes", "release-1" }, p.RemoteBranches.ToArray());
-        var q = new UpdatePresenter(Core(), Token);
+        var q = new UpdatePresenter(Core().Deployment, Token);
         await q.LoadAsync();
         Assert.Empty(q.RemoteBranches);
     }
@@ -612,7 +612,7 @@ public class UpdatePresenterTests
     public async Task WithoutABranchInTheReply_ThePresenterFallsBackToTheConfiguredRef_ThenToHermes()
     {
         var reply = new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, ConfiguredRef = "feature/x" };
-        var p = new UpdatePresenter(Core(reply), Token);
+        var p = new UpdatePresenter(Core(reply).Deployment, Token);
         await p.LoadAsync();
         Assert.Equal("feature/x", p.ConfiguredRef);
         Assert.Equal("config default", p.BranchSource);
@@ -629,11 +629,11 @@ public class UpdateStatusServiceTests
     {
         Assert.Equal(TimeSpan.FromSeconds(3), UpdateStatusService.RunningInterval);
         Assert.Equal(TimeSpan.FromSeconds(30), UpdateStatusService.IdleInterval);
-        var core = new FakeAdminClient { UpdateStatus = Running() };
-        using var s = new UpdateStatusService(core);
+        var core = new FakeCore { Deployment = { UpdateStatus = Running() } };
+        using var s = new UpdateStatusService(core.Deployment);
         Assert.Equal(TimeSpan.FromSeconds(3), await s.RefreshAsync());
         Assert.Equal("Updating core: building...", s.BannerText);
-        core.UpdateStatus = new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, State = "ok", Component = "core" };
+        core.Deployment.UpdateStatus = new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, State = "ok", Component = "core" };
         Assert.Equal(TimeSpan.FromSeconds(30), await s.RefreshAsync());
         Assert.Null(s.BannerText);
     }
@@ -641,11 +641,11 @@ public class UpdateStatusServiceTests
     [Fact]
     public async Task CoreGoingAway_MidOperation_IsTheRestart_NotAnError_AndTheBannerSaysSo()
     {
-        var core = new FakeAdminClient();
-        core.UpdateScript.Enqueue(Running("cutover"));
-        core.UpdateScript.Enqueue(new CoreUnavailableException());
-        core.UpdateScript.Enqueue(new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, State = "ok", Component = "core", Phase = "health" });
-        using var s = new UpdateStatusService(core);
+        var core = new FakeCore();
+        core.Deployment.UpdateScript.Enqueue(Running("cutover"));
+        core.Deployment.UpdateScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.UpdateScript.Enqueue(new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, State = "ok", Component = "core", Phase = "health" });
+        using var s = new UpdateStatusService(core.Deployment);
         await s.RefreshAsync();
         Assert.False(s.Restarting);
         Assert.Equal(TimeSpan.FromSeconds(3), await s.RefreshAsync());
@@ -659,7 +659,7 @@ public class UpdateStatusServiceTests
     [Fact]
     public async Task CoreDown_WithNoOperationSeen_ShowsNoBanner()
     {
-        using var s = new UpdateStatusService(new FakeAdminClient { Unavailable = true });
+        using var s = new UpdateStatusService(new FakeDeploymentClient { Unavailable = true });
         await s.RefreshAsync();
         Assert.Null(s.BannerText);
         Assert.False(s.Restarting);
@@ -668,27 +668,27 @@ public class UpdateStatusServiceTests
     [Fact]
     public async Task ARefusedToken_ShowsNothing_AndStopsAsking()
     {
-        var core = new FakeAdminClient { RefuseModuleCalls = true };
-        using var s = new UpdateStatusService(core);
+        var core = new FakeCore { RefuseModuleCalls = true };
+        using var s = new UpdateStatusService(core.Deployment);
         s.Start("tok");
         await Task.Delay(300);
         Assert.Null(s.BannerText);
-        var calls = core.UpdateStatusCalls.Count;
+        var calls = core.Deployment.UpdateStatusCalls.Count;
         await Task.Delay(300);
-        Assert.Equal(calls, core.UpdateStatusCalls.Count);
+        Assert.Equal(calls, core.Deployment.UpdateStatusCalls.Count);
         Assert.False(s.Active);
     }
 
     [Fact]
     public async Task StartIsIdempotent_AndAnEmptyTokenNeverStarts()
     {
-        var core = new FakeAdminClient { UpdateStatus = Running() };
-        using var s = new UpdateStatusService(core);
+        var core = new FakeCore { Deployment = { UpdateStatus = Running() } };
+        using var s = new UpdateStatusService(core.Deployment);
         s.Start("");
         Assert.False(s.Active);
         s.Start("tok"); s.Start("tok");
         await Task.Delay(200);
-        Assert.Equal(1, core.UpdateStatusCalls.Count(t => t == "tok"));
+        Assert.Equal(1, core.Deployment.UpdateStatusCalls.Count(t => t == "tok"));
     }
 }
 
@@ -696,15 +696,15 @@ public class UpdatePageComponentTests
 {
     private static string Read(string relative) => Harness.Read(relative);
 
-    private static Type Page() => typeof(IAdminClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages.Update");
+    private static Type Page() => typeof(ISessionClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages.Update");
 
-    private static FakeAdminClient Core(string coreState = "out_of_date", string webState = "up_to_date", UpdateStatusReply? status = null)
+    private static FakeCore Core(string coreState = "out_of_date", string webState = "up_to_date", UpdateStatusReply? status = null)
     {
         var d = new DeploymentStatusReply { Result = AdminResult.Ok, Branch = "hermes", HeadCommit = new string('b', 40), HeadSubject = "Fix the thing", FetchedAt = "2026-11-29T12:00:00Z" };
         d.Components.Add(new ComponentDeployment { Name = "core", Kind = "core", State = coreState, CommitsBehind = 3, Running = new RunningInfo { Present = true, Alive = true, Commit = new string('a', 40) }, Deployed = new DeployedInfo { Present = true, Commit = new string('a', 40) } });
         d.Components.Add(new ComponentDeployment { Name = "web", Kind = "web", State = webState, CommitsBehind = 0, Running = new RunningInfo { Present = true, Alive = true, Commit = new string('b', 40) }, Deployed = new DeployedInfo { Present = true, Commit = new string('b', 40) } });
         var u = status ?? new UpdateStatusReply { Result = AdminResult.Ok, Enabled = true, ConfiguredRef = "hermes", Branch = "hermes", BranchSource = "config default", PlayersOnline = 2, ConfiguredCountdownSeconds = 30 };
-        return new FakeAdminClient { UpdateStatus = u, DeploymentStatus = d };
+        return new FakeCore { Deployment = { UpdateStatus = u, DeploymentStatus = d } };
     }
 
     [Fact]
@@ -751,7 +751,7 @@ public class UpdatePageComponentTests
         var html = await page.Html();
         Assert.DoesNotContain("mud-update-banner", html);
         Assert.DoesNotContain("Updating", html);
-        Assert.Empty(core.UpdateStatusCalls);
+        Assert.Empty(core.Deployment.UpdateStatusCalls);
     }
 
     [Fact]
@@ -849,7 +849,7 @@ public class UpdatePageComponentTests
     [Fact]
     public async Task NotConfigured_ShowsTheSentence_InsteadOfTheSections()
     {
-        var core = new FakeAdminClient { UpdateStatus = new UpdateStatusReply { Result = AdminResult.Refused, Message = "x" } };
+        var core = new FakeCore { Deployment = { UpdateStatus = new UpdateStatusReply { Result = AdminResult.Refused, Message = "x" } } };
         await using var page = await Harness.Page<MUD.Web.Components.Pages.Update>.OpenAsync(core, role: AccountRole.Admin);
         var html = await page.Html();
         Assert.Contains("Updating from the website is not configured on this host.", html);
@@ -937,7 +937,7 @@ public class UpdatePageComponentTests
     [Fact]
     public void TheClient_CarriesAComponentEnumAndNoFreeTextForTheUpdate()
     {
-        var client = Read("MUD.Web/Services/AdminClient.cs");
+        var client = Read("MUD.Web/Services/DeploymentClient.cs");
         Assert.Contains("Task<StartUpdateReply> StartUpdateAsync(string token, UpdateComponent component, CancellationToken cancellation = default);", client);
         Assert.Contains("Task<AbortUpdateReply> AbortUpdateAsync(string token, CancellationToken cancellation = default);", client);
         Assert.Contains("Task<SetUpdateBranchReply> SetUpdateBranchAsync(string token, string branch,", client);

@@ -21,16 +21,17 @@ public sealed class TerrainEditPresenter
     public const string TerrainRequired = "Choose a terrain type of an existing area.";
     public const string NeighborRequired = "Choose a neighbour terrain from the same area's terrain types.";
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly ITerrainLibraryClient _terrainLibraryClient;
     private readonly string _token;
     private readonly string? _prefillArea;
     private readonly string? _prefillTerrain;
     private IReadOnlyList<TerrainTypeRecord> _types = Array.Empty<TerrainTypeRecord>();
 
     // area and terrain only pre-fill a NEW entry (the list page's choice); an existing entry shows where it is stored.
-    public TerrainEditPresenter(IAdminClient core, string token, string? kind, string? id, string? area = null, string? terrain = null)
+    public TerrainEditPresenter(IAreaClient areaClient, ITerrainLibraryClient terrainLibraryClient, string token, string? kind, string? id, string? area = null, string? terrain = null)
     {
-        _core = core;
+        _areaClient = areaClient; _terrainLibraryClient = terrainLibraryClient;
         _token = token;
         Kind = kind;
         OriginalId = string.IsNullOrEmpty(id) ? null : id;
@@ -198,7 +199,7 @@ public sealed class TerrainEditPresenter
                 case TerrainLibrary.Fragment:
                     var f = new FragmentRecord { Id = id, Slot = (Slot ?? string.Empty).Trim(), Text = Text ?? string.Empty, Weight = Weight };
                     f.Terrain = terrain; f.Tags.AddRange(TerrainLibrary.Split(Tags));
-                    reply = IsNew ? await _core.CreateFragmentAsync(_token, f, cancellation) : await _core.UpdateFragmentAsync(_token, f, cancellation);
+                    reply = IsNew ? await _terrainLibraryClient.CreateFragmentAsync(_token, f, cancellation) : await _terrainLibraryClient.UpdateFragmentAsync(_token, f, cancellation);
                     break;
                 case TerrainLibrary.Feature:
                     var t = new FeatureTemplateRecord
@@ -208,7 +209,7 @@ public sealed class TerrainEditPresenter
                     };
                     t.Terrain = terrain; t.Handles.AddRange(TerrainLibrary.Split(Handles)); t.Adjectives.AddRange(TerrainLibrary.Split(Adjectives));
                     t.Tags.AddRange(TerrainLibrary.Split(Tags));
-                    reply = IsNew ? await _core.CreateFeatureTemplateAsync(_token, t, cancellation) : await _core.UpdateFeatureTemplateAsync(_token, t, cancellation);
+                    reply = IsNew ? await _terrainLibraryClient.CreateFeatureTemplateAsync(_token, t, cancellation) : await _terrainLibraryClient.UpdateFeatureTemplateAsync(_token, t, cancellation);
                     break;
                 default:
                     var p = new NeighborPhraseRecord
@@ -216,7 +217,7 @@ public sealed class TerrainEditPresenter
                         Id = id, NeighborTerrain = neighbour, Text = Text ?? string.Empty, Weight = Weight, Merge = Merge,
                     };
                     p.Terrain = terrain;
-                    reply = IsNew ? await _core.CreateNeighborPhraseAsync(_token, p, cancellation) : await _core.UpdateNeighborPhraseAsync(_token, p, cancellation);
+                    reply = IsNew ? await _terrainLibraryClient.CreateNeighborPhraseAsync(_token, p, cancellation) : await _terrainLibraryClient.UpdateNeighborPhraseAsync(_token, p, cancellation);
                     break;
             }
             Terrain = terrain;
@@ -258,19 +259,19 @@ public sealed class TerrainEditPresenter
         switch (Kind)
         {
             case TerrainLibrary.Fragment:
-                var f = await _core.GetFragmentAsync(_token, id, ct);
+                var f = await _terrainLibraryClient.GetFragmentAsync(_token, id, ct);
                 if (f == null) { return false; }
                 Terrain = f.Terrain; Slot = f.Slot; Text = f.Text; Weight = f.Weight; Tags = TerrainLibrary.Join(f.Tags);
                 return true;
             case TerrainLibrary.Feature:
-                var t = await _core.GetFeatureTemplateAsync(_token, id, ct);
+                var t = await _terrainLibraryClient.GetFeatureTemplateAsync(_token, id, ct);
                 if (t == null) { return false; }
                 Terrain = t.Terrain; Short = t.Short; Long = t.Long; RoomLine = t.RoomLine;
                 Handles = TerrainLibrary.Join(t.Handles); Adjectives = TerrainLibrary.Join(t.Adjectives); Weight = t.Weight; Chance = t.Chance;
                 Tags = TerrainLibrary.Join(t.Tags); Version = t.Version;
                 return true;
             default:
-                var p = await _core.GetNeighborPhraseAsync(_token, id, ct);
+                var p = await _terrainLibraryClient.GetNeighborPhraseAsync(_token, id, ct);
                 if (p == null) { return false; }
                 Terrain = p.Terrain; NeighborTerrain = p.NeighborTerrain; Text = p.Text; Weight = p.Weight; Merge = p.Merge;
                 return true;
@@ -281,8 +282,8 @@ public sealed class TerrainEditPresenter
     // part of its id before the last dot); for a new entry the pre-filled area and terrain of the list page.
     private async Task LoadChoices(CancellationToken ct)
     {
-        _types = await _core.ListTerrainTypesAsync(_token, null, ct);
-        AreaChoices = (await _core.ListAreasAsync(_token, ct)).Select(a => a.Id).Concat(_types.Select(t => t.Area)).Where(a => !string.IsNullOrEmpty(a))
+        _types = await _terrainLibraryClient.ListTerrainTypesAsync(_token, null, ct);
+        AreaChoices = (await _areaClient.ListAreasAsync(_token, ct)).Select(a => a.Id).Concat(_types.Select(t => t.Area)).Where(a => !string.IsNullOrEmpty(a))
             .Distinct(StringComparer.Ordinal).OrderBy(a => a, StringComparer.Ordinal).ToList();
         if (IsNew)
         {

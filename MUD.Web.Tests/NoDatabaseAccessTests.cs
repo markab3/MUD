@@ -19,7 +19,7 @@ public class NoDatabaseAccessTests
     [Fact]
     public void TheWebAssembly_ReferencesNoMongoAssembly()
     {
-        var web = typeof(MUD.Web.Services.IAdminClient).Assembly;
+        var web = typeof(MUD.Web.Services.ISessionClient).Assembly;
         Assert.DoesNotContain(web.GetReferencedAssemblies(), a => a.Name != null && a.Name.StartsWith("MongoDB", StringComparison.OrdinalIgnoreCase));
     }
 

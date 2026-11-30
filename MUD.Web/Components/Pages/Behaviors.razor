@@ -1,6 +1,6 @@
 @page "/creator/behaviors"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IBehaviorClient BehaviorClient
 @inject NavigationManager Navigation
 <PageTitle>Behaviors - Planar Realms</PageTitle>
 <h1>Behaviors</h1>
@@ -183,7 +183,7 @@ else
         var uri = Navigation.Uri;
         var hash = uri.IndexOf('#');
         _target = hash >= 0 ? Uri.UnescapeDataString(uri.Substring(hash + 1)) : null;
-        var presenter = new BehaviorsPresenter(Core, token);
+        var presenter = new BehaviorsPresenter(BehaviorClient, token);
         await presenter.LoadAsync();
         _presenter = presenter;
     }

@@ -15,15 +15,15 @@ public sealed class UpdateStatusService : IDisposable
     public static readonly TimeSpan RunningInterval = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(30);
 
-    private readonly IAdminClient _core;
+    private readonly IDeploymentClient _deploymentClient;
     private readonly Func<DateTime> _now;
     private CancellationTokenSource? _loop;
     private string _token = string.Empty;
     private bool _sawRunning;
 
-    public UpdateStatusService(IAdminClient core, Func<DateTime>? utcNow = null)
+    public UpdateStatusService(IDeploymentClient deploymentClient, Func<DateTime>? utcNow = null)
     {
-        _core = core;
+        _deploymentClient = deploymentClient;
         _now = utcNow ?? (() => DateTime.UtcNow);
     }
 
@@ -47,7 +47,7 @@ public sealed class UpdateStatusService : IDisposable
     {
         try
         {
-            var reply = await _core.GetUpdateStatusAsync(_token, cancellation);
+            var reply = await _deploymentClient.GetUpdateStatusAsync(_token, cancellation);
             Restarting = false;
             Status = reply.Result == AdminResult.Ok && reply.Enabled ? reply : null;
             if (Status is { Running: true, State: "running" }) { _sawRunning = true; }

@@ -1,6 +1,10 @@
 @page "/creator/areas"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject IItemTemplateClient ItemTemplateClient
+@inject INpcTemplateClient NpcTemplateClient
+@inject ISeedMapClient SeedMapClient
+@inject ITerrainLibraryClient TerrainLibraryClient
 @inject NoticeService Notices
 @inject AreaNavService AreaNav
 <PageTitle>Areas - Planar Realms</PageTitle>
@@ -97,7 +101,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        var presenter = new AreaListPresenter(Core, _token);
+        var presenter = new AreaListPresenter(AreaClient, ItemTemplateClient, NpcTemplateClient, SeedMapClient, TerrainLibraryClient, _token);
         await presenter.LoadAsync();
         presenter.Notice = Notices.Take();
         _presenter = presenter;

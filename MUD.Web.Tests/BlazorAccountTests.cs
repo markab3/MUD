@@ -18,7 +18,7 @@ namespace MUD.Web.Tests;
 // page-model tests (LoginPageTests, PasswordPageTests, LogoutPageTests) ported to the presenters and the logout endpoint.
 public class LoginPresenterTests
 {
-    private static async Task<(LoginPresenter P, LoginOutcome O)> Run(FakeAdminClient core, string name = "Ann", string password = "secret", string ip = "9.9.9.9")
+    private static async Task<(LoginPresenter P, LoginOutcome O)> Run(FakeSessionClient core, string name = "Ann", string password = "secret", string ip = "9.9.9.9")
     {
         var p = new LoginPresenter(core);
         return (p, await p.SignInAsync(name, password, ip));
@@ -27,7 +27,7 @@ public class LoginPresenterTests
     [Fact]
     public async Task Success_ReturnsTheToken()
     {
-        var (p, o) = await Run(new FakeAdminClient());
+        var (p, o) = await Run(new FakeSessionClient());
         Assert.Equal(LoginOutcome.SignedIn, o);
         Assert.Equal("token-1", p.Token);
         Assert.Null(p.Error);
@@ -36,7 +36,7 @@ public class LoginPresenterTests
     [Fact]
     public async Task CoreIsGivenTheNamePasswordAndTheBrowserAddress()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         await Run(core, "  Ann ", "secret", "1.2.3.4");
         Assert.Equal(new[] { ("  Ann ", "secret", "1.2.3.4") }, core.Authentications);
     }
@@ -47,7 +47,7 @@ public class LoginPresenterTests
     [InlineData(AuthResult.Unspecified)]
     public async Task BadCredentialsAndThrottle_GiveTheSameGenericMessage_AndNoToken(AuthResult result)
     {
-        var (p, o) = await Run(new FakeAdminClient { AuthenticateResult = result });
+        var (p, o) = await Run(new FakeSessionClient { AuthenticateResult = result });
         Assert.Equal(LoginOutcome.Failed, o);
         Assert.Equal("Invalid name or password.", p.Error);
         Assert.Null(p.Token);
@@ -57,14 +57,14 @@ public class LoginPresenterTests
     public async Task BadCredentials_AreDelayed()
     {
         var start = DateTime.UtcNow;
-        await Run(new FakeAdminClient { AuthenticateResult = AuthResult.AuthBadCredentials });
+        await Run(new FakeSessionClient { AuthenticateResult = AuthResult.AuthBadCredentials });
         Assert.True(DateTime.UtcNow - start >= TimeSpan.FromMilliseconds(450));
     }
 
     [Fact]
     public async Task ARetiredCharacter_IsRefusedWithTheRetiredMessage()
     {
-        var (p, o) = await Run(new FakeAdminClient { AuthenticateResult = AuthResult.AuthRetired });
+        var (p, o) = await Run(new FakeSessionClient { AuthenticateResult = AuthResult.AuthRetired });
         Assert.Equal(LoginOutcome.Failed, o);
         Assert.Equal(Messages.LoginRetired, p.Error);
         Assert.Null(p.Token);
@@ -73,8 +73,8 @@ public class LoginPresenterTests
     [Fact]
     public async Task TryAgainLater_AndCoreNotReachable_ShowTheUnavailableMessage()
     {
-        Assert.Equal(Messages.Unavailable, (await Run(new FakeAdminClient { AuthenticateResult = AuthResult.AuthTryAgainLater })).P.Error);
-        var (p, o) = await Run(new FakeAdminClient { Unavailable = true });
+        Assert.Equal(Messages.Unavailable, (await Run(new FakeSessionClient { AuthenticateResult = AuthResult.AuthTryAgainLater })).P.Error);
+        var (p, o) = await Run(new FakeSessionClient { Unavailable = true });
         Assert.Equal(LoginOutcome.Failed, o);
         Assert.Equal(Messages.Unavailable, p.Error);
         Assert.Null(p.Token);
@@ -83,7 +83,7 @@ public class LoginPresenterTests
     [Fact]
     public async Task AnOkReplyWithoutAToken_IsNotASignIn()
     {
-        var (p, o) = await Run(new FakeAdminClient { IssuedToken = string.Empty });
+        var (p, o) = await Run(new FakeSessionClient { IssuedToken = string.Empty });
         Assert.Equal(LoginOutcome.Failed, o);
         Assert.NotNull(p.Error);
     }
@@ -91,14 +91,14 @@ public class LoginPresenterTests
     [Fact]
     public async Task Errors_NeverContainThePassword()
     {
-        var (p, _) = await Run(new FakeAdminClient { AuthenticateResult = AuthResult.AuthBadCredentials }, "Ann", "hunter2-secret");
+        var (p, _) = await Run(new FakeSessionClient { AuthenticateResult = AuthResult.AuthBadCredentials }, "Ann", "hunter2-secret");
         Assert.DoesNotContain("hunter2-secret", p.Error ?? "");
     }
 }
 
 public class PasswordPresenterTests
 {
-    private static async Task<PasswordPresenter> Post(FakeAdminClient core, string current = "oldsecret", string replacement = "newsecret", string confirm = "newsecret", LoginThrottle? throttle = null)
+    private static async Task<PasswordPresenter> Post(FakeSessionClient core, string current = "oldsecret", string replacement = "newsecret", string confirm = "newsecret", LoginThrottle? throttle = null)
     {
         var p = new PasswordPresenter(core, throttle ?? new LoginThrottle());
         await p.ChangeAsync("token-1", "9.9.9.9", current, replacement, confirm);
@@ -112,7 +112,7 @@ public class PasswordPresenterTests
     [Fact]
     public async Task Success_ShowsConfirmation_AndSendsTheTokenAndThePasswordsToCore()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         var p = await Post(core);
         Assert.True(p.Succeeded);
         Assert.Null(p.Error);
@@ -122,7 +122,7 @@ public class PasswordPresenterTests
     [Fact]
     public async Task WrongCurrent_ShowsGenericError_CountsTowardTheLimit_AndALockedOutAddressIsNotForwardedToCore()
     {
-        var core = new FakeAdminClient { PasswordOutcome = PasswordChangeOutcome.WrongCurrent };
+        var core = new FakeSessionClient { PasswordOutcome = PasswordChangeOutcome.WrongCurrent };
         var throttle = new LoginThrottle();
         for (var i = 0; i < LoginThrottle.MaxFailures; i++)
         {
@@ -148,7 +148,7 @@ public class PasswordPresenterTests
     public async Task OtherOutcomes_ShowFixedMessages_AndDoNotThrottle(PasswordChangeOutcome outcome, string message)
     {
         var throttle = new LoginThrottle();
-        var p = await Post(new FakeAdminClient { PasswordOutcome = outcome }, throttle: throttle);
+        var p = await Post(new FakeSessionClient { PasswordOutcome = outcome }, throttle: throttle);
         Assert.Equal(message, p.Error);
         Assert.False(p.Succeeded);
         Assert.False(throttle.IsBlocked("9.9.9.9"));
@@ -157,14 +157,14 @@ public class PasswordPresenterTests
     [Fact]
     public async Task RuleViolation_ShowsTheRuleMessageCoreSent()
     {
-        var p = await Post(new FakeAdminClient { PasswordOutcome = PasswordChangeOutcome.Invalid, PasswordMessage = "Passwords must be 6 to 64 characters long." }, replacement: "abc", confirm: "abc");
+        var p = await Post(new FakeSessionClient { PasswordOutcome = PasswordChangeOutcome.Invalid, PasswordMessage = "Passwords must be 6 to 64 characters long." }, replacement: "abc", confirm: "abc");
         Assert.Equal("Passwords must be 6 to 64 characters long.", p.Error);
     }
 
     [Fact]
     public async Task CoreNotReachable_ShowsTheUnavailableMessage()
     {
-        var p = await Post(new FakeAdminClient { Unavailable = true });
+        var p = await Post(new FakeSessionClient { Unavailable = true });
         Assert.Equal(Messages.Unavailable, p.Error);
         Assert.False(p.Succeeded);
     }
@@ -172,7 +172,7 @@ public class PasswordPresenterTests
     [Fact]
     public async Task ASecondSubmit_ClearsTheEarlierResult()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         var p = new PasswordPresenter(core, new LoginThrottle());
         await p.ChangeAsync("token-1", "9.9.9.9", "a", "b", "b");
         Assert.True(p.Succeeded);
@@ -185,7 +185,7 @@ public class PasswordPresenterTests
     [Fact]
     public async Task Errors_NeverContainSubmittedPasswords()
     {
-        var p = await Post(new FakeAdminClient { PasswordOutcome = PasswordChangeOutcome.Mismatch }, "oldsecret", "nope", "nope2");
+        var p = await Post(new FakeSessionClient { PasswordOutcome = PasswordChangeOutcome.Mismatch }, "oldsecret", "nope", "nope2");
         Assert.DoesNotContain("oldsecret", p.Error ?? "");
         Assert.DoesNotContain("nope", p.Error ?? "");
     }
@@ -220,7 +220,7 @@ public class LogoutEndpointTests
     [Fact]
     public async Task Post_TellsCoreToEndTheSession_ClearsTheCookie_AndGoesToLogin()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         var http = Http("token-1");
         var result = await LogoutEndpoint.HandlePostAsync(http, new FakeAntiforgery(), core);
         Assert.Equal(WebRoutes.Login, RedirectOf(result));
@@ -231,7 +231,7 @@ public class LogoutEndpointTests
     [Fact]
     public async Task Post_WithoutACookie_StillRedirects_AndCallsNothing()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         var result = await LogoutEndpoint.HandlePostAsync(Http(null), new FakeAntiforgery(), core);
         Assert.Equal(WebRoutes.Login, RedirectOf(result));
         Assert.Empty(core.LoggedOut);
@@ -240,7 +240,7 @@ public class LogoutEndpointTests
     [Fact]
     public async Task Post_WithoutAValidAntiforgeryToken_IsRefused_AndSignsNobodyOut()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         var http = Http("token-1");
         var result = await LogoutEndpoint.HandlePostAsync(http, new FakeAntiforgery { Valid = false }, core);
         Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.BadRequest>(result);
@@ -254,9 +254,9 @@ public class SessionRevalidatorTests
     private static ClaimsPrincipal Principal(AdminRole role, string token = "token-1") =>
         SessionAuthentication.BuildPrincipal(new SessionInfoReply { PlayerName = "Ann", Role = role }, token, "9.9.9.9");
 
-    private static FakeAdminClient Core(AdminRole role)
+    private static FakeSessionClient Core(AdminRole role)
     {
-        var core = new FakeAdminClient();
+        var core = new FakeSessionClient();
         core.Sessions["token-1"] = new SessionInfoReply { PlayerName = "Ann", Role = role };
         return core;
     }
@@ -317,7 +317,7 @@ public class SessionRevalidatorTests
 public class BlazorShellTests
 {
     private static IEnumerable<(Type Type, string Route)> Components() =>
-        typeof(MUD.Web.Services.IAdminClient).Assembly.GetTypes()
+        typeof(MUD.Web.Services.ISessionClient).Assembly.GetTypes()
             .Where(t => typeof(IComponent).IsAssignableFrom(t))
             .SelectMany(t => t.GetCustomAttributes<RouteAttribute>().Select(r => (t, r.Template)));
 

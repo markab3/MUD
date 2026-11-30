@@ -11,9 +11,9 @@ namespace MUD.Web.Tests;
 // The edit-area page carries the area's items (collapsed groups with counts), and saving a record returns to its parent list.
 public class AreaEditGroupsTests
 {
-    private static FakeAdminClient Core()
+    private static FakeCore Core()
     {
-        var core = new FakeAdminClient().AddArea("a", "Ay land", "First.").AddArea("b", "Bee land")
+        var core = new FakeCore().AddArea("a", "Ay land", "First.").AddArea("b", "Bee land")
             .AddItemTemplate("a.sword", "a rusty sword", "a").AddItemTemplate("a.shield", "a shield", "a").AddItemTemplate("b.honey", "honey", "b")
             .AddNpcTemplate("a.guard", "a guard", "a")
             .AddTerrainType("a.grass", "Grass").AddTerrainType("a.river").AddTerrainType("b.sand")
@@ -22,7 +22,7 @@ public class AreaEditGroupsTests
         return core;
     }
 
-    private static Task<Harness.Page<AreaEdit>> Open(FakeAdminClient core, string id = "a") =>
+    private static Task<Harness.Page<AreaEdit>> Open(FakeCore core, string id = "a") =>
         Harness.Page<AreaEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Id"] = id });
 
     private static string Group(string html, string id)
@@ -104,7 +104,7 @@ public class AreaEditGroupsTests
     public async Task AGroupWhoseCallFails_SaysSo_WhileTheOthersAndTheFormStillWork()
     {
         var core = Core();
-        core.RefuseItemTemplateCalls = true;
+        core.ItemTemplate.RefuseItemTemplateCalls = true;
         await using var page = await Open(core);
         var html = await page.Html();
         var items = Group(html, "items");
@@ -121,7 +121,7 @@ public class AreaEditGroupsTests
     {
         var core = Core();
         await using var up = await Open(core);
-        core.RefuseRoomCalls = true; core.RefuseNpcTemplateCalls = true; core.RefuseTerrainTypeCalls = true;
+        core.RefuseRoomCalls = true; core.NpcTemplate.RefuseNpcTemplateCalls = true; core.TerrainLibrary.RefuseTerrainTypeCalls = true;
         await using var page = await Open(core);
         var html = await page.Html();
         Assert.Contains("id=\"ar-rooms-unavailable\"", html);
@@ -156,12 +156,12 @@ public class SaveReturnsToTheParentListTests
     [Fact]
     public async Task TerrainEntry_Create_ReturnsToTheAreasTerrainTypes_WithTheNotice()
     {
-        var core = new FakeAdminClient().AddArea("a").AddTerrainType("a.grass");
+        var core = new FakeCore().AddArea("a").AddTerrainType("a.grass");
         await using var page = await Harness.Page<TerrainEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Kind"] = "fragment", ["PrefillArea"] = "a", ["PrefillTerrain"] = "a.grass" });
         var p = page.Presenter<TerrainEditPresenter>();
         p.NewId = "g9"; p.Slot = "opening"; p.Text = "Grass."; p.Weight = 1;
         await page.Invoke("SaveAsync");
-        Assert.Contains("g9", core.Fragments.Keys);
+        Assert.Contains("g9", core.TerrainLibrary.Fragments.Keys);
         Assert.Equal("/creator/terrain-types?area=a", page.Nav.Visited.Last());
         Assert.False(string.IsNullOrEmpty(page.Notices.Take()));
     }
@@ -169,12 +169,12 @@ public class SaveReturnsToTheParentListTests
     [Fact]
     public async Task TerrainEntry_Edit_ReturnsToTheAreasTerrainTypes_WithTheNotice()
     {
-        var core = new FakeAdminClient().AddArea("a").AddTerrainType("a.grass");
-        core.Fragments["g1"] = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 2, Terrain = "a.grass" };
+        var core = new FakeCore().AddArea("a").AddTerrainType("a.grass");
+        core.TerrainLibrary.Fragments["g1"] = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 2, Terrain = "a.grass" };
         await using var page = await Harness.Page<TerrainEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Kind"] = "fragment", ["Id"] = "g1" });
         page.Presenter<TerrainEditPresenter>().Text = "Greener grass.";
         await page.Invoke("SaveAsync");
-        Assert.Equal("Greener grass.", core.Fragments["g1"].Text);
+        Assert.Equal("Greener grass.", core.TerrainLibrary.Fragments["g1"].Text);
         Assert.Equal("/creator/terrain-types?area=a", page.Nav.Visited.Last());
         Assert.False(string.IsNullOrEmpty(page.Notices.Take()));
     }
@@ -182,9 +182,9 @@ public class SaveReturnsToTheParentListTests
     [Fact]
     public async Task TerrainEntry_AFailedSave_StaysOnThePage()
     {
-        var core = new FakeAdminClient().AddArea("a").AddTerrainType("a.grass");
-        core.Fragments["g1"] = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 2, Terrain = "a.grass" };
-        core.LibraryResult = AdminResult.Invalid;
+        var core = new FakeCore().AddArea("a").AddTerrainType("a.grass");
+        core.TerrainLibrary.Fragments["g1"] = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 2, Terrain = "a.grass" };
+        core.TerrainLibrary.LibraryResult = AdminResult.Invalid;
         await using var page = await Harness.Page<TerrainEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Kind"] = "fragment", ["Id"] = "g1" });
         page.Presenter<TerrainEditPresenter>().Text = "x";
         await page.Invoke("SaveAsync");
@@ -194,7 +194,7 @@ public class SaveReturnsToTheParentListTests
     [Fact]
     public async Task TheTerrainTypesList_ShowsTheSavedNoticeOnce()
     {
-        var core = new FakeAdminClient().AddArea("a").AddTerrainType("a.grass");
+        var core = new FakeCore().AddArea("a").AddTerrainType("a.grass");
         await using var page = await Harness.Page<TerrainTypeList>.OpenAsync(core, new Dictionary<string, object?> { ["Area"] = "a" });
         Assert.DoesNotContain("tt-notice", await page.Html());
         page.Notices.Set("Saved.");
@@ -208,7 +208,7 @@ public class SaveReturnsToTheParentListTests
     [Fact]
     public async Task PlayerEdit_Save_ReturnsToThePlayerList_WithTheNotice_AndAFailedSaveStays()
     {
-        var core = new FakeAdminClient().AddPlayer("Ann", AdminRole.Player);
+        var core = new FakeCore().AddPlayer("Ann", AdminRole.Player);
         await using var page = await Harness.Page<PlayerEdit>.OpenAsync(core, new Dictionary<string, object?> { ["NameKey"] = "ann" }, role: AccountRole.Admin);
         var p = page.Presenter<PlayerEditPresenter>();
         p.Short = "Ann, changed";
@@ -220,7 +220,7 @@ public class SaveReturnsToTheParentListTests
     [Fact]
     public async Task ThePlayerList_ShowsAPendingNoticeOnce()
     {
-        var core = new FakeAdminClient().AddPlayer("Ann");
+        var core = new FakeCore().AddPlayer("Ann");
         await using var page = await Harness.Page<PlayerList>.OpenAsync(core, role: AccountRole.Admin);
         page.Notices.Set("Player saved.");
         await page.Invoke("OnParametersSetAsync");

@@ -12,12 +12,12 @@ public sealed class PlayerListPresenter
     public const int PageSize = 50;
     public const int MaxFilterLength = 64;
 
-    private readonly IAdminClient _core;
+    private readonly IPlayerClient _playerClient;
     private readonly string _token;
 
-    public PlayerListPresenter(IAdminClient core, string token)
+    public PlayerListPresenter(IPlayerClient playerClient, string token)
     {
-        _core = core;
+        _playerClient = playerClient;
         _token = token;
     }
 
@@ -60,12 +60,12 @@ public sealed class PlayerListPresenter
         if (page < 1) { page = 1; }
         try
         {
-            var reply = await _core.ListPlayersAsync(_token, Filter, Descending, page, PageSize, cancellation);
+            var reply = await _playerClient.ListPlayersAsync(_token, Filter, Descending, page, PageSize, cancellation);
             if (page > PageCountFor(reply.Total))
             {
                 // A page past the end shows the last page.
                 page = PageCountFor(reply.Total);
-                reply = await _core.ListPlayersAsync(_token, Filter, Descending, page, PageSize, cancellation);
+                reply = await _playerClient.ListPlayersAsync(_token, Filter, Descending, page, PageSize, cancellation);
             }
             Items = reply.Items.ToList();
             Total = reply.Total;

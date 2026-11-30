@@ -15,13 +15,13 @@ public sealed record PlayerEditNext(bool Done, string? Url, string? Notice);
 // strings; nothing from the request or from an exception is echoed.
 public sealed class PlayerEditPresenter
 {
-    private readonly IAdminClient _core;
+    private readonly IPlayerClient _playerClient;
     private readonly string _token;
     private readonly AccountRole _editor;
 
-    public PlayerEditPresenter(IAdminClient core, string token, AccountRole editorRole, string nameKey)
+    public PlayerEditPresenter(IPlayerClient playerClient, string token, AccountRole editorRole, string nameKey)
     {
-        _core = core;
+        _playerClient = playerClient;
         _token = token;
         _editor = editorRole;
         NameKey = nameKey;
@@ -62,7 +62,7 @@ public sealed class PlayerEditPresenter
         Problems.Clear();
         try
         {
-            var player = await _core.GetPlayerAsync(_token, NameKey, cancellation);
+            var player = await _playerClient.GetPlayerAsync(_token, NameKey, cancellation);
             if (player == null) { return Gone(PlayerEditMissing.NotFound, Messages.PlayerNotFound); }
             Load(player);
             return PlayerEditOutcome.Ok;
@@ -146,7 +146,7 @@ public sealed class PlayerEditPresenter
                 Retired = Retired,
                 Role = ToAdminRole(Role),
             };
-            var reply = await _core.UpdatePlayerAsync(_token, request, cancellation);
+            var reply = await _playerClient.UpdatePlayerAsync(_token, request, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -184,7 +184,7 @@ public sealed class PlayerEditPresenter
     private async Task<PlayerEditOutcome> Reload(string error, PlayerDetail? known, CancellationToken cancellation)
     {
         Error = error;
-        Current = known ?? await _core.GetPlayerAsync(_token, NameKey, cancellation);
+        Current = known ?? await _playerClient.GetPlayerAsync(_token, NameKey, cancellation);
         if (Current == null) { return Gone(PlayerEditMissing.NotFound, Messages.PlayerNotFound); }
         Describe(Current);
         return PlayerEditOutcome.Failed;

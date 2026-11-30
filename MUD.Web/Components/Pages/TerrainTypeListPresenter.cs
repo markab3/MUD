@@ -14,12 +14,13 @@ public sealed class TerrainTypeListPresenter
         public string OpenUrl => WebRoutes.TerrainFor(Type.Area, Type.Id);
     }
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly ITerrainLibraryClient _terrainLibraryClient;
     private readonly string _token;
 
-    public TerrainTypeListPresenter(IAdminClient core, string token)
+    public TerrainTypeListPresenter(IAreaClient areaClient, ITerrainLibraryClient terrainLibraryClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _terrainLibraryClient = terrainLibraryClient;
         _token = token;
     }
 
@@ -34,14 +35,14 @@ public sealed class TerrainTypeListPresenter
         Error = null;
         try
         {
-            var areas = await _core.ListAreasAsync(_token, cancellation);
+            var areas = await _areaClient.ListAreasAsync(_token, cancellation);
             Scope = AreaScope.Resolve(areas, area);
             if (!Scope.IsKnown) { Rows = Array.Empty<Row>(); return true; }
             var id = Scope.Area!.Id;
-            var types = (await _core.ListTerrainTypesAsync(_token, id, cancellation)).Where(t => t.Area == id).OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
-            var fragments = await CountsAsync(async () => (await _core.ListFragmentsAsync(_token, null, id, cancellation)).Select(f => f.Terrain));
-            var features = await CountsAsync(async () => (await _core.ListFeatureTemplatesAsync(_token, null, id, cancellation)).Select(f => f.Terrain));
-            var phrases = await CountsAsync(async () => (await _core.ListNeighborPhrasesAsync(_token, null, id, cancellation)).Select(f => f.Terrain));
+            var types = (await _terrainLibraryClient.ListTerrainTypesAsync(_token, id, cancellation)).Where(t => t.Area == id).OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
+            var fragments = await CountsAsync(async () => (await _terrainLibraryClient.ListFragmentsAsync(_token, null, id, cancellation)).Select(f => f.Terrain));
+            var features = await CountsAsync(async () => (await _terrainLibraryClient.ListFeatureTemplatesAsync(_token, null, id, cancellation)).Select(f => f.Terrain));
+            var phrases = await CountsAsync(async () => (await _terrainLibraryClient.ListNeighborPhrasesAsync(_token, null, id, cancellation)).Select(f => f.Terrain));
             Rows = types.Select(t => new Row(t, Of(fragments, t.Id), Of(features, t.Id), Of(phrases, t.Id))).ToList();
             return true;
         }

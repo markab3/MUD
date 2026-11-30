@@ -1,6 +1,6 @@
 @page "/character"
 @attribute [Authorize]
-@inject IAdminClient Core
+@inject ISessionClient SessionClient
 <PageTitle>Character - Planar Realms</PageTitle>
 @if (_presenter == null)
 {
@@ -37,7 +37,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthState).User;
-        var presenter = new CharacterPresenter(Core, user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty);
+        var presenter = new CharacterPresenter(SessionClient, user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty);
         await presenter.LoadAsync();
         _presenter = presenter;
     }

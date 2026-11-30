@@ -1,6 +1,6 @@
 @page "/creator/areas/new"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 @inject AreaNavService AreaNav
@@ -44,7 +44,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        _presenter = new AreaFormPresenter(Core, token);
+        _presenter = new AreaFormPresenter(AreaClient, token);
     }
 
     // One write at a time: a double tap cannot send two requests. On success: the menu's area list reloads, and the hub shows the notice.

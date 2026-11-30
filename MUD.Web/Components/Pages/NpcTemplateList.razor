@@ -1,6 +1,7 @@
 @page "/creator/npcs"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject INpcTemplateClient NpcTemplateClient
 <PageTitle>NPC templates - Planar Realms</PageTitle>
 <h1>NPC templates</h1>
 @if (_presenter == null)
@@ -60,7 +61,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        var presenter = new NpcTemplateListPresenter(Core, token) { AreaFilter = string.IsNullOrWhiteSpace(Area) ? null : Area.Trim() };
+        var presenter = new NpcTemplateListPresenter(AreaClient, NpcTemplateClient, token) { AreaFilter = string.IsNullOrWhiteSpace(Area) ? null : Area.Trim() };
         await presenter.LoadAsync();
         _presenter = presenter;
     }

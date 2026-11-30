@@ -17,7 +17,7 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // The collapsible sections of the room edit page (WEB_BLAZOR.md 4.1): native details/summary, Basics open, the rest closed.
-// The real RoomEdit is rendered with HtmlRenderer over FakeAdminClient; its handlers are invoked on the live instance and the page rendered again.
+// The real RoomEdit is rendered with HtmlRenderer over FakeCore; its handlers are invoked on the live instance and the page rendered again.
 public class RoomEditSectionsTests
 {
     private const string Token = "token-1";
@@ -67,10 +67,10 @@ public class RoomEditSectionsTests
 
         private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, RoomEdit edit) { _provider = provider; _renderer = renderer; _root = root; _edit = edit; }
 
-        public static async Task<Page> OpenAsync(FakeAdminClient core, string key)
+        public static async Task<Page> OpenAsync(FakeCore core, string key)
         {
             var services = new ServiceCollection();
-            services.AddSingleton<IAdminClient>(core);
+            core.Register(services);
             services.AddSingleton<NavigationManager, TestNav>();
             services.AddSingleton<NoticeService>();
             services.AddSingleton<IJSRuntime>(new NoJs());
@@ -110,7 +110,7 @@ public class RoomEditSectionsTests
         public async ValueTask DisposeAsync() { await _renderer.DisposeAsync(); await _provider.DisposeAsync(); }
     }
 
-    private static FakeAdminClient Core() => new FakeAdminClient().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start"));
+    private static FakeCore Core() => new FakeCore().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start"));
 
     private static readonly Regex DetailsTag = new("<details class=\"mud-section mud-collapse[^\"]*\"([^>]*)>\\s*<summary><h2 id=\"([^\"]+)\">([^<]*)</h2></summary>");
 
@@ -132,7 +132,7 @@ public class RoomEditSectionsTests
     public async Task Page_GeneratedRoom_HasAGeneratedSection_ClosedByDefault_AndOthersDoNot()
     {
         var core = Core();
-        core.Rooms["t.hall"].Gen = new RoomGen { Map = "meadow", Terrain = "grass" };
+        core.Room.Rooms["t.hall"].Gen = new RoomGen { Map = "meadow", Terrain = "grass" };
         await using var page = await Page.OpenAsync(core, "t.hall");
         var s = Sections(await page.Html());
         Assert.False(s["Generated room"]);
@@ -171,9 +171,9 @@ public class RoomEditSectionsTests
     public async Task SaveWithAnInvalidFeature_OpensFeatures_AndBasicsStaysOpen_WithTheMessageOutsideAnySection()
     {
         var core = Core();
-        core.RoomEditResult = AdminResult.Invalid;
-        core.RoomEditErrors.Add(new FieldError { Field = "Features[0].Handles", Message = "Handle is too long." });
-        core.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "fountain", Long = "l" });
+        core.Room.RoomEditResult = AdminResult.Invalid;
+        core.Room.RoomEditErrors.Add(new FieldError { Field = "Features[0].Handles", Message = "Handle is too long." });
+        core.Room.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "fountain", Long = "l" });
         await using var page = await Page.OpenAsync(core, "t.hall");
         Assert.False(Sections(await page.Html())["Features"]);
         await page.Call("SaveAsync");
@@ -201,8 +201,8 @@ public class RoomEditSectionsTests
     public async Task AnError_OpensTheSectionThatHoldsTheField(string field, string heading)
     {
         var core = Core();
-        core.RoomEditResult = AdminResult.Invalid;
-        core.RoomEditErrors.Add(new FieldError { Field = field, Message = "Problem here." });
+        core.Room.RoomEditResult = AdminResult.Invalid;
+        core.Room.RoomEditErrors.Add(new FieldError { Field = field, Message = "Problem here." });
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call(field.StartsWith("New") ? "MoveAsync" : "SaveAsync");
         var s = Sections(await page.Html());
@@ -214,7 +214,7 @@ public class RoomEditSectionsTests
     public async Task AFailedDelete_OpensTheDeleteSection_SoTheRefusalIsInContext()
     {
         var core = Core();
-        core.RoomEditResult = AdminResult.Failed;
+        core.Room.RoomEditResult = AdminResult.Failed;
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call("DeleteAsync");
         var s = Sections(await page.Html());
@@ -227,7 +227,7 @@ public class RoomEditSectionsTests
     public async Task Save_SendsTheSameData_WhateverTheCollapsedState()
     {
         var core = Core();
-        core.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "fountain", Long = "water" });
+        core.Room.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "fountain", Long = "water" });
         await using var page = await Page.OpenAsync(core, "t.hall");
         var html = await page.Html();
         // Collapsed sections still hold their fields in the markup: nothing is removed from the DOM.
@@ -236,7 +236,7 @@ public class RoomEditSectionsTests
         Assert.False(Sections(html)["Exits"]);
         Assert.False(Sections(html)["Features"]);
         await page.Call("SaveAsync");
-        var collapsed = Assert.Single(core.RoomUpdates);
+        var collapsed = Assert.Single(core.Room.RoomUpdates);
         Assert.Single(collapsed.Exits);
         Assert.Equal("north", collapsed.Exits[0].Name);
         Assert.True(collapsed.FeaturesPresent);
@@ -244,11 +244,11 @@ public class RoomEditSectionsTests
 
         // The same save through the presenter alone (no markup involved, so no open or closed state) sends the identical request.
         var plainCore = Core();
-        plainCore.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "fountain", Long = "water" });
-        var p = new RoomEditPresenter(plainCore, Token, "t.hall");
+        plainCore.Room.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "fountain", Long = "water" });
+        var p = new RoomEditPresenter(plainCore.Area, plainCore.Behavior, plainCore.Generation, plainCore.Room, Token, "t.hall");
         await p.LoadAsync();
         await p.SaveAsync();
-        Assert.Equal(Assert.Single(plainCore.RoomUpdates), collapsed);
+        Assert.Equal(Assert.Single(plainCore.Room.RoomUpdates), collapsed);
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class RoomEditSectionsTests
         var core = Core();
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call("DeleteAsync");
-        Assert.Equal(new[] { "t.hall" }, core.RoomDeletes);
+        Assert.Equal(new[] { "t.hall" }, core.Room.RoomDeletes);
         Assert.Contains("Delete this room", await page.Html());
     }
 
@@ -265,7 +265,7 @@ public class RoomEditSectionsTests
     public async Task Page_RegenAndUpdateButtons_AreInTheGeneratedSection()
     {
         var core = Core();
-        core.Rooms["t.hall"].Gen = new RoomGen { Map = "meadow", Terrain = "grass" };
+        core.Room.Rooms["t.hall"].Gen = new RoomGen { Map = "meadow", Terrain = "grass" };
         await using var page = await Page.OpenAsync(core, "t.hall");
         var html = await page.Html();
         var start = html.IndexOf("id=\"re-generated-h\"", StringComparison.Ordinal);
@@ -324,7 +324,7 @@ public class RoomEditSectionsTests
     [Fact]
     public async Task BackLink_IsFullWidth_AndGoesToTheStoredAreaAndLevel_CenteredOnTheRoom()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 2);
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 2);
         await using var page = await Page.OpenAsync(core, "t.hall");
         var html = await page.Html();
         Assert.Equal(WebRoutes.WorldFor("t", 2, null, null, "t.hall"), BackHref(html));
@@ -335,7 +335,7 @@ public class RoomEditSectionsTests
     [Fact]
     public async Task BackLink_NullZ_MeansLevelZero()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", null, null, null);
+        var core = new FakeCore().AddRoom("t.hall", "t", null, null, null);
         await using var page = await Page.OpenAsync(core, "t.hall");
         Assert.Equal(WebRoutes.WorldFor("t", 0, null, null, "t.hall"), BackHref(await page.Html()));
     }
@@ -343,7 +343,7 @@ public class RoomEditSectionsTests
     [Fact]
     public async Task BackLink_RoomWithoutArea_GoesToTheBareMap()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "", 1, 1, 1);
+        var core = new FakeCore().AddRoom("t.hall", "", 1, 1, 1);
         await using var page = await Page.OpenAsync(core, "t.hall");
         Assert.Equal(WebRoutes.World, BackHref(await page.Html()));
     }
@@ -351,7 +351,7 @@ public class RoomEditSectionsTests
     [Fact]
     public async Task BackLink_IgnoresAnUnsavedZEdit()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
         await using var page = await Page.OpenAsync(core, "t.hall");
         var before = BackHref(await page.Html());
         await page.Edit<RoomEditPresenter>(p => p.Z = 5);
@@ -362,7 +362,7 @@ public class RoomEditSectionsTests
     [Fact]
     public async Task Save_Ok_GoesToTheMapOfTheSavedLevel_WithTheSavedNotice_AndDropsTheDraft()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Edit<RoomEditPresenter>(p => p.Z = 3);
         await page.Call("SaveAsync");
@@ -374,7 +374,7 @@ public class RoomEditSectionsTests
     [Fact]
     public async Task Save_NothingChanged_AlsoGoesToTheMap_WithThatNotice()
     {
-        var core = new FakeAdminClient { RoomEditResult = AdminResult.NoChange }.AddRoom("t.hall", "t", 1, 1, 0);
+        var core = new FakeCore { Room = { RoomEditResult = AdminResult.NoChange } }.AddRoom("t.hall", "t", 1, 1, 0);
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call("SaveAsync");
         Assert.Equal(new[] { WebRoutes.WorldFor("t", 0, null, null, "t.hall") }, page.Visited);
@@ -385,8 +385,8 @@ public class RoomEditSectionsTests
     public async Task Save_Problem_StaysOnThePage_AndOpensTheSection()
     {
         var core = Core();
-        core.RoomEditResult = AdminResult.Invalid;
-        core.RoomEditErrors.Add(new FieldError { Field = "Exits[0].To", Message = "Bad." });
+        core.Room.RoomEditResult = AdminResult.Invalid;
+        core.Room.RoomEditErrors.Add(new FieldError { Field = "Exits[0].To", Message = "Bad." });
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call("SaveAsync");
         Assert.Empty(page.Visited);
@@ -398,7 +398,7 @@ public class RoomEditSectionsTests
     public async Task OtherActions_KeepTheirOutcome_DeleteGoesToTheBareMap_NothingElseNavigatesOnOk()
     {
         var core = Core();
-        core.Rooms["t.hall"].Gen = new RoomGen { Map = "meadow", Terrain = "grass" };
+        core.Room.Rooms["t.hall"].Gen = new RoomGen { Map = "meadow", Terrain = "grass" };
         await using var page = await Page.OpenAsync(core, "t.hall");
         await page.Call("UpdateGeneratedAsync");
         await page.Call("AskRegen");

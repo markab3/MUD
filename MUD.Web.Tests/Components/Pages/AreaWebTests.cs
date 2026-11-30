@@ -20,7 +20,7 @@ using Xunit;
 
 namespace MUD.Web.Tests;
 
-// The areas page, the area dropdowns and the client calls (specs/WEB_BLAZOR.md "Areas"). Pages are rendered with HtmlRenderer over FakeAdminClient.
+// The areas page, the area dropdowns and the client calls (specs/WEB_BLAZOR.md "Areas"). Pages are rendered with HtmlRenderer over FakeCore.
 public class AreaGrpcClientTests : IDisposable
 {
     private sealed class StandIn : Admin.AdminBase
@@ -63,7 +63,7 @@ public class AreaGrpcClientTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "wa" + Guid.NewGuid().ToString("N").Substring(0, 8));
     private WebApplication? _app;
 
-    private async Task<GrpcAdminClient> Start()
+    private async Task<GrpcAreaClient> Start()
     {
         Directory.CreateDirectory(_directory);
         var socket = Path.Combine(_directory, "f.sock");
@@ -74,7 +74,7 @@ public class AreaGrpcClientTests : IDisposable
         _app = builder.Build();
         _app.MapGrpcService<StandIn>();
         await _app.StartAsync();
-        return new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
+        return new GrpcAreaClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
     }
 
     public void Dispose()
@@ -132,7 +132,7 @@ public class AreaGrpcClientTests : IDisposable
     public async Task WhenNothingListens_EveryAreaCallReportsCoreUnavailable()
     {
         Directory.CreateDirectory(_directory);
-        var client = new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "none.sock"))));
+        var client = new GrpcAreaClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "none.sock"))));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.ListAreasAsync("tok"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.GetAreaAsync("tok", "x"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.CreateAreaAsync("tok", new AreaRecord { Id = "x" }));
@@ -144,7 +144,7 @@ public class FakeAreaClientTests
     [Fact]
     public async Task OkWrites_ChangeTheStore_AndRecordTheTokenAndCall()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeAreaClient();
         Assert.Equal(AdminResult.Ok, (await core.CreateAreaAsync("tok", new AreaRecord { Id = "a", Name = "A" })).Result);
         Assert.Equal("a", Assert.Single(await core.ListAreasAsync("tok")).Id);
         Assert.Equal("a", (await core.GetAreaAsync("tok", "a"))!.Id);
@@ -163,7 +163,7 @@ public class FakeAreaClientTests
     [InlineData(AdminResult.Invalid)]
     public async Task ANonOkResult_IsAnswered_AndTheStoreIsLeftAlone(AdminResult result)
     {
-        var core = new FakeAdminClient { AreaResult = result, AreaMessage = "fixed" }.AddArea("keep");
+        var core = new FakeAreaClient { AreaResult = result, AreaMessage = "fixed" }.AddArea("keep");
         var reply = await core.DeleteAreaAsync("tok", "keep");
         Assert.Equal((result, "fixed"), (reply.Result, reply.Message));
         Assert.Single(core.Areas);
@@ -174,9 +174,9 @@ public class FakeAreaClientTests
     [Fact]
     public async Task UnavailableAndRefusedAreRaisedByEveryAreaCall()
     {
-        var down = new FakeAdminClient { Unavailable = true };
+        var down = new FakeAreaClient { Unavailable = true };
         await Assert.ThrowsAsync<CoreUnavailableException>(() => down.ListAreasAsync("tok"));
-        var refusing = new FakeAdminClient { RefuseAreaCalls = true };
+        var refusing = new FakeAreaClient { RefuseAreaCalls = true };
         await Assert.ThrowsAsync<CoreRefusedException>(() => refusing.GetAreaAsync("tok", "a"));
     }
 }
@@ -185,17 +185,17 @@ public class AreaListPresenterTests
 {
     private const string Token = "token-1";
 
-    private static AreaListPresenter Make(FakeAdminClient core) => new(core, Token);
+    private static AreaListPresenter Make(FakeCore core) => new(core.Area, core.ItemTemplate, core.NpcTemplate, core.SeedMap, core.TerrainLibrary, Token);
 
     [Fact]
     public async Task Load_ListsTheAreasSortedByPrefix_WithRoomCounts_AndSendsTheToken()
     {
-        var core = new FakeAdminClient().AddArea("b", "Bee", "bees", 2).AddArea("a", "Ay", "", 0);
+        var core = new FakeCore().AddArea("b", "Bee", "bees", 2).AddArea("a", "Ay", "", 0);
         var p = Make(core);
         Assert.Equal(AreaOutcome.Ok, await p.LoadAsync());
         Assert.Equal(new[] { "a", "b" }, p.Areas.Select(a => a.Id));
         Assert.Equal(2, p.Areas[1].RoomCount);
-        Assert.Equal(new[] { Token }, core.AreaTokens.Distinct());
+        Assert.Equal(new[] { Token }, core.Area.AreaTokens.Distinct());
     }
 
     [Theory]
@@ -203,7 +203,7 @@ public class AreaListPresenterTests
     [InlineData(1, AreaListPresenter.ForbiddenError)]
     public async Task Load_CoreUnavailableOrRefused_ShowsAFixedError_AndNoRows(int how, string expected)
     {
-        var p = Make(how == 0 ? new FakeAdminClient { Unavailable = true } : new FakeAdminClient { RefuseAreaCalls = true });
+        var p = Make(how == 0 ? new FakeCore { Unavailable = true } : new FakeCore { Area = { RefuseAreaCalls = true } });
         Assert.Equal(AreaOutcome.Failed, await p.LoadAsync());
         Assert.Equal(expected, p.Error);
         Assert.Empty(p.Areas);
@@ -212,12 +212,12 @@ public class AreaListPresenterTests
     [Fact]
     public async Task Delete_Ok_And_NotFound_AreBothFinished()
     {
-        var core = new FakeAdminClient().AddArea("a");
+        var core = new FakeCore().AddArea("a");
         var p = Make(core);
         Assert.Equal(AreaOutcome.Ok, await p.DeleteAsync("a"));
         Assert.Equal("Area deleted.", p.Notice);
-        Assert.Empty(core.Areas);
-        core.AreaResult = AdminResult.NotFound;
+        Assert.Empty(core.Area.Areas);
+        core.Area.AreaResult = AdminResult.NotFound;
         Assert.Equal(AreaOutcome.Ok, await p.DeleteAsync("a"));
         Assert.Equal(AreaListPresenter.GoneError, p.Notice);
     }
@@ -225,12 +225,12 @@ public class AreaListPresenterTests
     [Fact]
     public async Task Delete_RefusedWhileRoomsUseIt_ShowsCoresMessageWithTheCount()
     {
-        var core = new FakeAdminClient { AreaResult = AdminResult.Refused, AreaMessage = "3 rooms still use this area. Move or delete them first." }.AddArea("a", rooms: 3);
+        var core = new FakeCore { Area = { AreaResult = AdminResult.Refused, AreaMessage = "3 rooms still use this area. Move or delete them first." } }.AddArea("a", rooms: 3);
         var p = Make(core);
         Assert.Equal(AreaOutcome.Failed, await p.DeleteAsync("a"));
         Assert.Equal("3 rooms still use this area. Move or delete them first.", p.Error);
-        Assert.Single(core.Areas);
-        core.AreaMessage = string.Empty;
+        Assert.Single(core.Area.Areas);
+        core.Area.AreaMessage = string.Empty;
         await p.DeleteAsync("a");
         Assert.Equal(AreaListPresenter.RefusedError, p.Error);
     }
@@ -241,7 +241,7 @@ public class AreaListPresenterTests
     [InlineData(AdminResult.Failed, AreaListPresenter.FailedError)]
     public async Task Delete_OtherResults_ShowTheirFixedSentence(AdminResult result, string expected)
     {
-        var p = Make(new FakeAdminClient { AreaResult = result }.AddArea("a"));
+        var p = Make(new FakeCore { Area = { AreaResult = result } }.AddArea("a"));
         Assert.Equal(AreaOutcome.Failed, await p.DeleteAsync("a"));
         Assert.Equal(expected, p.Error);
     }
@@ -249,10 +249,10 @@ public class AreaListPresenterTests
     [Fact]
     public async Task Delete_CoreUnavailableOrRefused_ShowsAFixedError()
     {
-        var down = Make(new FakeAdminClient { Unavailable = true });
+        var down = Make(new FakeCore { Unavailable = true });
         await down.DeleteAsync("a");
         Assert.Equal(AreaListPresenter.UnavailableError, down.Error);
-        var refused = Make(new FakeAdminClient { RefuseAreaCalls = true });
+        var refused = Make(new FakeCore { Area = { RefuseAreaCalls = true } });
         await refused.DeleteAsync(null);
         Assert.Equal(AreaListPresenter.ForbiddenError, refused.Error);
     }
@@ -261,12 +261,12 @@ public class AreaListPresenterTests
 
 public class AreaDropdownPresenterTests
 {
-    private static CreatorPresenter Creator(FakeAdminClient core) => new(new RoomCreationService(core), "abc");
+    private static CreatorPresenter Creator(FakeCore core) => new(new RoomCreationService(core.Area, core.Room), "abc");
 
     [Fact]
     public async Task Creator_KeyPrefix_FollowsTheChosenArea_AndIsEmptyBeforeOrForAnUnknownOne()
     {
-        var p = Creator(new FakeAdminClient().AddArea("sample_area", "Sample area").AddArea("desert"));
+        var p = Creator(new FakeCore().AddArea("sample_area", "Sample area").AddArea("desert"));
         await p.LoadAreasAsync();
         Assert.Equal(new[] { "desert", "sample_area" }, p.Areas.Select(a => a.Id));
         Assert.False(p.AreaChosen);
@@ -282,23 +282,23 @@ public class AreaDropdownPresenterTests
     [Fact]
     public async Task Creator_TheStoredKeyIsThePrefixPlusTheLocalPart_SoTheyCannotDisagree()
     {
-        var core = new FakeAdminClient().AddArea("sample_area");
+        var core = new FakeCore().AddArea("sample_area");
         var p = Creator(core);
         await p.LoadAreasAsync();
         p.Form.Area = "sample_area"; p.Form.Key = "hall"; p.Form.Short = "a hall"; p.Form.Long = "A hall.";
         Assert.Equal(CreatorOutcome.Created, await p.CreateAsync());
         Assert.Equal("sample_area.hall", p.CreatedKey);
-        Assert.Equal("sample_area.hall", core.RoomCreates.Single().Key);
-        Assert.Equal("sample_area", core.RoomCreates.Single().Area);
+        Assert.Equal("sample_area.hall", core.Room.RoomCreates.Single().Key);
+        Assert.Equal("sample_area", core.Room.RoomCreates.Single().Area);
     }
 
     [Fact]
     public async Task Creator_AreasAreEmpty_WhenCoreCannotAnswer()
     {
-        var p = Creator(new FakeAdminClient { Unavailable = true });
+        var p = Creator(new FakeCore { Unavailable = true });
         await p.LoadAreasAsync();
         Assert.Empty(p.Areas);
-        var refused = Creator(new FakeAdminClient { RefuseAreaCalls = true });
+        var refused = Creator(new FakeCore { Area = { RefuseAreaCalls = true } });
         await refused.LoadAreasAsync();
         Assert.Empty(refused.Areas);
     }
@@ -306,18 +306,18 @@ public class AreaDropdownPresenterTests
     [Fact]
     public async Task RoomEdit_MoveAreas_AreTheAreaRecords_OrNoneWhenCoreCannotAnswer()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall").AddArea("z").AddArea("t").AddArea("empty");
-        var p = new RoomEditPresenter(core, "tok", "t.hall");
+        var core = new FakeCore().AddRoom("t.hall").AddArea("z").AddArea("t").AddArea("empty");
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, "tok", "t.hall");
         Assert.Equal(new[] { "empty", "t", "z" }, (await p.GetAreasAsync()).Select(a => a.Id));
-        Assert.Empty(await new RoomEditPresenter(new FakeAdminClient { Unavailable = true }, "tok", "t.hall").GetAreasAsync());
-        Assert.Empty(await new RoomEditPresenter(new FakeAdminClient { RefuseAreaCalls = true }, "tok", "t.hall").GetAreasAsync());
+        Assert.Empty(await new RoomEditPresenter(new FakeAreaClient { Unavailable = true }, new FakeBehaviorClient(), new FakeGenerationClient(), new FakeRoomClient(), "tok", "t.hall").GetAreasAsync());
+        Assert.Empty(await new RoomEditPresenter(new FakeAreaClient { RefuseAreaCalls = true }, new FakeBehaviorClient(), new FakeGenerationClient(), new FakeRoomClient(), "tok", "t.hall").GetAreasAsync());
     }
 
     [Fact]
     public async Task Map_ListsEmptyAreasToo_LabelsThemWithTheirName_AndKeepsRoomAreasWithoutARecord()
     {
-        var core = new FakeAdminClient().AddArea("a", "Alpha").AddArea("empty", "Nothing yet").AddRoom("a.x", "a").AddRoom("legacy.x", "legacy");
-        var p = new CreatorMapPresenter(core, "tok");
+        var core = new FakeCore().AddArea("a", "Alpha").AddArea("empty", "Nothing yet").AddRoom("a.x", "a").AddRoom("legacy.x", "legacy");
+        var p = new CreatorMapPresenter(core.Area, core.Room, core.TerrainLibrary, "tok");
         Assert.Equal(MapOutcome.Ok, await p.LoadAsync(null, null));
         Assert.Equal(new[] { "a", "empty", "legacy" }, p.Areas);
         Assert.Equal("a - Alpha", p.LabelFor("a"));
@@ -332,8 +332,8 @@ public class AreaDropdownPresenterTests
     [Fact]
     public async Task Map_WhenTheAreaListIsRefused_TheRoomsAloneGiveTheList()
     {
-        var core = new FakeAdminClient { RefuseAreaCalls = true }.AddRoom("a.x", "a");
-        var p = new CreatorMapPresenter(core, "tok");
+        var core = new FakeCore { Area = { RefuseAreaCalls = true } }.AddRoom("a.x", "a");
+        var p = new CreatorMapPresenter(core.Area, core.Room, core.TerrainLibrary, "tok");
         Assert.Equal(MapOutcome.Ok, await p.LoadAsync(null, null));
         Assert.Equal(new[] { "a" }, p.Areas);
         Assert.Equal("a", p.LabelFor("a"));
@@ -342,9 +342,9 @@ public class AreaDropdownPresenterTests
     [Fact]
     public async Task Map_AnAreaRecordWithABlankName_IsLabelledByItsPrefix()
     {
-        var core = new FakeAdminClient().AddRoom("a.x", "a");
-        core.Areas["a"] = new AreaRecord { Id = "a", Name = " " };
-        var p = new CreatorMapPresenter(core, "tok");
+        var core = new FakeCore().AddRoom("a.x", "a");
+        core.Area.Areas["a"] = new AreaRecord { Id = "a", Name = " " };
+        var p = new CreatorMapPresenter(core.Area, core.Room, core.TerrainLibrary, "tok");
         await p.LoadAsync(null, null);
         Assert.Equal("a", p.LabelFor("a"));
     }
@@ -399,11 +399,11 @@ public class AreaPageRenderTests
 
         private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, T component) { _provider = provider; _renderer = renderer; _root = root; _component = component; }
 
-        public static async Task<Page<T>> OpenAsync(FakeAdminClient core, Dictionary<string, object?>? parameters = null)
+        public static async Task<Page<T>> OpenAsync(FakeCore core, Dictionary<string, object?>? parameters = null)
         {
             var services = new ServiceCollection();
-            services.AddSingleton<IAdminClient>(core);
-            services.AddSingleton<IRoomCreationService>(new RoomCreationService(core));
+            core.Register(services);
+            services.AddSingleton<IRoomCreationService>(new RoomCreationService(core.Area, core.Room));
             services.AddSingleton<NavigationManager, TestNav>();
             services.AddSingleton<NoticeService>();
             services.AddSingleton<IJSRuntime>(new NoJs());
@@ -479,7 +479,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task AreasPage_ListsPrefixNameDescriptionAndRoomCount_AsATableAndAsStackedCards_WithTheHelpText()
     {
-        var core = new FakeAdminClient().AddArea("sample_area", "Sample area", "A tiny place.", 4).AddArea("desert", "Desert", "", 0);
+        var core = new FakeCore().AddArea("sample_area", "Sample area", "A tiny place.", 4).AddArea("desert", "Desert", "", 0);
         await using var page = await Page<AreaList>.OpenAsync(core);
         var html = await page.Html();
         Assert.Contains("<h1>Areas</h1>", html);
@@ -498,7 +498,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task AreasPage_WithNoAreas_SaysSo_InBothLayouts()
     {
-        await using var page = await Page<AreaList>.OpenAsync(new FakeAdminClient());
+        await using var page = await Page<AreaList>.OpenAsync(new FakeCore());
         var html = await page.Html();
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "There are no areas\\.").Count);
     }
@@ -506,7 +506,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task AreasPage_WhenCoreIsDown_ShowsTheFixedError()
     {
-        await using var page = await Page<AreaList>.OpenAsync(new FakeAdminClient { Unavailable = true });
+        await using var page = await Page<AreaList>.OpenAsync(new FakeCore { Unavailable = true });
         Assert.Contains(AreaListPresenter.UnavailableError, await page.Html());
     }
 
@@ -516,18 +516,18 @@ public class AreaPageRenderTests
     [Fact]
     public async Task AreasPage_Delete_AsksForConfirmationNamingTheArea_ThenSendsOneDelete()
     {
-        var core = new FakeAdminClient().AddArea("desert", "Desert").AddArea("keep", "Keep");
+        var core = new FakeCore().AddArea("desert", "Desert").AddArea("keep", "Keep");
         await using var page = await Page<AreaList>.OpenAsync(core);
-        await page.Invoke("Ask", core.Areas["desert"]);
+        await page.Invoke("Ask", core.Area.Areas["desert"]);
         var html = await page.Html();
         Assert.Contains("role=\"alertdialog\"", html);
         Assert.Contains(AreaListPresenter.DeleteConfirm + " (desert)", html);
-        Assert.DoesNotContain("DeleteArea", string.Join(",", core.AreaCalls));   // nothing sent before the confirm
+        Assert.DoesNotContain("DeleteArea", string.Join(",", core.Area.AreaCalls));   // nothing sent before the confirm
 
         await page.Call("ConfirmDeleteAsync");
         html = await page.Html();
-        Assert.Equal(1, core.AreaCalls.Count(c => c.StartsWith("DeleteArea")));
-        Assert.Contains("DeleteArea:desert", core.AreaCalls);
+        Assert.Equal(1, core.Area.AreaCalls.Count(c => c.StartsWith("DeleteArea")));
+        Assert.Contains("DeleteArea:desert", core.Area.AreaCalls);
         Assert.Contains("Area deleted.", html);
         Assert.DoesNotContain("<td>desert</td>", html);
         Assert.Contains("<td>keep</td>", html);
@@ -537,22 +537,22 @@ public class AreaPageRenderTests
     [Fact]
     public async Task AreasPage_Delete_Cancel_SendsNothing()
     {
-        var core = new FakeAdminClient().AddArea("desert");
+        var core = new FakeCore().AddArea("desert");
         await using var page = await Page<AreaList>.OpenAsync(core);
-        await page.Invoke("Ask", core.Areas["desert"]);
+        await page.Invoke("Ask", core.Area.Areas["desert"]);
         await page.Call("CancelDelete");
         Assert.DoesNotContain("role=\"alertdialog\"", await page.Html());
-        Assert.DoesNotContain(core.AreaCalls, c => c.StartsWith("DeleteArea"));
+        Assert.DoesNotContain(core.Area.AreaCalls, c => c.StartsWith("DeleteArea"));
         await page.Call("ConfirmDeleteAsync");   // nothing is pending: still nothing sent
-        Assert.DoesNotContain(core.AreaCalls, c => c.StartsWith("DeleteArea"));
+        Assert.DoesNotContain(core.Area.AreaCalls, c => c.StartsWith("DeleteArea"));
     }
 
     [Fact]
     public async Task AreasPage_Delete_RefusedWhileRoomsUseIt_ShowsTheCountMessage_AndKeepsTheRow()
     {
-        var core = new FakeAdminClient { AreaResult = AdminResult.Refused, AreaMessage = "3 rooms still use this area. Move or delete them first. Nothing was changed." }.AddArea("t", "Test", "", 3);
+        var core = new FakeCore { Area = { AreaResult = AdminResult.Refused, AreaMessage = "3 rooms still use this area. Move or delete them first. Nothing was changed." } }.AddArea("t", "Test", "", 3);
         await using var page = await Page<AreaList>.OpenAsync(core);
-        await page.Invoke("Ask", core.Areas["t"]);
+        await page.Invoke("Ask", core.Area.Areas["t"]);
         await page.Call("ConfirmDeleteAsync");
         var html = await page.Html();
         Assert.Contains("3 rooms still use this area.", html);
@@ -562,7 +562,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task AreasPage_EveryActionButtonIsAButton_WithTheMutatingMarker_ForTheReconnectGuard()
     {
-        await using var page = await Page<AreaList>.OpenAsync(new FakeAdminClient().AddArea("a"));
+        await using var page = await Page<AreaList>.OpenAsync(new FakeCore().AddArea("a"));
         var html = await page.Html();
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "data-mutating").Count);   // delete, in the table and in the card (Edit is a link)
     }
@@ -572,7 +572,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task CreatePage_AreaIsARealSelect_WithALabel_OfTheAreaRecords_AndNoDatalist()
     {
-        var core = new FakeAdminClient().AddArea("sample_area", "Sample area").AddArea("desert", "Desert");
+        var core = new FakeCore().AddArea("sample_area", "Sample area").AddArea("desert", "Desert");
         await using var page = await Page<Creator>.OpenAsync(core);
         var html = await page.Html();
         Assert.Contains("<label for=\"cr-area\">Area</label>", html);
@@ -588,7 +588,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task CreatePage_PickingAnArea_ShowsItsPrefixAsFixedTextBeforeTheLocalKey()
     {
-        var core = new FakeAdminClient().AddArea("sample_area", "Sample area");
+        var core = new FakeCore().AddArea("sample_area", "Sample area");
         await using var page = await Page<Creator>.OpenAsync(core);
         Assert.Contains("<span class=\"mud-keyprefix\" id=\"cr-prefix\" aria-hidden=\"true\"></span>", await page.Html());   // empty until an area is chosen
 
@@ -606,7 +606,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task CreatePage_WithNoAreas_OffersOnlyThePlaceholder_AndLinksToTheAreasPage()
     {
-        await using var page = await Page<Creator>.OpenAsync(new FakeAdminClient());
+        await using var page = await Page<Creator>.OpenAsync(new FakeCore());
         var html = await page.Html();
         Assert.Contains("(choose an area)", html);
         Assert.Contains("href=\"" + WebRoutes.Areas + "\"", html);
@@ -617,7 +617,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task RoomEditPage_MoveArea_IsARealSelect_WithTheCurrentAreaSelected_AndTheFixedPrefix_AndReadOnlyAreaText()
     {
-        var core = new FakeAdminClient().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0).AddArea("t", "Test land").AddArea("elsewhere", "Elsewhere");
+        var core = new FakeCore().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0).AddArea("t", "Test land").AddArea("elsewhere", "Elsewhere");
         await using var page = await Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
         var html = await page.Html();
         Assert.Contains("<label for=\"re-newarea\">Area</label>", html);
@@ -636,7 +636,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task RoomEditPage_MovePrefixFollowsTheChosenArea_AndTheMoveSendsThatAreaWithTheLocalKey()
     {
-        var core = new FakeAdminClient().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0).AddArea("t", "Test land").AddArea("elsewhere", "Elsewhere");
+        var core = new FakeCore().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0).AddArea("t", "Test land").AddArea("elsewhere", "Elsewhere");
         await using var page = await Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
         PresenterOf<RoomEdit, RoomEditPresenter>(page).NewArea = "elsewhere";   // what the select's change handler does
         await page.Refresh();
@@ -646,13 +646,13 @@ public class AreaPageRenderTests
         Assert.DoesNotContain("<option value=\"t\" selected>", html);
         var presenter = PresenterOf<RoomEdit, RoomEditPresenter>(page);
         Assert.Equal(RoomEditOutcome.Moved, await presenter.MoveAsync());
-        Assert.Equal(("t.hall", "elsewhere", "hall"), core.RoomMoves.Single());
+        Assert.Equal(("t.hall", "elsewhere", "hall"), core.Room.RoomMoves.Single());
     }
 
     [Fact]
     public async Task RoomEditPage_MoveArea_WhenTheRoomsAreaHasNoRecord_ShowsAPlaceholder_AndNoPrefix()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0).AddArea("elsewhere");
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0).AddArea("elsewhere");
         await using var page = await Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
         var html = await page.Html();
         Assert.Contains("(choose an area)", html);
@@ -664,7 +664,7 @@ public class AreaPageRenderTests
     [Fact]
     public async Task MapPage_AreaSelect_ListsEmptyAreasToo_WithTheirNames()
     {
-        var core = new FakeAdminClient().AddArea("a", "Alpha").AddArea("empty", "Nothing yet").AddRoom("a.x", "a");
+        var core = new FakeCore().AddArea("a", "Alpha").AddArea("empty", "Nothing yet").AddRoom("a.x", "a");
         await using var page = await Page<CreatorMap>.OpenAsync(core);
         var html = await page.Html();
         Assert.Contains("<select id=\"map-area\"", html);
@@ -676,19 +676,19 @@ public class AreaPageRenderTests
 // The default area is preselected where an area is needed and no link supplied one; a link still wins; the dropdowns are otherwise unchanged.
 public class DefaultAreaPreselectTests
 {
-    private static FakeAdminClient Core() => new FakeAdminClient().AddArea("default", "Default").AddArea("desert", "Desert");
+    private static FakeCore Core() => new FakeCore().AddArea("default", "Default").AddArea("desert", "Desert");
 
     [Fact]
     public async Task CreateRoom_PreselectsDefault_WhenNoAreaWasSupplied_AndALinkStillWins()
     {
-        var p = new CreatorPresenter(new RoomCreationService(Core()), "abc");
+        var p = new CreatorPresenter(new RoomCreationService(Core().Area, Core().Room), "abc");
         await p.LoadAreasAsync();
         p.Prefill(null, null, null, null);
         Assert.Equal("default", p.Form.Area);
         Assert.Equal("default.", p.KeyPrefix);
         Assert.Equal(new[] { "default", "desert" }, p.Areas.Select(a => a.Id));   // the list is unchanged
 
-        var linked = new CreatorPresenter(new RoomCreationService(Core()), "abc");
+        var linked = new CreatorPresenter(new RoomCreationService(Core().Area, Core().Room), "abc");
         await linked.LoadAreasAsync();
         linked.Prefill("desert", 1, 2, 0);
         Assert.Equal("desert", linked.Form.Area);
@@ -697,7 +697,7 @@ public class DefaultAreaPreselectTests
     [Fact]
     public async Task CreateRoom_WithoutADefaultRecord_NothingIsPreselected()
     {
-        var p = new CreatorPresenter(new RoomCreationService(new FakeAdminClient().AddArea("desert")), "abc");
+        var p = new CreatorPresenter(new RoomCreationService(new FakeAreaClient().AddArea("desert"), new FakeRoomClient()), "abc");
         await p.LoadAreasAsync();
         p.Prefill(null, null, null, null);
         Assert.False(p.AreaChosen);
@@ -706,12 +706,12 @@ public class DefaultAreaPreselectTests
     [Fact]
     public async Task NewItemTemplate_PreselectsDefault_UnlessALinkSuppliedAnArea()
     {
-        var p = new ItemTemplateEditPresenter(Core(), "tok", null);
+        var p = new ItemTemplateEditPresenter(Core().Area, Core().Behavior, Core().ItemTemplate, "tok", null);
         await p.LoadAsync();
         Assert.Equal("default", p.NewArea);
         Assert.Equal("default.", p.KeyPrefix);
 
-        var linked = new ItemTemplateEditPresenter(Core(), "tok", null) { NewArea = "desert" };
+        var linked = new ItemTemplateEditPresenter(Core().Area, Core().Behavior, Core().ItemTemplate, "tok", null) { NewArea = "desert" };
         await linked.LoadAsync();
         Assert.Equal("desert", linked.NewArea);
     }
@@ -720,25 +720,25 @@ public class DefaultAreaPreselectTests
     public async Task TerrainList_AndNewTerrainEntry_PreselectDefault_ALinkWins()
     {
         var core = Core().AddTerrainType("default.grass").AddTerrainType("desert.sand");
-        var list = new TerrainListPresenter(core, "tok");
+        var list = new TerrainListPresenter(core.Area, core.TerrainLibrary, "tok");
         await list.LoadAsync(null, null, null, null, null);
         Assert.Equal("default", list.Area);
         Assert.Equal("default.grass", list.Terrain);
 
-        var linked = new TerrainListPresenter(core, "tok");
+        var linked = new TerrainListPresenter(core.Area, core.TerrainLibrary, "tok");
         await linked.LoadAsync("desert", null, null, null, null);
         Assert.Equal("desert", linked.Area);
 
-        var unknown = new TerrainListPresenter(core, "tok");
+        var unknown = new TerrainListPresenter(core.Area, core.TerrainLibrary, "tok");
         await unknown.LoadAsync("nonexistent", null, null, null, null);
         Assert.Null(unknown.Area);   // an explicit but unknown area is not replaced by the default
 
-        var edit = new TerrainEditPresenter(core, "tok", "fragment", null);
+        var edit = new TerrainEditPresenter(core.Area, core.TerrainLibrary, "tok", "fragment", null);
         await edit.LoadAsync();
         Assert.Equal("default", edit.Area);
         Assert.Equal("default.grass", edit.Terrain);
 
-        var editLinked = new TerrainEditPresenter(core, "tok", "fragment", null, "desert", null);
+        var editLinked = new TerrainEditPresenter(core.Area, core.TerrainLibrary, "tok", "fragment", null, "desert", null);
         await editLinked.LoadAsync();
         Assert.Equal("desert", editLinked.Area);
     }

@@ -10,10 +10,10 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // Seed maps website pages (specs/WEB.md "Seed maps"): the client calls, the list page, the one edit page for new and existing maps, Check/preview,
-// regenerate (dry run first, then confirm) and delete. Rendered with HtmlRenderer over FakeAdminClient.
+// regenerate (dry run first, then confirm) and delete. Rendered with HtmlRenderer over FakeCore.
 public class SeedMapWebTests
 {
-    private static FakeAdminClient Core() => new FakeAdminClient().AddArea("a", "Alpha").AddArea("b", "Beta")
+    private static FakeCore Core() => new FakeCore().AddArea("a", "Alpha").AddArea("b", "Beta")
         .AddSeedMap("ruins", "a", "generator:\n  prefix: a\n", 3, "web", 2).AddSeedMap("coast", "a", "generator:\n  prefix: a\n", 1, "file").AddSeedMap("elsewhere", "b");
 
     private static Dictionary<string, object?> Q(string? name = null, string? area = null) => new() { ["Name"] = name, ["Area"] = area };
@@ -83,7 +83,7 @@ public class SeedMapWebTests
     [Fact]
     public async Task List_CoreUnavailableOrRefused_ShowsAFixedErrorAndNoRows()
     {
-        await using var down = await Harness.Page<SeedMapList>.OpenAsync(new FakeAdminClient { Unavailable = true }, new() { ["Area"] = "a" });
+        await using var down = await Harness.Page<SeedMapList>.OpenAsync(new FakeCore { Unavailable = true }, new() { ["Area"] = "a" });
         Assert.Contains(SeedMapListPresenter.UnavailableError, await down.Html());
         var refusing = Core();
         refusing.RefuseRoomCalls = true;
@@ -168,8 +168,8 @@ public class SeedMapWebTests
     public async Task EditExisting_ShowsTheNameReadOnly_TheStoredText_VersionAndSource_TheSectionsAndTheBackLink()
     {
         var core = Core();
-        core.SeedMaps["ruins"].Yaml = "generator:\n  prefix: a\n# stored text";
-        core.SeedMapGenerated["ruins"] = new() { "a.x00y00", "a.x01y00" };
+        core.SeedMap.SeedMaps["ruins"].Yaml = "generator:\n  prefix: a\n# stored text";
+        core.SeedMap.SeedMapGenerated["ruins"] = new() { "a.x00y00", "a.x01y00" };
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.Contains("<h1>Edit seed map</h1>", html);
@@ -250,17 +250,17 @@ public class SeedMapWebTests
     public async Task Check_RunsValidateWithoutSaving_ShowsTheValidResultTheGridAndTheLegendSwatches()
     {
         var core = Core();
-        core.ValidateResult = new ValidateSeedMapReply { Valid = true, RoomCount = 7, Prefix = "a", Preview = "#.#\n...", Warnings = { "one terrain has two colours" } };
-        core.ValidateResult.Legend.Add(new SeedMapLegendEntry { Glyph = ".", Terrain = "grass", Color = "#228B22" });
-        core.ValidateResult.Legend.Add(new SeedMapLegendEntry { Glyph = "#", Terrain = "wall", Color = "" });
+        core.SeedMap.ValidateResult = new ValidateSeedMapReply { Valid = true, RoomCount = 7, Prefix = "a", Preview = "#.#\n...", Warnings = { "one terrain has two colours" } };
+        core.SeedMap.ValidateResult.Legend.Add(new SeedMapLegendEntry { Glyph = ".", Terrain = "grass", Color = "#228B22" });
+        core.SeedMap.ValidateResult.Legend.Add(new SeedMapLegendEntry { Glyph = "#", Terrain = "wall", Color = "" });
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         Assert.Contains("Not checked yet.", await page.Html());
 
         await page.Invoke("CheckAsync");
         var html = WebUtility.HtmlDecode(await page.Html());
 
-        Assert.Equal(("ruins", "a"), (core.ValidateCalls.Single().Name, core.ValidateCalls.Single().Area));
-        Assert.Empty(core.SeedMapSaves);                       // nothing saved
+        Assert.Equal(("ruins", "a"), (core.SeedMap.ValidateCalls.Single().Name, core.SeedMap.ValidateCalls.Single().Area));
+        Assert.Empty(core.SeedMap.SeedMapSaves);                       // nothing saved
         Assert.Contains("The map is valid: 7 rooms.", html);
         Assert.Contains("<pre class=\"mud-gridpreview\" id=\"sm-grid\"", html);
         Assert.Contains("#.#\n...", html);
@@ -274,24 +274,24 @@ public class SeedMapWebTests
     public async Task Check_Errors_AreAListWithLineHints_TheGeneratorsMessagesVerbatim_AndTheGridStillShows()
     {
         var core = Core();
-        core.ValidateResult = new ValidateSeedMapReply { Valid = false, Prefix = "a", Preview = "..x" };
-        core.ValidateResult.Problems.Add(new SeedMapProblem { Message = "YAML syntax error at line 4: bad indent", Line = 4 });
-        core.ValidateResult.Problems.Add(new SeedMapProblem { Message = "grid: glyph 'x' at column 2, row 0 is not in the legend.", Line = 0 });
+        core.SeedMap.ValidateResult = new ValidateSeedMapReply { Valid = false, Prefix = "a", Preview = "..x" };
+        core.SeedMap.ValidateResult.Problems.Add(new SeedMapProblem { Message = "YAML syntax error at line 4: bad indent", Line = 4 });
+        core.SeedMap.ValidateResult.Problems.Add(new SeedMapProblem { Message = "grid: glyph 'x' at column 2, row 0 is not in the legend.", Line = 0 });
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("CheckAsync");
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.Matches("<ul role=\"alert\" class=\"mud-error\" id=\"sm-problems\">\\s*<li>Line 4: YAML syntax error at line 4: bad indent</li>\\s*<li>grid: glyph 'x' at column 2, row 0 is not in the legend.</li>", html);
         Assert.Contains("The map has 2 problems (listed above).", html);
         Assert.Contains("..x", html);
-        Assert.Empty(core.SeedMapSaves);
+        Assert.Empty(core.SeedMap.SeedMapSaves);
     }
 
     [Fact]
     public async Task Check_ForANewMap_SendsTheTypedNameAndThePagesArea_AndShowsAPrefixMismatchBeforeSaving()
     {
         var core = Core();
-        core.ValidateResult = new ValidateSeedMapReply { Valid = false, Prefix = "b" };
-        core.ValidateResult.Problems.Add(new SeedMapProblem { Message = "The generator prefix 'b' does not match the area 'a'. A seed map belongs to the area named by its generator prefix." });
+        core.SeedMap.ValidateResult = new ValidateSeedMapReply { Valid = false, Prefix = "b" };
+        core.SeedMap.ValidateResult.Problems.Add(new SeedMapProblem { Message = "The generator prefix 'b' does not match the area 'a'. A seed map belongs to the area named by its generator prefix." });
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q(null, "a"));
         var presenter = page.Presenter<SeedMapEditPresenter>();
         presenter.FormName = "coast2";
@@ -299,8 +299,8 @@ public class SeedMapWebTests
 
         await page.Invoke("SaveAsync");   // the pinned bar: check first, nothing written when it fails
 
-        Assert.Equal(("coast2", "a"), (core.ValidateCalls.Single().Name, core.ValidateCalls.Single().Area));
-        Assert.Empty(core.SeedMapSaves);
+        Assert.Equal(("coast2", "a"), (core.SeedMap.ValidateCalls.Single().Name, core.SeedMap.ValidateCalls.Single().Area));
+        Assert.Empty(core.SeedMap.SeedMapSaves);
         Assert.Contains("does not match the area 'a'", WebUtility.HtmlDecode(await page.Html()));
         Assert.Empty(page.Nav.Visited);
     }
@@ -327,9 +327,9 @@ public class SeedMapWebTests
         presenter.FormName = " harbour ";
         await page.Invoke("SaveAsync");
 
-        Assert.Equal("harbour", core.SeedMapSaves.Single().Name);
-        Assert.Contains("prefix: a", core.SeedMapSaves.Single().Yaml);
-        Assert.Contains("CreateSeedMap:harbour", core.SeedMapCalls);
+        Assert.Equal("harbour", core.SeedMap.SeedMapSaves.Single().Name);
+        Assert.Contains("prefix: a", core.SeedMap.SeedMapSaves.Single().Yaml);
+        Assert.Contains("CreateSeedMap:harbour", core.SeedMap.SeedMapCalls);
         Assert.Equal("Seed map created.", page.Notices.Take());
         Assert.Equal("/creator/seed-maps?area=a", page.Nav.Visited.Single());
     }
@@ -344,11 +344,11 @@ public class SeedMapWebTests
         presenter.FormYaml = "generator:\n  prefix: a\n# edited";
         await page.Invoke("SaveAsync");
 
-        Assert.Equal(("ruins", "generator:\n  prefix: a\n# edited"), core.SeedMapSaves.Single());
-        Assert.Contains("UpdateSeedMap:ruins", core.SeedMapCalls);
-        Assert.DoesNotContain(core.SeedMapCalls, c => c.StartsWith("CreateSeedMap"));
+        Assert.Equal(("ruins", "generator:\n  prefix: a\n# edited"), core.SeedMap.SeedMapSaves.Single());
+        Assert.Contains("UpdateSeedMap:ruins", core.SeedMap.SeedMapCalls);
+        Assert.DoesNotContain(core.SeedMap.SeedMapCalls, c => c.StartsWith("CreateSeedMap"));
         Assert.Equal("Seed map saved.", page.Notices.Take());
-        Assert.Equal(4, core.SeedMaps["ruins"].Version);
+        Assert.Equal(4, core.SeedMap.SeedMaps["ruins"].Version);
         Assert.Equal("/creator/seed-maps?area=a", page.Nav.Visited.Single());
     }
 
@@ -356,7 +356,7 @@ public class SeedMapWebTests
     public async Task Save_NoChange_IsAnOkWithTheNothingChangedNotice()
     {
         var core = Core();
-        core.SeedMapResult = AdminResult.NoChange;
+        core.SeedMap.SeedMapResult = AdminResult.NoChange;
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("SaveAsync");
         Assert.Equal("Nothing was changed.", page.Notices.Take());
@@ -367,8 +367,8 @@ public class SeedMapWebTests
     public async Task Save_Invalid_ShowsCoresProblemsVerbatim_KeepsTheTypedText_AndStays()
     {
         var core = Core();
-        core.SeedMapResult = AdminResult.Invalid;
-        core.SeedMapProblems.Add(new SeedMapProblem { Message = "overrides[1]: unknown template 'x'.", Line = 0 });
+        core.SeedMap.SeedMapResult = AdminResult.Invalid;
+        core.SeedMap.SeedMapProblems.Add(new SeedMapProblem { Message = "overrides[1]: unknown template 'x'.", Line = 0 });
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         page.Presenter<SeedMapEditPresenter>().FormYaml = "generator:\n  prefix: a\n# my work in progress";
         await page.Invoke("SaveAsync");
@@ -389,7 +389,7 @@ public class SeedMapWebTests
     public async Task Save_EveryOtherResult_ShowsAFixedMessage_AndStays(AdminResult result, string expected)
     {
         var core = Core();
-        core.SeedMapResult = result;
+        core.SeedMap.SeedMapResult = result;
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("SaveAsync");
         Assert.Contains(expected, await page.Html());
@@ -400,8 +400,8 @@ public class SeedMapWebTests
     public async Task Save_Refused_WithCoresMessage_ShowsItVerbatim()
     {
         var core = Core();
-        core.SeedMapResult = AdminResult.Refused;
-        core.SeedMapMessage = "The terrain library is not available, so the map cannot be checked. Nothing was changed.";
+        core.SeedMap.SeedMapResult = AdminResult.Refused;
+        core.SeedMap.SeedMapMessage = "The terrain library is not available, so the map cannot be checked. Nothing was changed.";
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("SaveAsync");
         Assert.Contains("The terrain library is not available, so the map cannot be checked. Nothing was changed.", await page.Html());
@@ -427,14 +427,14 @@ public class SeedMapWebTests
     public async Task Regenerate_RunsADryRunFirst_ShowsTheReport_AndNothingIsWrittenUntilConfirmed()
     {
         var core = Core();
-        core.RegenMapResult.Rooms.Add(new RoomGenLine { Key = "a.x00y00", Outcome = RoomGenOutcome.RoomGenReplaced });
-        core.RegenMapResult.Rooms.Add(new RoomGenLine { Key = "a.x01y00", Outcome = RoomGenOutcome.RoomGenUnchanged });
+        core.SeedMap.RegenMapResult.Rooms.Add(new RoomGenLine { Key = "a.x00y00", Outcome = RoomGenOutcome.RoomGenReplaced });
+        core.SeedMap.RegenMapResult.Rooms.Add(new RoomGenLine { Key = "a.x01y00", Outcome = RoomGenOutcome.RoomGenUnchanged });
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
 
         await page.Invoke("RegenDryRunAsync");
         var html = WebUtility.HtmlDecode(await page.Html());
 
-        Assert.Equal(new[] { ("ruins", true) }, core.RegenMapCalls);
+        Assert.Equal(new[] { ("ruins", true) }, core.SeedMap.RegenMapCalls);
         Assert.Contains("Dry run: 2 rooms would be replaced, 1 unchanged.", html);
         Assert.Contains("a.x00y00: Replaced", html);
         Assert.Contains("role=\"alertdialog\" aria-label=\"Confirm regenerate\"", html);
@@ -444,7 +444,7 @@ public class SeedMapWebTests
 
         await page.Invoke("ConfirmRegenAsync");
         html = WebUtility.HtmlDecode(await page.Html());
-        Assert.Equal(new[] { ("ruins", true), ("ruins", false) }, core.RegenMapCalls);
+        Assert.Equal(new[] { ("ruins", true), ("ruins", false) }, core.SeedMap.RegenMapCalls);
         Assert.Contains("Regenerated: 2 rooms replaced, 1 unchanged.", html);
         Assert.DoesNotContain("role=\"alertdialog\" aria-label=\"Confirm regenerate\"", html);
         Assert.Contains("id=\"sm-regen\"", html);
@@ -457,7 +457,7 @@ public class SeedMapWebTests
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("RegenDryRunAsync");
         await page.Invoke("DismissRegen");
-        Assert.Equal(new[] { ("ruins", true) }, core.RegenMapCalls);
+        Assert.Equal(new[] { ("ruins", true) }, core.SeedMap.RegenMapCalls);
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.DoesNotContain("alertdialog", html);
         Assert.Contains("id=\"sm-regen\"", html);
@@ -467,13 +467,13 @@ public class SeedMapWebTests
     public async Task Regenerate_AFailedDryRun_ShowsCoresFirstErrorAndOffersNoConfirmation()
     {
         var core = Core();
-        core.RegenMapResult = new GenerationReply { Result = AdminResult.Invalid, Errors = { "grid: glyph 'x' at column 2, row 0 is not in the legend." } };
+        core.SeedMap.RegenMapResult = new GenerationReply { Result = AdminResult.Invalid, Errors = { "grid: glyph 'x' at column 2, row 0 is not in the legend." } };
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("RegenDryRunAsync");
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.Contains("grid: glyph 'x' at column 2, row 0 is not in the legend.", html);
         Assert.DoesNotContain("alertdialog", html);
-        Assert.Equal(new[] { ("ruins", true) }, core.RegenMapCalls);
+        Assert.Equal(new[] { ("ruins", true) }, core.SeedMap.RegenMapCalls);
     }
 
     [Theory]
@@ -483,8 +483,8 @@ public class SeedMapWebTests
     public async Task Regenerate_OtherFailures_ShowAFixedOrCoreMessage(AdminResult result, string expected)
     {
         var core = Core();
-        core.RegenMapResult = new GenerationReply { Result = result };
-        if (result == AdminResult.Refused) { core.RegenMapResult.Errors.Add(expected); }
+        core.SeedMap.RegenMapResult = new GenerationReply { Result = result };
+        if (result == AdminResult.Refused) { core.SeedMap.RegenMapResult.Errors.Add(expected); }
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("RegenDryRunAsync");
         Assert.Contains(expected, await page.Html());
@@ -501,12 +501,12 @@ public class SeedMapWebTests
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.Contains("role=\"alertdialog\" aria-label=\"Confirm delete\"", html);
         Assert.Contains("(coast)", html);
-        Assert.DoesNotContain(core.SeedMapCalls, c => c.StartsWith("DeleteSeedMap"));
+        Assert.DoesNotContain(core.SeedMap.SeedMapCalls, c => c.StartsWith("DeleteSeedMap"));
 
         await page.Invoke("ConfirmDeleteAsync");
 
-        Assert.Contains("DeleteSeedMap:coast", core.SeedMapCalls);
-        Assert.False(core.SeedMaps.ContainsKey("coast"));
+        Assert.Contains("DeleteSeedMap:coast", core.SeedMap.SeedMapCalls);
+        Assert.False(core.SeedMap.SeedMaps.ContainsKey("coast"));
         Assert.Equal("Seed map deleted.", page.Notices.Take());
         Assert.Equal("/creator/seed-maps?area=a", page.Nav.Visited.Single());
     }
@@ -519,21 +519,21 @@ public class SeedMapWebTests
         await page.Invoke("AskDelete");
         await page.Invoke("CancelDelete");
         Assert.DoesNotContain("alertdialog", await page.Html());
-        Assert.True(core.SeedMaps.ContainsKey("coast"));
+        Assert.True(core.SeedMap.SeedMaps.ContainsKey("coast"));
     }
 
     [Fact]
     public async Task Delete_RefusedWhileGeneratedRoomsExist_ShowsCoresMessageVerbatim_AndStaysOnThePage()
     {
         var core = Core();
-        core.SeedMapResult = AdminResult.Refused;
-        core.SeedMapMessage = "2 generated rooms still exist from this seed map. Delete those rooms first. Nothing was changed.";
+        core.SeedMap.SeedMapResult = AdminResult.Refused;
+        core.SeedMap.SeedMapMessage = "2 generated rooms still exist from this seed map. Delete those rooms first. Nothing was changed.";
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("AskDelete");
         await page.Invoke("ConfirmDeleteAsync");
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.Contains("2 generated rooms still exist from this seed map. Delete those rooms first. Nothing was changed.", html);
-        Assert.True(core.SeedMaps.ContainsKey("ruins"));
+        Assert.True(core.SeedMap.SeedMaps.ContainsKey("ruins"));
         Assert.Empty(page.Nav.Visited);
         Assert.DoesNotContain("alertdialog", html);
     }
@@ -545,19 +545,19 @@ public class SeedMapWebTests
     public async Task Delete_OtherFailures_ShowAFixedMessage(AdminResult result, string expected)
     {
         var core = Core();
-        core.SeedMapResult = result;
+        core.SeedMap.SeedMapResult = result;
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("AskDelete");
         await page.Invoke("ConfirmDeleteAsync");
         Assert.Contains(expected, await page.Html());
-        Assert.True(core.SeedMaps.ContainsKey("ruins"));
+        Assert.True(core.SeedMap.SeedMaps.ContainsKey("ruins"));
     }
 
     [Fact]
     public async Task Delete_NotFound_IsTreatedAsGone_WithTheNoticeOnTheList()
     {
         var core = Core();
-        core.SeedMapResult = AdminResult.NotFound;
+        core.SeedMap.SeedMapResult = AdminResult.NotFound;
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
         await page.Invoke("AskDelete");
         await page.Invoke("ConfirmDeleteAsync");
@@ -596,7 +596,7 @@ public class SeedMapWebTests
         var html = WebUtility.HtmlDecode(await page.Html());
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/seed-maps\\?area=a\">2 seed maps</a>").Count);
         Assert.Equal(2, Regex.Matches(html, "href=\"/creator/seed-maps\\?area=b\">1 seed map</a>").Count);
-        var p = new AreaListPresenter(core, "t");
+        var p = new AreaListPresenter(core.Area, core.ItemTemplate, core.NpcTemplate, core.SeedMap, core.TerrainLibrary, "t");
         await p.LoadAsync();
         Assert.Equal((2, 1, 0), (p.SeedMapsIn("a"), p.SeedMapsIn("b"), p.SeedMapsIn("nowhere")));
     }
@@ -606,12 +606,12 @@ public class SeedMapWebTests
     [Fact]
     public async Task TheTerrainPageSuggestions_ComeFromTheSeedMapsOfTheArea_ByTheMapsPrefix_NotTheFileName()
     {
-        var core = new FakeAdminClient().AddArea("a", "Alpha");
+        var core = new FakeCore().AddArea("a", "Alpha");
         // a seed map called "web_made" whose generator prefix is the area "a": the old rule (map name == area prefix) would miss it
-        core.TerrainColors.Add(new TerrainColor { Map = "web_made", Area = "a", Terrain = "swamp", Color = "#003300" });
-        core.TerrainColors.Add(new TerrainColor { Map = "a", Area = string.Empty, Terrain = "legacy", Color = "#112233" });   // an old core: falls back to the map name
-        core.TerrainColors.Add(new TerrainColor { Map = "elsewhere", Area = "b", Terrain = "dune", Color = "#ffff00" });
-        var presenter = new TerrainListPresenter(core, "t");
+        core.TerrainLibrary.TerrainColors.Add(new TerrainColor { Map = "web_made", Area = "a", Terrain = "swamp", Color = "#003300" });
+        core.TerrainLibrary.TerrainColors.Add(new TerrainColor { Map = "a", Area = string.Empty, Terrain = "legacy", Color = "#112233" });   // an old core: falls back to the map name
+        core.TerrainLibrary.TerrainColors.Add(new TerrainColor { Map = "elsewhere", Area = "b", Terrain = "dune", Color = "#ffff00" });
+        var presenter = new TerrainListPresenter(core.Area, core.TerrainLibrary, "t");
         await presenter.LoadAsync("a", null, null, null, null);
         Assert.Equal(new[] { "legacy", "swamp" }, presenter.Suggestions);
     }
@@ -622,8 +622,8 @@ public class SeedMapWebTests
     public async Task TheFakeAndTheContract_ListNeverCarriesYaml_GetDoes()
     {
         var core = Core();
-        Assert.All(await core.ListSeedMapsAsync("t"), m => Assert.Equal(string.Empty, m.Yaml));
-        Assert.NotEqual(string.Empty, (await core.GetSeedMapAsync("t", "ruins"))!.SeedMap.Yaml);
-        Assert.Null(await core.GetSeedMapAsync("t", "ghost"));
+        Assert.All(await core.SeedMap.ListSeedMapsAsync("t"), m => Assert.Equal(string.Empty, m.Yaml));
+        Assert.NotEqual(string.Empty, (await core.SeedMap.GetSeedMapAsync("t", "ruins"))!.SeedMap.Yaml);
+        Assert.Null(await core.SeedMap.GetSeedMapAsync("t", "ghost"));
     }
 }

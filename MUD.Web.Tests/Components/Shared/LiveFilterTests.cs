@@ -254,11 +254,11 @@ public class LiveFilterPageTests
 
         private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, T component) { _provider = provider; _renderer = renderer; _root = root; Component = component; }
 
-        public static async Task<Page<T>> OpenAsync(FakeAdminClient core, Dictionary<string, object?>? query = null)
+        public static async Task<Page<T>> OpenAsync(FakeCore core, Dictionary<string, object?>? query = null)
         {
             TestNav.Navigations.Clear();
             var services = new ServiceCollection();
-            services.AddSingleton<IAdminClient>(core);
+            core.Register(services);
             services.AddSingleton<NavigationManager, TestNav>();
             services.AddSingleton<NoticeService>();
             services.AddSingleton<IJSRuntime>(new NoJs());
@@ -302,9 +302,9 @@ public class LiveFilterPageTests
         public async ValueTask DisposeAsync() { await _renderer.DisposeAsync(); await _provider.DisposeAsync(); }
     }
 
-    private static FakeAdminClient Players(int n = 3)
+    private static FakeCore Players(int n = 3)
     {
-        var core = new FakeAdminClient();
+        var core = new FakeCore();
         for (var i = 0; i < n; i++) { core.AddPlayer("Pat" + i.ToString("D3")); }
         core.AddPlayer("Zelda");
         return core;
@@ -317,10 +317,10 @@ public class LiveFilterPageTests
     {
         var core = Players();
         await using var page = await Page<PlayerList>.OpenAsync(core);
-        var before = core.PlayerListCalls.Count;
+        var before = core.Player.PlayerListCalls.Count;
         await page.Settle("zel", "ApplyFilterAsync");
-        Assert.Equal(before + 1, core.PlayerListCalls.Count);          // one call for the settled value
-        Assert.Equal(("zel", false, 1), (core.PlayerListCalls.Last().Filter, core.PlayerListCalls.Last().Descending, core.PlayerListCalls.Last().Page));
+        Assert.Equal(before + 1, core.Player.PlayerListCalls.Count);          // one call for the settled value
+        Assert.Equal(("zel", false, 1), (core.Player.PlayerListCalls.Last().Filter, core.Player.PlayerListCalls.Last().Descending, core.Player.PlayerListCalls.Last().Page));
         var html = await page.Html();
         Assert.Contains("Zelda", html);
         Assert.DoesNotContain("Pat000", html);
@@ -336,11 +336,11 @@ public class LiveFilterPageTests
         var core = Players();
         await using var page = await Page<PlayerList>.OpenAsync(core);
         await page.Settle("zel", "ApplyFilterAsync");
-        var calls = core.PlayerListCalls.Count;
+        var calls = core.Player.PlayerListCalls.Count;
         await page.SetQuery(new() { ["Filter"] = "zel", ["Sort"] = "asc", ["PageNumber"] = 1 });   // the replace navigation arriving
-        Assert.Equal(calls, core.PlayerListCalls.Count);
+        Assert.Equal(calls, core.Player.PlayerListCalls.Count);
         await page.SetQuery(new() { ["Filter"] = "pat", ["Sort"] = "asc", ["PageNumber"] = 1 });   // a real navigation reloads
-        Assert.Equal(calls + 1, core.PlayerListCalls.Count);
+        Assert.Equal(calls + 1, core.Player.PlayerListCalls.Count);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public class LiveFilterPageTests
     {
         var core = Players(120);
         await using var page = await Page<PlayerList>.OpenAsync(core, new() { ["Filter"] = "Pat", ["Sort"] = "desc", ["PageNumber"] = 2 });
-        var call = core.PlayerListCalls.Last();
+        var call = core.Player.PlayerListCalls.Last();
         Assert.Equal(("Pat", true, 2), (call.Filter, call.Descending, call.Page));
         var html = await page.Html();
         Assert.Contains("id=\"pl-q\"", html);
@@ -363,7 +363,7 @@ public class LiveFilterPageTests
         var core = Players(120);
         await using var page = await Page<PlayerList>.OpenAsync(core, new() { ["Filter"] = "Pat", ["Sort"] = "desc", ["PageNumber"] = 3 });
         await page.Settle("Pat0", "ApplyFilterAsync");
-        var call = core.PlayerListCalls.Last();
+        var call = core.Player.PlayerListCalls.Last();
         Assert.Equal(("Pat0", true, 1), (call.Filter, call.Descending, call.Page));
         Assert.Equal("/creator/players?q=Pat0&sort=desc&page=1", TestNav.Navigations.Last().Uri);
     }
@@ -407,17 +407,17 @@ public class LiveFilterPageTests
     [Fact]
     public async Task Items_TypingNarrowsTheLoadedList_WithNoCallToCore()
     {
-        var core = new FakeAdminClient().AddArea("a", "Ay land").AddArea("b", "Bee land").AddItemTemplate("a.sword", "a rusty sword").AddItemTemplate("b.honey", "a pot of honey");
+        var core = new FakeCore().AddArea("a", "Ay land").AddArea("b", "Bee land").AddItemTemplate("a.sword", "a rusty sword").AddItemTemplate("b.honey", "a pot of honey");
         await using var page = await Page<ItemTemplateList>.OpenAsync(core);
         var html0 = await page.Html();
         Assert.Contains("2 item templates", html0);
-        var calls = core.ItemTemplateCalls.Count;
+        var calls = core.ItemTemplate.ItemTemplateCalls.Count;
         await page.Settle("honey", "ApplyFilterAsync");
         var html = await page.Html();
         Assert.Contains("a pot of honey", html);
         Assert.DoesNotContain("a rusty sword", html);
         Assert.Contains("1 item template", html);
-        Assert.Equal(calls, core.ItemTemplateCalls.Count);     // no rpc
+        Assert.Equal(calls, core.ItemTemplate.ItemTemplateCalls.Count);     // no rpc
         Assert.DoesNotContain("<form", html);
         Assert.DoesNotContain("type=\"submit\"", html);
         await page.Settle(string.Empty, "ApplyFilterAsync");    // clearing shows everything again
@@ -429,21 +429,21 @@ public class LiveFilterPageTests
     [Fact]
     public async Task Terrain_TypingNarrowsTheLoadedRows_WithNoCallToCore_AndWritesTheAddressInPlace()
     {
-        var core = new FakeAdminClient();
-        core.Fragments["g1"] = new MUD.Contracts.FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 1, Terrain = "a.forest" };
-        core.Fragments["g2"] = new MUD.Contracts.FragmentRecord { Id = "g2", Slot = "opening", Text = "Trees.", Weight = 1, Terrain = "a.forest" };
-        core.Fragments["g3"] = new MUD.Contracts.FragmentRecord { Id = "g3", Slot = "opening", Text = "Sand.", Weight = 1, Terrain = "a.grass" };
+        var core = new FakeCore();
+        core.TerrainLibrary.Fragments["g1"] = new MUD.Contracts.FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 1, Terrain = "a.forest" };
+        core.TerrainLibrary.Fragments["g2"] = new MUD.Contracts.FragmentRecord { Id = "g2", Slot = "opening", Text = "Trees.", Weight = 1, Terrain = "a.forest" };
+        core.TerrainLibrary.Fragments["g3"] = new MUD.Contracts.FragmentRecord { Id = "g3", Slot = "opening", Text = "Sand.", Weight = 1, Terrain = "a.grass" };
         core.AddArea("a").AddTerrainType("a.grass").AddTerrainType("a.forest");
         await using var page = await Page<TerrainList>.OpenAsync(core, new() { ["Area"] = "a", ["Terrain"] = "a.forest" });
         Assert.Contains("2 entries", await page.Html());      // only the chosen terrain's entries
-        core.LibraryCalls.Clear();
+        core.TerrainLibrary.LibraryCalls.Clear();
         await page.Settle("trees", "ApplyTextAsync");
         var html = await page.Html();
         Assert.Contains(">g2<", html);
         Assert.DoesNotContain(">g1<", html);
         Assert.DoesNotContain(">g3<", html);
         Assert.Contains("1 entry", html);
-        Assert.Empty(core.LibraryCalls);
+        Assert.Empty(core.TerrainLibrary.LibraryCalls);
         var nav = Assert.Single(TestNav.Navigations);
         Assert.True(nav.Replace);
         Assert.Equal("/creator/terrain?area=a&terrain=a.forest&q=trees", nav.Uri);
@@ -455,9 +455,9 @@ public class LiveFilterPageTests
     [Fact]
     public async Task Terrain_DeepLink_PrefillsBothBoxes()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeCore();
         core.AddArea("a").AddTerrainType("a.grass");
-        core.Fragments["g1"] = new MUD.Contracts.FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 1, Terrain = "a.grass" };
+        core.TerrainLibrary.Fragments["g1"] = new MUD.Contracts.FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 1, Terrain = "a.grass" };
         await using var page = await Page<TerrainList>.OpenAsync(core, new() { ["Area"] = "a", ["Terrain"] = "a.grass", ["TextFilter"] = "gra", ["TagFilter"] = "calm" });
         var html = await page.Html();
         Assert.Matches("id=\"tl-text\"[^>]*value=\"gra\"", html);
