@@ -90,3 +90,12 @@ reasoning that should guide any change.
   missing concept is the typed entity and its repository, which own reading and
   writing their own documents. The repository-pattern cards fix this; the copies
   go away with them.
+
+## 8. A behavior's code, data and metadata live together
+
+- A behavior's code, its data class, its component-name constant and its catalogue metadata (`BehaviorInfo` / `BehaviorMetadata`, with the config keys it
+  reads) live in or beside its own file, so one visit shows the whole behavior. One file per behavior, in core and in every module.
+- Behaviors are grouped by what they attach to (the catalogue's `appliesTo`: room, item, feature, living), never by hook: one behavior may use several
+  hooks. A subfolder exists only when it holds a behavior now. A module's `Behaviors` folder stays flat until it holds more than about five behaviors.
+- Component machinery (`ComponentRegistry`, `ComponentName`, `ComponentKind`, `Roles`, `Search`) is not behavior code and stays in `MUD.Core/Components`.
+  See ARCHITECTURE_V2.md 5.4b, BEHAVIOR_CATALOGUE.md and MODULE_SDK.md for the folder maps.

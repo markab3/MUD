@@ -1,6 +1,6 @@
 # Behavior catalogue (card t_76412a51)
 
-A behavior entry on an entity is a `BehaviorRef` (hook, module, type, priority, config; `MUD.Core/Components/BehaviorRef.cs`). The entity stores only
+A behavior entry on an entity is a `BehaviorRef` (hook, module, type, priority, config; `MUD.Core/Behaviors/BehaviorRef.cs`). The entity stores only
 that reference; any (module, type) name is accepted when stored and one nothing provides is dormant (D10, D55, D60). Until this card nothing said
 which behaviors exist or what their config keys mean: the knowledge was in code and in the module specs. The **catalogue** is that knowledge as data:
 one metadata definition, written by whoever provides the behavior, shown on the website at `/creator/behaviors`, and designed so the next card (adding
@@ -8,7 +8,7 @@ and removing behaviors on things from the website) can render a form and validat
 
 This card is read-only. It adds no way to change a behavior on an entity. Editing came with card t_970c5e48 ("The editor", at the end of this file).
 
-## The model: `BehaviorInfo` (`MUD.Core/Behaviors/BehaviorInfo.cs`)
+## The model: `BehaviorInfo` (`MUD.Core/Behaviors/Catalogue/BehaviorInfo.cs`)
 
 One definition for every source (core code and modules). Authored by the provider:
 
@@ -43,10 +43,10 @@ ranges, enum values, unknown keys refused unless `allowExtraKeys`). The editor c
 
 `InProcessBehaviorRegistry` registers a handler with `Register(BehaviorInfo, IEventHandler)`. The (module, type) come from the info, and the
 registration **throws** when the info is incomplete, so a core behavior cannot exist without metadata. The overload without metadata is `internal`
-(tests of the dispatcher use it); production code in core uses `CreateShared`, which builds each info in `MUD.Core/Behaviors/CoreBehaviorCatalogue.cs`.
+(tests of the dispatcher use it); production code in core uses `CreateShared`, which registers each behavior with the `Info()` its own class builds (see below).
 
-**To add metadata for a new core behavior**: add a method to `CoreBehaviorCatalogue` that returns its `BehaviorInfo`, and register the handler with
-it in `CreateShared`. `MUD.Tests/BehaviorCatalogueTests` then checks, with no further work: every registered handler has an info, every info is
+**To add a core behavior** (one file; pick the subfolder of `MUD.Core/Behaviors` by what it attaches to: `Items/`, `Rooms/`, `Livings/`, `Features/` when the first one exists; never by hook, a behavior may use several): create `<Name>Behavior.cs` there, in the namespace `MUD.Core.Behaviors.<Folder>`. The file holds the handler class, `public static BehaviorInfo Info()` (title, summary, hooks, `appliesTo`, config fields, example, notes, and `SourceFile = SourcePaths.Capture()`), the `Module`/`Type` constants, and the behavior's own data: its component-name constant and, when it has one, its data class (as `BleedingStatus` sits beside `BleedingBehavior`). Then register the handler with its info in `CreateShared`. The next paragraph is what the tests then check.
+`MUD.Tests/Behaviors/BehaviorCatalogueTests` checks, with no further work: every registered handler has an info, every info is
 complete, every example passes its own schema, and the schema field names equal the config keys the class reads (the test reads the class source
 and extracts the string literals of its config reads, so a key added in code and not in the schema, or the reverse, fails the build). A new class
 that reads config in a way the test's patterns do not see needs its pattern added there.
@@ -81,9 +81,9 @@ The `--describe` document gains an **optional** array `behaviors`:
 - Core keeps the parsed description per module in the supervisor (`ModuleStatus.Catalogue`): the **last successful describe**, kept while the module
   is stopped, failed or its folder is gone. A module never described has no catalogue (`null`): its behavior names are unknown and the page says so.
 
-**SDK**: `ModuleDefinition.Behavior(type, hooks, handler, BehaviorMetadata metadata = null)`. `BehaviorMetadata.For(title, summary)` is a fluent builder
+**To add a behavior in a module**: create `Behaviors/<Type>Behavior.cs` in the module project (one file per behavior type) holding a class that derives from `ModuleBehavior` (type name, hooks, `Metadata`, `HandleAsync`) and the state only that behavior owns; register it in the module class with `.Behavior(new <Type>Behavior(...))`. The file layout is in MODULE_SDK.md. **SDK**: `ModuleDefinition.Behavior(ModuleBehavior)` or the older `ModuleDefinition.Behavior(type, hooks, handler, BehaviorMetadata metadata = null)`, which keeps working. `BehaviorMetadata.For(title, summary)` is a fluent builder
 (`Describe`, `Hook`, `AppliesTo`, `Text`, `Integer`, `Boolean`, `TextList`, `JsonValue`, `Example`, `WithNotes`, `SinceVersion`), declared next to the behavior;
-`ModuleRunner.Describe` prints it. `MUD.Modules.Hello`, `Desert` and `Temple` carry real metadata: the hooks and config keys come from their code and
+`ModuleRunner.Describe` prints it. `MUD.Modules.Hello`, `Desert` and `Temple` carry real metadata (each in its own `Behaviors/<Type>Behavior.cs`): the hooks and config keys come from their code and
 specs (MODULE_DESERT, MODULE_TEMPLE), defaults from the code. `BehaviorCatalogueTests` checks, for the three modules, that every type prints metadata
 that core parses with no warning, is complete, validates its example, lists the hooks the module registered, and that the documented field names
 equal the `call.Config` keys the module source reads.
@@ -156,11 +156,11 @@ Other rules: a `required` hook without its entry is a **warning** (SecretExit wi
 
 ## Source file, module grouping and the working filter (card t_30857e54)
 
-**Source file.** `BehaviorInfo.SourceFile` (`source_file` in `--describe`, field 16 of `BehaviorEntry` in `admin.proto`) is the file that declares the behavior, relative to the repository root with `/` separators (for example `MUD.Core/Components/SecretExitBehavior.cs`, `MUD.Modules.Desert/DesertModule.cs`). It is optional and additive: an older module or core without it leaves it empty and the page says "path not provided"; a dormant entry has none and shows none. Nothing is typed by hand:
+**Source file.** `BehaviorInfo.SourceFile` (`source_file` in `--describe`, field 16 of `BehaviorEntry` in `admin.proto`) is the file that declares the behavior, relative to the repository root with `/` separators (for example `MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs`, `MUD.Modules.Desert/Behaviors/DesertStormRoomBehavior.cs`). It is optional and additive: an older module or core without it leaves it empty and the page says "path not provided"; a dormant entry has none and shows none. Nothing is typed by hand:
 - One helper, `MUD.Contracts/SourcePaths.cs`: `Capture([CallerFilePath])` and `Relative(absolutePath)`. The compiler records the absolute path of the build machine, in its style (Windows `C:\src\MUD\MUD.Core\X.cs` or Linux `/home/a/MUD/.worktrees/t/MUD.Core/X.cs`); `Relative` turns both into `MUD.Core/X.cs` by keeping everything from the last project folder (a folder starting `MUD.`, never the file name) onward, and gives an empty string, never a guess, when there is none. `IsSafeRelative` is what core applies to a module's reported path (plain characters, no `..`, not rooted, at most 200 characters; anything else is dropped and the entry stays).
-- Core behaviors: each class carries `public static BehaviorInfo Info()` (`FoodBehavior`, `WandBehavior`, `SecretExitBehavior`, `BleedingBehavior`), which takes the text from `CoreBehaviorCatalogue` and sets `SourceFile = SourcePaths.Capture()`, so the path is the implementing class's own file. `InProcessBehaviorRegistry.CreateShared` registers `X.Info()`. The text stays in `CoreBehaviorCatalogue` (moving it was not needed); only the declaration of the file moved into the class's file.
-- Modules: `ModuleDefinition.Behavior(...)` has a trailing optional `[CallerFilePath] string sourceFile` and stores `SourcePaths.Relative(...)`; `ModuleRunner.Describe` prints it as `source_file`. The three modules register in their own `*Module.cs`, which is also where their handlers live, so the declaring file is the implementing file; no Register call was moved.
-- Page: the expanded entry shows `File: <path>`. The summary row also shows it as a muted one-line `.mud-bh-path` only when it has at most 34 characters (`BehaviorsPresenter.SummaryPathMaxChars`; the usable width of the column at 360px is about 270px and the muted line is about 7.7px per character); the line is `nowrap` and clipped as a second guard. Today every core path (35 to 42 characters, for example `MUD.Core/Components/FoodBehavior.cs` is 35) is shown when expanded only, and `MUD.Modules.Desert/DesertModule.cs` (34) and `MUD.Modules.Temple/TempleModule.cs` (34) also fit the summary row.
+- Core behaviors: each class carries `public static BehaviorInfo Info()` (`FoodBehavior`, `WandBehavior`, `SecretExitBehavior`, `BleedingBehavior`) which builds the whole entry, text included, and sets `SourceFile = SourcePaths.Capture()`, so the path is the implementing class's own file. `InProcessBehaviorRegistry.CreateShared` registers `X.Info()`. (The text used to sit in a `CoreBehaviorCatalogue` class apart from the behaviors; it moved into each behavior's file so one visit shows the whole behavior, and `CoreBehaviorCatalogue` is gone.)
+- Modules: a `ModuleBehavior` (one file per behavior type in the module's `Behaviors/` folder) captures the file of its own class at build time (see MODULE_SDK.md); `ModuleDefinition.Behavior(type, hooks, handler, ...)` still captures its caller's file with a trailing optional `[CallerFilePath] string sourceFile` and stores `SourcePaths.Relative(...)`. `ModuleRunner.Describe` prints it as `source_file`. Hello, Desert and Temple use `ModuleBehavior`, so `source_file` is the behavior's own file (for example `MUD.Modules.Temple/Behaviors/TempleTrapBehavior.cs`).
+- Page: the expanded entry shows `File: <path>`. The summary row also shows it as a muted one-line `.mud-bh-path` only when it has at most 34 characters (`BehaviorsPresenter.SummaryPathMaxChars`; the usable width of the column at 360px is about 270px and the muted line is about 7.7px per character); the line is `nowrap` and clipped as a second guard. Today every core path (35 to 42 characters, for example `MUD.Core/Behaviors/Items/FoodBehavior.cs` is 41) is shown when expanded only; the module paths are longer still (`MUD.Modules.Hello/Behaviors/HelloGreeterBehavior.cs` is 51), so they are shown expanded too.
 
 **Grouping.** The page groups by module as the primary grouping: "Built into the game" first (all core behaviors in one group, listed by module then type, each still showing its own `module.Type`, so `status.Bleeding`, `food.Food`, `secretexit.SecretExit`, `wand.Wand` stay visible), then one group per module sorted by module name, then "Not provided (dormant)" last. Inside a module group entries are sorted by title. Each group is a collapsible `<details class="mud-collapse mud-itemgroup mud-bh-group">`, open by default, arrow at the left, the state badge after the name and the entry count at the right end.
 
