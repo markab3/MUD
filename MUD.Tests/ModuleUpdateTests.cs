@@ -874,10 +874,10 @@ namespace MUD.Tests
         public void ARefusedPlan_IsAFailureAtStartNew_WithCoresOwnSentence_AndNothingBegins()
         {
             _control.Add("desert", ModuleState.Ready);
-            _control.Plans["desert"] = new HandOverPlanInfo { Result = HandOverPlanResult.Refused, Message = ModuleSupervisor.HandOverDescribeFailedMessage };
+            _control.Plans["desert"] = new HandOverPlanInfo { Result = HandOverPlanResult.Refused, Message = HandOverPlanner.DescribeFailedMessage };
             ModuleUpdateEntry e = Driver().Run(Unit, new[] { "desert" })[0];
             Assert.Equal("failed", e.State); Assert.Equal("start-new", e.Step);
-            Assert.Equal(ModuleSupervisor.HandOverDescribeFailedMessage, e.Message);
+            Assert.Equal(HandOverPlanner.DescribeFailedMessage, e.Message);
             Assert.Empty(_control.Begun);
         }
 
@@ -885,7 +885,7 @@ namespace MUD.Tests
         public void TheSameBuildAlreadyRunning_IsOkWithoutAHandOver()
         {
             _control.Add("desert", ModuleState.Ready);
-            _control.Plans["desert"] = new HandOverPlanInfo { Result = HandOverPlanResult.NoChange, Message = ModuleSupervisor.HandOverSameVersionMessage };
+            _control.Plans["desert"] = new HandOverPlanInfo { Result = HandOverPlanResult.NoChange, Message = HandOverPlanner.SameVersionMessage };
             ModuleUpdateEntry e = Driver().Run(Unit, new[] { "desert" })[0];
             Assert.Equal("ok", e.State);
             Assert.Equal(ModuleUpdateDriver.SameBuildMessage, e.Message);

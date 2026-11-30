@@ -256,7 +256,7 @@ Rules that survive unchanged (and where they are enforced in V2):
   |   | event processing (Before/After chains) | timers | tick | capability + quota checks  |  |
   |   +-----------------------------------------------------------------------------------+  |
   |   persistence worker --> MongoDB (ONLY process with a Mongo connection)                    |
-  |   module supervisor (launch entries, grants, tokens, restart/backoff)   in-memory session table |
+  |   module supervisor (coordinator over scanner, lifecycle, launcher, hand-over; MODULES 3a)  in-memory session table |
   +-------+------------------------------+-----------------------------+-----------------------+
           | modules.sock: module DIALS core: one server stream for events,                   |
           | unary calls back (SubmitVerdict, Emit, State, Timer, reads)                      |
@@ -285,6 +285,8 @@ What stays **in-process in core** (and why): the game thread and world model (si
 needs snapshots from the game thread, GAME_LOOP.md 8), built-in commands inseparable from the world model (look, search, get,
 drop, movement, say, tell, who, inventory, ... D2), account/authentication, creator/admin tooling, optional YAML import/export
 and the supervisor. Splitting any of these into processes would add IPC on the hottest paths without a stated benefit.
+
+The module supervisor inside core is a coordinator over named parts (module table, scanner, lifecycle with its restart policy, process launcher, overlap/hand-over, required gate); MODULES.md section 3a lists them and their owners.
 
 ### 4.2 Why one core process and not a "services" mesh
 

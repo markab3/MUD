@@ -75,5 +75,11 @@ namespace MUD.Core.Modules
 
         /// <summary>How often the supervisor looks at timeouts and restart times.</summary>
         public TimeSpan TickInterval { get; set; } = TimeSpan.FromMilliseconds(200);
+
+        /// <summary>True when the module is in <see cref="EnabledModules"/>; with no list every module found is enabled.</summary>
+        public bool IsEnabled(string name)
+        {
+            return EnabledModules == null || System.Linq.Enumerable.Contains(EnabledModules, name, StringComparer.Ordinal);
+        }
     }
 }
