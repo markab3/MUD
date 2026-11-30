@@ -74,3 +74,19 @@ reasoning that should guide any change.
   git), not in a shared working copy.
 - Work is queued as blocked Kanban tasks and released deliberately to control
   usage costs.
+
+## 7. No helper grab bags
+
+- Do not create helper, utility, common or extension grab bags (`Helpers`,
+  `Utils`, `Common`, `Extensions` or similar), and do not mechanically extract
+  repeated code into free-standing functions.
+- Repetition hints at an unrealized abstraction. Name the concept (a type,
+  interface, base class, repository, value object) and put the behaviour on it.
+  If the concept cannot be named, leave the repetition and say so in the PR.
+- Worked example: a private `Text(BsonDocument, name)` function (read a string
+  field or return null) is copied into 10 store, migration and API files at the
+  time of writing (`grep -rn "Text(BsonDocument" --include=*.cs`). Collecting
+  the copies into a shared static function would only hide the symptom. The
+  missing concept is the typed entity and its repository, which own reading and
+  writing their own documents. The repository-pattern cards fix this; the copies
+  go away with them.
