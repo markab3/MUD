@@ -39,13 +39,19 @@ namespace MUD.Core.Commands
                 {
                     // Only move items that were actually removed from the room.
                     var movedObjects = new List<GameObject>();
+                    // The weight limit is checked here, in the commit, after the Before chain: items that fit are taken in order.
+                    var tooHeavy = new List<InventoryItem>();
                     foreach (InventoryItem currentItem in allowed)
                     {
-                        if (commandIssuer.CurrentLocation.Items.Remove(currentItem))
-                        {
-                            commandIssuer.Inventory.Add(currentItem);
-                            movedObjects.Add(currentItem);
-                        }
+                        if (!commandIssuer.CurrentLocation.Items.Contains(currentItem)) { continue; }
+                        if (!commandIssuer.CanCarryMore(currentItem)) { tooHeavy.Add(currentItem); continue; }
+                        commandIssuer.CurrentLocation.Items.Remove(currentItem);
+                        commandIssuer.Inventory.Add(currentItem);
+                        movedObjects.Add(currentItem);
+                    }
+                    foreach (InventoryItem heavy in tooHeavy)
+                    {
+                        commandIssuer.ReceiveMessage(string.Format("You can't carry any more: {0} {1} is too heavy.", heavy.ShortDescription.GetArticle(), heavy.ShortDescription));
                     }
 
                     if (movedObjects.Count > 0)
@@ -58,7 +64,7 @@ namespace MUD.Core.Commands
                         commandIssuer.ReceiveMessage(string.Format("You get {0}.", itemList));
                         commandIssuer.CurrentLocation.TellRoom(string.Format("{0} gets {1}.", commandIssuer.ShortDescription, itemList), new Living[] { commandIssuer });
                     }
-                    else
+                    else if (tooHeavy.Count == 0)
                     {
                         commandIssuer.ReceiveMessage(string.Format("You can't get any {0}.", requested));
                     }

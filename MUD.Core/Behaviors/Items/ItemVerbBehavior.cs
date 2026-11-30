@@ -35,7 +35,7 @@ namespace MUD.Core.Behaviors.Items
             {
                 if (party.Role == "actor") { actor = party.Entity as Living; break; }
             }
-            if (actor == null || actor.Inventory == null || !actor.Inventory.Contains(item)) { return Verdict.Allow(); }
+            if (actor == null || !actor.IsOnPerson(item)) { return Verdict.Allow(); }
 
             object lineValue = null;
             string line = delivery.Event.Payload != null && delivery.Event.Payload.TryGetValue("line", out lineValue) ? lineValue as string : null;

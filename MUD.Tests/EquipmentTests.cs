@@ -1,0 +1,556 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MUD.Core;
+using MUD.Core.Behaviors.Items;
+using MUD.Core.Commands;
+using MUD.Core.GameObjects;
+using Xunit;
+
+namespace MUD.Tests
+{
+    // Living equipment: dominant hand, held/worn/carried lists, wear slots, hands, weight limit and the display. No Mongo.
+    [Collection("World construction")]
+    public class EquipmentTests
+    {
+        private readonly FakeClock _clock = new FakeClock();
+
+        private class EquipPlayer : Player
+        {
+            public readonly List<string> Messages = new List<string>();
+            public EquipPlayer(World world, CommandQueue queue, FakePlayerRepo repo) : base(world, queue, repo) { }
+            public override void ReceiveMessage(string message) { Messages.Add(message); }
+        }
+
+        private class Onlooker : Living
+        {
+            public readonly List<string> Messages = new List<string>();
+            public Onlooker(World world) : base(world) { ShortDescription = "bob"; Id = "living.bob"; Race = "human"; }
+            public override void ReceiveMessage(string message) { Messages.Add(message); }
+        }
+
+        private class Scene
+        {
+            public World World;
+            public Room Room;
+            public EquipPlayer Player;
+            public Onlooker Watcher;
+            public FakePlayerRepo Repo;
+        }
+
+        private Scene NewScene()
+        {
+            var world = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), _clock);
+            var room = new Room(new FakeRoomRepo()) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A hall." };
+            var repo = new FakePlayerRepo();
+            var player = new EquipPlayer(world, new CommandQueue(_clock), repo) { Id = "p.ann", PlayerName = "ann", ShortDescription = "ann", Race = "elf", KnownCommands = new string[0] };
+            room.EnterRoom(player, "ann arrives");
+            player.CurrentLocation = room;
+            player.CurrentLocationId = room.Id;
+            player.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
+            var watcher = new Onlooker(world);
+            room.EnterRoom(watcher, "bob arrives");
+            watcher.CurrentLocation = room;
+            return new Scene { World = world, Room = room, Player = player, Watcher = watcher, Repo = repo };
+        }
+
+        private static InventoryItem Item(string name, int weight = 0, int hands = 0, params string[] wornSlots)
+        {
+            var item = new InventoryItem { Id = "i." + name.Replace(' ', '-'), ShortDescription = name, Handles = new List<string> { name.Split(' ').Last() }, Plurals = new List<string>() };
+            item.Weight = (short)weight;
+            item.Hands = (byte)hands;
+            if (wornSlots != null && wornSlots.Length > 0) { item.Wearable = true; item.Slots = wornSlots.ToList(); }
+            return item;
+        }
+
+        // A wearable item that covers no slot (the gold necklace).
+        private static InventoryItem Trinket(string name)
+        {
+            InventoryItem item = Item(name);
+            item.Wearable = true;
+            return item;
+        }
+
+        private static InventoryItem Sword(string name = "short sword") { return Item(name, 0, 1, null); }
+
+        private static void Say(Scene scene, string line) { scene.Player.DataReceivedHandler(null, line); }
+
+        private static string Last(Scene scene) { return scene.Player.Messages.Last(); }
+
+        // ---- stored shape ----
+
+        [Fact]
+        public void OldPlayerDocumentWithoutTheNewFieldsLoadsRightHandedWithEmptyLists()
+        {
+            BsonDocument doc = new Player(null, null, null) { Id = "p1", PlayerName = "Ann" }.ToBsonDocument();
+            doc.Remove("DominantHand");
+            doc["HeldItems"] = new BsonArray();
+            doc["WornItems"] = new BsonArray();
+            doc["Inventory"] = new BsonArray { new BsonDocument { { "_id", "i.cool" }, { "ShortDescription", "really cool sword" } } };
+
+            var player = BsonSerializer.Deserialize<Player>(doc);
+
+            Assert.Equal(Hand.Right, player.DominantHand);
+            Assert.Empty(player.HeldItems);
+            Assert.Empty(player.WornItems);
+            Assert.Equal("really cool sword", Assert.Single(player.Inventory).ShortDescription);
+            Assert.Equal(0, player.CarriedWeight);
+        }
+
+        [Fact]
+        public void AllThreeListsAndTheHandRoundTrip()
+        {
+            var ann = new Player(null, null, null) { Id = "p1", PlayerName = "Ann", DominantHand = Hand.Left };
+            ann.Inventory.Add(Item("rope", 50));
+            ann.WornItems.Add(Item("breastplate", 400, 0, "torso armor"));
+            ann.HeldItems.Add(new HeldItem(Item("short sword", 30, 1), Grip.Left));
+            ann.HeldItems.Add(new HeldItem(Item("great axe", 90, 2), Grip.Both));
+
+            BsonDocument doc = ann.ToBsonDocument();
+            Assert.Equal("Left", doc["DominantHand"].AsString);
+            var loaded = BsonSerializer.Deserialize<Player>(doc);
+
+            Assert.Equal(Hand.Left, loaded.DominantHand);
+            Assert.Equal("rope", Assert.Single(loaded.Inventory).ShortDescription);
+            Assert.Equal(new[] { "torso armor" }, Assert.Single(loaded.WornItems).Slots);
+            Assert.Equal(2, loaded.HeldItems.Count);
+            Assert.Equal(Grip.Left, loaded.HeldItems[0].Grip);
+            Assert.Equal(Grip.Both, loaded.HeldItems[1].Grip);
+            Assert.Equal(2, loaded.HeldItems[1].Item.Hands);
+            Assert.Equal(570, loaded.CarriedWeight);
+        }
+
+        [Fact]
+        public void TheWorldRepositoryRoundTripKeepsEquipmentWhenAPlayerIsSaved()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Item("cloak", 10, 0, "robe"));
+            Say(scene, "wear cloak");
+            BsonDocument stored = scene.Repo.Docs["p.ann"];
+            Assert.Equal("cloak", Assert.Single(stored["WornItems"].AsBsonArray)["ShortDescription"].AsString);
+            Assert.Empty(stored["Inventory"].AsBsonArray);
+        }
+
+        // ---- wearing ----
+
+        private static void Dress(Living living)
+        {
+            living.Inventory.Add(Item("steel breastplate", 0, 0, "torso armor"));
+            living.Inventory.Add(Item("cotton shirt", 0, 0, "torso", "arms"));
+            living.Inventory.Add(Item("cotton breeches", 0, 0, "legs"));
+            living.Inventory.Add(Item("black leather boots", 0, 0, "feet"));
+            living.Inventory.Add(Item("green cloak", 0, 0, "robe"));
+            living.Inventory.Add(Trinket("gold necklace"));
+            foreach (InventoryItem item in living.Inventory.ToList()) { Assert.True(living.Wear(item).Succeeded); }
+        }
+
+        [Fact]
+        public void TheOwnersWornExample()
+        {
+            var living = new Onlooker(null);
+            Dress(living);
+            Assert.Equal(6, living.WornItems.Count);
+
+            living.Inventory.Add(Item("steel breastplate", 0, 0, "torso armor"));
+            EquipResult second = living.Wear(living.Inventory[0]);
+            Assert.Equal(EquipOutcome.SlotTaken, second.Outcome);
+            Assert.Equal("steel breastplate", second.Blocker.ShortDescription);
+            Assert.Equal("torso armor", second.Slot);
+
+            InventoryItem halfPlate = Item("half-plate", 0, 0, "torso armor", "arms armor");
+            living.Inventory.Add(halfPlate);
+            Assert.Equal(EquipOutcome.SlotTaken, living.Wear(halfPlate).Outcome);
+
+            InventoryItem necklace = Trinket("silver necklace");
+            living.Inventory.Add(necklace);
+            Assert.True(living.Wear(necklace).Succeeded);
+
+            InventoryItem gauntlets = Item("leather gauntlets", 0, 0, "hands armor");
+            living.Inventory.Add(gauntlets);
+            Assert.True(living.Wear(gauntlets).Succeeded);
+
+            // The half-plate stays refused while ANY worn item has torso armor or arms armor; the breastplate is the only one.
+            InventoryItem breastplate = living.WornItems.First(w => w.ShortDescription == "steel breastplate");
+            Assert.True(living.Remove(breastplate).Succeeded);
+            Assert.True(living.Wear(halfPlate).Succeeded);
+        }
+
+        [Fact]
+        public void HalfPlateIsStillRefusedWhileAnotherWornItemHasAnyOfItsSlots()
+        {
+            var living = new Onlooker(null);
+            InventoryItem armsGuard = Item("arm guards", 0, 0, "arms armor");
+            living.Inventory.Add(armsGuard);
+            Assert.True(living.Wear(armsGuard).Succeeded);
+            InventoryItem halfPlate = Item("half-plate", 0, 0, "torso armor", "arms armor");
+            living.Inventory.Add(halfPlate);
+            EquipResult refused = living.Wear(halfPlate);
+            Assert.Equal(EquipOutcome.SlotTaken, refused.Outcome);
+            Assert.Equal("arms armor", refused.Slot);
+            Assert.Contains(halfPlate, living.Inventory);
+        }
+
+        [Fact]
+        public void WearCommandMessages()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Item("steel breastplate", 0, 0, "torso armor"));
+            scene.Player.Inventory.Add(Item("steel breastplate", 0, 0, "torso armor"));
+            scene.Player.Inventory.Add(Item("rope"));
+
+            Say(scene, "wear");
+            Assert.StartsWith("Wear what?", Last(scene));
+            Say(scene, "wear rope");
+            Assert.Equal("That can't be worn.", Last(scene));
+            // Both breastplates match; the first is worn, the second is refused naming the first and the slot.
+            Say(scene, "wear breastplate");
+            Assert.Contains("You wear a steel breastplate.", scene.Player.Messages);
+            Assert.Equal("You can't wear a steel breastplate: a steel breastplate already covers torso armor.", Last(scene));
+            Assert.Contains("ann wears a steel breastplate.", scene.Watcher.Messages);
+            Say(scene, "wear lantern");
+            Assert.Contains("lantern", Last(scene));
+            Assert.Single(scene.Player.WornItems);
+        }
+
+        [Fact]
+        public void RemoveCommand()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Item("cloak", 0, 0, "robe"));
+            Say(scene, "remove cloak");
+            Assert.Equal("You aren't wearing that.", Last(scene));
+            Say(scene, "wear cloak");
+            Say(scene, "remove");
+            Assert.StartsWith("Remove what?", Last(scene));
+            Say(scene, "remove cloak");
+            Assert.Equal("You remove a cloak.", Last(scene));
+            Assert.Contains("ann removes a cloak.", scene.Watcher.Messages);
+            Assert.Empty(scene.Player.WornItems);
+            Assert.Single(scene.Player.Inventory);
+            Assert.Empty(scene.Repo.Docs["p.ann"]["WornItems"].AsBsonArray);
+        }
+
+        // ---- hands ----
+
+        [Fact]
+        public void OneHandedGoesToTheDominantHandThenTheOtherThenIsRefused()
+        {
+            var living = new Onlooker(null);
+            InventoryItem a = Sword("short sword"), b = Sword("wooden shield"), c = Sword("dagger");
+            living.Inventory.AddRange(new[] { a, b, c });
+
+            Assert.Equal(Grip.Right, living.Wield(a, null).Grip);
+            Assert.Equal(Grip.Left, living.Wield(b, null).Grip);
+            EquipResult third = living.Wield(c, null);
+            Assert.Equal(EquipOutcome.HandsBusy, third.Outcome);
+            Assert.Same(a, third.Blocker);
+            Assert.Contains(c, living.Inventory);
+        }
+
+        [Fact]
+        public void LeftHandedLivingUsesTheLeftHandFirst()
+        {
+            var living = new Onlooker(null) { DominantHand = Hand.Left };
+            InventoryItem a = Sword("short sword"), b = Sword("dagger");
+            living.Inventory.AddRange(new[] { a, b });
+            Assert.Equal(Grip.Left, living.Wield(a, null).Grip);
+            Assert.Equal(Grip.Right, living.Wield(b, null).Grip);
+        }
+
+        [Fact]
+        public void ANamedSideIsUsedAndRefusedWhenBusy()
+        {
+            var living = new Onlooker(null);
+            InventoryItem a = Sword("short sword"), b = Sword("dagger");
+            living.Inventory.AddRange(new[] { a, b });
+            Assert.Equal(Grip.Left, living.Wield(a, Hand.Left).Grip);
+            EquipResult busy = living.Wield(b, Hand.Left);
+            Assert.Equal(EquipOutcome.HandsBusy, busy.Outcome);
+            Assert.Same(a, busy.Blocker);
+            Assert.Equal(Grip.Right, living.Wield(b, Hand.Right).Grip);
+        }
+
+        [Fact]
+        public void TwoHandedNeedsBothHandsAndIsStoredOnce()
+        {
+            var living = new Onlooker(null);
+            InventoryItem axe = Item("great axe", 0, 2);
+            InventoryItem dagger = Sword("dagger");
+            living.Inventory.AddRange(new[] { axe, dagger });
+
+            Assert.True(living.Wield(dagger, null).Succeeded);
+            EquipResult refused = living.Wield(axe, null);
+            Assert.Equal(EquipOutcome.HandsBusy, refused.Outcome);
+            Assert.Same(dagger, refused.Blocker);
+
+            Assert.True(living.Lower(dagger).Succeeded);
+            EquipResult both = living.Wield(axe, Hand.Left); // the side is ignored
+            Assert.Equal(Grip.Both, both.Grip);
+            Assert.Single(living.HeldItems);
+            Assert.Same(axe, living.HeldIn(Hand.Right).Item);
+            Assert.Same(axe, living.HeldIn(Hand.Left).Item);
+
+            Assert.Equal(EquipOutcome.HandsBusy, living.Wield(dagger, null).Outcome);
+            Assert.True(living.Lower(axe).Succeeded);
+            Assert.Empty(living.HeldItems);
+            Assert.True(living.Wield(dagger, null).Succeeded);
+        }
+
+        [Fact]
+        public void ItemsThatCannotBeWieldedOrWornAreRefused()
+        {
+            var living = new Onlooker(null);
+            InventoryItem rope = Item("rope");
+            living.Inventory.Add(rope);
+            Assert.Equal(EquipOutcome.NotWieldable, living.Wield(rope, null).Outcome);
+            Assert.Equal(EquipOutcome.NotWearable, living.Wear(rope).Outcome);
+            Assert.Equal(EquipOutcome.NotAvailable, living.Wield(Sword(), null).Outcome);
+            Assert.Equal(EquipOutcome.NotAvailable, living.Lower(rope).Outcome);
+            Assert.Equal(EquipOutcome.NotAvailable, living.Remove(rope).Outcome);
+        }
+
+        [Fact]
+        public void WieldAndLowerCommands()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Sword("short sword"));
+            scene.Player.Inventory.Add(Sword("wooden shield"));
+            scene.Player.Inventory.Add(Sword("dagger"));
+            scene.Player.Inventory.Add(Item("great axe", 0, 2));
+            scene.Player.Inventory.Add(Item("rope"));
+
+            Say(scene, "wield");
+            Assert.StartsWith("Wield what?", Last(scene));
+            Say(scene, "wield rope");
+            Assert.Equal("That can't be wielded.", Last(scene));
+            Say(scene, "wield sword");
+            Assert.Equal("You hold a short sword in your right hand.", Last(scene));
+            Assert.Contains("ann holds a short sword.", scene.Watcher.Messages);
+            Say(scene, "hold shield left");
+            Assert.Equal("You hold a wooden shield in your left hand.", Last(scene));
+            Say(scene, "wield dagger");
+            Assert.Equal("Your hands are full: you are holding a short sword.", Last(scene));
+            Say(scene, "wield axe");
+            Assert.Equal("Your hands are full: you are holding a short sword.", Last(scene));
+
+            Say(scene, "lower");
+            Assert.StartsWith("Lower what?", Last(scene));
+            Say(scene, "lower dagger");
+            Assert.Equal("You aren't holding that.", Last(scene));
+            Say(scene, "lower sword");
+            Assert.Equal("You lower a short sword.", Last(scene));
+            Assert.Contains("ann lowers a short sword.", scene.Watcher.Messages);
+            Say(scene, "unwield shield");
+            Say(scene, "wield axe");
+            Assert.Equal("You hold a great axe in both hands.", Last(scene));
+            Say(scene, "inventory");
+            Assert.Contains("Holding: a great axe (both hands)", Last(scene));
+            Assert.Single(scene.Repo.Docs["p.ann"]["HeldItems"].AsBsonArray);
+        }
+
+        // ---- display ----
+
+        [Fact]
+        public void InventoryShowsHoldingWearingAndCarryingEachOnItsOwnLineOmittingEmptyOnes()
+        {
+            Scene scene = NewScene();
+            Say(scene, "inventory");
+            Assert.Equal("You have nothing.\r\n", Last(scene));
+
+            scene.Player.Inventory.Add(Item("rope"));
+            Say(scene, "i");
+            Assert.Equal("Carrying: a rope\r\n", Last(scene));
+
+            var living = scene.Player;
+            living.Inventory.Add(Sword("short sword"));
+            living.Inventory.Add(Sword("wooden shield"));
+            living.Inventory.Add(Item("steel breastplate", 0, 0, "torso armor"));
+            living.Inventory.Add(Item("cotton shirt", 0, 0, "torso"));
+            living.Inventory.Add(Item("green cloak", 0, 0, "robe"));
+            living.Inventory.Add(Item("lantern"));
+            living.Inventory.Add(Item("loaf of bread"));
+            Say(scene, "wield short sword");
+            Say(scene, "wield wooden shield");
+            Say(scene, "wear breastplate");
+            Say(scene, "wear shirt");
+            Say(scene, "wear cloak");
+
+            Say(scene, "inventory");
+            Assert.Equal("Holding: a short sword (right hand) and a wooden shield (left hand)\r\n"
+                + "Wearing: a steel breastplate, a cotton shirt and a green cloak\r\n"
+                + "Carrying: a rope, a lantern and a loaf of bread\r\n", Last(scene));
+        }
+
+        [Fact]
+        public void LookingAtALivingShowsTheSameLinesAfterTheDescription()
+        {
+            Scene scene = NewScene();
+            scene.Watcher.Inventory.Add(Item("rope"));
+            scene.Watcher.Inventory.Add(Sword("short sword"));
+            scene.Watcher.Wield(scene.Watcher.Inventory[1], null);
+
+            Say(scene, "look bob");
+            Assert.Equal("Here stands bob, a prime example of a human.\r\nHolding: a short sword (right hand)\r\nCarrying: a rope", Last(scene));
+
+            scene.Watcher.HeldItems.Clear();
+            scene.Watcher.Inventory.Clear();
+            Say(scene, "look bob");
+            Assert.Equal("Here stands bob, a prime example of a human.", Last(scene));
+        }
+
+        [Fact]
+        public void LookingAtYourselfShowsYourInventoryStyle()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Item("rope"));
+            Assert.Equal(scene.Player.DescribeBelongings(), scene.Player.Examine(scene.Player).Split("\r\n").Last());
+            Assert.EndsWith("Carrying: a rope", scene.Player.Examine(scene.Player));
+        }
+
+        // ---- on the living (D5) ----
+
+        [Fact]
+        public void LookDropAndVerbsFindHeldAndWornItems()
+        {
+            Scene scene = NewScene();
+            InventoryItem wand = Item("wand of missiles", 0, 1);
+            WandBehavior.Attach(wand, 3, 3);
+            wand.Handles = new List<string> { "wand" };
+            InventoryItem bread = Item("loaf of bread", 0, 0, "mouth");
+            bread.Handles = new List<string> { "bread" };
+            FoodBehavior.Attach(bread, 1);
+            scene.Player.Inventory.Add(wand);
+            scene.Player.Inventory.Add(bread);
+
+            Say(scene, "wield wand");
+            Say(scene, "wear bread");
+            Assert.Empty(scene.Player.Inventory);
+
+            Say(scene, "zap wand");
+            Assert.Contains("You zap the wand of missiles. Nothing happens.", scene.Player.Messages);
+            Assert.Equal(2, WandBehavior.Charges(wand));
+            Assert.Single(scene.Player.HeldItems);
+
+            Say(scene, "look wand");
+            Assert.DoesNotContain("There is no wand to look at.", scene.Player.Messages);
+
+            Say(scene, "drop wand");
+            Assert.Equal("You are holding a wand of missiles: lower it first.", Last(scene));
+            Say(scene, "drop bread");
+            Assert.Equal("You are wearing a loaf of bread: remove it first.", Last(scene));
+            Assert.Empty(scene.Room.Items);
+
+            Say(scene, "eat bread");
+            Assert.Contains("You finish the loaf of bread.", scene.Player.Messages);
+            Assert.Empty(scene.Player.WornItems);
+        }
+
+        // ---- weight ----
+
+        [Fact]
+        public void TheLimitIs6400AndCountsCarriedHeldAndWorn()
+        {
+            Scene scene = NewScene();
+            Assert.Equal(6400, Living.MaxCarriedWeight);
+            scene.Player.Inventory.Add(Item("pack", 2000));
+            scene.Player.HeldItems.Add(new HeldItem(Item("anvil", 2400, 1), Grip.Right));
+            scene.Player.WornItems.Add(Item("plate", 1000, 0, "torso armor"));
+            Assert.Equal(5400, scene.Player.CarriedWeight);
+
+            scene.Room.Items.Add(Item("stone", 1000));
+            Say(scene, "get stone");
+            Assert.Equal("You get stone.", scene.Player.Messages.Last(m => m.StartsWith("You")));
+            Assert.Equal(6400, scene.Player.CarriedWeight);
+
+            scene.Room.Items.Add(Item("feather", 1));
+            Say(scene, "get feather");
+            Assert.Equal("You can't carry any more: a feather is too heavy.", Last(scene));
+            Assert.Single(scene.Room.Items);
+            Assert.Equal(6400, scene.Player.CarriedWeight);
+        }
+
+        [Fact]
+        public void GettingSeveralTakesThoseThatFitInOrderAndReportsTheRest()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Item("pack", 5000));
+            foreach (int weight in new[] { 800, 700, 600 })
+            {
+                InventoryItem coin = Item("coin", weight);
+                coin.Plurals = new List<string> { "coins" };
+                scene.Room.Items.Add(coin);
+            }
+
+            Say(scene, "get coins");
+
+            Assert.Equal(6400, scene.Player.CarriedWeight); // the 800 and the 600 fit, the 700 does not
+            Assert.Equal(2, scene.Player.Inventory.Count(i => i.ShortDescription == "coin"));
+            Assert.Single(scene.Room.Items);
+            Assert.Contains("You can't carry any more: a coin is too heavy.", scene.Player.Messages);
+            Assert.Contains("You get coin and coin.", scene.Player.Messages);
+        }
+
+        [Fact]
+        public void AnOverLimitLivingCanPickUpNothingButSearchAndCloneBypassTheLimit()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(Item("boulder", 7000)); // over the limit already (bypass paths put it there)
+            scene.Room.Items.Add(Item("feather", 1));
+            Say(scene, "get feather");
+            Assert.Equal("You can't carry any more: a feather is too heavy.", Last(scene));
+
+            // A zero-weight item still fits only when the total is within the limit: the check is total + weight <= 6400.
+            Assert.False(scene.Player.CanCarryMore(Item("feather", 1)));
+            Assert.False(scene.Player.CanCarryMore(Item("air", 0)));
+
+            // Adding to Inventory directly (what a search reward and clone do) is not checked.
+            scene.Player.Inventory.Add(Item("big rock", 7000));
+            Assert.Equal(14000, scene.Player.CarriedWeight);
+
+            Say(scene, "drop rock");
+            Assert.Equal(7000, scene.Player.CarriedWeight);
+        }
+
+        [Fact]
+        public void ExactlyAtTheLimitIsAllowedAndOneOverIsRefused()
+        {
+            var living = new Onlooker(null);
+            living.Inventory.Add(Item("load", 6399));
+            Assert.True(living.CanCarryMore(Item("one", 1)));
+            Assert.False(living.CanCarryMore(Item("two", 2)));
+        }
+
+        [Fact]
+        public void AnItemWithNoWeightWeighsNothing()
+        {
+            var living = new Onlooker(null);
+            living.Inventory.Add(Item("rope"));
+            Assert.Equal(0, living.CarriedWeight);
+        }
+
+        // ---- an NPC (a Living that is not a Player) is never saved ----
+
+        [Fact]
+        public void ANonPlayerLivingEquipsWithoutBeingSaved()
+        {
+            var npc = new Onlooker(null);
+            InventoryItem sword = Sword();
+            InventoryItem cloak = Item("cloak", 0, 0, "robe");
+            npc.Inventory.AddRange(new[] { sword, cloak });
+            Assert.True(npc.Wield(sword, null).Succeeded);
+            Assert.True(npc.Wear(cloak).Succeeded);
+            Assert.Equal("Holding: a short sword (right hand)\r\nWearing: a cloak", npc.DescribeBelongings());
+        }
+
+        [Fact]
+        public void TheNpcDocumentCarriesTheDominantHand()
+        {
+            BsonDocument doc = new NPC(null) { Id = "n1", DominantHand = Hand.Left }.ToBsonDocument();
+            Assert.Equal(Hand.Left, BsonSerializer.Deserialize<NPC>(doc).DominantHand);
+            doc.Remove("DominantHand");
+            Assert.Equal(Hand.Right, BsonSerializer.Deserialize<NPC>(doc).DominantHand);
+        }
+    }
+}

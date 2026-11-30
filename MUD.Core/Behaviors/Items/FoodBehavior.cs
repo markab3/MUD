@@ -72,7 +72,7 @@ namespace MUD.Core.Behaviors.Items
             if (servings <= 0)
             {
                 // The last serving: the item is gone, and the player is saved so it stays gone.
-                actor.Inventory.Remove(item);
+                actor.RemoveFromPerson(item);
                 actor.ReceiveMessage(string.Format("You finish the {0}.", name));
                 (actor as Player)?.Save(true);
             }

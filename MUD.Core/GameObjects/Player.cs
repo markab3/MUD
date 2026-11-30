@@ -417,7 +417,7 @@ namespace MUD.Core.GameObjects
         {
             Room room = CurrentLocation;
             bool hooked = EventDispatcher.HasEntry(this, BehaviorHooks.CommandEntered);
-            if (!hooked) { foreach (InventoryItem item in Inventory) { if (EventDispatcher.HasEntry(item, BehaviorHooks.CommandEntered)) { hooked = true; break; } } }
+            if (!hooked) { foreach (InventoryItem item in ItemsOnPerson()) { if (EventDispatcher.HasEntry(item, BehaviorHooks.CommandEntered)) { hooked = true; break; } } }
             if (!hooked && room != null)
             {
                 hooked = EventDispatcher.HasEntry(room, BehaviorHooks.CommandEntered);
@@ -429,7 +429,7 @@ namespace MUD.Core.GameObjects
             // the order they are asked in: the player, the player's inventory, the room, the room's items.
             var parties = new System.Collections.Generic.List<EventParty>();
             parties.Add(new EventParty("actor", this, CommandEnteredHooks, 0));
-            foreach (InventoryItem item in Inventory) { parties.Add(new EventParty("inventory", item, CommandEnteredHooks, 1)); }
+            foreach (InventoryItem item in ItemsOnPerson()) { parties.Add(new EventParty("inventory", item, CommandEnteredHooks, 1)); }
             if (room != null)
             {
                 parties.Add(new EventParty("room", room, CommandEnteredHooks, 2));

@@ -101,8 +101,134 @@ namespace MUD.Core.GameObjects
         public List<InventoryItem> WornItems { get { return _wornItems ?? (_wornItems = new List<InventoryItem>()); } set { _wornItems = value; } }
         private List<InventoryItem> _wornItems;
 
-        public List<InventoryItem> HeldItems { get { return _heldItems ?? (_heldItems = new List<InventoryItem>()); } set { _heldItems = value; } }
-        private List<InventoryItem> _heldItems;
+        // Held items: each entry is an item and the grip it is held with (one item per hand; a two-handed item is one entry, Both).
+        public List<HeldItem> HeldItems { get { return _heldItems ?? (_heldItems = new List<HeldItem>()); } set { _heldItems = value; } }
+        private List<HeldItem> _heldItems;
+
+        // The hand an item goes to first when none is named. Stored; a document without it loads as Right. Nothing changes it yet.
+        [BsonRepresentation(BsonType.String)]
+        [BsonDefaultValue(Hand.Right)]
+        public Hand DominantHand { get; set; } = Hand.Right;
+
+        // The most a living may carry, hold and wear together, in units of 0.1 oz (40 lb). Only get enforces it (specs/LIVING_STATS.md).
+        public const int MaxCarriedWeight = 6400;
+
+        [BsonIgnore]
+        public int CarriedWeight
+        {
+            get { return ItemsOnPerson().Sum(item => (int)item.Weight); }
+        }
+
+        // Everything on this living: carried, then held, then worn.
+        public IEnumerable<InventoryItem> ItemsOnPerson()
+        {
+            return Inventory.Concat(HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item)).Concat(WornItems);
+        }
+
+        public bool IsOnPerson(InventoryItem item)
+        {
+            return ItemsOnPerson().Contains(item);
+        }
+
+        // Takes the item off this living wherever it is (carried, held or worn), e.g. when it is used up. True when it was there.
+        public bool RemoveFromPerson(InventoryItem item)
+        {
+            return Inventory.Remove(item) || WornItems.Remove(item) || HeldItems.RemoveAll(h => h != null && ReferenceEquals(h.Item, item)) > 0;
+        }
+
+        public bool CanCarryMore(InventoryItem item)
+        {
+            return CarriedWeight + item.Weight <= MaxCarriedWeight;
+        }
+
+        // The entry holding something in the given hand, or null (a two-handed item is in both).
+        public HeldItem HeldIn(Hand hand)
+        {
+            return HeldItems.FirstOrDefault(h => h != null && h.Occupies(hand));
+        }
+
+        // ---- Equipment rules (specs/LIVING_STATS.md "Equipment"). They move items between the lists and report what happened. ----
+
+        // Wears a carried item. Refused when it is not wearable, or when a worn item already covers any of its slots.
+        public EquipResult Wear(InventoryItem item)
+        {
+            if (!Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            if (!item.Wearable) { return EquipResult.Failed(EquipOutcome.NotWearable, item); }
+            foreach (string slot in item.Slots)
+            {
+                InventoryItem covering = WornItems.FirstOrDefault(worn => worn.Slots.Contains(slot));
+                if (covering != null) { return EquipResult.SlotBlocked(item, covering, slot); }
+            }
+            Inventory.Remove(item);
+            WornItems.Add(item);
+            return EquipResult.Done(item);
+        }
+
+        public EquipResult Remove(InventoryItem item)
+        {
+            if (!WornItems.Remove(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            Inventory.Add(item);
+            return EquipResult.Done(item);
+        }
+
+        // Wields a carried item. A two-handed item needs both hands free (the side is ignored). A one-handed item goes to the named
+        // hand, or with none named to the dominant hand if free, else the other.
+        public EquipResult Wield(InventoryItem item, Hand? side)
+        {
+            if (!Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            if (item.Hands <= 0) { return EquipResult.Failed(EquipOutcome.NotWieldable, item); }
+
+            Grip grip;
+            if (item.Hands >= 2)
+            {
+                HeldItem inTheWay = HeldIn(Hand.Right) ?? HeldIn(Hand.Left);
+                if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
+                grip = Grip.Both;
+            }
+            else
+            {
+                Hand other = DominantHand == Hand.Right ? Hand.Left : Hand.Right;
+                // With no side named: the dominant hand if free, else the other if free; with both busy the refusal names the dominant hand's item.
+                Hand chosen = side ?? (HeldIn(DominantHand) != null && HeldIn(other) == null ? other : DominantHand);
+                HeldItem inTheWay = HeldIn(chosen);
+                if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
+                grip = chosen == Hand.Right ? Grip.Right : Grip.Left;
+            }
+            Inventory.Remove(item);
+            HeldItems.Add(new HeldItem(item, grip));
+            return EquipResult.DoneHolding(item, grip);
+        }
+
+        public EquipResult Lower(InventoryItem item)
+        {
+            HeldItem held = HeldItems.FirstOrDefault(h => h != null && ReferenceEquals(h.Item, item));
+            if (held == null) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            HeldItems.Remove(held);
+            Inventory.Add(item);
+            return EquipResult.Done(item);
+        }
+
+        // The Holding, Wearing and Carrying lines (each omitted when empty), one per line; empty when the living has nothing.
+        // Inventory and looking at a living show this same text.
+        public string DescribeBelongings()
+        {
+            var lines = new List<string>();
+            var held = HeldItems.Where(h => h != null && h.Item != null).ToList();
+            if (held.Count > 0) { lines.Add("Holding: " + held.Select(h => string.Format("{0} ({1})", Named(h.Item), HandText(h.Grip))).GetListText()); }
+            if (WornItems.Count > 0) { lines.Add("Wearing: " + WornItems.Select(Named).GetListText()); }
+            if (Inventory.Count > 0) { lines.Add("Carrying: " + Inventory.Select(Named).GetListText()); }
+            return string.Join("\r\n", lines);
+        }
+
+        private static string Named(InventoryItem item)
+        {
+            return item.ShortDescription.GetArticle() + " " + item.ShortDescription;
+        }
+
+        private static string HandText(Grip grip)
+        {
+            return grip == Grip.Both ? "both hands" : grip == Grip.Right ? "right hand" : "left hand";
+        }
 
         // Game time before which this living may not act (see CommandQueue). Replaces the old IsBusy flag.
         [BsonIgnore]
@@ -170,7 +296,32 @@ namespace MUD.Core.GameObjects
             return string.Format("Here stands {0}, a prime example of {1} {2}.", ShortDescription, Race.GetArticle(), Race);
         }
 
+        // The description, then what the living is holding, wearing and carrying.
+        public override string Examine(Living examiner)
+        {
+            string belongings = DescribeBelongings();
+            return belongings.Length == 0 ? Examine() : Examine() + "\r\n" + belongings;
+        }
+
         public GameObject[] MatchObjects(string input, bool includeInventory = true, bool includeRoomItems = true, bool includeRoomOccupants = true, bool includeRoomFeatures = true)
+        {
+            List<GameObject> searchList = new List<GameObject>();
+            if (includeInventory) { searchList.AddRange(ItemsOnPerson()); }// Check everything on the living: carried, held and worn
+            if (includeRoomItems) { searchList.AddRange(CurrentLocation.Items ?? new List<InventoryItem>()); }// Check inventory of items in the living's inventory
+            if (includeRoomOccupants) { searchList.AddRange(CurrentLocation.Occupants ?? new List<Living>()); }// Check the living occupants of the current room
+            if (includeRoomFeatures) { searchList.AddRange(CurrentLocation.Features ?? new List<Feature>()); }// Check the features of the current room
+
+            return Match(input, searchList);
+        }
+
+        // The same matching as MatchObjects (quantity, plurals, ordinal) over only the given items: wear and wield look at the carried
+        // list, remove at the worn list, lower at the held items.
+        public static GameObject[] MatchAmong(string input, IEnumerable<GameObject> candidates)
+        {
+            return Match(input, candidates.ToList());
+        }
+
+        private static GameObject[] Match(string input, List<GameObject> searchList)
         {
             // Trim whitespace.
             input = input.Trim().ToLower();
@@ -198,12 +349,6 @@ namespace MUD.Core.GameObjects
                     input = Regex.Replace(input, "^(.*) (\\d+)$", "$1");
                 }
             }
-
-            List<GameObject> searchList = new List<GameObject>();
-            if (includeInventory) { searchList.AddRange(this.Inventory ?? new List<InventoryItem>()); }// Check inventory of items in the living's inventory
-            if (includeRoomItems) { searchList.AddRange(CurrentLocation.Items ?? new List<InventoryItem>()); }// Check inventory of items in the living's inventory
-            if (includeRoomOccupants) { searchList.AddRange(CurrentLocation.Occupants ?? new List<Living>()); }// Check the living occupants of the current room
-            if (includeRoomFeatures) { searchList.AddRange(CurrentLocation.Features ?? new List<Feature>()); }// Check the features of the current room
 
             // Return all (or quantity of) the things that match on plurals.
             GameObject[] matches = searchList.Where(g => g.IsPluralMatchForString(input)).ToArray();

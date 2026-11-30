@@ -1,3 +1,5 @@
+using System.Linq;
+using MUD.Core.Formatting;
 using MUD.Core.GameObjects;
 
 namespace MUD.Core.Commands
@@ -8,16 +10,40 @@ namespace MUD.Core.Commands
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
 
-        public string HelpText { get => "Remove an item in you are currently wearing.\r\n \r\nSyntax: remove <item>"; }
+        public string HelpText { get => "Remove an item you are currently wearing. It goes back to what you are carrying.\r\n \r\nSyntax: remove <item>"; }
 
         public object[] ParseCommand(Living commandIssuer, string input)
         {
-            return null;
+            return new object[] { this.StripKeyword(input) };
         }
 
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
-            return;
+            string requested = (string)commandArgs[0];
+            if (string.IsNullOrWhiteSpace(requested))
+            {
+                commandIssuer.ReceiveMessage("Remove what? Syntax: remove <item>");
+                return;
+            }
+            var matched = Living.MatchAmong(requested, commandIssuer.WornItems).OfType<InventoryItem>().ToList();
+            if (matched.Count == 0)
+            {
+                commandIssuer.ReceiveMessage("You aren't wearing that.");
+                return;
+            }
+
+            bool changed = false;
+            foreach (InventoryItem item in matched)
+            {
+                string name = item.ShortDescription.GetArticle() + " " + item.ShortDescription;
+                if (commandIssuer.Remove(item).Succeeded)
+                {
+                    changed = true;
+                    commandIssuer.ReceiveMessage(string.Format("You remove {0}.", name));
+                    commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} removes {1}.", commandIssuer.ShortDescription, name), new Living[] { commandIssuer });
+                }
+            }
+            if (changed) { (commandIssuer as Player)?.Save(true); }
         }
     }
 }
