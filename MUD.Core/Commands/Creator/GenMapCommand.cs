@@ -18,7 +18,7 @@ namespace MUD.Core.Commands
 
         // Reads the terrain library (MongoDB) fresh on every run, so edits made through the admin API are used at once.
         // The library store is created on first use: a database that is down only fails genmap, not startup.
-        public GenMapCommand(WorldSettings settings, MongoDB.Driver.IMongoDatabase database, ISeedMapRepository seedMaps)
+        public GenMapCommand(WorldSettings settings, MUD.Core.Generation.Terrains.TerrainLibraryRepositories libraryRepositories, ISeedMapRepository seedMaps)
         {
             MUD.Core.Generation.Terrains.StoreLibrary library = null;
             // The map text comes from the seed_map collection (the file directory only for a map without a record); the generated area file is
@@ -28,8 +28,8 @@ namespace MUD.Core.Commands
             {
                 if (library == null)
                 {
-                    var store = new MUD.Core.Generation.Terrains.MongoLibraryStore(database);
-                    if (!store.GetVersion().HasValue) { return null; }
+                    var store = libraryRepositories;
+                    if (!store.Meta.GetVersion().HasValue) { return null; }
                     library = new MUD.Core.Generation.Terrains.StoreLibrary(store);
                 }
                 library.Refresh();

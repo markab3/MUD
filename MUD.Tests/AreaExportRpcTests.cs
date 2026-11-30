@@ -210,7 +210,7 @@ rooms:
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public void Insert(IReadOnlyList<AuditRecord> rows) { Rows.AddRange(rows); }
@@ -218,15 +218,6 @@ rooms:
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class Queries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-        }
 
         private class Person : Player
         {
@@ -250,7 +241,7 @@ rooms:
 
             public Fixture()
             {
-                Api = new AdminApi(Host, Players, Rooms, new Queries(), Audit, new AdminSessions(), new FakeClock(), Log.Add, max => 0, null, null, null, null, Areas);
+                Api = new AdminApi(Host, Players, Rooms, Audit, new AdminSessions(), new FakeClock(), Log.Add, max => 0, null, null, null, null, Areas);
             }
 
             public Room AddRoom(string key, string longText = null, bool cacheOnly = false)
@@ -398,7 +389,7 @@ rooms:
         public void ADatabaseThatCannotBeRead_IsUnavailable_WithNoStoredDetailInTheMessage()
         {
             var f = new Fixture();
-            var api = new AdminApi(f.Host, f.Players, new ThrowingRooms(), new Queries(), f.Audit, f.Api.Sessions, new FakeClock(), f.Log.Add, max => 0, null, null, null, null, f.Areas);
+            var api = new AdminApi(f.Host, f.Players, new ThrowingRooms(), f.Audit, f.Api.Sessions, new FakeClock(), f.Log.Add, max => 0, null, null, null, null, f.Areas);
             var person = new Person("Cora", f.Players) { };
             person.Roles.Creator = true;
             f.Players.Live.Add(person);

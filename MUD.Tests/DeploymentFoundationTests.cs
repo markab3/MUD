@@ -770,7 +770,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public void Insert(IReadOnlyList<AuditRecord> rows) { Rows.AddRange(rows); }
@@ -778,15 +778,6 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class Queries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-        }
 
         private class Person : Player
         {
@@ -813,7 +804,7 @@ namespace MUD.Tests
 
         private AdminApi Api(DeploymentStatusService service)
         {
-            _api = new AdminApi(new Host(), _players, new SyncRoomRepo(), new Queries(), _audit, new AdminSessions(), new FakeClock(), s => { }, max => 0);
+            _api = new AdminApi(new Host(), _players, new SyncRoomRepo(), _audit, new AdminSessions(), new FakeClock(), s => { }, max => 0);
             if (service != null) { _api.WithDeploymentStatus(service); }
             return _api;
         }

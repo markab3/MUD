@@ -38,6 +38,9 @@ namespace MUD.Tests
             public bool UpdateResult = true;
             public int Updates;
             public void CreateNameKeyIndex() { }
+        public List<BsonDocument> ListSummaries(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
+        public BsonDocument FindSummary(string nameKey) { return null; }
+        public int CountAdmins() { return 0; }
             public void Insert(Player model) { Docs[model.Id] = model.ToBsonDocument(); }
             public bool Update(Player model)
             {

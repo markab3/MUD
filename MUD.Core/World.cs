@@ -178,7 +178,7 @@ namespace MUD.Core
                 // Load up the mongo client
                 .AddSingleton<IMongoClient>(dbClient)
                 .AddSingleton<WorldSettings>(_settings)
-                .AddSingleton<IMongoDatabase>(dbClient.GetDatabase(_settings.DatabaseName))
+                .AddSingleton<MUD.Core.Generation.Terrains.TerrainLibraryRepositories>()
 
                 // Load utility stuff?
                 .AddSingleton<IClock>(Clock)
@@ -479,7 +479,7 @@ namespace MUD.Core
         /// Builds the Admin service logic (phase 6, card P6-1) on this world: web session tokens, room and player edits and the audit trail.
         /// Core is the only process that talks to the database, so the Admin service reads and writes it from here.
         /// </summary>
-        public MUD.Core.Administration.AdminApi CreateAdminApi(IMongoDatabase database)
+        public MUD.Core.Administration.AdminApi CreateAdminApi()
         {
             // Area records (specs/ADMIN_API.md "Areas"): every distinct Room.Area gets a record when it has none. Idempotent; never overwrites.
             // The importer ran before this (ImportContent), so an area file's own name and description win over the readable-name fallback.
@@ -487,8 +487,7 @@ namespace MUD.Core
             try
             {
                 areaStore = _serviceProvider.GetService<IAreaRepository>();
-                var queries = new MUD.Core.Administration.MongoAdminQueries(database);
-                var roomAreas = queries.ListRooms().Select(d => d.TryGetValue("Area", out var v) && v.IsString ? v.AsString : null).ToList();
+                var roomAreas = GetRoomRepository().ListDefinitions().Select(d => d.TryGetValue("Area", out var v) && v.IsString ? v.AsString : null).ToList();
                 MUD.Core.Areas.DefaultArea.Ensure(areaStore, Console.WriteLine);   // the default area always exists; never overwritten
                 var backfilled = MUD.Core.Areas.AreaBackfill.Run(areaStore, roomAreas);
                 if (backfilled.Created > 0 || backfilled.Invalid > 0) { Console.WriteLine(string.Format("Area records: {0} created, {1} room area(s) skipped as not a valid prefix.", backfilled.Created, backfilled.Invalid)); }
@@ -516,11 +515,12 @@ namespace MUD.Core
             }
             // The terrain library (specs/TERRAIN_GENERATORS.md section 6): seeded from the embedded YAML on a fresh install only.
             // If the database or the seed fails, the Admin service still starts without a library (library calls answer REFUSED).
-            MUD.Core.Generation.Terrains.MongoLibraryStore libraryStore = null;
+            MUD.Core.Generation.Terrains.TerrainLibraryRepositories libraryStore = null;
             MUD.Core.Generation.Terrains.StoreLibrary libraryCache = null;
             try
             {
-                libraryStore = new MUD.Core.Generation.Terrains.MongoLibraryStore(database);
+                libraryStore = _serviceProvider.GetService<MUD.Core.Generation.Terrains.TerrainLibraryRepositories>();
+                libraryStore.CreateIndexes();
                 var seeded = MUD.Core.Generation.Terrains.LibrarySeed.SeedIfFresh(libraryStore, areaStore, MUD.Core.Generation.Terrains.LibrarySeed.ReadEmbedded());
                 foreach (string error in seeded.Errors) { Console.WriteLine("Terrain library seed: " + error); }
                 if (seeded.Seeded) { Console.WriteLine(string.Format("Terrain library seeded: {0} terrain types, {1} fragments, {2} features, {3} neighbour phrases.", seeded.TerrainTypes, seeded.Fragments, seeded.Features, seeded.Phrases)); }
@@ -538,8 +538,7 @@ namespace MUD.Core
                 new MUD.Core.Administration.WorldAdminHost(this, _settings.StartRoomKey),
                 GetPlayerRepository(),
                 GetRoomRepository(),
-                new MUD.Core.Administration.MongoAdminQueries(database),
-                new MUD.Core.Administration.MongoAuditStore(database),
+                _serviceProvider.GetService<IAuditRepository>(),
                 new MUD.Core.Administration.AdminSessions(),
                 Clock,
                 Console.WriteLine,
@@ -952,12 +951,12 @@ namespace MUD.Core
         {
             try
             {
-                var database = _serviceProvider.GetService<IMongoDatabase>();
+                
                 MUD.Core.Areas.DefaultArea.Ensure(_serviceProvider.GetService<IAreaRepository>(), Console.WriteLine);
                 if (!string.IsNullOrWhiteSpace(_settings.StartRoomKey))
                 {
-                    var rooms = database.GetCollection<MongoDB.Bson.BsonDocument>("room");
-                    if (rooms.CountDocuments(new MongoDB.Bson.BsonDocument("_id", _settings.StartRoomKey)) == 0)
+                    var rooms = GetRoomRepository();
+                    if (rooms.GetRawDocument(_settings.StartRoomKey) == null)
                     {
                         Console.WriteLine("ERROR: the start room '" + _settings.StartRoomKey + "' (WorldSettings:StartRoomKey) does not exist in the database.");
                     }

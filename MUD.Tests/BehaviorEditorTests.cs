@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -163,7 +164,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private sealed class Audit : IAuditStore
+        private sealed class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool Fail;
@@ -172,16 +173,6 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = new List<AuditRecord>(), Total = 0 }; }
         }
 
-        private sealed class Queries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-            public List<BsonDocument> ListRoomBehaviors() { return new List<BsonDocument>(); }
-        }
 
         private sealed class Modules : IModuleControl
         {
@@ -214,7 +205,7 @@ namespace MUD.Tests
 
             public Fixture()
             {
-                Api = new AdminApi(new Host(), Players, Rooms, new Queries(), Audit, new AdminSessions(), new FakeClock(), s => { }, max => 0, ModuleList, null, null, null, Areas, Items);
+                Api = new AdminApi(new Host(), Players, Rooms, Audit, new AdminSessions(), new FakeClock(), s => { }, max => 0, ModuleList, null, null, null, Areas, Items);
                 var hall = new Room(Rooms) { Id = "t.hall", ShortDescription = "hall", LongDescription = "long", Area = "t" };
                 Rooms.Cache["t.hall"] = hall;
                 Rooms.Stored["t.hall"] = hall.ToBsonDocument();

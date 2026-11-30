@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -392,7 +393,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class AuditStore : IAuditStore
+        private class AuditStore : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool Fail;
@@ -401,15 +402,6 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class NoQueries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-        }
 
         private class Person : Player
         {
@@ -435,7 +427,7 @@ namespace MUD.Tests
                 foreach (var f in library.FragmentList) { Store.FragmentTable.Items[f.Id] = f; }
                 foreach (var f in library.FeatureList) { Store.FeatureTable.Items[f.Id] = f; }
                 foreach (var p in library.PhraseList) { Store.PhraseTable.Items[p.Id] = p; }
-                Admin = new AdminApi(new Host(), Players, Rooms, new NoQueries(), Audit, _sessions, new FakeClock(), Log.Add, max => 0, null, Store, new StoreLibrary(Store), contentDirectory);
+                Admin = new AdminApi(new Host(), Players, Rooms, Audit, _sessions, new FakeClock(), Log.Add, max => 0, null, Store, new StoreLibrary(Store), contentDirectory);
             }
 
             public string Login(string name, bool creator)

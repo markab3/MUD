@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -71,7 +72,7 @@ namespace MUD.Tests
             tokens.Issue("p.ann", "ann");
             // A real AdminApi over a host that never runs game work: the only calls made here are refused before they need the game thread.
             var host = new NoGameThreadHost();
-            var api = new AdminApi(host, new SyncPlayerRepo(), new SyncRoomRepo(), new NoQueries(), new NoAudit(), tokens, new FakeClock(), _log.Add);
+            var api = new AdminApi(host, new SyncPlayerRepo(), new SyncRoomRepo(), new NoAudit(), tokens, new FakeClock(), _log.Add);
             using (RunDirectory directory = RunDirectory.Acquire(Path.Combine(_directory, "r"), _log.Add))
             using (var runner = new ModuleHostRunner(directory, NewRegistry(), action => false, _log.Add, null, api))
             {
@@ -133,17 +134,8 @@ namespace MUD.Tests
             Assert.Equal(expected, AdminService.ToStatus(failure));
         }
 
-        private class NoQueries : IAdminQueries
-        {
-            public List<MongoDB.Bson.BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<MongoDB.Bson.BsonDocument>(); }
-            public MongoDB.Bson.BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<MongoDB.Bson.BsonDocument> ListRooms() { return new List<MongoDB.Bson.BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-            public List<MongoDB.Bson.BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<MongoDB.Bson.BsonDocument>(); }
-        }
 
-        private class NoAudit : IAuditStore
+        private class NoAudit : IAuditRepository
         {
             public void Insert(IReadOnlyList<AuditRecord> rows) { }
             public void SetOutcome(IReadOnlyList<string> ids, bool applied) { }

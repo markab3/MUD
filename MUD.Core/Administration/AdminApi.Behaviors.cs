@@ -28,7 +28,7 @@ namespace MUD.Core.Administration
             var names = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal);
             try
             {
-                foreach (BsonDocument room in _queries.ListRoomBehaviors())
+                foreach (BsonDocument room in _rooms.ListBehaviors())
                 {
                     string key = room.TryGetValue("_id", out BsonValue id) && id.IsString ? id.AsString : null;
                     if (key == null || !room.TryGetValue("behaviors", out BsonValue list) || !list.IsBsonArray) { continue; }

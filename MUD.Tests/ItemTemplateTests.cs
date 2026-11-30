@@ -122,7 +122,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool FailInsert;
@@ -131,22 +131,6 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class Queries : IAdminQueries
-        {
-            // Stored room documents ("_id", "search") the template reward scan reads; tests add rooms here.
-            public List<BsonDocument> Rooms = new List<BsonDocument>();
-            public bool FailRewardScan;
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId)
-            {
-                if (FailRewardScan) { throw new InvalidOperationException("db down"); }
-                return MUD.Core.ItemTemplates.ItemTemplateReferences.Scan(Rooms, templateId).Select(r => r.RoomKey).Distinct().Select(k => Rooms.First(d => d["_id"].AsString == k)).ToList();
-            }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-        }
 
         private class Person : Player
         {
@@ -166,13 +150,12 @@ namespace MUD.Tests
             public AdminSessions Sessions = new AdminSessions();
             public FakeAreaRepository Areas = new FakeAreaRepository().With("t", "Test land", "A test region.").With("u");
             public FakeItemTemplateRepository Items = new FakeItemTemplateRepository();
-            public Queries Queries = new Queries();
             public List<string> Log = new List<string>();
             public AdminApi Api;
 
             public Fixture(bool withStore = true, bool withAreas = true)
             {
-                Api = new AdminApi(Host, Players, Rooms, Queries, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null,
+                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null,
                     withAreas ? Areas : null, withStore ? Items : null);
             }
 
@@ -581,9 +564,9 @@ namespace MUD.Tests
         public void Delete_IsRefusedWhileARewardCarriesTheTemplateId_NamingTheCount_AndChangesNothing()
         {
             var f = WithSword(out string token);
-            f.Queries.Rooms.Add(RoomWithReward("t.a", "s1", "t.sword", 1));
-            f.Queries.Rooms.Add(RoomWithReward("t.b", "s1", "t.sword", 1));
-            f.Queries.Rooms.Add(RoomWithReward("t.c", "s1", "t.other", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.a", "s1", "t.sword", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.b", "s1", "t.sword", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.c", "s1", "t.other", 1));
 
             var reply = f.Api.DeleteItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" });
 
@@ -598,10 +581,10 @@ namespace MUD.Tests
         public void Delete_SaysSingularForOne_AndProceedsOnceNoRewardCarriesTheId()
         {
             var f = WithSword(out string token);
-            f.Queries.Rooms.Add(RoomWithReward("t.a", "s1", "t.sword", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.a", "s1", "t.sword", 1));
             Assert.Contains("1 search reward.", f.Api.DeleteItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Message);
 
-            f.Queries.Rooms.Clear();
+            f.Rooms.RewardDocuments.Clear();
             Assert.Equal(AdminResult.Ok, f.Api.DeleteItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Result);
             Assert.Empty(f.Items.Items);
         }
@@ -610,7 +593,7 @@ namespace MUD.Tests
         public void Delete_WhenTheRoomsCannotBeRead_IsFailedAndKeepsTheTemplate()
         {
             var f = WithSword(out string token);
-            f.Queries.FailRewardScan = true;
+            f.Rooms.FailRewardScan = true;
             Assert.Equal(AdminResult.Failed, f.Api.DeleteItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Result);
             Assert.Single(f.Items.Items);
             Assert.Empty(f.Audit.Rows);
@@ -623,11 +606,11 @@ namespace MUD.Tests
             var edit = Record(shortText: "a fine sword");
             Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, edit)).Result);          // version 2
             Assert.Equal(2, f.Items.Items["t.sword"].Version);
-            f.Queries.Rooms.Add(RoomWithReward("t.b", "s2", "t.sword", 2));
-            f.Queries.Rooms.Add(RoomWithReward("t.a", "s1", "t.sword", 1));
-            f.Queries.Rooms.Add(RoomWithReward("t.c", "s1", "t.sword", null));                          // no version stored: counts as 0, stale
-            f.Queries.Rooms.Add(RoomWithReward("t.d", "s1", null, 1));                                   // a plain reward: not a copy
-            f.Queries.Rooms.Add(RoomWithReward("t.e", "s1", "t.other", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.b", "s2", "t.sword", 2));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.a", "s1", "t.sword", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.c", "s1", "t.sword", null));                          // no version stored: counts as 0, stale
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.d", "s1", null, 1));                                   // a plain reward: not a copy
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.e", "s1", "t.other", 1));
 
             var reply = f.Api.ListItemTemplateReferences(new ItemTemplateIdRequest { Token = token, Id = " t.sword " });
 
@@ -642,7 +625,7 @@ namespace MUD.Tests
         public void References_AreEmptyForAnUnknownTemplate_BlankId_OrNoStore_AndNeedACreator()
         {
             var f = WithSword(out string token);
-            f.Queries.Rooms.Add(RoomWithReward("t.a", "s1", "t.gone", 1));
+            f.Rooms.RewardDocuments.Add(RoomWithReward("t.a", "s1", "t.gone", 1));
             Assert.Empty(f.Api.ListItemTemplateReferences(new ItemTemplateIdRequest { Token = token, Id = "t.gone" }).References);
             Assert.Equal(0, f.Api.ListItemTemplateReferences(new ItemTemplateIdRequest { Token = token, Id = " " }).CurrentVersion);
             var none = new Fixture(withStore: false);
@@ -657,9 +640,9 @@ namespace MUD.Tests
         public void References_WhenTheRoomsOrTheLibraryCannotBeRead_IsUnavailable()
         {
             var f = WithSword(out string token);
-            f.Queries.FailRewardScan = true;
+            f.Rooms.FailRewardScan = true;
             Assert.Equal(AdminFailure.Unavailable, Assert.Throws<AdminCallException>(() => f.Api.ListItemTemplateReferences(new ItemTemplateIdRequest { Token = token, Id = "t.sword" })).Failure);
-            f.Queries.FailRewardScan = false;
+            f.Rooms.FailRewardScan = false;
             f.Items.FailReads = true;
             Assert.Equal(AdminFailure.Unavailable, Assert.Throws<AdminCallException>(() => f.Api.ListItemTemplateReferences(new ItemTemplateIdRequest { Token = token, Id = "t.sword" })).Failure);
         }

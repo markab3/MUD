@@ -53,7 +53,7 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
   other seam was needed.
 - **Referenced by.** The references are the stored search rewards that carry the template's id. `DeleteItemTemplate` is refused (`REFUSED`,
   "This item template is still used by N search rewards. Nothing was changed.") while any exists; the count comes from a scan of the rooms'
-  `search.entries[].reward.templateId` (`IAdminQueries.RoomsWithTemplateReward`, read by `ItemTemplateReferences.Scan`). If the rooms cannot be
+  `search.entries[].reward.templateId` (`IRoomRepository.WithTemplateReward`, read by `ItemTemplateReferences.Scan`). If the rooms cannot be
   read the delete answers `FAILED` (an unknown count is not "none"). The only reference kind that exists is the search reward; "other stored
   references" do not exist yet, and a new kind must be added to the scan.
 - **Stale report.** `UpdateItemTemplate` bumps the version as before. `ListItemTemplateReferences` returns each copy with the version it holds

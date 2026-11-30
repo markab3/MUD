@@ -256,7 +256,7 @@ namespace MUD.Main
             var moduleRegistry = new ModuleRegistry(new ModuleTokenRegistry(), moduleGrants, ContractVersion.Current, moduleHostOptions);
             ModuleDispatcher moduleDispatcher = _gameWorld.AttachModules(moduleRegistry, moduleHostOptions);
             // The Admin service (card P6-1) is served on frontends.sock for the web front end. Core is the only process that reads and writes the database for it.
-            var adminApi = _gameWorld.CreateAdminApi(dbClient.GetDatabase(databaseName));
+            var adminApi = _gameWorld.CreateAdminApi();
             // The website's Update page (specs/DEPLOYMENT.md "Updating from the website"): disabled unless WorldSettings:Update:Enabled is true.
             bool updateEnabled;
             if (!bool.TryParse(config["WorldSettings:Update:Enabled"], out updateEnabled)) { updateEnabled = false; }

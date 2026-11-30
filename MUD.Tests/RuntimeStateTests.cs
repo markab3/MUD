@@ -40,11 +40,20 @@ namespace MUD.Tests
         public void UpsertFields(string id, BsonDocument set, BsonDocument setOnInsert) { }
     }
 
-    public class FakeRoomRepo : FakeRepo<Room>, IRoomRepository { }
+    public class FakeRoomRepo : FakeRepo<Room>, IRoomRepository
+    {
+        public List<BsonDocument> ListDefinitions() { return new List<BsonDocument>(); }
+        public List<string> IdsWithExitTo(string key) { return new List<string>(); }
+        public List<BsonDocument> ListBehaviors() { return new List<BsonDocument>(); }
+        public List<BsonDocument> WithTemplateReward(string templateId) { return new List<BsonDocument>(); }
+    }
 
     public class FakePlayerRepo : FakeRepo<Player>, IPlayerRepository
     {
         public void CreateNameKeyIndex() { }
+        public List<BsonDocument> ListSummaries(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
+        public BsonDocument FindSummary(string nameKey) { return null; }
+        public int CountAdmins() { return 0; }
     }
 
     public class QuietPlayer : Player

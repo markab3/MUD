@@ -247,7 +247,7 @@ rooms:
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool FailInsert;
@@ -256,17 +256,6 @@ rooms:
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class Queries : IAdminQueries
-        {
-            public SyncRoomRepo Rooms;
-            public bool Fail;
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { if (Fail) { throw new InvalidOperationException("db down"); } return Rooms.Stored.Select(p => { var d = p.Value.DeepClone().AsBsonDocument; d["_id"] = p.Key; return d; }).ToList(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return Rooms.Stored.Where(p => p.Value.Contains("Exits") && p.Value["Exits"].AsBsonArray.Any(e => e["DestinationId"].AsString == key)).Select(p => p.Key).ToList(); }
-        }
 
         private class Person : Player
         {
@@ -285,14 +274,12 @@ rooms:
             public SyncRoomRepo Rooms = new SyncRoomRepo();
             public AdminSessions Sessions = new AdminSessions();
             public FakeAreaRepository Areas = new FakeAreaRepository();
-            public Queries Queries;
             public List<string> Log = new List<string>();
             public AdminApi Api;
 
             public Fixture(bool withAreas = true)
             {
-                Queries = new Queries { Rooms = Rooms };
-                Api = new AdminApi(Host, Players, Rooms, Queries, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null, withAreas ? Areas : null);
+                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null, withAreas ? Areas : null);
                 AddRoom("t.start");
             }
 
@@ -395,7 +382,7 @@ rooms:
             f.Areas.FailReads = true;
             Assert.Equal(AdminFailure.Unavailable, Assert.Throws<AdminCallException>(() => f.Api.ListAreas(new TokenRequest { Token = token })).Failure);
             f.Areas.FailReads = false;
-            f.Queries.Fail = true;
+            f.Rooms.FailListings = true;
             Assert.Equal(AdminFailure.Unavailable, Assert.Throws<AdminCallException>(() => f.Api.ListAreas(new TokenRequest { Token = token })).Failure);
             Assert.DoesNotContain(f.Log, l => l.Contains("db down"));
         }

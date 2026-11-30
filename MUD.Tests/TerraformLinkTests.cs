@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using MongoDB.Bson;
 using System;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +66,10 @@ namespace MUD.Tests
     public class LookupRoomRepo : FakeRepo<Room>, IRoomRepository
     {
         public Room Target;
+        public List<BsonDocument> ListDefinitions() { return new List<BsonDocument>(); }
+        public List<string> IdsWithExitTo(string key) { return new List<string>(); }
+        public List<BsonDocument> ListBehaviors() { return new List<BsonDocument>(); }
+        public List<BsonDocument> WithTemplateReward(string templateId) { return new List<BsonDocument>(); }
         public new Room Get(string id) { return Target != null && id == Target.Id ? Target : null; }
     }
 }

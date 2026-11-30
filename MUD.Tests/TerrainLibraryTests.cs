@@ -11,40 +11,48 @@ using Xunit;
 
 namespace MUD.Tests
 {
-    // Terrain library store, seed loader, migration and the Admin library calls (every entity scoped to exactly one terrain type). No database: in-memory stores and fakes.
-    // The Mongo implementation (MongoLibraryStore) was NOT run here; see specs/ADMIN_API.md "Not verified here".
-    public class FakeLibraryStore : ILibraryStore
+    // Terrain library repositories, seed loader and the Admin library calls (every entity scoped to exactly one terrain type). No database: in-memory repositories and fakes.
+    // The Mongo repositories were NOT run here; see specs/ADMIN_API.md "Not verified here".
+    // The terrain library over in-memory repositories (the same interfaces the Mongo repositories implement).
+    public class FakeLibraryStore : TerrainLibraryRepositories
     {
-        public class Table<T> : ILibraryCollection<T> where T : class
-        {
-            private readonly Func<T, string> _id;
-            public Dictionary<string, T> Items = new Dictionary<string, T>();
-            public bool FailWrites;
-            public bool FailReads;
-            public bool RaceOnWrite;   // another writer got there first: Insert/Replace/Delete report false
+        public class FragmentRepo : FakeAuthoredRepository<DescriptionFragment>, IDescriptionFragmentRepository { public void CreateTerrainIndex() { } }
+        public class FeatureRepo : FakeAuthoredRepository<FeatureTemplate>, IFeatureTemplateRepository { public void CreateTerrainIndex() { } }
+        public class PhraseRepo : FakeAuthoredRepository<NeighborPhrase>, INeighborPhraseRepository { public void CreateTerrainIndex() { } }
+        public class TerrainTypeRepo : FakeAuthoredRepository<TerrainType>, ITerrainTypeRepository { }
 
-            public Table(Func<T, string> id) { _id = id; }
-            public IReadOnlyList<T> List() { Check(false); return Items.Values.OrderBy(_id, StringComparer.Ordinal).ToList(); }
-            public T Get(string id) { Check(false); return Items.TryGetValue(id, out var v) ? v : null; }
-            public bool Insert(T entity, string by) { Check(true); if (RaceOnWrite || Items.ContainsKey(_id(entity))) { return false; } Items[_id(entity)] = entity; return true; }
-            public bool Replace(T entity, string by) { Check(true); if (RaceOnWrite || !Items.ContainsKey(_id(entity))) { return false; } Items[_id(entity)] = entity; return true; }
-            public bool Delete(string id) { Check(true); return !RaceOnWrite && Items.Remove(id); }
-            private void Check(bool write) { if (write ? FailWrites : FailReads) { throw new InvalidOperationException("db down"); } }
+        public class MetaRepo : ILibraryMetaRepository
+        {
+            public int? Version;
+            public int? GetVersion() { return Version; }
+            public void InitMeta(int version) { if (!Version.HasValue) { Version = version; } }
+            public int BumpVersion() { if (!Version.HasValue) { throw new InvalidOperationException("no meta"); } Version = Version.Value + 1; return Version.Value; }
+
+            public void Insert(LibraryMeta model) { throw new NotSupportedException(); }
+            public bool Update(LibraryMeta model) { throw new NotSupportedException(); }
+            public bool Delete(LibraryMeta model) { throw new NotSupportedException(); }
+            public LibraryMeta Get(string id) { return id == LibraryMeta.LibraryId && Version.HasValue ? new LibraryMeta { Version = Version.Value } : null; }
+            public IEnumerable<LibraryMeta> GetAll() { throw new NotSupportedException(); }
+            public IEnumerable<LibraryMeta> Search(System.Linq.Expressions.Expression<Func<LibraryMeta, bool>> m) { throw new NotSupportedException(); }
+            public bool UpdateFields(string id, MongoDB.Bson.BsonDocument set) { throw new NotSupportedException(); }
+            public MongoDB.Bson.BsonDocument GetRawDocument(string id) { throw new NotSupportedException(); }
+            public List<string> GetIdsByField(string f, string v) { throw new NotSupportedException(); }
+            public void UpsertFields(string id, MongoDB.Bson.BsonDocument set, MongoDB.Bson.BsonDocument setOnInsert) { throw new NotSupportedException(); }
         }
 
-        public Table<DescriptionFragment> FragmentTable = new Table<DescriptionFragment>(e => e.Id);
-        public Table<FeatureTemplate> FeatureTable = new Table<FeatureTemplate>(e => e.Id);
-        public Table<NeighborPhrase> PhraseTable = new Table<NeighborPhrase>(e => e.Id);
-        public Table<TerrainType> TerrainTypeTable = new Table<TerrainType>(e => e.Id);
-        public int? Version;
+        public FakeLibraryStore() : this(new FragmentRepo(), new FeatureRepo(), new PhraseRepo(), new TerrainTypeRepo(), new MetaRepo()) { }
 
-        public ILibraryCollection<DescriptionFragment> Fragments { get { return FragmentTable; } }
-        public ILibraryCollection<FeatureTemplate> Features { get { return FeatureTable; } }
-        public ILibraryCollection<NeighborPhrase> Phrases { get { return PhraseTable; } }
-        public ILibraryCollection<TerrainType> TerrainTypes { get { return TerrainTypeTable; } }
-        public int? GetVersion() { return Version; }
-        public void InitMeta(int version) { if (!Version.HasValue) { Version = version; } }
-        public int BumpVersion() { if (!Version.HasValue) { throw new InvalidOperationException("no meta"); } Version = Version.Value + 1; return Version.Value; }
+        private FakeLibraryStore(FragmentRepo f, FeatureRepo e, PhraseRepo p, TerrainTypeRepo t, MetaRepo m) : base(f, e, p, t, m)
+        {
+            FragmentTable = f; FeatureTable = e; PhraseTable = p; TerrainTypeTable = t; MetaTable = m;
+        }
+
+        public FragmentRepo FragmentTable;
+        public FeatureRepo FeatureTable;
+        public PhraseRepo PhraseTable;
+        public TerrainTypeRepo TerrainTypeTable;
+        public MetaRepo MetaTable;
+        public int? Version { get { return MetaTable.Version; } set { MetaTable.Version = value; } }
     }
 
     public class TerrainLibrarySeedTests
@@ -371,45 +379,6 @@ neighborPhrases:
 
     public class TerrainDocumentTests
     {
-        [Fact]
-        public void EntitiesRoundTripThroughTheirDocuments_WithTheirOneTerrain()
-        {
-            var feature = new FeatureTemplate
-            {
-                Id = "b", Terrain = "demo.grass", Short = "s", Long = "l", Handles = new List<string> { "h" }, Adjectives = new List<string> { "a" },
-                RoomLine = "r", Weight = 3, Chance = 0.25, Version = 4, Tags = new List<string> { "t" },
-            };
-            BsonDocument document = LibraryDocuments.ToDocument(feature);
-            Assert.Equal("b", document["_id"].AsString);
-            Assert.Equal("demo.grass", document["terrain"].AsString);
-            Assert.False(document.Contains("terrains"));   // a document that was never legacy has no retired array
-            FeatureTemplate back = LibraryDocuments.FeatureFrom(document);
-            Assert.Equal("demo.grass", back.Terrain);
-            Assert.Equal((feature.Short, feature.Long, feature.RoomLine, feature.Weight, feature.Chance, feature.Version),
-                (back.Short, back.Long, back.RoomLine, back.Weight, back.Chance, back.Version));
-
-            var fragment = new DescriptionFragment { Id = "f", Terrain = "demo.forest", Slot = "ground", Text = "x", Weight = 0, Tags = new List<string> { "wet" } };
-            DescriptionFragment fragmentBack = LibraryDocuments.FragmentFrom(LibraryDocuments.ToDocument(fragment));
-            Assert.Equal("demo.forest", fragmentBack.Terrain);
-            Assert.Equal(0, fragmentBack.Weight);
-
-            var phrase = new NeighborPhrase { Id = "p", Terrain = "demo.grass", NeighborTerrain = "demo.river", Text = "{dir}", Weight = 2, Merge = false };
-            NeighborPhrase phraseBack = LibraryDocuments.PhraseFrom(LibraryDocuments.ToDocument(phrase));
-            Assert.False(phraseBack.Merge);
-            Assert.Equal(("demo.grass", "demo.river"), (phraseBack.Terrain, phraseBack.NeighborTerrain));
-        }
-
-        [Fact]
-        public void TerrainTypesRoundTrip_AndTheAreaIsTheIdPrefix()
-        {
-            var t = new TerrainType { Id = "a.b.c_1", Name = "N", Description = "D" };
-            Assert.Equal(("a.b", "c_1"), (t.Area, t.Local));
-            BsonDocument d = TerrainTypeDocuments.ToDocument(t);
-            Assert.Equal("a.b", d["area"].AsString);
-            TerrainType back = TerrainTypeDocuments.From(d);
-            Assert.Equal(("a.b.c_1", "N", "D"), (back.Id, back.Name, back.Description));
-        }
-
         [Theory]
         [InlineData("sample_land.grass", null)]
         [InlineData("a.b.grass", null)]
@@ -440,7 +409,7 @@ neighborPhrases:
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool FailInsert;
@@ -449,15 +418,6 @@ neighborPhrases:
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class NoQueries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-        }
 
         private class Person : Player
         {
@@ -483,7 +443,7 @@ neighborPhrases:
             public Fixture(bool withLibrary = true)
             {
                 Cache = new StoreLibrary(Store);
-                Api = new AdminApi(Host, Players, new SyncRoomRepo(), new NoQueries(), Audit, Sessions, new FakeClock(), Log.Add, max => 0, null,
+                Api = new AdminApi(Host, Players, new SyncRoomRepo(), Audit, Sessions, new FakeClock(), Log.Add, max => 0, null,
                     withLibrary ? Store : null, withLibrary ? Cache : null, null, Areas);
                 foreach (string id in new[] { "demo.grass", "demo.forest", "demo.river", "other.grass" })
                 {

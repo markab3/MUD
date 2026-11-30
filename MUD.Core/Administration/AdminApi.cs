@@ -80,8 +80,7 @@ namespace MUD.Core.Administration
         private readonly IAdminHost _host;
         private readonly IPlayerRepository _players;
         private readonly IRoomRepository _rooms;
-        private readonly IAdminQueries _queries;
-        private readonly IAuditStore _audit;
+        private readonly IAuditRepository _audit;
         private readonly AdminSessions _sessions;
         private readonly IClock _clock;
         private readonly Action<string> _log;
@@ -89,9 +88,9 @@ namespace MUD.Core.Administration
         private readonly IModuleControl _modules;
         private readonly string _contentDirectory;
 
-        public AdminApi(IAdminHost host, IPlayerRepository players, IRoomRepository rooms, IAdminQueries queries, IAuditStore audit,
+        public AdminApi(IAdminHost host, IPlayerRepository players, IRoomRepository rooms, IAuditRepository audit,
             AdminSessions sessions, IClock clock, Action<string> log, Func<int, int> random = null, IModuleControl modules = null,
-            ILibraryStore library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null)
+            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null)
         {
             _seedMaps = seedMaps;
             _areas = areas;
@@ -101,7 +100,6 @@ namespace MUD.Core.Administration
             _host = host ?? throw new ArgumentNullException(nameof(host));
             _players = players ?? throw new ArgumentNullException(nameof(players));
             _rooms = rooms ?? throw new ArgumentNullException(nameof(rooms));
-            _queries = queries ?? throw new ArgumentNullException(nameof(queries));
             _audit = audit ?? throw new ArgumentNullException(nameof(audit));
             _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
             _clock = clock ?? SystemClock.Instance;
@@ -229,7 +227,7 @@ namespace MUD.Core.Administration
             var reply = new ListRoomsReply();
             ISnapshotRepository snapshots = _rooms as ISnapshotRepository;
             HashSet<string> cached = snapshots == null ? new HashSet<string>() : new HashSet<string>(snapshots.CachedIds(), StringComparer.Ordinal);
-            foreach (BsonDocument document in _queries.ListRooms())
+            foreach (BsonDocument document in _rooms.ListDefinitions())
             {
                 string key = document["_id"].ToString();
                 // A room edited here may still be queued for the database; the live room is the truth.
@@ -484,7 +482,7 @@ namespace MUD.Core.Administration
             if (string.Equals(newKey, key, StringComparison.Ordinal)) { return RoomReply(AdminResult.NoChange, RoomFrom(old)); }
             if (RoomExists(newKey)) { return RoomReply(AdminResult.AlreadyExists, RoomFrom(old)); }
 
-            List<Room> referencing = _queries.RoomIdsWithExitTo(key).Where(id => id != key).Select(id => _rooms.Get(id)).Where(r => r != null).ToList();
+            List<Room> referencing = _rooms.IdsWithExitTo(key).Where(id => id != key).Select(id => _rooms.Get(id)).Where(r => r != null).ToList();
             Func<IEnumerable<Exit>, List<Exit>> repoint = exits => exits.Select(e => new Exit { Name = e.Name, DestinationId = e.DestinationId == key ? newKey : e.DestinationId }).ToList();
             Func<IEnumerable<Exit>, BsonArray> asBson = exits => ExitsToBson(exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId }));
 
@@ -600,7 +598,7 @@ namespace MUD.Core.Administration
             Room destination = ChooseDestination(dead, startKey);
             if (destination == null) { return RoomReply(AdminResult.Refused, RoomFrom(dead), null, NothingCouldBeMovedMessage); }
 
-            List<Room> referencing = _queries.RoomIdsWithExitTo(key).Where(id => id != key).Select(id => _rooms.Get(id)).Where(r => r != null).ToList();
+            List<Room> referencing = _rooms.IdsWithExitTo(key).Where(id => id != key).Select(id => _rooms.Get(id)).Where(r => r != null).ToList();
 
             var entries = new List<AuditRecord>();
             entries.AddRange(BuildEntries(actor, "room", key, key, new List<AuditChange>
@@ -702,7 +700,7 @@ namespace MUD.Core.Administration
             int pageSize = request.PageSize <= 0 ? DefaultPageSize : Math.Min(request.PageSize, MaxPageSize);
             int page = Math.Max(1, request.Page);
             int total;
-            List<BsonDocument> documents = _queries.ListPlayers(request.NameFilter, request.Descending, page, pageSize, out total);
+            List<BsonDocument> documents = _players.ListSummaries(request.NameFilter, request.Descending, page, pageSize, out total);
             var reply = new ListPlayersReply { Total = total, Page = page, PageSize = pageSize };
             foreach (BsonDocument document in documents) { reply.Items.Add(SummaryFrom(document)); }
             return reply;
@@ -737,7 +735,7 @@ namespace MUD.Core.Administration
             PlayerDetail current = DetailFrom(target);
 
             // Defensive last-admin guard, ahead of the generic rule so it is reported as such.
-            if (request.HasRole && AdminPlayerRules.WouldRemoveLastAdmin(targetRole, request.Role, _queries.CountAdmins()))
+            if (request.HasRole && AdminPlayerRules.WouldRemoveLastAdmin(targetRole, request.Role, _players.CountAdmins()))
             {
                 return new UpdatePlayerReply { Result = AdminResult.LastAdmin, Player = current };
             }
