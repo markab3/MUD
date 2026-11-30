@@ -103,6 +103,66 @@ public class SeedMapWebTests
         Assert.Null(SeedMapListPresenter.SafeColor(null));
     }
 
+    // ---- grid preview runs
+
+    private static SeedMapLegendEntry Entry(string glyph, string color) => new() { Glyph = glyph, Terrain = "t", Color = color };
+
+    [Fact]
+    public void GridRun_CutsRunsOfIdenticalGlyphs_ColouredFromTheLegend()
+    {
+        var runs = GridRun.Of("..FF.", new[] { Entry(".", "#7bbf5a"), Entry("F", "#1f6f3a") });
+        Assert.Equal(new[] { new GridRun("..", "#7bbf5a"), new GridRun("FF", "#1f6f3a"), new GridRun(".", "#7bbf5a") }, runs);
+    }
+
+    [Fact]
+    public void GridRun_GlyphsWithoutALegendEntryOrColour_HaveNoColour()
+    {
+        var runs = GridRun.Of("a b?", new[] { Entry("a", "#112233"), Entry("b", "") });
+        Assert.Equal(new[] { new GridRun("a", "#112233"), new GridRun(" ", null), new GridRun("b", null), new GridRun("?", null) }, runs);
+    }
+
+    [Fact]
+    public void GridRun_AnUnsafeColourText_IsNeverUsed()
+    {
+        var runs = GridRun.Of("xyz", new[] { Entry("x", "red"), Entry("y", "#00FF00;x:y"), Entry("z", "\" onload=\"") });
+        Assert.All(runs, r => Assert.Null(r.Color));
+    }
+
+    [Fact]
+    public void GridRun_KeepsLineBreaksUncoloured_AndJoinsBackToTheExactGrid()
+    {
+        var grid = "##\n##\n.#\r\n";
+        var runs = GridRun.Of(grid, new[] { Entry("#", "#445566"), Entry("\n", "#778899") });
+        Assert.Equal(grid, string.Concat(runs.Select(r => r.Text)));
+        Assert.All(runs.Where(r => r.Text.Contains('\n') || r.Text.Contains('\r')), r => Assert.Null(r.Color));
+        Assert.Contains(new GridRun("##", "#445566"), runs);
+    }
+
+    [Fact]
+    public void GridRun_EmptyGrid_HasNoRuns()
+    {
+        Assert.Empty(GridRun.Of(string.Empty, new[] { Entry(".", "#112233") }));
+    }
+
+    [Fact]
+    public void GridRun_AGlyphTwiceInTheLegend_UsesTheFirstSafeColour()
+    {
+        Assert.Equal("#aaaaaa", GridRun.Of(".", new[] { Entry(".", "#aaaaaa"), Entry(".", "#bbbbbb") }).Single().Color);
+        Assert.Equal("#bbbbbb", GridRun.Of(".", new[] { Entry(".", "bad"), Entry(".", "#bbbbbb") }).Single().Color);
+    }
+
+    [Fact]
+    public async Task Check_ShowsTheGridInColour_WithTheSamePlainText()
+    {
+        var core = Core();
+        core.SeedMap.ValidateResult = new ValidateSeedMapReply { Valid = true, RoomCount = 3, Prefix = "a", Preview = "#..\n.. " };
+        core.SeedMap.ValidateResult.Legend.Add(new SeedMapLegendEntry { Glyph = ".", Terrain = "grass", Color = "#228B22" });
+        await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(core, Q("ruins"));
+        await page.Invoke("CheckAsync");
+        var html = WebUtility.HtmlDecode(await page.Html());
+        Assert.Contains("aria-label=\"Grid preview\">#<span style=\"color:#228B22\">..</span>\n<span style=\"color:#228B22\">..</span> </pre>", html);
+    }
+
     // ---- edit: new from the template
 
     [Fact]
@@ -263,7 +323,9 @@ public class SeedMapWebTests
         Assert.Empty(core.SeedMap.SeedMapSaves);                       // nothing saved
         Assert.Contains("The map is valid: 7 rooms.", html);
         Assert.Contains("<pre class=\"mud-gridpreview\" id=\"sm-grid\"", html);
-        Assert.Contains("#.#\n...", html);
+        var grid = Regex.Match(html, "<pre[^>]*id=\"sm-grid\"[^>]*>(.*?)</pre>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Equal("#<span style=\"color:#228B22\">.</span>#\n<span style=\"color:#228B22\">...</span>", grid);   // the legend colour on the dots only
+        Assert.Equal("#.#\n...", Regex.Replace(grid, "<[^>]+>", string.Empty));                                      // the text is still the plain grid
         Assert.Contains("style=\"background-color:#228B22\"", html);
         Assert.Contains("mud-swatch-none", html);
         Assert.Contains("Note: one terrain has two colours", html);

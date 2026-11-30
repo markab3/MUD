@@ -236,6 +236,23 @@ public class SiteChromeMarkupTests
     }
 
     [Fact]
+    public void TheDrawer_HasNoCloseMenuButton_AndStillClosesTheOtherFourWays()
+    {
+        var nav = Nav();
+        Assert.DoesNotContain("Close menu", nav);
+        Assert.DoesNotContain("mud-drawer-close", nav);
+        Assert.DoesNotContain("mud-drawer-close", Read("MUD.Web/wwwroot/css/mobile.css"));
+        Assert.Contains("@onclick=\"Toggle\"", nav);                                   // the top-bar menu button closes it again
+        Assert.Contains("class=\"mud-backdrop\" @onclick=\"CloseAndReturnFocus\"", nav);   // backdrop
+        Assert.Contains("e.Key == \"Escape\"", nav);                                    // Escape
+        Assert.Contains("@onclick=\"CloseForNavigation\"", nav);                        // a link click
+        // The Tab trap takes its first and last control from what is in the menu now (first nav link ... Log out), not from a fixed button.
+        var drawer = nav[nav.IndexOf("id=\"mud-menu\"", StringComparison.Ordinal)..];
+        Assert.StartsWith("<nav aria-label=\"Main\">", drawer[(drawer.IndexOf('>') + 1)..].TrimStart());
+        Assert.Contains("list[list.length - 1]", Read("MUD.Web/wwwroot/js/app.js"));
+    }
+
+    [Fact]
     public void TheMenu_ClosesOnBackdropEscapeLinkAndNavigation_AndFocusMovesInAndBack()
     {
         var nav = Nav();

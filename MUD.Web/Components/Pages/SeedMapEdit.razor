@@ -68,7 +68,7 @@ else
                     @foreach (var w in p.Preview.Warnings) { <p class="mud-hint">Note: @w</p> }
                     @if (p.Preview.Preview.Length > 0)
                     {
-                        <pre class="mud-gridpreview" id="sm-grid" aria-label="Grid preview">@p.Preview.Preview</pre>
+                        <pre class="mud-gridpreview" id="sm-grid" aria-label="Grid preview">@foreach (var run in GridRun.Of(p.Preview.Preview, p.Preview.Legend)) {if (run.Color != null) {<span style="color:@run.Color">@run.Text</span>} else {@run.Text}}</pre>
                     }
                     @if (p.Preview.Legend.Count > 0)
                     {
