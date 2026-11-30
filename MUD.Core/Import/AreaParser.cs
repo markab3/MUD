@@ -278,9 +278,9 @@ namespace MUD.Core.Import
 
         // The 'behaviors:' list of a room: hook, module, type, and optional priority, config (a mapping) and
         // schema_version. Every problem is collected; a duplicate (hook, module, type) in one list is an error.
-        private List<MUD.Core.Components.BehaviorRef> ParseBehaviors(YamlMappingNode owner, string ctx)
+        private List<MUD.Core.Behaviors.BehaviorRef> ParseBehaviors(YamlMappingNode owner, string ctx)
         {
-            var result = new List<MUD.Core.Components.BehaviorRef>();
+            var result = new List<MUD.Core.Behaviors.BehaviorRef>();
             var bctx = ctx + ".behaviors";
             foreach (var behaviorNode in Sequence(owner, "behaviors", ctx))
             {
@@ -288,7 +288,7 @@ namespace MUD.Core.Import
                 if (map == null) { _errors.Add(bctx + ": each behavior must be a mapping."); continue; }
                 CheckKeys(map, new[] { "hook", "module", "type", "priority", "config", "schema_version" }, bctx);
 
-                var entry = new MUD.Core.Components.BehaviorRef
+                var entry = new MUD.Core.Behaviors.BehaviorRef
                 {
                     Hook = Scalar(map, "hook", bctx, true),
                     Module = Scalar(map, "module", bctx, true),

@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using MongoDB.Bson;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.CoreApi;
 using MUD.Modules.Desert;
 using MUD.Modules.Sdk;
 using Xunit;
 using Mover = MUD.Tests.ModuleTestHarness.Mover;
+using MUD.Core.Behaviors;
 
 namespace MUD.Tests
 {

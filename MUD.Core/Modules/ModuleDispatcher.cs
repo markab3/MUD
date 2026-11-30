@@ -4,10 +4,10 @@ using System.Linq;
 using Google.Protobuf.WellKnownTypes;
 using MongoDB.Bson;
 using MUD.Contracts;
-using MUD.Core.Components;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using MUD.Data;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.Modules
 {
@@ -157,7 +157,7 @@ namespace MUD.Core.Modules
 
         // ---- deliveries ----
 
-        private CoreEvent BuildDelivery(string eventId, GameEvent gameEvent, Phase phase, EventParty party, Components.BehaviorRef entry, string hook, uint deadlineMilliseconds)
+        private CoreEvent BuildDelivery(string eventId, GameEvent gameEvent, Phase phase, EventParty party, MUD.Core.Behaviors.BehaviorRef entry, string hook, uint deadlineMilliseconds)
         {
             var delivery = new CoreEvent
             {

@@ -43,7 +43,7 @@ rooms:
             {
                 Id = "lib.sword", Area = "lib", Short = "a steel sword", Long = "A fine steel sword.", Handles = { "sword", "blade" }, Adjectives = { "steel" }, Plurals = { "swords" },
                 Components = new BsonDocument("desert", new BsonDocument("edge", new BsonDocument("sharp", true))),
-                Behaviors = { new MUD.Core.Components.BehaviorRef("item.take", "desert", "Blade", 1, new BsonDocument("k", "v")) },
+                Behaviors = { new MUD.Core.Behaviors.BehaviorRef("item.take", "desert", "Blade", 1, new BsonDocument("k", "v")) },
                 Version = version,
             };
             return store;
@@ -295,7 +295,7 @@ rooms:
             {
                 Id = "t.lamp", Area = "t", Short = "a brass lamp", Long = "A brass lamp.", Handles = { "lamp" }, Version = 4,
                 Components = new BsonDocument("desert", new BsonDocument("fuel", new BsonDocument("amount", 5))),
-                Behaviors = { new MUD.Core.Components.BehaviorRef("item.take", "desert", "Lamp", 0, new BsonDocument("k", "v")) },
+                Behaviors = { new MUD.Core.Behaviors.BehaviorRef("item.take", "desert", "Lamp", 0, new BsonDocument("k", "v")) },
             };
         }
 

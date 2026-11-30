@@ -77,7 +77,7 @@ namespace MUD.Tests
             Assert.NotNull(unknown); Assert.DoesNotContain("nope", unknown);
             Assert.NotNull(ItemTemplateRules.ParseBehavior("item.take", "has space", "Thing", 0, "{}", out parsed));
             Assert.NotNull(ItemTemplateRules.ParseBehavior("item.take", "desert", "", 0, "{}", out parsed));
-            string big = new BsonDocument("blob", new string('x', MUD.Core.Components.BehaviorRef.MaxConfigBytes)).ToJson();
+            string big = new BsonDocument("blob", new string('x', MUD.Core.Behaviors.BehaviorRef.MaxConfigBytes)).ToJson();
             Assert.NotNull(ItemTemplateRules.ParseBehavior("item.take", "desert", "Thing", 0, big, out parsed));
         }
 
@@ -88,7 +88,7 @@ namespace MUD.Tests
             {
                 Id = "t.sword", Area = "t", Short = "a sword", Long = "Sharp.", Handles = { "sword" }, Adjectives = { "iron" }, Plurals = { "swords" },
                 Components = new BsonDocument("weight", 3), Version = 4,
-                Behaviors = { new MUD.Core.Components.BehaviorRef("item.take", "m", "T", 5, new BsonDocument("k", "v")) },
+                Behaviors = { new MUD.Core.Behaviors.BehaviorRef("item.take", "m", "T", 5, new BsonDocument("k", "v")) },
             };
             ItemTemplate back = BsonSerializer.Deserialize<ItemTemplate>(entry.ToBsonDocument());
             Assert.Equal(("t.sword", "t", "a sword", "Sharp.", 4), (back.Id, back.Area, back.Short, back.Long, back.Version));
@@ -254,7 +254,7 @@ namespace MUD.Tests
             string token = f.Creator();
             var e = Entry("t.wand", "t", "a wand");
             e.Handles.Add("wand"); e.Adjectives.Add("oak"); e.Plurals.Add("wands"); e.Components = new BsonDocument("charges", 3); e.Version = 7;
-            e.Behaviors.Add(new MUD.Core.Components.BehaviorRef("item.take", "m", "Wand", 1, new BsonDocument("spell", "fire")));
+            e.Behaviors.Add(new MUD.Core.Behaviors.BehaviorRef("item.take", "m", "Wand", 1, new BsonDocument("spell", "fire")));
             f.Items.Items["t.wand"] = e;
             GetItemTemplateReply reply = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = " t.wand " });
             Assert.True(reply.Found);
@@ -375,7 +375,7 @@ namespace MUD.Tests
             Assert.Equal(("ComponentsJson", AdminResult.Invalid), (Assert.Single(reply.Errors).Field, reply.Result));
 
             var b = Record();
-            b.Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "m", Type = "T", ConfigJson = new BsonDocument("blob", new string('x', MUD.Core.Components.BehaviorRef.MaxConfigBytes)).ToJson() });
+            b.Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "m", Type = "T", ConfigJson = new BsonDocument("blob", new string('x', MUD.Core.Behaviors.BehaviorRef.MaxConfigBytes)).ToJson() });
             reply = f.Api.CreateItemTemplate(Save(token, b));
             Assert.Equal("Behaviors", Assert.Single(reply.Errors).Field);
             Assert.Contains("Behavior 1", reply.Errors[0].Message);
@@ -678,7 +678,7 @@ namespace MUD.Tests
             {
                 Id = "t.lamp", Area = "t", Short = "a lamp", Long = "A brass lamp.", Handles = { "lamp" }, Adjectives = { "brass" }, Plurals = { "lamps" }, Version = 3,
                 Components = new BsonDocument("desert", new BsonDocument("fuel", new BsonDocument("amount", 5))),
-                Behaviors = { new MUD.Core.Components.BehaviorRef("item.take", "desert", "Lamp", 2, new BsonDocument("k", "v")) },
+                Behaviors = { new MUD.Core.Behaviors.BehaviorRef("item.take", "desert", "Lamp", 2, new BsonDocument("k", "v")) },
             };
 
             var a = (template).ToItem();

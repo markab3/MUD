@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using MUD.Core.Components;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Behaviors
+namespace MUD.Core.Behaviors.Catalogue
 {
     /// <summary>The size limits of behavior metadata (specs/BEHAVIOR_CATALOGUE.md). Metadata from a module that exceeds one is ignored whole.</summary>
     public static class BehaviorLimits

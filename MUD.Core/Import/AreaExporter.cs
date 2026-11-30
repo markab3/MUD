@@ -198,12 +198,12 @@ namespace MUD.Core.Import
             return room;
         }
 
-        private static List<MUD.Core.Components.BehaviorRef> BuildBehaviors(BsonDocument owner, string ctx, List<string> errors)
+        private static List<MUD.Core.Behaviors.BehaviorRef> BuildBehaviors(BsonDocument owner, string ctx, List<string> errors)
         {
-            var result = new List<MUD.Core.Components.BehaviorRef>();
+            var result = new List<MUD.Core.Behaviors.BehaviorRef>();
             foreach (var behaviorDoc in Docs(owner, "behaviors", ctx, errors))
             {
-                var entry = new MUD.Core.Components.BehaviorRef
+                var entry = new MUD.Core.Behaviors.BehaviorRef
                 {
                     Hook = Str(behaviorDoc, "hook"),
                     Module = Str(behaviorDoc, "module"),
@@ -361,7 +361,7 @@ namespace MUD.Core.Import
             WriteBehaviors(sb, body, room.Behaviors);
         }
 
-        private static void WriteBehaviors(StringBuilder sb, string indent, List<MUD.Core.Components.BehaviorRef> behaviors)
+        private static void WriteBehaviors(StringBuilder sb, string indent, List<MUD.Core.Behaviors.BehaviorRef> behaviors)
         {
             if (behaviors.Count == 0) { sb.Append(indent).Append("behaviors: []\n"); return; }
             sb.Append(indent).Append("behaviors:\n");

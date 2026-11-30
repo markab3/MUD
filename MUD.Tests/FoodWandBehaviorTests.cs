@@ -5,9 +5,10 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MUD.Core;
 using MUD.Core.Commands;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using Xunit;
+using MUD.Core.Behaviors;
+using MUD.Core.Behaviors.Items;
 
 namespace MUD.Tests
 {

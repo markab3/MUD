@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using MUD.Core.Components;
 using MUD.Data;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.Events
 {

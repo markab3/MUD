@@ -1,8 +1,9 @@
 using System;
 using MongoDB.Bson;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors.Livings
 {
     // The bleeding status of a living (replaces the retired BleedingProperty). It is a component "status.bleeding"
     // holding the remaining duration in heartbeats, plus a heartbeat behavior entry (status, Bleeding) that the

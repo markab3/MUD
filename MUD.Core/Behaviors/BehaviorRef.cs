@@ -2,7 +2,7 @@ using System;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors
 {
     // One entry of an entity's behavior list (owner decisions D5, D53). The entity stores only this reference; the
     // code that runs is resolved from (Module, Type) at call time, in a later phase. Stored as an element of the

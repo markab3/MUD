@@ -4,10 +4,10 @@ using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Behaviors;
-using BehaviorRef = MUD.Core.Components.BehaviorRef;
-using MUD.Core.Components;
+using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
 using MUD.Core.ItemTemplates;
 using MUD.Core.Modules;
+using MUD.Core.Behaviors.Catalogue;
 
 namespace MUD.Core.Administration
 {

@@ -6,6 +6,7 @@ using MUD.CoreApi;
 using MUD.Core.Components;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.Modules
 {

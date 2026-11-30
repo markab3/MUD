@@ -1,6 +1,6 @@
 using System.Linq;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors.Livings;
 
 namespace MUD.Core.Commands
 {

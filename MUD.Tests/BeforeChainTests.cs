@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using MUD.Core;
 using MUD.Core.Commands;
-using MUD.Core.Components;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using Xunit;
+using MUD.Core.Behaviors;
 
 namespace MUD.Tests
 {

@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Google.Protobuf.WellKnownTypes;
 using MongoDB.Bson;
 using MUD.Contracts;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Core.Modules;
 using MUD.CoreApi;
@@ -16,6 +15,7 @@ using MUD.Modules.Hello;
 using MUD.Modules.Sdk;
 using Xunit;
 using Mover = MUD.Tests.ModuleTestHarness.Mover;
+using MUD.Core.Behaviors;
 
 namespace MUD.Tests
 {

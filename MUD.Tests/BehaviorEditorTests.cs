@@ -10,9 +10,12 @@ using MUD.Core.GameObjects;
 using MUD.Core.ItemTemplates;
 using MUD.Core.Modules;
 using Xunit;
-using BehaviorHookInfo = MUD.Core.Behaviors.BehaviorHookInfo;
-using BehaviorConfigField = MUD.Core.Behaviors.BehaviorConfigField;
-using BehaviorRef = MUD.Core.Components.BehaviorRef;
+using BehaviorHookInfo = MUD.Core.Behaviors.Catalogue.BehaviorHookInfo;
+using BehaviorConfigField = MUD.Core.Behaviors.Catalogue.BehaviorConfigField;
+using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
+using MUD.Core.Behaviors.Catalogue;
+using MUD.Core.Behaviors.Items;
+using MUD.Core.Behaviors.Rooms;
 
 namespace MUD.Tests
 {
@@ -57,7 +60,7 @@ namespace MUD.Tests
 
         private static BehaviorCheck Check(string kind, BehaviorRef[] stored, params BehaviorRef[] sent)
         {
-            return BehaviorValidator.Check(kind, stored, sent, Lookup(Sample(), CoreBehaviorCatalogue.Food(), CoreBehaviorCatalogue.SecretExit()));
+            return BehaviorValidator.Check(kind, stored, sent, Lookup(Sample(), FoodBehavior.Info(), SecretExitBehavior.Info()));
         }
 
         [Fact]

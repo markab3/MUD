@@ -1,9 +1,10 @@
 using MongoDB.Bson;
 using MongoDB.Bson.IO;
 using MongoDB.Bson.Serialization;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using Xunit;
+using MUD.Core.Behaviors;
+using MUD.Core.Behaviors.Rooms;
 
 namespace MUD.Tests
 {

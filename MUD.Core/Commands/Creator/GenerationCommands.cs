@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
 using MUD.Core.Administration;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Core.Generation;
 using MUD.Core.Generation.Terrains;

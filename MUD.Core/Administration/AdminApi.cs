@@ -271,11 +271,11 @@ namespace MUD.Core.Administration
                 newFeatures = checkedFeatures.Features;
             }
             // Behaviors are touched only when the caller says it sent them (behaviors_set); an older caller leaves them alone.
-            List<MUD.Core.Components.BehaviorRef> newBehaviors = null;
+            List<MUD.Core.Behaviors.BehaviorRef> newBehaviors = null;
             var behaviorWarnings = new List<string>();
             if (request.BehaviorsSet)
             {
-                newBehaviors = CheckSentBehaviors(MUD.Core.Behaviors.BehaviorKinds.Room, request.Behaviors, live.Behaviors, MaxRoomBehaviors, checkedRoom.Errors, behaviorWarnings);
+                newBehaviors = CheckSentBehaviors(MUD.Core.Behaviors.Catalogue.BehaviorKinds.Room, request.Behaviors, live.Behaviors, MaxRoomBehaviors, checkedRoom.Errors, behaviorWarnings);
             }
             if (checkedRoom.Errors.Count > 0) { return RoomReply(AdminResult.Invalid, RoomFrom(live), checkedRoom.Errors); }
             FieldError dangling = DanglingError(checkedRoom, request.ConfirmDangling);
@@ -309,8 +309,8 @@ namespace MUD.Core.Administration
             if (newBehaviors != null)
             {
                 // An entry sent back as stored keeps the stored object (its schema version stays).
-                List<MUD.Core.Components.BehaviorRef> stored = live.Behaviors.Where(b => b != null).ToList();
-                newBehaviors = newBehaviors.Select(n => stored.FirstOrDefault(s => MUD.Core.Behaviors.BehaviorValidator.SameEntry(s, n)) ?? n).ToList();
+                List<MUD.Core.Behaviors.BehaviorRef> stored = live.Behaviors.Where(b => b != null).ToList();
+                newBehaviors = newBehaviors.Select(n => stored.FirstOrDefault(s => MUD.Core.Behaviors.Catalogue.BehaviorValidator.SameEntry(s, n)) ?? n).ToList();
                 List<AuditChange> behaviorRows = BehaviorAuditRows(stored, newBehaviors);
                 if (behaviorRows.Count > 0 || stored.Count != newBehaviors.Count)
                 {
@@ -352,7 +352,7 @@ namespace MUD.Core.Administration
 
         // The live room takes the new list; a heartbeat entry puts it in the heartbeat index (D56). One that lost its last heartbeat entry
         // drops out of the index the next time the heartbeat reaches it.
-        private static void ApplyBehaviors(Room room, List<MUD.Core.Components.BehaviorRef> wanted)
+        private static void ApplyBehaviors(Room room, List<MUD.Core.Behaviors.BehaviorRef> wanted)
         {
             room.Behaviors = wanted.Select(b => b).ToList();
             MUD.Core.Events.EventDispatcher dispatcher = MUD.Core.Events.EventDispatcher.Current;
@@ -1408,7 +1408,7 @@ namespace MUD.Core.Administration
             {
                 if (feature != null) { detail.Features.Add(FeatureToDetail(feature)); }
             }
-            foreach (MUD.Core.Components.BehaviorRef behavior in room.Behaviors ?? new List<MUD.Core.Components.BehaviorRef>())
+            foreach (MUD.Core.Behaviors.BehaviorRef behavior in room.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>())
             {
                 if (behavior != null) { detail.Behaviors.Add(BehaviorToDetail(behavior.Hook, behavior.Module, behavior.Type, behavior.Priority, behavior.Config)); }
             }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace MUD.Core.Behaviors
+namespace MUD.Core.Behaviors.Catalogue
 {
     /// <summary>
     /// Reads the optional "behaviors" array of a module's --describe document into BehaviorInfo (specs/BEHAVIOR_CATALOGUE.md). Each entry is judged alone:

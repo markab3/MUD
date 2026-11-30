@@ -7,6 +7,7 @@ using MUD.Contracts;
 using MUD.Core.Behaviors;
 using MUD.Core.ItemTemplates;
 using MUD.Data;
+using MUD.Core.Behaviors.Catalogue;
 
 namespace MUD.Core.Administration
 {
@@ -215,7 +216,7 @@ namespace MUD.Core.Administration
                 foreach (RoomBehavior b in record.Behaviors ?? new Google.Protobuf.Collections.RepeatedField<RoomBehavior>())
                 {
                     number++;
-                    string problem = ItemTemplateRules.ParseBehavior(b.Hook, b.Module, b.Type, b.Priority, b.ConfigJson, out MUD.Core.Components.BehaviorRef parsed);
+                    string problem = ItemTemplateRules.ParseBehavior(b.Hook, b.Module, b.Type, b.Priority, b.ConfigJson, out MUD.Core.Behaviors.BehaviorRef parsed);
                     if (problem != null) { errors.Add(AdminPlayerValidator.Error("Behaviors", "Behavior " + number + ": " + problem)); }
                     else { entry.Behaviors.Add(parsed); }
                 }
@@ -298,7 +299,7 @@ namespace MUD.Core.Administration
             record.Handles.AddRange(e.Handles ?? new List<string>());
             record.Adjectives.AddRange(e.Adjectives ?? new List<string>());
             record.Plurals.AddRange(e.Plurals ?? new List<string>());
-            foreach (MUD.Core.Components.BehaviorRef b in e.Behaviors ?? new List<MUD.Core.Components.BehaviorRef>())
+            foreach (MUD.Core.Behaviors.BehaviorRef b in e.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>())
             {
                 if (b != null) { record.Behaviors.Add(BehaviorToDetail(b.Hook, b.Module, b.Type, b.Priority, b.Config)); }
             }

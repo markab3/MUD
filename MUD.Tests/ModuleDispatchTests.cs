@@ -13,8 +13,7 @@ using Grpc.Net.Client;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core;
-using MUD.Core.Components;
-using BehaviorRef = MUD.Core.Components.BehaviorRef;
+using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using MUD.Core.Modules;
@@ -22,6 +21,7 @@ using MUD.Core.Repositories.Interfaces;
 using MUD.CoreApi;
 using MUD.Main;
 using Xunit;
+using MUD.Core.Behaviors;
 
 namespace MUD.Tests
 {

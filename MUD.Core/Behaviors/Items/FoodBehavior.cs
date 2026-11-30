@@ -1,8 +1,11 @@
+using System.Collections.Generic;
+using MUD.Core.Behaviors.Catalogue;
 using MongoDB.Bson;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors.Items
 {
     // Food as a behavior any item can carry (replaces the retired Food subclass). The state is the component
     // "food.servings" { servings }; the verb comes from a command.entered entry (food, Food), so the holder can "eat"
@@ -13,7 +16,26 @@ namespace MUD.Core.Components
         public const string Type = "Food";
 
         // The catalogue entry of this behavior; SourceFile is this file, captured at build time (MUD.Contracts.SourcePaths).
-        public static MUD.Core.Behaviors.BehaviorInfo Info() { var info = MUD.Core.Behaviors.CoreBehaviorCatalogue.Food(); info.SourceFile = MUD.Contracts.SourcePaths.Capture(); return info; }
+        public static BehaviorInfo Info()
+        {
+            return new BehaviorInfo
+            {
+                Module = Module,
+                Type = Type,
+                Title = "Food",
+                Summary = "Lets the holder eat the item, one serving at a time.",
+                Description = "While the item is in a player's inventory, typing eat or eat (item name) uses up one serving and tells the player and the room. "
+                    + "When the last serving is eaten the item is removed from the inventory.\n"
+                    + "The item stores its servings in the component food.servings (field servings). The behavior has no settings of its own.",
+                Hooks = new List<BehaviorHookInfo> { new BehaviorHookInfo { Hook = BehaviorHooks.CommandEntered, Required = true, Note = "Takes the verb eat for an item the player holds." } },
+                AppliesTo = new List<string> { BehaviorKinds.Item },
+                Config = new List<BehaviorConfigField>(),
+                ExampleJson = "{}",
+                Notes = "Also needs the component food.servings. Adding only the entry does not create it, and an item without servings answers that there is nothing left. Removing the entry loses the verb but not the component.",
+                SourceFile = MUD.Contracts.SourcePaths.Capture(),
+            };
+        }
+
         public const string ComponentFullName = "food.servings";
         public const string ServingsField = "servings";
 

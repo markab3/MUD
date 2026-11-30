@@ -9,7 +9,6 @@ using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Administration;
 using MUD.Core.Behaviors;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Core.ItemTemplates;
 using MUD.Core.Modules;
@@ -18,9 +17,13 @@ using MUD.Modules.Hello;
 using MUD.Modules.Sdk;
 using MUD.Modules.Temple;
 using Xunit;
-using BehaviorHookInfo = MUD.Core.Behaviors.BehaviorHookInfo;
-using BehaviorConfigField = MUD.Core.Behaviors.BehaviorConfigField;
-using BehaviorRef = MUD.Core.Components.BehaviorRef;
+using BehaviorHookInfo = MUD.Core.Behaviors.Catalogue.BehaviorHookInfo;
+using BehaviorConfigField = MUD.Core.Behaviors.Catalogue.BehaviorConfigField;
+using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
+using MUD.Core.Behaviors.Catalogue;
+using MUD.Core.Behaviors.Items;
+using MUD.Core.Behaviors.Rooms;
+using MUD.Core.Behaviors.Livings;
 
 namespace MUD.Tests
 {
@@ -84,35 +87,35 @@ namespace MUD.Tests
         [Fact]
         public void CoreSchemaFieldNamesEqualTheConfigKeysTheCodeReads()
         {
-            string secretExit = Source("MUD.Core/Components/SecretExitBehavior.cs");
+            string secretExit = Source("MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs");
             var read = new SortedSet<string>(StringComparer.Ordinal);
             foreach (Match m in Regex.Matches(secretExit, "Text\\(config, \"(\\w+)\"")) { read.Add(m.Groups[1].Value); }
             foreach (Match m in Regex.Matches(secretExit, "config\\.GetValue\\(\"(\\w+)\"")) { read.Add(m.Groups[1].Value); }
             Assert.Contains("discovery", read);
             Assert.Contains("open_for_s", read);
-            BehaviorInfo info = CoreBehaviorCatalogue.SecretExit();
+            BehaviorInfo info = SecretExitBehavior.Info();
             Assert.Equal(read.ToArray(), info.Config.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
 
             // The three others read no config at all, and their schemas have no fields.
-            foreach (string file in new[] { "FoodBehavior.cs", "WandBehavior.cs", "ItemVerbBehavior.cs", "BleedingBehavior.cs", "BleedingStatus.cs" })
+            foreach (string file in new[] { "Items/FoodBehavior.cs", "Items/WandBehavior.cs", "Items/ItemVerbBehavior.cs", "Livings/BleedingBehavior.cs", "Livings/BleedingStatus.cs" })
             {
-                Assert.DoesNotContain(".Config", Source("MUD.Core/Components/" + file));
-                Assert.DoesNotContain("Entry.Config", Source("MUD.Core/Components/" + file));
+                Assert.DoesNotContain(".Config", Source("MUD.Core/Behaviors/" + file));
+                Assert.DoesNotContain("Entry.Config", Source("MUD.Core/Behaviors/" + file));
             }
-            Assert.Empty(CoreBehaviorCatalogue.Food().Config);
-            Assert.Empty(CoreBehaviorCatalogue.Wand().Config);
-            Assert.Empty(CoreBehaviorCatalogue.Bleeding().Config);
+            Assert.Empty(FoodBehavior.Info().Config);
+            Assert.Empty(WandBehavior.Info().Config);
+            Assert.Empty(BleedingBehavior.Info().Config);
         }
 
         [Fact]
         public void CoreHookNotesMatchWhatTheCodeActsOn()
         {
             // SecretExit needs both hooks, as the class comment and code say; Food and Wand are command.entered only; Bleeding is heartbeat only.
-            Assert.All(CoreBehaviorCatalogue.SecretExit().Hooks, h => Assert.True(h.Required));
-            Assert.Equal(new[] { "command.entered", "heartbeat" }, CoreBehaviorCatalogue.SecretExit().Hooks.Select(h => h.Hook).OrderBy(h => h, StringComparer.Ordinal).ToArray());
-            Assert.Equal(new[] { "command.entered" }, CoreBehaviorCatalogue.Food().Hooks.Select(h => h.Hook).ToArray());
-            Assert.Equal(new[] { "command.entered" }, CoreBehaviorCatalogue.Wand().Hooks.Select(h => h.Hook).ToArray());
-            Assert.Equal(new[] { "heartbeat" }, CoreBehaviorCatalogue.Bleeding().Hooks.Select(h => h.Hook).ToArray());
+            Assert.All(SecretExitBehavior.Info().Hooks, h => Assert.True(h.Required));
+            Assert.Equal(new[] { "command.entered", "heartbeat" }, SecretExitBehavior.Info().Hooks.Select(h => h.Hook).OrderBy(h => h, StringComparer.Ordinal).ToArray());
+            Assert.Equal(new[] { "command.entered" }, FoodBehavior.Info().Hooks.Select(h => h.Hook).ToArray());
+            Assert.Equal(new[] { "command.entered" }, WandBehavior.Info().Hooks.Select(h => h.Hook).ToArray());
+            Assert.Equal(new[] { "heartbeat" }, BleedingBehavior.Info().Hooks.Select(h => h.Hook).ToArray());
         }
 
         // ---- the schema ----
@@ -455,8 +458,8 @@ namespace MUD.Tests
             Assert.Equal(0, reply.Behaviors.Single(b => b.Type == "Wand").Usage.RoomCount);
             Assert.All(reply.Behaviors.Where(b => b.Source == "core"), b => Assert.True(b.HasMetadata));
             // the declaring file travels on the wire (captured at build time, relative to the repository root)
-            Assert.Equal("MUD.Core/Components/SecretExitBehavior.cs", secret.SourceFile);
-            Assert.Equal("MUD.Core/Components/FoodBehavior.cs", reply.Behaviors.Single(b => b.Type == "Food").SourceFile);
+            Assert.Equal("MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs", secret.SourceFile);
+            Assert.Equal("MUD.Core/Behaviors/Items/FoodBehavior.cs", reply.Behaviors.Single(b => b.Type == "Food").SourceFile);
         }
 
         [Fact]

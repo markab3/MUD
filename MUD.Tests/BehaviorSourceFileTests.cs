@@ -5,13 +5,16 @@ using System.Text.Json;
 using MUD.Contracts;
 using MUD.Core.Administration;
 using MUD.Core.Behaviors;
-using MUD.Core.Components;
 using MUD.Core.Modules;
 using MUD.Modules.Desert;
 using MUD.Modules.Hello;
 using MUD.Modules.Sdk;
 using MUD.Modules.Temple;
 using Xunit;
+using MUD.Core.Behaviors.Catalogue;
+using MUD.Core.Behaviors.Items;
+using MUD.Core.Behaviors.Livings;
+using MUD.Core.Behaviors.Rooms;
 
 namespace MUD.Tests
 {
@@ -75,10 +78,10 @@ namespace MUD.Tests
         {
             var expected = new[]
             {
-                ("status", "Bleeding", "MUD.Core/Components/BleedingBehavior.cs"),
-                ("food", "Food", "MUD.Core/Components/FoodBehavior.cs"),
-                ("secretexit", "SecretExit", "MUD.Core/Components/SecretExitBehavior.cs"),
-                ("wand", "Wand", "MUD.Core/Components/WandBehavior.cs"),
+                ("status", "Bleeding", "MUD.Core/Behaviors/Livings/BleedingBehavior.cs"),
+                ("food", "Food", "MUD.Core/Behaviors/Items/FoodBehavior.cs"),
+                ("secretexit", "SecretExit", "MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs"),
+                ("wand", "Wand", "MUD.Core/Behaviors/Items/WandBehavior.cs"),
             };
             var catalogue = InProcessBehaviorRegistry.Shared.Catalogue();
             foreach (var (module, type, path) in expected)
@@ -137,7 +140,7 @@ namespace MUD.Tests
         [Fact]
         public void ListBehaviors_CarriesTheSourceFile_ForCoreEntries()
         {
-            Assert.Equal("MUD.Core/Components/SecretExitBehavior.cs", SecretExitBehavior.Info().SourceFile);
+            Assert.Equal("MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs", SecretExitBehavior.Info().SourceFile);
             Assert.Contains("source_file = 16", File.ReadAllText(Path.Combine(Root(), "contracts", "mud", "admin.proto")));
         }
     }

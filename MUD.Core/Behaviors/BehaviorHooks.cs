@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors
 {
     // The hook identifier strings stored in the Hook field of a BehaviorRef (owner decision D54). They are stored on
     // entities, so they are not renamed without an owner decision. Nothing dispatches on them yet (phase 3).

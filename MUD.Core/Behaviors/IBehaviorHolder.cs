@@ -3,7 +3,7 @@ using System.Linq;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors
 {
     // Implemented by the entities that can carry behavior entries: rooms, items, players and NPCs. Features do not
     // (owner decision D14). The list is stored on the entity document as "behaviors" (D53).

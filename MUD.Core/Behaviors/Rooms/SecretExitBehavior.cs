@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using MongoDB.Bson;
+using MUD.Core.Behaviors.Catalogue;
 using MUD.Core.Commands;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
+using MUD.Core.Components;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors.Rooms
 {
     // A hidden control in a room that opens a timed secret exit (secretexit, SecretExit). It is a room-level entry on two
     // hooks, with the same Config:
@@ -25,7 +28,49 @@ namespace MUD.Core.Components
         public const string Type = "SecretExit";
 
         // The catalogue entry of this behavior; SourceFile is this file, captured at build time (MUD.Contracts.SourcePaths).
-        public static MUD.Core.Behaviors.BehaviorInfo Info() { var info = MUD.Core.Behaviors.CoreBehaviorCatalogue.SecretExit(); info.SourceFile = MUD.Contracts.SourcePaths.Capture(); return info; }
+        public static BehaviorInfo Info()
+        {
+            var config = new List<BehaviorConfigField>
+            {
+                ConfigText("discovery", "The id of the discovery flag a player needs before the control answers. A search entry of the room grants it.", required: true),
+                ConfigText("to", "The key of the room the opened exit leads to.", required: true),
+                ConfigText("verb", "The word that triggers the control.", "press"),
+                ConfigText("noun", "The name of the control, typed after the verb.", "button"),
+                ConfigText("dir", "The name of the exit that opens.", "down"),
+                new BehaviorConfigField { Name = "open_for_s", Type = BehaviorFieldTypes.Integer, Default = "60", Min = 1, Description = "How many seconds the exit stays open (measured to the next heartbeat)." },
+                ConfigText("press_msg", "Shown to the player who triggers it. Default: You press the (noun)."),
+                ConfigText("open_msg", "Shown to the room when the exit opens. Default: A hidden passage opens, leading (dir)."),
+                ConfigText("already_open_msg", "Shown when the exit is already open. Default: The way (dir) is already open."),
+                ConfigText("close_msg", "Shown to the room when the exit closes. Default: The way (dir) grinds shut again."),
+                ConfigText("close_dest_msg", "Shown in the destination room when the exit closes. Default: Far away, the passage grinds shut."),
+            };
+            return new BehaviorInfo
+            {
+                Module = Module,
+                Type = Type,
+                Title = "Secret exit",
+                Summary = "A hidden control in a room opens a timed exit for players who found it.",
+                Description = "A player who has found the discovery flag of this room can type the verb and noun (default: press button) to open an exit to another room for a short time. "
+                    + "A player without the flag gets the normal answer of the game, so nothing shows that the control exists. The flag is granted by a search entry of the room.\n"
+                    + "The room needs the entry under both hooks with the same config: command.entered takes the verb, heartbeat closes the exit when its time is up.",
+                Hooks = new List<BehaviorHookInfo>
+                {
+                    new BehaviorHookInfo { Hook = BehaviorHooks.CommandEntered, Required = true, Note = "Takes the typed verb and noun and opens the exit." },
+                    new BehaviorHookInfo { Hook = BehaviorHooks.Heartbeat, Required = true, Note = "Closes the exit when its time is up (at most one heartbeat late)." },
+                },
+                AppliesTo = new List<string> { BehaviorKinds.Room },
+                Config = config,
+                ExampleJson = "{\"discovery\":\"hidden_lever\",\"to\":\"cellar.vault\",\"verb\":\"press\",\"noun\":\"button\",\"dir\":\"down\",\"open_for_s\":60}",
+                Notes = "The opened exit is never stored: a restart starts closed. The discovery flag is player state and comes from a search entry, not from this behavior.",
+                SourceFile = MUD.Contracts.SourcePaths.Capture(),
+            };
+        }
+
+        private static BehaviorConfigField ConfigText(string name, string description, string defaultValue = null, bool required = false)
+        {
+            return new BehaviorConfigField { Name = name, Type = BehaviorFieldTypes.String, Required = required, Default = defaultValue == null ? string.Empty : "\"" + defaultValue + "\"", Description = description };
+        }
+
         public const int DefaultOpenForSeconds = 60;
 
         public void Handle(EventDelivery delivery)

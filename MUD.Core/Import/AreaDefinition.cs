@@ -44,7 +44,7 @@ namespace MUD.Core.Import
         public List<SearchPropertyDefinition> Properties { get; set; } = new List<SearchPropertyDefinition>();
 
         // Behavior entries from the 'behaviors:' list (owner decisions D5, D53). Features carry none (D14).
-        public List<MUD.Core.Components.BehaviorRef> Behaviors { get; set; } = new List<MUD.Core.Components.BehaviorRef>();
+        public List<MUD.Core.Behaviors.BehaviorRef> Behaviors { get; set; } = new List<MUD.Core.Behaviors.BehaviorRef>();
 
         // Generator provenance from the room's 'x-gen' key (specs/TERRAIN_GENERATORS.md section 5.1). Null for authored rooms.
         public GenInfo Gen { get; set; }
@@ -142,6 +142,6 @@ namespace MUD.Core.Import
         // Copied from the template by the importer; empty for an inline reward.
         public Dictionary<string, Dictionary<string, MongoDB.Bson.BsonDocument>> Components { get; set; }
 
-        public List<MUD.Core.Components.BehaviorRef> Behaviors { get; set; } = new List<MUD.Core.Components.BehaviorRef>();
+        public List<MUD.Core.Behaviors.BehaviorRef> Behaviors { get; set; } = new List<MUD.Core.Behaviors.BehaviorRef>();
     }
 }

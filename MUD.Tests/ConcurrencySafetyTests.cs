@@ -5,10 +5,10 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using MUD.Core;
 using MUD.Core.Commands;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Core.Repositories.Interfaces;
 using Xunit;
+using MUD.Core.Behaviors;
 
 namespace MUD.Tests
 {

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
 using MongoDB.Bson.IO;
-using MUD.Core.Components;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Behaviors
+namespace MUD.Core.Behaviors.Catalogue
 {
     /// <summary>One refused behavior entry: its position in the sent list (0-based), the field the website marks, and a fixed sentence.</summary>
     public sealed class BehaviorProblem

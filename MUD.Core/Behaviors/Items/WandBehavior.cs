@@ -1,8 +1,11 @@
+using System.Collections.Generic;
+using MUD.Core.Behaviors.Catalogue;
 using MongoDB.Bson;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors.Items
 {
     // A wand with charges as a behavior any item can carry (replaces the retired Wand subclass). The state is the
     // component "wand.charges" { current, max }; the verbs "zap" and "use" come from a command.entered entry (wand, Wand),
@@ -14,7 +17,26 @@ namespace MUD.Core.Components
         public const string Type = "Wand";
 
         // The catalogue entry of this behavior; SourceFile is this file, captured at build time (MUD.Contracts.SourcePaths).
-        public static MUD.Core.Behaviors.BehaviorInfo Info() { var info = MUD.Core.Behaviors.CoreBehaviorCatalogue.Wand(); info.SourceFile = MUD.Contracts.SourcePaths.Capture(); return info; }
+        public static BehaviorInfo Info()
+        {
+            return new BehaviorInfo
+            {
+                Module = Module,
+                Type = Type,
+                Title = "Wand",
+                Summary = "Lets the holder zap or use the item, spending one charge.",
+                Description = "While the item is in a player's inventory, typing zap, use, zap (item name) or use (item name) spends one charge. "
+                    + "A wand with no charges left fizzles and stays in the inventory. A zap has no other effect yet.\n"
+                    + "The item stores its charges in the component wand.charges (fields current and max). The behavior has no settings of its own.",
+                Hooks = new List<BehaviorHookInfo> { new BehaviorHookInfo { Hook = BehaviorHooks.CommandEntered, Required = true, Note = "Takes the verbs zap and use for an item the player holds." } },
+                AppliesTo = new List<string> { BehaviorKinds.Item },
+                Config = new List<BehaviorConfigField>(),
+                ExampleJson = "{}",
+                Notes = "Also needs the component wand.charges. Adding only the entry does not create it, and a wand without charges fizzles. Removing the entry loses the verbs but not the component.",
+                SourceFile = MUD.Contracts.SourcePaths.Capture(),
+            };
+        }
+
         public const string ComponentFullName = "wand.charges";
         public const string CurrentField = "current";
         public const string MaxField = "max";

@@ -4,8 +4,8 @@ using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Behaviors;
-using MUD.Core.Components;
 using MUD.Core.Modules;
+using MUD.Core.Behaviors.Catalogue;
 
 namespace MUD.Core.Administration
 {
@@ -42,7 +42,7 @@ namespace MUD.Core.Administration
                 {
                     foreach (MUD.Core.ItemTemplates.ItemTemplate template in _itemTemplates.List(null))
                     {
-                        foreach (MUD.Core.Components.BehaviorRef entry in template.Behaviors ?? new List<MUD.Core.Components.BehaviorRef>())
+                        foreach (MUD.Core.Behaviors.BehaviorRef entry in template.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>())
                         {
                             if (entry == null || string.IsNullOrEmpty(entry.Module) || string.IsNullOrEmpty(entry.Type)) { continue; }
                             string composite = Pair(entry.Module, entry.Type);
@@ -175,12 +175,12 @@ namespace MUD.Core.Administration
                 State = state,
                 Usage = usage
             };
-            foreach (MUD.Core.Behaviors.BehaviorHookInfo hook in info.Hooks)
+            foreach (MUD.Core.Behaviors.Catalogue.BehaviorHookInfo hook in info.Hooks)
             {
                 entry.Hooks.Add(new MUD.Contracts.BehaviorHookInfo { Hook = hook.Hook ?? string.Empty, Required = hook.Required, Note = Cap(hook.Note, BehaviorLimits.NoteMax) });
             }
             entry.AppliesTo.AddRange(info.AppliesTo);
-            foreach (MUD.Core.Behaviors.BehaviorConfigField field in info.Config)
+            foreach (MUD.Core.Behaviors.Catalogue.BehaviorConfigField field in info.Config)
             {
                 var wire = new MUD.Contracts.BehaviorConfigField
                 {

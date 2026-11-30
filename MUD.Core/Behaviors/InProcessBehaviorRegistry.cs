@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Concurrent;
-using MUD.Core.Behaviors;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors.Catalogue;
+using MUD.Core.Behaviors.Items;
+using MUD.Core.Behaviors.Livings;
+using MUD.Core.Behaviors.Rooms;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors
 {
     // The (Module, Type) dictionary for behaviors whose code ships inside core (owner decisions D5, D49): the entity stores
     // only the reference, and the handler is looked up here at call time. It is the resolver the event dispatcher uses by

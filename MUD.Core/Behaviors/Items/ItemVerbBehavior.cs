@@ -1,8 +1,9 @@
 using System;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors;
 
-namespace MUD.Core.Components
+namespace MUD.Core.Behaviors.Items
 {
     // Shared shape of an item behavior that gives its holder a typed verb (owner decision D63: lines go to behaviors
     // first). The entry is a command.entered entry on an item. It takes the line only when the item is in the typing

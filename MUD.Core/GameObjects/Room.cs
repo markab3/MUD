@@ -10,18 +10,18 @@ using MUD.Core.Repositories.Interfaces;
 
 namespace MUD.Core.GameObjects
 {
-    public class Room : GameObject, MUD.Core.Components.IBehaviorHolder
+    public class Room : GameObject, MUD.Core.Behaviors.IBehaviorHolder
     {
         // Behavior entries (owner decisions D5, D53): stored as the embedded array "behaviors". Not dispatched yet.
         [BsonElement("behaviors")]
-        public List<MUD.Core.Components.BehaviorRef> Behaviors
+        public List<MUD.Core.Behaviors.BehaviorRef> Behaviors
         {
             // Never null, including for a stored document that has no behaviors element.
-            get { return _behaviors ?? (_behaviors = new List<MUD.Core.Components.BehaviorRef>()); }
+            get { return _behaviors ?? (_behaviors = new List<MUD.Core.Behaviors.BehaviorRef>()); }
             set { _behaviors = value; }
         }
 
-        private List<MUD.Core.Components.BehaviorRef> _behaviors;
+        private List<MUD.Core.Behaviors.BehaviorRef> _behaviors;
 
         // The search configuration and cooldown (core component "search", owner decisions D2, D13). Never null,
         // including for a stored document that has no search element. The cooldown is stored with the room.

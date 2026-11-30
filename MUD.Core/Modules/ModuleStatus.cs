@@ -44,6 +44,6 @@ namespace MUD.Core.Modules
         /// <summary>False until the module has been started once in this core run (the Behaviors catalogue says "not started").</summary>
         public bool EverStarted { get; internal set; }
         /// <summary>The behavior metadata from the last successful --describe (kept while the module is stopped or its folder is gone). Null when the module was never described: its behavior names are unknown.</summary>
-        public IReadOnlyList<MUD.Core.Behaviors.BehaviorInfo> Catalogue { get; internal set; }
+        public IReadOnlyList<MUD.Core.Behaviors.Catalogue.BehaviorInfo> Catalogue { get; internal set; }
     }
 }
