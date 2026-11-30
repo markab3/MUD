@@ -70,6 +70,32 @@ else
             <textarea id="it-components" class="mud-code" value="@p.Components" @oninput="e => p.Components = e.Value?.ToString()" rows="5" spellcheck="false" autocapitalize="none"></textarea>
             <span class="mud-hint">(optional JSON object, at most @ItemTemplateEditPresenter.MaxComponentBytes bytes)</span></div>
 
+        <details class="mud-section mud-collapse" id="it-equipment" open="@(p.EquipmentSet || p.EquipmentProblemsShown)">
+            <summary><h2>Equipment</h2></summary>
+            <div class="mud-section-body">
+                <div class="mud-field"><label for="it-weight">Weight</label>
+                    <input id="it-weight" type="number" inputmode="numeric" min="0" max="@ItemWeight.Max" step="1" value="@p.Weight" @oninput="e => p.Weight = e.Value?.ToString()" aria-describedby="it-weight-hint" />
+                    <span class="mud-hint" id="it-weight-hint">(units of 0.1 oz) <strong id="it-weight-calc">@p.WeightHint</strong></span></div>
+                <div class="mud-field"><label for="it-hands">Hands</label>
+                    <select id="it-hands" @onchange="e => p.Hands = int.TryParse(e.Value?.ToString(), out var h) ? h : 0">
+                        <option value="0" selected="@(p.Hands == 0)">Cannot be wielded</option>
+                        <option value="1" selected="@(p.Hands == 1)">One-handed</option>
+                        <option value="2" selected="@(p.Hands == 2)">Two-handed (both hands)</option>
+                    </select></div>
+                <div class="mud-field mud-check"><label for="it-wearable"><input id="it-wearable" type="checkbox" checked="@p.Wearable" @onchange="e => p.Wearable = (bool)(e.Value ?? false)" /> Wearable</label></div>
+                @if (p.Wearable)
+                {
+                    <div class="mud-field"><label for="it-slots">Slots</label>
+                        <textarea id="it-slots" value="@p.Slots" @oninput="e => p.Slots = e.Value?.ToString()" rows="3" spellcheck="false" autocapitalize="none" aria-describedby="it-slots-hint"></textarea>
+                        <span class="mud-hint" id="it-slots-hint">(one per line, lower case, such as "torso armor"; none = occupies nothing)</span>
+                        @if (p.KnownSlots.Count > 0)
+                        {
+                            <span class="mud-hint" id="it-slots-known">Slots other templates use: @string.Join(", ", p.KnownSlots)</span>
+                        }</div>
+                }
+            </div>
+        </details>
+
         <details class="mud-section mud-collapse" open="@(p.Behaviors.Count > 0 || p.Problems.Any(m => m.StartsWith("Behavior", StringComparison.Ordinal)))">
             <summary><h2>Behaviors (@p.Behaviors.Count)</h2></summary>
             <div class="mud-section-body">

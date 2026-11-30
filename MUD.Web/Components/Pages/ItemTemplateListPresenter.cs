@@ -71,6 +71,17 @@ public sealed class ItemTemplateListPresenter
         }
     }
 
+    // One muted line for a template with weight, hands or slots set ("Weight 4 oz; one-handed; worn on torso armor, arms"); null when none is.
+    public static string? EquipmentLine(ItemTemplateRecord item)
+    {
+        var parts = new List<string>();
+        if (item.Weight > 0) { parts.Add("Weight " + new ItemWeight(item.Weight).Text); }
+        if (item.Hands == 1) { parts.Add("one-handed"); }
+        if (item.Hands == 2) { parts.Add("two-handed"); }
+        if (item.Wearable) { parts.Add(item.Slots.Count == 0 ? "wearable" : "worn on " + string.Join(", ", item.Slots)); }
+        return parts.Count == 0 ? null : string.Join("; ", parts);
+    }
+
     public async Task<ItemTemplateOutcome> LoadAsync(CancellationToken cancellation = default)
     {
         Error = null;

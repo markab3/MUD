@@ -635,6 +635,16 @@ existing one writes its original id and area (neither has a setter the form can 
 (`ItemTemplateWords.CheckJsonObject`); core validates everything else. Component data and behavior configs are shown indented and sent as typed (core
 re-serialises them compactly). No draft storage (the terrain editor's `DraftStore`) is used here.
 
+**Equipment (card t_960a360e).** The edit page has one `<details id="it-equipment" class="mud-section mud-collapse">` section "Equipment" (arrow at the left,
+closed unless weight, hands or wearable is set or one of its problems is listed): `#it-weight` (number, min 0, max 32767, step 1) with a live hint
+`#it-weight-calc` (`= 4 oz`, `= 2 lb 3 oz` above 16 oz, `= 0 oz` for none; `ItemWeight`, a value type holding the 0.1 oz unit), `#it-hands` (native select:
+Cannot be wielded / One-handed / Two-handed (both hands)), `#it-wearable` (checkbox) and, only while wearable, `#it-slots` (textarea, one slot per line) with
+the slot names other wearable templates use listed under it (`#it-slots-known`, read from the `ListItemTemplates` call the page makes anyway; a failure means
+no suggestions; there is no `<datalist>` because a textarea cannot take one). Before sending, the presenter applies the same rules as core and shows the
+problem as `Weight: ...`, `Hands: ...` or `Slots: ...` (slots are ignored while not wearable); core's `FieldError`s for the same fields are shown the same way.
+The list shows `ItemTemplateListPresenter.EquipmentLine` ("Weight 4 oz; one-handed; worn on torso armor, arms") in a muted `p.mud-equipline` when any is set.
+The item template page keeps no browser draft, so there is no draft format to extend.
+
 Not verified here: layout at 360px and touch targets in a real browser (none in the run); the rendered HTML is asserted in `ItemTemplateWebTests`.
 
 ## Appendix H. Room key autocomplete as built (card t_6241b5a2)

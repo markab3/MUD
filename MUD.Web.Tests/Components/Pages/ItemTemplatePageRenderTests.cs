@@ -279,6 +279,47 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
+    public async Task EditPage_EquipmentSection_IsAClosedDetailsWithTheFieldsAndAHint_SlotsOnlyWhenWearable()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query());
+        var html = await page.Html();
+        Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-equipment\">", html);   // closed: no open attribute
+        Assert.Contains("<summary><h2>Equipment</h2></summary>", html);
+        Assert.Contains("id=\"it-weight\" type=\"number\"", html);
+        Assert.Contains("min=\"0\" max=\"32767\"", html);
+        Assert.Contains("= 0 oz", html);
+        Assert.Contains("Cannot be wielded", html); Assert.Contains("One-handed", html); Assert.Contains("Two-handed (both hands)", html);
+        Assert.Contains("id=\"it-wearable\" type=\"checkbox\"", html);
+        Assert.DoesNotContain("id=\"it-slots\"", html);
+    }
+
+    [Fact]
+    public async Task EditPage_ATemplateWithEquipment_OpensTheSection_ShowsTheHint_TheSlots_AndTheNamesOtherTemplatesUse()
+    {
+        var core = Seeded().AddItemTemplate("a.plate", "a steel breastplate");
+        var plate = core.ItemTemplate.ItemTemplates["a.plate"];
+        plate.Weight = 350; plate.Hands = 0; plate.Wearable = true; plate.Slots.AddRange(new[] { "torso armor", "arms" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.plate"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-equipment\" open", html);
+        Assert.Contains("= 2 lb 3 oz", html);
+        Assert.Contains("id=\"it-slots\"", html);
+        Assert.Contains("torso armor", html);
+        Assert.Contains("Slots other templates use: arms, torso armor", html);
+    }
+
+    [Fact]
+    public async Task ListPage_ShowsTheEquipmentLine_OnlyForATemplateThatHasOne()
+    {
+        var core = Seeded();
+        core.ItemTemplate.ItemTemplates["a.sword"].Weight = 40; core.ItemTemplate.ItemTemplates["a.sword"].Hands = 1;
+        await using var page = await Page<ItemTemplateList>.OpenAsync(core);
+        var html = await page.Html();
+        Assert.Contains("<p class=\"mud-muted mud-equipline\">Weight 4 oz; one-handed</p>", html);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "mud-equipline").Count);
+    }
+
+    [Fact]
     public async Task EditPage_New_FromAnAreaGroup_StartsWithThatAreaChosen_AndAnUnknownAreaIsIgnored()
     {
         await using (var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query(null, "b")))

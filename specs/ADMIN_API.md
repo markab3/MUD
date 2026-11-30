@@ -339,10 +339,17 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
 `World.CreateAdminApi`, and the web client `IItemTemplateClient` / `GrpcItemTemplateClient` / `FakeItemTemplateClient`).
 
 - **Roles.** All six calls: creator or admin, token checked per call (status codes as in the table above). Writes run on the game thread via `Mutate`.
-- **Contract.** `ItemTemplateRecord { id, area, short, long, handles, adjectives, plurals, components_json, behaviors (RoomBehavior), version }`.
+- **Contract.** `ItemTemplateRecord { id, area, short, long, handles, adjectives, plurals, components_json, behaviors (RoomBehavior), version, weight, hands, wearable, slots }`.
   `ListItemTemplates(ListItemTemplatesRequest { token, area }) -> ListItemTemplatesReply` (ordered by id; empty `area` = all areas),
   `GetItemTemplate(ItemTemplateIdRequest) -> GetItemTemplateReply { found, template }`, `CreateItemTemplate` / `UpdateItemTemplate(SaveItemTemplateRequest) ->
   ItemTemplateEditReply`, `DeleteItemTemplate(ItemTemplateIdRequest) -> ItemTemplateEditReply`. `version` is ignored on input.
+- **Item properties** (card t_960a360e; rules `ItemProperties.Check`, specs/ITEM_TEMPLATES.md "Item properties"). `ItemTemplateRecord` also has
+  `weight` (int32 = 11, units of 0.1 oz), `hands` (int32 = 12), `wearable` (bool = 13) and `slots` (repeated string = 14): additive, so a client
+  that does not know them sends and reads 0 / 0 / false / none. `INVALID` with `FieldError` fields `Weight` (not 0..32767), `Hands` (not 0..2)
+  and `Slots` (more than 8, a name that is not lower-case letters with single spaces or underscores, over 30 characters, or a repeat; entries
+  are trimmed); slots sent for a template that is not wearable are not an error and are not stored. The update audit has one row per changed
+  field among `weight`, `hands`, `wearable` and `slots` (old -> new; a default is not stored, so its old or new value is null) and bumps the
+  version like any other field; the create row carries them in the whole document.
 - **Reads** answer from the stored documents. With no store the list is empty and `GetItemTemplate` says not found; if the database throws, the
   call answers gRPC `Unavailable`. Lists are never null: a stored document with a missing or null list is returned with an empty list.
 - **Fields** (`INVALID` lists every broken field; messages are fixed sentences, nothing echoed): `Id` is `<area>.<local>` with the area prefix

@@ -51,6 +51,60 @@ public sealed class ItemTemplateEditPresenter
     public string? Plurals { get; set; }
     public string? Components { get; set; }
     public List<BehaviorEditRow> Behaviors { get; set; } = new();
+
+    // ---- equipment (specs/ITEM_TEMPLATES.md "Item properties"): the form text of the four fields. Core is the judge (the website cannot
+    // reference core's ItemProperties); the page applies the same rules before sending so a mistake is shown next to the field.
+    public const int MaxHands = 2;
+    public const int MaxSlots = 8;
+    public const int MaxSlotLength = 30;
+    private static readonly System.Text.RegularExpressions.Regex SlotName = new("^[a-z]+([ _][a-z]+)*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // Units of 0.1 oz, as typed (empty = 0).
+    public string? Weight { get; set; }
+    // 0 cannot be wielded, 1 one-handed, 2 two-handed.
+    public int Hands { get; set; }
+    public bool Wearable { get; set; }
+    // One slot per line.
+    public string? Slots { get; set; }
+    // Slot names other templates already use, for the suggestion under the Slots box. Empty when the list could not be read.
+    public IReadOnlyList<string> KnownSlots { get; private set; } = Array.Empty<string>();
+
+    public int WeightValue => int.TryParse((Weight ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var w) ? w : 0;
+
+    // The typed slots, one per line, trimmed, empty lines dropped.
+    public List<string> SlotList => (Slots ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+
+    // The Equipment section starts open when any of its values is set.
+    public bool EquipmentSet => WeightValue > 0 || Hands != 0 || Wearable;
+
+    // True while a problem about the section's fields is listed, so the section is open to show it.
+    public bool EquipmentProblemsShown => Problems.Any(m => m.StartsWith("Weight", StringComparison.Ordinal) || m.StartsWith("Hands", StringComparison.Ordinal) || m.StartsWith("Slots", StringComparison.Ordinal));
+
+    // "= 4 oz" for 40; "= 2 lb 3 oz" for 350; "= 0 oz" for none.
+    public string WeightHint => "= " + new ItemWeight(WeightValue).Text;
+
+    // Problems with the four fields the page can see before sending (fixed sentences naming the field).
+    public IReadOnlyList<string> EquipmentProblems()
+    {
+        var problems = new List<string>();
+        var weight = (Weight ?? string.Empty).Trim();
+        if (weight.Length > 0 && (!int.TryParse(weight, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var w) || w > ItemWeight.Max))
+        {
+            problems.Add("Weight: must be a whole number from 0 to " + ItemWeight.Max + " (units of 0.1 oz).");
+        }
+        if (Hands < 0 || Hands > MaxHands) { problems.Add("Hands: choose cannot be wielded, one-handed or two-handed."); }
+        if (Wearable)
+        {
+            var slots = SlotList;
+            if (slots.Count > MaxSlots) { problems.Add("Slots: at most " + MaxSlots + " slots."); }
+            if (slots.Any(x => x.Length > MaxSlotLength || !SlotName.IsMatch(x)))
+            {
+                problems.Add("Slots: each slot must be a lower-case name of at most " + MaxSlotLength + " characters, made of letters and single spaces or underscores.");
+            }
+            if (slots.Distinct().Count() != slots.Count) { problems.Add("Slots: a slot is listed twice."); }
+        }
+        return problems;
+    }
     // The (module, type) pairs core or a module provides, for the catalogue link under each behavior. Null when the catalogue could not be read.
     public HashSet<(string Module, string Type)>? Provided { get; private set; }
     // The catalogue the behaviors editor works from, read whenever the page loads. Null when it could not be read: the section is then the
@@ -149,6 +203,17 @@ public sealed class ItemTemplateEditPresenter
         return true;
     }
 
+    // The slot names the templates already use, for suggestions. A failure only means no suggestions.
+    private async Task LoadKnownSlotsAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            KnownSlots = (await _itemTemplateClient.ListItemTemplatesAsync(_token, null, cancellation))
+                .Where(t => t.Wearable).SelectMany(t => t.Slots).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        }
+        catch (Exception) { KnownSlots = Array.Empty<string>(); }
+    }
+
     public async Task<ItemTemplateEditOutcome> LoadAsync(CancellationToken cancellation = default)
     {
         Error = null;
@@ -163,12 +228,14 @@ public sealed class ItemTemplateEditPresenter
                 if (string.IsNullOrEmpty(NewArea) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId)) { NewArea = MUD.Data.AreaRules.DefaultId; }
                 // A new template can be given behaviors too: the editor needs the catalogue.
                 Provided = await LoadProvidedAsync(cancellation);
+                await LoadKnownSlotsAsync(cancellation);
                 return ItemTemplateEditOutcome.Ok;
             }
             var item = await _itemTemplateClient.GetItemTemplateAsync(_token, OriginalId!, cancellation);
             if (item == null) { return Gone(ItemTemplateMissing.NotFound, GoneText); }
             Fill(item);
             Provided = await LoadProvidedAsync(cancellation);
+            await LoadKnownSlotsAsync(cancellation);
             await LoadReferencesAsync(cancellation);
             return ItemTemplateEditOutcome.Ok;
         }
@@ -214,6 +281,10 @@ public sealed class ItemTemplateEditPresenter
         {
             Hook = b.Hook, Module = b.Module, Type = b.Type, Priority = b.Priority, Config = ItemTemplateWords.Pretty(b.ConfigJson),
         }).ToList();
+        Weight = item.Weight == 0 ? string.Empty : item.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Hands = item.Hands;
+        Wearable = item.Wearable;
+        Slots = string.Join("\n", item.Slots);
         Version = item.Version;
     }
 
@@ -232,13 +303,16 @@ public sealed class ItemTemplateEditPresenter
             if (configProblem != null) { Problems.Add("Behavior " + (i + 1) + " config: " + configProblem); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
             foreach (var p in Behaviors[i].FieldProblems) { Problems.Add("Behavior " + (i + 1) + " " + p.Key + " " + p.Value); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
         }
+        Problems.AddRange(EquipmentProblems());
         if (Problems.Count > 0) { return ItemTemplateEditOutcome.Invalid; }
 
         var record = new ItemTemplateRecord
         {
             Id = FullId, Area = Area, Short = Short ?? string.Empty, Long = Long ?? string.Empty,
             ComponentsJson = (Components ?? string.Empty).Trim(),
+            Weight = WeightValue, Hands = Hands, Wearable = Wearable,
         };
+        if (Wearable) { record.Slots.AddRange(SlotList); }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));
         record.Plurals.AddRange(ItemTemplateWords.Split(Plurals));

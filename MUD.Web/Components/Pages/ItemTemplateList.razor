@@ -59,6 +59,7 @@ else
                                 <dt>Handles</dt><dd>@(i.Handles.Count == 0 ? "-" : string.Join(", ", i.Handles))</dd>
                                 <dt>Version</dt><dd>@i.Version</dd>
                             </dl>
+                            @if (ItemTemplateListPresenter.EquipmentLine(i) is { } equipment) { <p class="mud-muted mud-equipline">@equipment</p> }
                             <div class="mud-actions">
                                 <a class="mud-btn" href="@WebRoutes.ItemTemplateEdit(i.Id)">Edit</a>
                                 <button type="button" class="mud-btn mud-btn-danger" data-mutating disabled="@_busy" @onclick="() => Ask(i)">Delete</button>
