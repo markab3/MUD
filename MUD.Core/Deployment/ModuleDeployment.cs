@@ -204,7 +204,7 @@ namespace MUD.Core.Deployment
         {
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(name, out JsonElement v) || v.ValueKind != JsonValueKind.String) { return string.Empty; }
             // The wrapper writes these from build output: the same filter as the log tail (control sequences, URIs, secrets) applies before text reaches the page.
-            return ReleaseManifest.Clean(MUD.Core.Administration.UpdateManager.FilterLine(v.GetString()), max);
+            return ReleaseManifest.Clean(MUD.Core.Deployment.UpdateManager.FilterLine(v.GetString()), max);
         }
 
         /// <summary>Writes module-handover.json (temp file, mode 600, rename). False when it could not be written.</summary>

@@ -481,7 +481,7 @@ namespace MUD.Tests
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(new[] { Repo + "/scripts/update-run.sh", "hermes", "20261128-120000", "module:desert", "30", "-" }, LaunchedTail(6));
             Assert.Equal(1, _inspector.Refreshes);                      // a fresh fetch before anything starts
-            UpdateStatusFile status = Manager().ReadStatus();
+            UpdateRun status = Manager().ReadStatus();
             Assert.Equal("module:desert", status.Component);
         }
 
@@ -760,7 +760,7 @@ namespace MUD.Tests
         private readonly string _dir = Path.Combine(Path.GetTempPath(), "moddriver-" + Guid.NewGuid().ToString("N"));
         private const string Unit = "planar-realms-update-20261129-120000";
         private readonly ModuleFixtures.Control _control = new ModuleFixtures.Control();
-        private UpdateStatusFile _status;
+        private UpdateRun _status;
         private readonly List<string> _log = new List<string>();
         private DateTime _now = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
 
@@ -956,9 +956,9 @@ namespace MUD.Tests
 
         // ---- the tick: only a running operation of ours, in the hand-over phase, once
 
-        private static UpdateStatusFile Status(string state = "running", string phase = "handover", string component = "modules:desert,temple", string unit = Unit)
+        private static UpdateRun Status(string state = "running", string phase = "handover", string component = "modules:desert,temple", string unit = Unit)
         {
-            return new UpdateStatusFile { State = state, Phase = phase, Component = component, Unit = unit };
+            return new UpdateRun { State = state, Phase = phase, Component = component, Unit = unit };
         }
 
         [Fact]

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace MUD.Core.Deployment
 {
-    /// <summary>The restart countdown as the update wrapper recorded it (a slice of update-status.json).</summary>
+    /// <summary>The restart countdown as the update wrapper recorded it (a slice of the current update run record, update-status.json).</summary>
     public sealed class CountdownView
     {
         public string State = string.Empty;          // running | ok | failed | up_to_date | cancelled
