@@ -234,8 +234,8 @@ public class SaveReturnsToTheParentListTests
         var item = Harness.Read("MUD.Web/Components/Pages/ItemTemplateEdit.razor");
         Assert.DoesNotContain("NavigateTo(WebRoutes.ItemTemplateEdit(", item);
         Assert.Contains("WebRoutes.ItemTemplatesFor(area)", item);
-        var terrain = Harness.Read("MUD.Web/Components/Pages/TerrainEdit.razor");
-        Assert.DoesNotContain("NavigateTo(WebRoutes.TerrainEdit(", terrain);
+        var terrain = Harness.Read("MUD.Web/Components/Pages/TerrainEditPresenter.cs");
+        Assert.DoesNotContain("NavigateTo(WebRoutes.TerrainEdit(", terrain + Harness.Read("MUD.Web/Components/Pages/TerrainEdit.razor"));
         Assert.Contains("WebRoutes.TerrainTypesFor(area)", terrain);
         Assert.Contains("WebRoutes.Players", Harness.Read("MUD.Web/Components/Pages/PlayerEdit.razor"));
     }

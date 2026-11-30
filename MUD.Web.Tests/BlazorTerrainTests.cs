@@ -731,7 +731,7 @@ public class TerrainPresenterTests
         Assert.DoesNotContain("Detail", src);
         Assert.Contains("Look text (shown when a player looks at it)", src);
         var old = "{\"Short\":\"a rock\",\"Long\":\"Look.\",\"RoomLine\":\"r\",\"Detail\":\"old detail\",\"Weight\":2}";
-        var draft = System.Text.Json.JsonSerializer.Deserialize<Components.Pages.TerrainEdit.TerrainDraft>(old);
+        var draft = System.Text.Json.JsonSerializer.Deserialize<TerrainDraft>(old);
         Assert.NotNull(draft);
         Assert.Equal("Look.", draft!.Long);
         Assert.DoesNotContain("old detail", System.Text.Json.JsonSerializer.Serialize(draft));

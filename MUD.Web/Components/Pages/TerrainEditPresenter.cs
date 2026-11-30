@@ -7,6 +7,9 @@ namespace MUD.Web.Components.Pages;
 public enum TerrainEditOutcome { Ok, NoChange, Invalid, Failed, Missing }
 public enum TerrainEditMissing { None, NotFound, Unavailable, Forbidden }
 
+// What the page does after a save: Done (the write finished, so drop the draft), then go to Url with Notice when there is a Url.
+public sealed record TerrainEditNext(bool Done, string? Url, string? Notice);
+
 // The terrain library edit logic, free of HttpContext, ModelState, TempData and IActionResult (WEB_BLAZOR.md 4.1). The kind and the original id
 // come from the address only and have no setter, so a form can never change which entity is written; an edit always writes the original id,
 // never NewId. Core validates every field and owns the feature version.
@@ -117,6 +120,61 @@ public sealed class TerrainEditPresenter
         catch (CoreUnavailableException) { return Gone(TerrainEditMissing.Unavailable, TerrainLibrary.UnavailableError); }
         catch (CoreRefusedException) { return Gone(TerrainEditMissing.Forbidden, TerrainLibrary.ForbiddenError); }
         catch (Exception) { return Gone(TerrainEditMissing.Unavailable, TerrainLibrary.FailedError); }
+    }
+
+    // ---- what the page keeps between renders: the form as core gave it and the draft the browser offers
+
+    private TerrainDraft? _stored;
+
+    // The browser's saved draft, offered to the user when it differs from what core returned.
+    public TerrainDraft? DraftOffer { get; private set; }
+
+    // The form as the draft sees it; null while there is no form.
+    public TerrainDraft? Snapshot() => IsMissing ? null : TerrainDraft.From(this);
+
+    // What core gave us last: the draft is not worth keeping while it equals this.
+    public void RememberStored() => _stored = Snapshot();
+
+    public bool MatchesStored(TerrainDraft snapshot) => _stored != null && snapshot.SameAs(_stored);
+
+    public bool OfferDraft(TerrainDraft? draft)
+    {
+        if (draft == null || _stored == null || draft.SameAs(_stored)) { return false; }
+        DraftOffer = draft;
+        return true;
+    }
+
+    public void DropDraftOffer() => DraftOffer = null;
+
+    public void RestoreDraft()
+    {
+        var d = DraftOffer;
+        DraftOffer = null;
+        if (d == null) { return; }
+        if (IsNew) { NewId = d.NewId; }
+        if (!string.IsNullOrEmpty(d.Area)) { ChooseArea(d.Area); }
+        Terrain = d.Terrain;
+        Slot = d.Slot; Text = d.Text; Weight = d.Weight; Tags = d.Tags; Short = d.Short; Long = d.Long; RoomLine = d.RoomLine;
+        Handles = d.Handles; Adjectives = d.Adjectives; Chance = d.Chance; NeighborTerrain = d.NeighborTerrain; Merge = d.Merge;
+    }
+
+    // Saves and says where the page goes: Saving (create or edit) returns to the parent list, the area's terrain types, with the notice
+    // (Url and Notice set). No change: the form stays and is the stored one now (Url null). Anything else: the form stays as it is.
+    // The page drops the draft when Done is true.
+    public async Task<TerrainEditNext> SaveAndSettleAsync(CancellationToken cancellation = default)
+    {
+        var area = Area;
+        var outcome = await SaveAsync(cancellation);
+        if (outcome == TerrainEditOutcome.Ok)
+        {
+            return new TerrainEditNext(true, string.IsNullOrEmpty(area) ? WebRoutes.TerrainTypes : WebRoutes.TerrainTypesFor(area), Notice ?? "Saved.");
+        }
+        if (outcome == TerrainEditOutcome.NoChange)
+        {
+            RememberStored();
+            return new TerrainEditNext(true, null, null);
+        }
+        return new TerrainEditNext(false, null, null);
     }
 
     public async Task<TerrainEditOutcome> SaveAsync(CancellationToken cancellation = default)

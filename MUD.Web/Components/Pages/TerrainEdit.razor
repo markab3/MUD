@@ -28,7 +28,7 @@ else
             @foreach (var m in p.Problems) { <li>@m</li> }
         </ul>
     }
-    @if (_draftOffer != null)
+    @if (_presenter.DraftOffer != null)
     {
         <div class="mud-draft" role="status">
             <p>@Messages.TerrainDraftFound</p>
@@ -156,60 +156,28 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private TerrainEditPresenter? _presenter;
-    private TerrainDraft? _draftOffer;
-    private TerrainDraft? _stored;
     private string? _loadedFor;
     private string _draftKey = string.Empty;
     private string _token = string.Empty;
     private string _user = string.Empty;
     private bool _busy;
-
-    // The editable fields kept in the browser while editing (WEB_BLAZOR.md 6.4). No secret is in here: the form has none.
-    public sealed class TerrainDraft
-    {
-        public string? NewId { get; set; }
-        public string? Area { get; set; }
-        public string? Terrain { get; set; }
-        public string? Slot { get; set; }
-        public string? Text { get; set; }
-        public int Weight { get; set; }
-        public string? Tags { get; set; }
-        public string? Short { get; set; }
-        public string? Long { get; set; }
-        public string? RoomLine { get; set; }
-        public string? Handles { get; set; }
-        public string? Adjectives { get; set; }
-        public double Chance { get; set; }
-        public string? NeighborTerrain { get; set; }
-        public bool Merge { get; set; }
-
-        public bool SameAs(TerrainDraft other) =>
-            System.Text.Json.JsonSerializer.Serialize(this) == System.Text.Json.JsonSerializer.Serialize(other);
-    }
+    private bool _firstOffer;
 
     protected override async Task OnParametersSetAsync()
     {
         var signature = Kind + "|" + Id + "|" + (string.IsNullOrEmpty(Id) ? PrefillArea + "|" + PrefillTerrain : string.Empty);
         if (_loadedFor == signature) { return; }
         _loadedFor = signature;
-        _draftOffer = null;
         var user = (await AuthState).User;
         _token = user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         _user = user.FindFirstValue(ClaimTypes.Name) ?? string.Empty;
         _draftKey = DraftStore.KeyFor(_user, WebRoutes.TerrainEdit(Kind ?? string.Empty, Id));
-        await LoadAsync(Notices.Take());
-        _firstOffer = true;
-    }
-
-    private bool _firstOffer;
-
-    private async Task LoadAsync(string? notice)
-    {
         var presenter = new TerrainEditPresenter(Core, _token, Kind, Id, PrefillArea, PrefillTerrain);
         await presenter.LoadAsync();
-        presenter.Notice = notice;
+        presenter.Notice = Notices.Take();
+        presenter.RememberStored();
         _presenter = presenter;
-        _stored = Snapshot();
+        _firstOffer = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -218,21 +186,8 @@ else
         if (!_firstOffer) { return; }
         _firstOffer = false;
         if (_presenter == null || _presenter.IsMissing) { return; }
-        var draft = await Drafts.LoadAsync<TerrainDraft>(_draftKey);
-        if (draft != null && _stored != null && !draft.SameAs(_stored))
-        {
-            _draftOffer = draft;
-            StateHasChanged();
-        }
+        if (_presenter.OfferDraft(await Drafts.LoadAsync<TerrainDraft>(_draftKey))) { StateHasChanged(); }
     }
-
-    private TerrainDraft? Snapshot() => _presenter == null || _presenter.IsMissing ? null : new TerrainDraft
-    {
-        NewId = _presenter.NewId, Area = _presenter.Area, Terrain = _presenter.Terrain,
-        Slot = _presenter.Slot, Text = _presenter.Text, Weight = _presenter.Weight, Tags = _presenter.Tags, Short = _presenter.Short,
-        Long = _presenter.Long, RoomLine = _presenter.RoomLine, Handles = _presenter.Handles,
-        Adjectives = _presenter.Adjectives, Chance = _presenter.Chance, NeighborTerrain = _presenter.NeighborTerrain, Merge = _presenter.Merge,
-    };
 
     private static int ParseInt(object? value, int fallback) => int.TryParse(value?.ToString(), out var n) ? n : fallback;
 
@@ -247,29 +202,18 @@ else
 
     private async Task SaveDraftAsync()
     {
-        var snapshot = Snapshot();
+        var snapshot = _presenter?.Snapshot();
         if (snapshot == null) { return; }
         // Not stored while it equals what core gave us.
-        if (_stored != null && snapshot.SameAs(_stored)) { await Drafts.RemoveAsync(_draftKey); }
+        if (_presenter!.MatchesStored(snapshot)) { await Drafts.RemoveAsync(_draftKey); }
         else { await Drafts.SaveAsync(_draftKey, snapshot); }
     }
 
-    private void RestoreDraft()
-    {
-        var d = _draftOffer;
-        _draftOffer = null;
-        var p = _presenter;
-        if (d == null || p == null) { return; }
-        if (p.IsNew) { p.NewId = d.NewId; }
-        if (!string.IsNullOrEmpty(d.Area)) { p.ChooseArea(d.Area); }
-        p.Terrain = d.Terrain;
-        p.Slot = d.Slot; p.Text = d.Text; p.Weight = d.Weight; p.Tags = d.Tags; p.Short = d.Short; p.Long = d.Long; p.RoomLine = d.RoomLine;
-        p.Handles = d.Handles; p.Adjectives = d.Adjectives; p.Chance = d.Chance; p.NeighborTerrain = d.NeighborTerrain; p.Merge = d.Merge;
-    }
+    private void RestoreDraft() => _presenter?.RestoreDraft();
 
     private async Task DiscardDraft()
     {
-        _draftOffer = null;
+        _presenter?.DropDraftOffer();
         await Drafts.RemoveAsync(_draftKey);
     }
 
@@ -281,19 +225,12 @@ else
         _busy = true;
         try
         {
-            var area = p.Area;
-            var outcome = await p.SaveAsync();
-            if (outcome == TerrainEditOutcome.Ok)
+            var next = await p.SaveAndSettleAsync();
+            if (next.Done) { await Drafts.RemoveAsync(_draftKey); }
+            if (next.Url != null)
             {
-                // Saving (create or edit) returns to the parent list: the area's terrain types, with the notice.
-                await Drafts.RemoveAsync(_draftKey);
-                Notices.Set(p.Notice ?? "Saved.");
-                Navigation.NavigateTo(string.IsNullOrEmpty(area) ? WebRoutes.TerrainTypes : WebRoutes.TerrainTypesFor(area));
-            }
-            else if (outcome == TerrainEditOutcome.NoChange)
-            {
-                _stored = Snapshot();
-                await Drafts.RemoveAsync(_draftKey);
+                Notices.Set(next.Notice!);
+                Navigation.NavigateTo(next.Url);
             }
         }
         finally { _busy = false; }
