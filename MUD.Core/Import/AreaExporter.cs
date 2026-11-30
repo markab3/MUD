@@ -269,6 +269,12 @@ namespace MUD.Core.Import
                 Adjectives = StrList(doc, "Adjectives", ctx, errors),
                 Plurals = StrList(doc, "Plurals", ctx, errors)
             };
+            var stored = new MUD.Core.GameObjects.ItemProperties();
+            if (doc.TryGetValue("weight", out var w) && w.IsNumeric) { stored.Weight = w.ToInt32(); }
+            if (doc.TryGetValue("hands", out var h) && h.IsNumeric) { stored.Hands = h.ToInt32(); }
+            if (doc.TryGetValue("wearable", out var wr) && wr.IsBoolean) { stored.Wearable = wr.AsBoolean; }
+            if (doc.TryGetValue("slots", out var sl) && sl.IsBsonArray) { stored.Slots = sl.AsBsonArray.Where(v => v.IsString).Select(v => v.AsString).ToList(); }
+            item.SetProperties(stored);
             // Provenance of a reward copied from an item template; the copy itself is exported inline (components and behaviors of a
             // reward are not part of the file form).
             var templateId = doc.GetValue("templateId", BsonNull.Value);
@@ -484,6 +490,11 @@ namespace MUD.Core.Import
             WriteList(sb, indent, "handles", item.Handles);
             WriteList(sb, indent, "adjectives", item.Adjectives);
             WriteList(sb, indent, "plurals", item.Plurals);
+            // Item properties: a key is written only when it is not the default.
+            if (item.Weight.GetValueOrDefault() != 0) { sb.Append(indent).Append("weight: ").Append(Num(item.Weight.Value)).Append('\n'); }
+            if (item.Hands.GetValueOrDefault() != 0) { sb.Append(indent).Append("hands: ").Append(Num(item.Hands.Value)).Append('\n'); }
+            if (item.Wearable == true) { sb.Append(indent).Append("wearable: true\n"); }
+            if (item.Wearable == true && item.Slots != null && item.Slots.Count > 0) { WriteList(sb, indent, "slots", item.Slots); }
             if (item.TemplateId != null && item.TemplateVersion.HasValue)
             {
                 sb.Append(indent).Append("x-gen:\n");

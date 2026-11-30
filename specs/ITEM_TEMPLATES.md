@@ -18,9 +18,30 @@ into the game, no `InventoryItem` is created from it, and the inventory runtime 
 | `handles`, `adjectives`, `plurals` | lists of words, null-safe (null = empty, never a NullReference; see the Plurals bug fixed in PR 109), at most 32 entries, entry at most 64 characters, no repeats |
 | `components` | optional free JSON object, at most `BehaviorRef.MaxConfigBytes` (4096) BSON bytes; stored as a document |
 | `behaviors` | optional list, the `BehaviorRef` shape: `hook`, `module`, `type`, `priority`, `config` (+ `schemaVersion`), at most 20, each validated by `BehaviorRef.Validate`; not checked against the running modules |
+| `weight`, `hands`, `wearable`, `slots` | the item properties below; each omitted from the stored document when it has its default |
 | `version` | integer, 1 on create, +1 on every update that changes a field; so a later copy of a template can be recognised as stale |
 
 Field names and words in this document follow `InventoryItem` / `GameObject` (short, long, handles, adjectives, plurals, components, behaviors).
+
+## Item properties (weight, hands, wearable, slots)
+
+Owner request 2026-11-30 (wearing, wielding, weight). Card 1 of 3 built the fields only; the equipment rules and commands are card 2, the
+website fields card 3. The decisions are the concierge's reading; the owner can change any.
+
+- One value type, `ItemProperties` (MUD.Core/GameObjects), holds the four fields and their rules. `InventoryItem` and `ItemTemplate` each
+  expose it as `Properties` and store the four fields flat (`weight`, `hands`, `wearable`, `slots`); the area file reward definition carries
+  the same keys. Validation is `ItemProperties.Check()`; `ItemTemplateRules.CheckProperties` calls it.
+- `weight`: units of 0.1 oz, so `40` = 4 oz (`short`, 0..32767, default 0, never negative). Carried weight is the sum over carried, held and
+  worn items; the maximum is 40 lb = 6400 (card 2, applies to `get` only).
+- `hands`: 0 = cannot be wielded, 1 = one-handed, 2 = two-handed (occupies both hands).
+- `wearable`: whether the item can be worn. `slots`: names of the body slots a worn item covers, only meaningful when wearable. A wearable
+  item with no slots is allowed and occupies nothing (a necklace). Slots on an item that is not wearable are **cleared on save** (not an error;
+  not stored, not copied by `ToItem`).
+- A slot name is lower-case letters with single spaces or underscores between words (`torso armor`, `hands_armor`), at most 30 characters, at most
+  8 slots, no duplicates. Slot names are free text, not a fixed list ('torso' and 'torso armor' are different slots); comparison is exact.
+- Defaults are not stored, so existing documents load as 0 / 0 / false / none and the stored shape of an item with defaults is unchanged.
+- `ToItem()` (the importer's reward copy and `clone`) copies the four fields; a later change to the template does not change the copy.
+  `templateVersion` comparison is unchanged. The Admin API and website do not carry the fields yet (card 3).
 
 ## Relation to areas
 

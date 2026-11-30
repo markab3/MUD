@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
+using MUD.Core.GameObjects;
 using MUD.Data;
 using MUD.Core.Behaviors;
 
@@ -37,6 +38,12 @@ namespace MUD.Core.ItemTemplates
             }
             if (words.Distinct(StringComparer.Ordinal).Count() != words.Count) { return label + " lists an entry twice."; }
             return null;
+        }
+
+        // The item properties as ItemProperties.Check judges them (the same rules as for an item); the problem or null.
+        public static string CheckProperties(ItemProperties properties)
+        {
+            return properties == null ? null : properties.Check();
         }
 
         // Component data: empty = none; otherwise a JSON object no larger than MaxComponentBytes once stored.

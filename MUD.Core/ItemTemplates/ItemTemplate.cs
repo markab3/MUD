@@ -23,6 +23,37 @@ namespace MUD.Core.ItemTemplates
         [BsonElement("behaviors", Order = 8)]
         public List<BehaviorRef> Behaviors { get { return _behaviors; } set { _behaviors = value ?? new List<BehaviorRef>(); } }
 
+        // Item properties (specs/ITEM_TEMPLATES.md "Item properties"), the same four fields and rules as an InventoryItem; defaults are not
+        // stored, and slots of a template that is not wearable are not stored.
+        [BsonIgnore]
+        public ItemProperties Properties
+        {
+            get { return _properties; }
+            set { _properties = value ?? new ItemProperties(); }
+        }
+
+        private ItemProperties _properties = new ItemProperties();
+
+        [BsonElement("weight", Order = 9)]
+        [BsonDefaultValue((short)0)]
+        [BsonIgnoreIfDefault]
+        public short Weight { get { return (short)_properties.Weight; } set { _properties.Weight = value; } }
+
+        [BsonElement("hands", Order = 10)]
+        [BsonDefaultValue((byte)0)]
+        [BsonIgnoreIfDefault]
+        public byte Hands { get { return (byte)_properties.Hands; } set { _properties.Hands = value; } }
+
+        [BsonElement("wearable", Order = 11)]
+        [BsonDefaultValue(false)]
+        [BsonIgnoreIfDefault]
+        public bool Wearable { get { return _properties.Wearable; } set { _properties.Wearable = value; } }
+
+        [BsonElement("slots", Order = 12)]
+        public List<string> Slots { get { return _properties.Slots; } set { _properties.Slots = value; } }
+
+        public bool ShouldSerializeSlots() { return Wearable && Slots.Count > 0; }
+
         // A new item (new id) holding a copy of everything the template defines (specs/ITEM_TEMPLATES.md "References"). Used by the importer
         // (reward) and the clone command. The copy is independent of the template afterwards.
         public InventoryItem ToItem()
@@ -36,6 +67,7 @@ namespace MUD.Core.ItemTemplates
                 Plurals = new List<string>(Plurals),
                 Components = ComponentsForItem(),
                 Behaviors = BehaviorsForItem(),
+                Properties = Properties.Normalised(),
             };
         }
 

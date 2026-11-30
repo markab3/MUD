@@ -328,7 +328,12 @@ For `search` the params correspond to `BasicSearchProperty`:
         long: "It hums softly."     # optional override
 ```
 
-- `template` takes the place of the inline fields. `short` and `long` may accompany it as overrides; `handles`, `adjectives` and `plurals`
+- **Item property keys** (a reward, inline or with `template`): `weight` (integer, units of 0.1 oz: `40` = 4 oz, 0..32767), `hands` (0 not
+  wieldable, 1 one-handed, 2 two-handed), `wearable` (`true`/`false`) and `slots` (list of slot names, see specs/ITEM_TEMPLATES.md "Item
+  properties"). All optional; an absent key means 0 / 0 / false / none. With `template` an absent key takes the template's value and a given
+  key wins (as `short` / `long` do). `slots` on an item that is not wearable are dropped. A broken value is a validation error in the same
+  style as the other keys. `export` writes a key only when it is not the default, and export then import is stable.
+- `template` takes the place of the inline fields. `short`, `long` and the item property keys may accompany it as overrides; `handles`, `adjectives` and `plurals`
   may not (a validation error), and an inline reward still needs `short` and `long`. `template` must look like a template id
   (area prefix grammar, a dot, a local key `^[a-z0-9_]+$`).
 - The importer **copies**: at import time it reads the template and writes the template's current short, long, handles, adjectives, plurals,
