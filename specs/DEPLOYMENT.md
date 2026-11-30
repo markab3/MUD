@@ -198,6 +198,9 @@ on the host. The script never touches `mongo.env` (only the game unit reads it).
 Note: a deploy restarts the game, which disconnects connected players.
 Runtime state is written through to MongoDB (see RUNTIME_STATE.md).
 
+## Where the deployment code lives
+
+All of it is in `MUD.Core/Deployment/`, namespace `MUD.Core.Deployment`: the admin api parts `AdminApi.Update.cs`, `AdminApi.ModuleUpdate.cs`, `AdminApi.Deployment.cs`; the update run\n(`UpdateManager`, `UpdateRun`, `UpdateReport`, `UpdateSettings`, `UpdateTarget`, `StartUpdateResult`, `AbortResult`, the host seam `IUpdateRunner` / `SystemUpdateRunner`, `UpdateBranchStore`,\n`CountdownAnnouncer`, `ModuleUpdateDriver`); the records (`DeployRecords.cs`, `OperationsWriter`); status and inspection (`DeploymentStatusService`, `RepoInspector`, `ModuleDeployment`).\n
 ## Deploy records and component deploys (deploy series, card A)
 
 The world keeps three kinds of record so "what is running, what is deployed and what is the branch" can be compared (the website pages that use
@@ -237,8 +240,8 @@ A record whose `pid` no longer exists is a leftover: readers report it `alive: f
 **Operations record** (`operations.json`): `{"schema":1,"operations":[{id, component, kind, phase, state, startedAt, finishedAt, fromCommit, toCommit, message, logPath}]}`, oldest
 first, the last 20 kept. `kind`: check|build|countdown|cutover|handover|health. `state`: running|ok|failed|up_to_date|cancelled. One writer API, `scripts/lib/ops.sh`
 (`ops_init`, `ops_begin`, `ops_update`): read-modify-write under an `flock` on `operations.json.lock`, atomic rename, mode 600; a recording error never fails a deploy. Core
-reads it (`OperationsRecord`) and drops entries outside the vocabulary. `deploy.sh` records a `build` and a `cutover` operation. **`update-status.json` is NOT migrated**: the
-website's Update page (`update-run.sh`, `GetUpdateStatus`) keeps using it unchanged; card B will move the page to `operations.json`. Until then both exist.
+reads it (`OperationsRecord`) and drops entries outside the vocabulary. `deploy.sh` records a `build` and a `cutover` operation. `update-status.json` is a different record and stays: it holds the ONE current or last website-triggered update run (`UpdateRun`: ref, unit, problems, result message, countdown end, exit code), which
+`operations.json` (one log entry per phase) does not carry. The Update page, the abort and the countdown read it; a running update is shown from it exactly as before.
 
 **Component deploys.**
 

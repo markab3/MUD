@@ -374,7 +374,7 @@ an in-memory fake in tests) in `MUD.Core/NpcTemplates/NpcTemplateStore.cs`; rule
 ## Update (`GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch`)
 
 Backend of the website's Admin > Update page. How the update itself runs, its configuration, the branch and recovery: `specs/DEPLOYMENT.md` "Updating from the website".
-Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`UpdateManager.cs`), `UpdateBranchStore` and `CountdownAnnouncer` (`MUD.Core/Deployment`); the host seam is `IUpdateRunner`
+Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`MUD.Core/Deployment/UpdateManager.cs`), `UpdateBranchStore` and `CountdownAnnouncer` (`MUD.Core/Deployment`); the host seam is `IUpdateRunner`
 (`SystemUpdateRunner` in production, a fake in tests) and `IBranchInspector` (the repository inspector). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService.cs`, `AdminApi.WithUpdates` and
 `WithBranchInspector` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient`, `GrpcAdminClient`, `FakeAdminClient`).
 

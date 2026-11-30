@@ -6,97 +6,9 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using MUD.Core.Deployment;
 
-namespace MUD.Core.Administration
+namespace MUD.Core.Deployment
 {
-    /// <summary>
-    /// Settings of the website's Update page (WorldSettings section "Update"). Everything the update runs comes from here and never from a
-    /// request: the website only asks core to start it. Disabled unless the host's own configuration enables it.
-    /// </summary>
-    public sealed class UpdateSettings
-    {
-        /// <summary>Whether the website may start an update on this host. Default false.</summary>
-        public bool Enabled { get; set; }
-
-        /// <summary>The repository checkout holding scripts/deploy.sh and scripts/update-run.sh. Default ~/Repos/MUD.</summary>
-        public string RepoPath { get; set; }
-
-        /// <summary>The ref to build and deploy (a branch name). Default hermes. Superseded by Branch when that is set; both are only the DEFAULT:
-        /// a branch an admin set on the website (update-settings.json in the deploy root) wins.</summary>
-        public string Ref { get; set; } = "hermes";
-
-        /// <summary>The default branch (WorldSettings:Update:Branch). Empty means Ref.</summary>
-        public string Branch { get; set; }
-
-        /// <summary>Length of the restart countdown for Update Core, in seconds (WorldSettings:Update:CountdownSeconds). 0 = the default 30; clamped to 10..300.</summary>
-        public int CountdownSeconds { get; set; }
-
-        /// <summary>The deploy root (releases, current, update-status.json). Default ~/.local/share/mud.</summary>
-        public string DeployRoot { get; set; }
-    }
-
-    /// <summary>The seam to the host: starts the transient unit, asks whether it still exists, asks the remote for the ref's head. Fakes in tests.</summary>
-    public interface IUpdateRunner
-    {
-        /// <summary>Runs the argv (no shell) and returns true when it exited 0.</summary>
-        bool Launch(IReadOnlyList<string> argv);
-
-        /// <summary>True while the transient unit exists and is active or activating.</summary>
-        bool UnitIsActive(string unit);
-
-        /// <summary>The full sha the remote 'origin' holds for the ref in the repository, or null when it could not be read (at most 5 seconds).</summary>
-        string RemoteHead(string repoPath, string gitRef);
-    }
-
-    /// <summary>The state file the wrapper writes (update-status.json), as read back. Never trusted: every field is length-capped and cleaned.</summary>
-    public sealed class UpdateStatusFile
-    {
-        public string State = string.Empty;       // running | ok | failed | up_to_date | cancelled | partial (module updates: some hand-overs failed)
-        public string Component = string.Empty;   // core | web | all (the older whole-release wrapper call) | module:<name> | modules:<a>,<b>
-        public string Phase = string.Empty;       // check | build | countdown | cutover | health; module updates: check | build | verify | place | handover | health
-        public string PhaseMessage = string.Empty;
-        public string TargetCommit = string.Empty;
-        public string CountdownEndsAt = string.Empty;
-        public int CountdownSeconds;
-        public string ResultMessage = string.Empty;
-        public string Ref = string.Empty;
-        public string StartedAt = string.Empty;
-        public string FinishedAt = string.Empty;
-        public string FromRelease = string.Empty;
-        public string ToRelease = string.Empty;
-        public int ExitCode = -1;
-        public string LogPath = string.Empty;
-        public string Unit = string.Empty;
-        public List<string> Problems = new List<string>();
-    }
-
-    /// <summary>What GetUpdateStatus reports (before it is mapped to the contract).</summary>
-    public sealed class UpdateReport
-    {
-        public bool Enabled;
-        public bool Running;
-        public string ConfiguredRef = string.Empty;
-        public string LiveRef = string.Empty;
-        public string LiveSha = string.Empty;
-        public string LiveRelease = string.Empty;
-        public UpdateStatusFile Last;              // null when there is no readable status file
-        public List<string> LogTail = new List<string>();
-        public string RemoteHead = string.Empty;
-        public string Branch = string.Empty;
-        public string BranchSource = string.Empty;
-        public int CountdownSeconds;
-        /// <summary>Module updates: what happened to each module so far (empty for any other operation).</summary>
-        public ModuleUpdateProgress Modules = new ModuleUpdateProgress();
-    }
-
-    /// <summary>What the page may update. A fixed set: the request carries this and nothing else.</summary>
-    public enum UpdateTarget { Core, Web }
-
-    public enum AbortResult { Recorded, NothingToAbort, TooLate, Failed }
-
-    public enum StartUpdateResult { Started, NotConfigured, AlreadyRunning, RateLimited, LaunchFailed }
-
     /// <summary>
     /// The core side of the website's Update button. It never runs a build itself: it checks the configuration, takes the in-process reservation,
     /// and (after the caller audited) starts scripts/update-run.sh in its OWN transient systemd user unit, so the unit survives the restarts the
@@ -273,11 +185,11 @@ namespace MUD.Core.Administration
         // ------------------------------------------------------------------ status
 
         /// <summary>The status file as written by core or the wrapper; null when missing or not understood. A "running" state that is stale counts as failed.</summary>
-        public UpdateStatusFile ReadStatus()
+        public UpdateRun ReadStatus()
         {
             string path = StatusPath;
             if (path == null) { return null; }
-            UpdateStatusFile status;
+            UpdateRun status;
             try
             {
                 FileInfo info = new FileInfo(path);
@@ -298,7 +210,7 @@ namespace MUD.Core.Administration
             return status;
         }
 
-        private bool IsStale(UpdateStatusFile status)
+        private bool IsStale(UpdateRun status)
         {
             DateTime started;
             if (!DateTime.TryParse(status.StartedAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out started)) { return true; }
@@ -317,10 +229,10 @@ namespace MUD.Core.Administration
             return Clean(v.GetString(), MaxFieldChars);
         }
 
-        private static UpdateStatusFile Parse(JsonElement root)
+        private static UpdateRun Parse(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object) { return null; }
-            var s = new UpdateStatusFile
+            var s = new UpdateRun
             {
                 State = Text(root, "state"),
                 Ref = Text(root, "ref"),
@@ -379,7 +291,7 @@ namespace MUD.Core.Administration
         }
 
         /// <summary>The last 60 lines of the update log, capped in size and filtered. Only a plain file name inside update-logs/ is ever read.</summary>
-        public List<string> ReadLogTail(UpdateStatusFile status)
+        public List<string> ReadLogTail(UpdateRun status)
         {
             var lines = new List<string>();
             string dir = LogDirectory;
@@ -480,7 +392,7 @@ namespace MUD.Core.Administration
             {
                 DateTime now = _now();
                 if (_reserved) { return StartUpdateResult.AlreadyRunning; }
-                UpdateStatusFile last = ReadStatus();
+                UpdateRun last = ReadStatus();
                 if (last != null && last.State == "running") { return StartUpdateResult.AlreadyRunning; }
                 DateTime started;
                 bool fileRecent = last != null && DateTime.TryParse(last.StartedAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out started) && now - started < MinimumGap && now >= started;
@@ -519,10 +431,10 @@ namespace MUD.Core.Administration
                     DateTime now = _now();
                     string stamp = StampOf(now);
                     string unit = UnitPrefix + stamp;
-                    WriteStatus(new UpdateStatusFile { State = "running", Ref = Ref, StartedAt = now.ToString("o"), Unit = unit, LogPath = LogDirectory + "/" + stamp + ".log", Component = component, Phase = "check", PhaseMessage = "checking the branch..." });
+                    WriteStatus(new UpdateRun { State = "running", Ref = Ref, StartedAt = now.ToString("o"), Unit = unit, LogPath = LogDirectory + "/" + stamp + ".log", Component = component, Phase = "check", PhaseMessage = "checking the branch..." });
                     _reservedAt = now;
                     if (_runner.Launch(argvFor(stamp))) { return true; }
-                    WriteStatus(new UpdateStatusFile { State = "failed", Ref = Ref, StartedAt = now.ToString("o"), FinishedAt = _now().ToString("o"), Unit = unit, Component = component, Problems = new List<string> { LaunchFailedMessage } });
+                    WriteStatus(new UpdateRun { State = "failed", Ref = Ref, StartedAt = now.ToString("o"), FinishedAt = _now().ToString("o"), Unit = unit, Component = component, Problems = new List<string> { LaunchFailedMessage } });
                     _log("Update: the transient unit could not be started.");
                     return false;
                 }
@@ -541,7 +453,7 @@ namespace MUD.Core.Administration
             lock (_gate)
             {
                 if (_reserved) { return true; }
-                UpdateStatusFile last = ReadStatus();
+                UpdateRun last = ReadStatus();
                 return last != null && last.State == "running";
             }
         }
@@ -552,7 +464,7 @@ namespace MUD.Core.Administration
             lock (_gate)
             {
                 if (_reserved) { return false; }
-                UpdateStatusFile last = ReadStatus();
+                UpdateRun last = ReadStatus();
                 if (last != null && last.State == "running") { return false; }
                 _reserved = true;
                 return true;
@@ -562,7 +474,7 @@ namespace MUD.Core.Administration
         /// <summary>The countdown as the wrapper recorded it; null when there is no readable status.</summary>
         public CountdownView ReadCountdown()
         {
-            UpdateStatusFile s = ReadStatus();
+            UpdateRun s = ReadStatus();
             if (s == null) { return null; }
             var view = new CountdownView { State = s.State, Phase = s.Phase, StartedAt = s.StartedAt, Seconds = s.CountdownSeconds };
             DateTime ends;
@@ -590,7 +502,7 @@ namespace MUD.Core.Administration
         {
             try
             {
-                UpdateStatusFile s = ReadStatus();
+                UpdateRun s = ReadStatus();
                 string path = AbortMarkerPath;
                 if (s == null || path == null || s.Unit.Length == 0) { return false; }
                 Directory.CreateDirectory(DeployRoot);
@@ -603,7 +515,7 @@ namespace MUD.Core.Administration
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; }
         }
 
-        private void WriteStatus(UpdateStatusFile s)
+        private void WriteStatus(UpdateRun s)
         {
             string root = DeployRoot;
             Directory.CreateDirectory(root);
@@ -620,62 +532,6 @@ namespace MUD.Core.Administration
             File.WriteAllText(tmp, json, new UTF8Encoding(false));
             try { File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch (PlatformNotSupportedException) { }
             File.Move(tmp, path, true);
-        }
-    }
-
-    /// <summary>The real host seam: systemd-run, systemctl --user and git, all by argv (never a shell), with a short timeout.</summary>
-    public sealed class SystemUpdateRunner : IUpdateRunner
-    {
-        private static ProcessStartInfo Start(string file, IEnumerable<string> args)
-        {
-            var psi = new ProcessStartInfo(file) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true };
-            foreach (string a in args) { psi.ArgumentList.Add(a); }
-            // XDG_RUNTIME_DIR (and so the user bus) is inherited from the unit core runs in; verified in specs/DEPLOYMENT.md.
-            psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
-            return psi;
-        }
-
-        private static bool Run(ProcessStartInfo psi, TimeSpan timeout, out string output)
-        {
-            output = string.Empty;
-            using (Process p = Process.Start(psi))
-            {
-                p.StandardInput.Close();
-                var outTask = p.StandardOutput.ReadToEndAsync();
-                p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit((int)timeout.TotalMilliseconds))
-                {
-                    try { p.Kill(true); } catch (Exception) { }
-                    return false;
-                }
-                output = outTask.Wait(1000) ? outTask.Result : string.Empty;
-                return p.ExitCode == 0;
-            }
-        }
-
-        public bool Launch(IReadOnlyList<string> argv)
-        {
-            if (argv == null || argv.Count == 0) { return false; }
-            string ignored;
-            return Run(Start(argv[0], argv.Skip(1)), TimeSpan.FromSeconds(15), out ignored);
-        }
-
-        public bool UnitIsActive(string unit)
-        {
-            string output;
-            Run(Start("systemctl", new[] { "--user", "is-active", unit + ".service" }), TimeSpan.FromSeconds(5), out output);
-            string state = output.Trim();
-            return state == "active" || state == "activating";
-        }
-
-        public string RemoteHead(string repoPath, string gitRef)
-        {
-            string output;
-            if (!Run(Start("git", new[] { "-C", repoPath, "ls-remote", "origin", gitRef }), TimeSpan.FromSeconds(5), out output)) { return null; }
-            string first = output.Split('\n').FirstOrDefault(l => l.Length > 0);
-            if (first == null) { return null; }
-            string sha = first.Split('\t', ' ')[0];
-            return sha;
         }
     }
 }

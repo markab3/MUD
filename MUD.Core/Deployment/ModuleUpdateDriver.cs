@@ -34,7 +34,7 @@ namespace MUD.Core.Deployment
 
         private static readonly Regex Component = new Regex(@"^(module:[a-z0-9_]{1,60}|modules:[a-z0-9_]{1,60}(,[a-z0-9_]{1,60}){1,19})$", RegexOptions.CultureInvariant);
 
-        private readonly Func<UpdateStatusFile> _status;
+        private readonly Func<UpdateRun> _status;
         private readonly IModuleControl _modules;
         private readonly string _deployRoot;
         private readonly Action<string> _log;
@@ -44,7 +44,7 @@ namespace MUD.Core.Deployment
         private string _handled = string.Empty;       // unit of the operation this driver has taken (or finished)
         private Task _running;
 
-        public ModuleUpdateDriver(Func<UpdateStatusFile> status, IModuleControl modules, string deployRoot, Action<string> log = null, Func<DateTime> utcNow = null, Action<TimeSpan> sleep = null)
+        public ModuleUpdateDriver(Func<UpdateRun> status, IModuleControl modules, string deployRoot, Action<string> log = null, Func<DateTime> utcNow = null, Action<TimeSpan> sleep = null)
         {
             _status = status ?? throw new ArgumentNullException(nameof(status));
             _modules = modules ?? throw new ArgumentNullException(nameof(modules));
@@ -73,7 +73,7 @@ namespace MUD.Core.Deployment
             try
             {
                 if (string.IsNullOrEmpty(_deployRoot)) { return null; }
-                UpdateStatusFile s = _status();
+                UpdateRun s = _status();
                 if (s == null || s.State != "running" || s.Phase != "handover" || s.Unit.Length == 0 || !s.Unit.StartsWith(UpdateManager.UnitPrefix, StringComparison.Ordinal)) { return null; }
                 IReadOnlyList<string> names = NamesOf(s.Component);
                 if (names.Count == 0) { return null; }

@@ -5,6 +5,7 @@ using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Administration;
+using MUD.Core.Deployment;
 using MUD.Core.GameObjects;
 using MUD.Core.Repositories.Interfaces;
 using Xunit;
@@ -361,15 +362,15 @@ namespace MUD.Tests
             File.WriteAllText(Root + "/update-logs/20260101-000000.log", "hello\nworld\n");
             File.WriteAllText(Root + "/secret.log", "do not read\n");
             var m = Manager();
-            var ok = new UpdateStatusFile { LogPath = "/anything/at/all/20260101-000000.log" };
+            var ok = new UpdateRun { LogPath = "/anything/at/all/20260101-000000.log" };
             Assert.Equal(new[] { "hello", "world" }, m.ReadLogTail(ok).ToArray());
             // A path that tries to leave the folder is reduced to its file name; a name that is not a plain *.log is refused.
-            Assert.Equal(new[] { "hello", "world" }, m.ReadLogTail(new UpdateStatusFile { LogPath = "../../20260101-000000.log" }).ToArray());
-            Assert.Empty(m.ReadLogTail(new UpdateStatusFile { LogPath = "../update-status.json" }));
-            Assert.Empty(m.ReadLogTail(new UpdateStatusFile { LogPath = "/etc/passwd" }));
-            Assert.Empty(m.ReadLogTail(new UpdateStatusFile { LogPath = "" }));
+            Assert.Equal(new[] { "hello", "world" }, m.ReadLogTail(new UpdateRun { LogPath = "../../20260101-000000.log" }).ToArray());
+            Assert.Empty(m.ReadLogTail(new UpdateRun { LogPath = "../update-status.json" }));
+            Assert.Empty(m.ReadLogTail(new UpdateRun { LogPath = "/etc/passwd" }));
+            Assert.Empty(m.ReadLogTail(new UpdateRun { LogPath = "" }));
             Assert.Empty(m.ReadLogTail(null));
-            Assert.Empty(m.ReadLogTail(new UpdateStatusFile { LogPath = "missing.log" }));
+            Assert.Empty(m.ReadLogTail(new UpdateRun { LogPath = "missing.log" }));
         }
 
         [Fact]
@@ -377,7 +378,7 @@ namespace MUD.Tests
         {
             Directory.CreateDirectory(Root + "/update-logs");
             File.WriteAllText(Root + "/update-logs/big.log", string.Join("\n", Enumerable.Range(1, 200000).Select(i => "row " + i)) + "\n");
-            var tail = Manager().ReadLogTail(new UpdateStatusFile { LogPath = "big.log" });
+            var tail = Manager().ReadLogTail(new UpdateRun { LogPath = "big.log" });
             Assert.Equal(60, tail.Count);
             Assert.Equal("row 200000", tail[59]);
         }

@@ -271,9 +271,9 @@ namespace MUD.Main
             // The branch every comparison and update uses: update-settings.json in the deploy root (set on the website) wins; WorldSettings:Update:Branch (else Ref, else hermes) is the default.
             string defaultBranch = !string.IsNullOrWhiteSpace(config["WorldSettings:Update:Branch"]) ? config["WorldSettings:Update:Branch"].Trim() : (!string.IsNullOrWhiteSpace(config["WorldSettings:Update:Ref"]) ? config["WorldSettings:Update:Ref"].Trim() : "hermes");
             var branchStore = new MUD.Core.Deployment.UpdateBranchStore(updateDeployRoot, defaultBranch);
-            var updateManager = new MUD.Core.Administration.UpdateManager(
-                new MUD.Core.Administration.UpdateSettings { Enabled = updateEnabled, RepoPath = config["WorldSettings:Update:RepoPath"], Ref = config["WorldSettings:Update:Ref"], Branch = config["WorldSettings:Update:Branch"], DeployRoot = config["WorldSettings:Update:DeployRoot"], CountdownSeconds = countdownSeconds },
-                new MUD.Core.Administration.SystemUpdateRunner(), null, Console.WriteLine, null, branchStore);
+            var updateManager = new MUD.Core.Deployment.UpdateManager(
+                new MUD.Core.Deployment.UpdateSettings { Enabled = updateEnabled, RepoPath = config["WorldSettings:Update:RepoPath"], Ref = config["WorldSettings:Update:Ref"], Branch = config["WorldSettings:Update:Branch"], DeployRoot = config["WorldSettings:Update:DeployRoot"], CountdownSeconds = countdownSeconds },
+                new MUD.Core.Deployment.SystemUpdateRunner(), null, Console.WriteLine, null, branchStore);
             adminApi.WithUpdates(updateManager, () => _gameWorld.Players.Count);
             // The restart countdown is announced to every player about once a second while the wrapper says one is running (nothing starts or stops here).
             var countdownAnnouncer = new MUD.Core.Deployment.CountdownAnnouncer(() => updateManager.ReadCountdown(), text => _gameWorld.BroadcastToPlayers(text));
