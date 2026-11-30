@@ -86,8 +86,8 @@ h1 { font-size: 1.5rem; margin: 0.5rem 0 1rem; }
 .mud-username:hover { color: var(--mud-turquoise); }
 .mud-topbar :focus-visible, .mud-drawer :focus-visible { outline: 3px solid var(--mud-turquoise); outline-offset: 2px; box-shadow: none; }
 
-/* Pull-out menu: slides in from the left over a backdrop. Hidden (visibility) when closed so it is not focusable or read. */
-.mud-drawer-wrap { position: fixed; inset: 0; z-index: 40; visibility: hidden; transition: visibility 0s linear 0.25s; }
+/* Pull-out menu: slides in from the left over a backdrop, below the top bar so the menu button stays visible and clickable while it is open. Hidden (visibility) when closed so it is not focusable or read. */
+.mud-drawer-wrap { position: fixed; inset: var(--mud-bar-h) 0 0 0; z-index: 40; visibility: hidden; transition: visibility 0s linear 0.25s; }
 .mud-drawer-wrap.mud-open { visibility: visible; transition-delay: 0s; }
 .mud-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); opacity: 0; transition: opacity 0.25s ease; }
 .mud-open .mud-backdrop { opacity: 1; }

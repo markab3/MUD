@@ -243,6 +243,10 @@ public class SiteChromeMarkupTests
         Assert.DoesNotContain("mud-drawer-close", nav);
         Assert.DoesNotContain("mud-drawer-close", Read("MUD.Web/wwwroot/css/mobile.css"));
         Assert.Contains("@onclick=\"Toggle\"", nav);                                   // the top-bar menu button closes it again
+        // ... and it can be clicked while the drawer is open: the drawer layer starts below the sticky top bar (height --mud-bar-h), so it never covers the button.
+        var css = Read("MUD.Web/wwwroot/css/mobile.css");
+        Assert.Matches(@"\.mud-drawer-wrap \{[^}]*position: fixed; inset: var\(--mud-bar-h\) 0 0 0;", css);
+        Assert.Matches(@"\.mud-topbar \{[^}]*position: sticky; top: 0;[^}]*min-height: var\(--mud-bar-h\)", css);
         Assert.Contains("class=\"mud-backdrop\" @onclick=\"CloseAndReturnFocus\"", nav);   // backdrop
         Assert.Contains("e.Key == \"Escape\"", nav);                                    // Escape
         Assert.Contains("@onclick=\"CloseForNavigation\"", nav);                        // a link click
