@@ -148,7 +148,7 @@ neighborPhrases:
         public void AFreshStoreIsSeededAreaFirst_TerrainTypesThenEntries_AndTheMetaDocumentIsCreatedLast()
         {
             var store = new FakeLibraryStore();
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, areas, Good);
             Assert.True(result.Seeded);
             Assert.Empty(result.Errors);
@@ -164,7 +164,7 @@ neighborPhrases:
         public void TheSeedNeverOverwritesAnExistingAreaOrTerrainType()
         {
             var store = new FakeLibraryStore();
-            var areas = new FakeAreaStore().With("demo", "My own name", "mine");
+            var areas = new FakeAreaRepository().With("demo", "My own name", "mine");
             store.TerrainTypeTable.Items["demo.grass"] = new TerrainType { Id = "demo.grass", Name = "Meadow", Description = "edited" };
 
             LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, areas, Good);
@@ -180,7 +180,7 @@ neighborPhrases:
         public void TheEmbeddedSeedOnAFreshInstallCreatesDefaultWith4TerrainTypes_13Fragments_4Features_12Phrases()
         {
             var store = new FakeLibraryStore();
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, areas, LibrarySeed.ReadEmbedded());
             Assert.True(result.Seeded, string.Join("; ", result.Errors));
             Assert.Equal((4, 13, 4, 12), (store.TerrainTypeTable.Items.Count, store.FragmentTable.Items.Count, store.FeatureTable.Items.Count, store.PhraseTable.Items.Count));
@@ -192,7 +192,7 @@ neighborPhrases:
         public void ASecondStartDoesNotReseedAndAdminEditsSurvive()
         {
             var store = new FakeLibraryStore();
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             LibrarySeed.SeedIfFresh(store, areas, Good);
             store.FragmentTable.Items.Remove("g1");                  // an admin deleted it
             store.FragmentTable.Items["extra"] = new DescriptionFragment { Id = "extra" };
@@ -209,7 +209,7 @@ neighborPhrases:
         public void AnInvalidSeedWritesNothingAndLeavesTheStoreFresh()
         {
             var store = new FakeLibraryStore();
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, areas, Good.Replace("{dir}", "somewhere"));
             Assert.False(result.Seeded);
             Assert.NotEmpty(result.Errors);
@@ -223,7 +223,7 @@ neighborPhrases:
         public void AMissingSeedIsReportedAndNothingIsWritten()
         {
             var store = new FakeLibraryStore();
-            LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, new FakeAreaStore(), null);
+            LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, new FakeAreaRepository(), null);
             Assert.False(result.Seeded);
             Assert.Single(result.Errors);
             Assert.Null(store.Version);
@@ -266,7 +266,7 @@ neighborPhrases:
         {
             var store = new FakeLibraryStore();
             store.FragmentTable.FailWrites = true;
-            Assert.Throws<InvalidOperationException>(() => LibrarySeed.SeedIfFresh(store, new FakeAreaStore(), Good));
+            Assert.Throws<InvalidOperationException>(() => LibrarySeed.SeedIfFresh(store, new FakeAreaRepository(), Good));
             Assert.Null(store.Version);   // so the next start tries again
         }
 
@@ -274,7 +274,7 @@ neighborPhrases:
         public void ARetryAfterAHalfFinishedSeedDoesNotDuplicateOrFail()
         {
             var store = new FakeLibraryStore();
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             store.FragmentTable.Items["g1"] = new DescriptionFragment { Id = "g1", Text = "left over" };   // inserted before a crash, no meta yet
             areas.With("demo");
             LibrarySeedResult result = LibrarySeed.SeedIfFresh(store, areas, Good);
@@ -340,7 +340,7 @@ neighborPhrases:
         public void ARealMapRunUsesTheLibraryFromTheStore_MapPrefixAndLegendNameGiveTheScopedId()
         {
             var store = new FakeLibraryStore();
-            var seeded = LibrarySeed.SeedIfFresh(store, new FakeAreaStore(), LibrarySeed.ReadEmbedded());
+            var seeded = LibrarySeed.SeedIfFresh(store, new FakeAreaRepository(), LibrarySeed.ReadEmbedded());
             Assert.True(seeded.Seeded, string.Join("; ", seeded.Errors));
             Assert.Equal(12, store.PhraseTable.Items.Count);
             var library = new StoreLibrary(store);
@@ -357,7 +357,7 @@ neighborPhrases:
         public void AMapWithAnotherPrefixFindsNoLibraryContent_AndFallsBackToItsOwnText()
         {
             var store = new FakeLibraryStore();
-            LibrarySeed.SeedIfFresh(store, new FakeAreaStore(), LibrarySeed.ReadEmbedded());
+            LibrarySeed.SeedIfFresh(store, new FakeAreaRepository(), LibrarySeed.ReadEmbedded());
             var library = new StoreLibrary(store);
             // Same legend names as the library's terrains, but the area is "elsewhere": there are no terrain types elsewhere.grass / elsewhere.river.
             string map = "generator:\n  prefix: elsewhere\n  name: Demo\n  seed: s1\ngrid:\n  - \"~~\"\n  - \"..\"\nlegend:\n  \"~\": {template: river}\n  \".\": grass\ntemplates:\n  river: {walkable: false}\n  grass: {short: a meadow, long: [[Grass grows here.]]}\n";
@@ -475,7 +475,7 @@ neighborPhrases:
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public AdminSessions Sessions = new AdminSessions();
             public FakeLibraryStore Store = new FakeLibraryStore { Version = 10 };
-            public FakeAreaStore Areas = new FakeAreaStore().With("demo").With("other");
+            public FakeAreaRepository Areas = new FakeAreaRepository().With("demo").With("other");
             public StoreLibrary Cache;
             public List<string> Log = new List<string>();
             public AdminApi Api;

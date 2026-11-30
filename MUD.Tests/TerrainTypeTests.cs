@@ -104,7 +104,7 @@ namespace MUD.Tests
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public AdminSessions Sessions = new AdminSessions();
             public FakeLibraryStore Store = new FakeLibraryStore { Version = 10 };
-            public FakeAreaStore Areas = new FakeAreaStore().With("demo").With("other");
+            public FakeAreaRepository Areas = new FakeAreaRepository().With("demo").With("other");
             public StoreLibrary Cache;
             public List<string> Log = new List<string>();
             public AdminApi Api;

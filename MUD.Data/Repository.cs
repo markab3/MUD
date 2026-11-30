@@ -23,6 +23,10 @@ namespace MUD.Data
         // Never evicted (except on Delete): the cached instance IS the live game object (rooms hold occupants).
         private Dictionary<string, TModel> _modelCache; // This is helpful for anything other than searches.. womp womp.
 
+        // False: nothing is kept in the model cache; every Get/GetAll/Search reads the collection and returns a fresh instance.
+        // For authored records that are plain data and not live game objects (see AuthoredRepository).
+        protected virtual bool UsesCache { get { return true; } }
+
         public Repository(IMongoClient dbClient, string databaseName, string collectionName)
         {
             var database = dbClient.GetDatabase(databaseName);
@@ -48,10 +52,23 @@ namespace MUD.Data
                     throw new DuplicateKeyException(ex);
                 }
 
-                if (!_modelCache.ContainsKey(model.Id))
+                if (UsesCache && !_modelCache.ContainsKey(model.Id))
                 {
                     _modelCache.Add(model.Id, model);
                 }
+            }
+        }
+
+        // Replaces the stored document of an existing entity and never creates one (Update upserts). False when no document has this id.
+        protected bool ReplaceExisting(TModel model)
+        {
+            if (string.IsNullOrWhiteSpace(model.Id)) { return false; }
+
+            lock (_sync)
+            {
+                var result = _collection.ReplaceOne<TModel>((m => m.Id == model.Id), model);
+                _modelCache.Remove(model.Id);
+                return result != null && result.IsAcknowledged && result.MatchedCount > 0;
             }
         }
 
@@ -74,7 +91,7 @@ namespace MUD.Data
                 // Not ModifiedCount: saving an unchanged document modifies nothing but still succeeds.
                 var success = (result != null && result.IsAcknowledged && (result.MatchedCount == 1 || result.UpsertedId != null));
 
-                if (success && !_modelCache.ContainsKey(model.Id))
+                if (success && UsesCache && !_modelCache.ContainsKey(model.Id))
                 {
                     _modelCache.Add(model.Id, model);
                 }
@@ -169,14 +186,19 @@ namespace MUD.Data
 
         public bool Delete(TModel model)
         {
+            return DeleteById(model.Id);
+        }
+
+        protected bool DeleteById(string id)
+        {
             lock (_sync)
             {
-                var result = _collection.DeleteOne<TModel>((m => m.Id == model.Id));
+                var result = _collection.DeleteOne<TModel>((m => m.Id == id));
                 var success = (result != null && result.DeletedCount == 1);
 
-                if (success && _modelCache.ContainsKey(model.Id))
+                if (success && _modelCache.ContainsKey(id))
                 {
-                    _modelCache.Remove(model.Id);
+                    _modelCache.Remove(id);
                 }
 
                 return success;
@@ -189,6 +211,11 @@ namespace MUD.Data
 
             lock (_sync)
             {
+                if (!UsesCache)
+                {
+                    return _collection.Find<TModel>((m => m.Id == id)).FirstOrDefault();
+                }
+
                 TModel cached;
                 if (_modelCache.TryGetValue(id, out cached))
                 {
@@ -226,6 +253,8 @@ namespace MUD.Data
         // in-game changes would then be lost) and never enumerates a cursor outside the lock.
         private List<TModel> Resolve(List<TModel> found)
         {
+            if (!UsesCache) { return found; }
+
             var resolved = new List<TModel>(found.Count);
             foreach (TModel currentModel in found)
             {

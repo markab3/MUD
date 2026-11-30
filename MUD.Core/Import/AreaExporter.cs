@@ -32,11 +32,11 @@ namespace MUD.Core.Import
         private static readonly Regex PlainScalarPattern = new Regex("^[a-z0-9_.]+$");
 
         private readonly IRoomImportStore _store;
-        private readonly MUD.Core.Areas.IAreaStore _areas;
+        private readonly MUD.Core.Repositories.Interfaces.IAreaRepository _areas;
 
         // areas (optional): the area record gives the file header its name and description. Without it, or without a record for the
         // prefix, the name is the prefix and there is no description.
-        public AreaExporter(IRoomImportStore store, MUD.Core.Areas.IAreaStore areas = null)
+        public AreaExporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null)
         {
             _store = store;
             _areas = areas;
@@ -129,7 +129,7 @@ namespace MUD.Core.Import
         {
             var area = new AreaDefinition { Prefix = prefix, Name = prefix };
             if (_areas == null) { return area; }
-            MUD.Core.Areas.AreaEntry record;
+            MUD.Core.Areas.Area record;
             try { record = _areas.Get(prefix); }
             catch (Exception ex) when (!(ex is OutOfMemoryException)) { return area; }
             if (record == null) { return area; }

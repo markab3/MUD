@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,7 +16,7 @@ namespace MUD.Core.Generation.Terrains
     {
         public int LibraryVersion = 1;
         // The area the content belongs to and its terrain types (ids already scoped: "<area>.<local>").
-        public AreaEntry Area;
+        public Area Area;
         public List<TerrainType> TerrainTypes = new List<TerrainType>();
         public List<DescriptionFragment> Fragments = new List<DescriptionFragment>();
         public List<FeatureTemplate> Features = new List<FeatureTemplate>();
@@ -54,7 +55,7 @@ namespace MUD.Core.Generation.Terrains
         // Creates the seed's area (never overwriting an existing record; skipped when there is no area store), its terrain types (never
         // overwriting) and then the entries scoped to them. On a validation failure nothing is written. A store exception propagates
         // (the caller logs it and carries on without a library).
-        public static LibrarySeedResult SeedIfFresh(ILibraryStore store, IAreaStore areas, string yaml)
+        public static LibrarySeedResult SeedIfFresh(ILibraryStore store, IAreaRepository areas, string yaml)
         {
             var result = new LibrarySeedResult();
             if (store.GetVersion().HasValue) { result.AlreadySeeded = true; return result; }
@@ -126,7 +127,7 @@ namespace MUD.Core.Generation.Terrains
                 if (problem != null) { errors.Add("area: " + problem); }
                 problem = AreaRules.CheckDescription(description);
                 if (problem != null) { errors.Add("area: " + problem); }
-                data.Area = new AreaEntry { Id = areaId, Name = name, Description = description };
+                data.Area = new Area { Id = areaId, Name = name, Description = description };
             }
             var locals = new HashSet<string>(StringComparer.Ordinal);
             foreach (var n in Items(root, "terrainTypes", errors))

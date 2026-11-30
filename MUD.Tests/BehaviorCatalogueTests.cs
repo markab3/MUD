@@ -395,7 +395,7 @@ namespace MUD.Tests
             public AdminApi Value;
             public Queries Queries = new Queries();
             public FakeModules Modules = new FakeModules();
-            public FakeItemTemplateStore Templates = new FakeItemTemplateStore();
+            public FakeItemTemplateRepository Templates = new FakeItemTemplateRepository();
             public string Creator, Player, Anonymous = "no-such-token";
         }
 
@@ -449,7 +449,7 @@ namespace MUD.Tests
             Api a = Build();
             a.Queries.Rooms.Add(RoomWith("t.start", "secretexit.SecretExit", "status.Bleeding"));
             a.Queries.Rooms.Add(RoomWith("t.hall", "secretexit.SecretExit"));
-            a.Templates.Items["t.apple"] = new ItemTemplateEntry { Id = "t.apple", Area = "t", Behaviors = { new BehaviorRef("command.entered", "food", "Food") } };
+            a.Templates.Items["t.apple"] = new ItemTemplate { Id = "t.apple", Area = "t", Behaviors = { new BehaviorRef("command.entered", "food", "Food") } };
             ListBehaviorsReply reply = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator });
             Assert.False(reply.UsageUnavailable);
             BehaviorSourceInfo core = reply.Sources[0];
@@ -476,7 +476,7 @@ namespace MUD.Tests
         {
             Api a = Build();
             for (int i = 0; i < 70; i++) { a.Queries.Rooms.Add(RoomWith("t.r" + i.ToString("000"), "secretexit.SecretExit")); }
-            for (int i = 0; i < 55; i++) { a.Templates.Items["t.i" + i.ToString("000")] = new ItemTemplateEntry { Id = "t.i" + i.ToString("000"), Area = "t", Behaviors = { new BehaviorRef("command.entered", "secretexit", "SecretExit") } }; }
+            for (int i = 0; i < 55; i++) { a.Templates.Items["t.i" + i.ToString("000")] = new ItemTemplate { Id = "t.i" + i.ToString("000"), Area = "t", Behaviors = { new BehaviorRef("command.entered", "secretexit", "SecretExit") } }; }
             BehaviorEntry entry = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator }).Behaviors.Single(b => b.Type == "SecretExit");
             Assert.Equal(70, entry.Usage.RoomCount);
             Assert.Equal(50, entry.Usage.RoomKeys.Count);
@@ -522,7 +522,7 @@ namespace MUD.Tests
             a.Modules.Statuses.Add(new ModuleStatus { Name = "temple", State = ModuleState.Stopped, Catalogue = Parse(ModuleRunner.Describe(TempleModule.Define())).CatalogueEntries() });
             a.Queries.Rooms.Add(RoomWith("t.a", "temple.DesertTempleTrap", "secretexit.SecrtExit", "ghost.Haunt"));
             a.Queries.Rooms.Add(RoomWith("t.b", "ghost.Haunt"));
-            a.Templates.Items["t.x"] = new ItemTemplateEntry { Id = "t.x", Area = "t", Behaviors = { new BehaviorRef("item.take", "ghost", "Haunt") } };
+            a.Templates.Items["t.x"] = new ItemTemplate { Id = "t.x", Area = "t", Behaviors = { new BehaviorRef("item.take", "ghost", "Haunt") } };
             ListBehaviorsReply reply = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator });
             List<BehaviorEntry> dormant = reply.Behaviors.Where(b => b.Source == "dormant").ToList();
             Assert.Equal(new[] { "ghost.Haunt", "secretexit.SecrtExit" }, dormant.Select(d => d.Module + "." + d.Type).ToArray());

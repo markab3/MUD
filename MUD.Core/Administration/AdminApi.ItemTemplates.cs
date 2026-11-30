@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,7 +20,7 @@ namespace MUD.Core.Administration
         public const string ItemTemplateNothingChangedMessage = "Nothing was changed.";
         public const string ItemTemplateEntity = "item_template";
 
-        private readonly IItemTemplateStore _itemTemplates;
+        private readonly IItemTemplateRepository _itemTemplates;
 
         // ------------------------------------------------------------------ reads (creator or admin)
 
@@ -29,7 +30,7 @@ namespace MUD.Core.Administration
             var reply = new ListItemTemplatesReply();
             if (_itemTemplates == null) { return reply; }
             string area = (request.Area ?? string.Empty).Trim();
-            IReadOnlyList<ItemTemplateEntry> all = ReadItemTemplates(() => _itemTemplates.List(area.Length == 0 ? null : area));
+            IReadOnlyList<ItemTemplate> all = ReadItemTemplates(() => _itemTemplates.List(area.Length == 0 ? null : area));
             reply.Templates.AddRange(all.Select(ToRecord));
             return reply;
         }
@@ -37,7 +38,7 @@ namespace MUD.Core.Administration
         public GetItemTemplateReply GetItemTemplate(ItemTemplateIdRequest request)
         {
             Authorize(request.Token, AdminRole.Creator);
-            ItemTemplateEntry found = _itemTemplates == null ? null : ReadItemTemplates(() => _itemTemplates.Get((request.Id ?? string.Empty).Trim()));
+            ItemTemplate found = _itemTemplates == null ? null : ReadItemTemplates(() => _itemTemplates.Get((request.Id ?? string.Empty).Trim()));
             return found == null ? new GetItemTemplateReply { Found = false } : new GetItemTemplateReply { Found = true, Template = ToRecord(found) };
         }
 
@@ -48,7 +49,7 @@ namespace MUD.Core.Administration
             Authorize(request.Token, AdminRole.Creator);
             var reply = new ListItemTemplateReferencesReply();
             string id = (request.Id ?? string.Empty).Trim();
-            ItemTemplateEntry template = _itemTemplates == null || id.Length == 0 ? null : ReadItemTemplates(() => _itemTemplates.Get(id));
+            ItemTemplate template = _itemTemplates == null || id.Length == 0 ? null : ReadItemTemplates(() => _itemTemplates.Get(id));
             if (template == null) { return reply; }
             reply.CurrentVersion = template.Version;
             foreach (ItemTemplateReference r in ScanItemTemplateReferences(id))
@@ -108,7 +109,7 @@ namespace MUD.Core.Administration
             if (record == null) { return ItemTemplateReply(AdminResult.Invalid, null, new[] { AdminPlayerValidator.Error("record", "The item template is missing.") }); }
 
             var errors = new List<FieldError>();
-            ItemTemplateEntry entry = ValidateItemTemplate(record, errors);
+            ItemTemplate entry = ValidateItemTemplate(record, errors);
             if (errors.Count == 0)
             {
                 // Backstop: the area must have a record (the website offers only existing areas).
@@ -117,7 +118,7 @@ namespace MUD.Core.Administration
             }
             if (errors.Count > 0) { return ItemTemplateReply(AdminResult.Invalid, null, errors); }
 
-            ItemTemplateEntry stored;
+            ItemTemplate stored;
             try { stored = _itemTemplates.Get(entry.Id); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return ItemTemplateFailed("read", ex); }
             if (create && stored != null) { return ItemTemplateReply(AdminResult.AlreadyExists, ItemTemplateAlreadyExistsMessage); }
@@ -141,12 +142,12 @@ namespace MUD.Core.Administration
             if (create)
             {
                 entry.Version = 1;
-                rows.Add(new AuditChange("*create*", BsonNull.Value, ItemTemplateDocuments.ToDocument(entry)));
+                rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
             }
             else
             {
-                BsonDocument before = ItemTemplateDocuments.ToDocument(stored);
-                BsonDocument after = ItemTemplateDocuments.ToDocument(entry);
+                BsonDocument before = stored.ToDefinitionDocument();
+                BsonDocument after = entry.ToDefinitionDocument();
                 foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
@@ -186,13 +187,13 @@ namespace MUD.Core.Administration
         }
 
         // Normalizes the record into an entry and lists every broken rule (fixed sentences, nothing echoed). Null lists count as empty.
-        private static ItemTemplateEntry ValidateItemTemplate(ItemTemplateRecord record, List<FieldError> errors)
+        private static ItemTemplate ValidateItemTemplate(ItemTemplateRecord record, List<FieldError> errors)
         {
             string id = (record.Id ?? string.Empty).Trim();
             string area = (record.Area ?? string.Empty).Trim();
             string shortText = RoomRules.NormalizeText(record.Short ?? string.Empty);
             string longText = RoomRules.NormalizeText(record.Long ?? string.Empty);
-            var entry = new ItemTemplateEntry { Id = id, Area = area, Short = shortText, Long = longText };
+            var entry = new ItemTemplate { Id = id, Area = area, Short = shortText, Long = longText };
 
             Add(errors, "Id", ItemTemplateRules.CheckId(id, area));
             Add(errors, "Short", RoomRules.CheckShort(shortText));
@@ -239,7 +240,7 @@ namespace MUD.Core.Administration
         {
             if (_itemTemplates == null) { return ItemTemplateReply(AdminResult.Refused, ItemTemplateUnavailableMessage); }
             string id = (rawId ?? string.Empty).Trim();
-            ItemTemplateEntry stored;
+            ItemTemplate stored;
             try { stored = id.Length == 0 ? null : _itemTemplates.Get(id); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return ItemTemplateFailed("read", ex); }
             if (stored == null) { return ItemTemplateReply(AdminResult.NotFound, ItemTemplateNotFoundMessage); }
@@ -249,7 +250,7 @@ namespace MUD.Core.Administration
             catch (AdminCallException) { return ItemTemplateReply(AdminResult.Failed, ItemTemplateWriteFailedMessage); }
             if (references.Count > 0) { return ItemTemplateReply(AdminResult.Refused, ItemTemplateReferencedMessage(references.Count)); }
 
-            List<AuditRecord> entries = BuildEntries(actor, ItemTemplateEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", ItemTemplateDocuments.ToDocument(stored), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, ItemTemplateEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return ItemTemplateReply(AdminResult.AuditFailed, null); }
 
             bool deleted;
@@ -279,7 +280,7 @@ namespace MUD.Core.Administration
             return ItemTemplateReply(AdminResult.Failed, ItemTemplateWriteFailedMessage);
         }
 
-        private static ItemTemplateEditReply ItemTemplateReply(AdminResult result, string message, IEnumerable<FieldError> errors = null, ItemTemplateEntry entry = null)
+        private static ItemTemplateEditReply ItemTemplateReply(AdminResult result, string message, IEnumerable<FieldError> errors = null, ItemTemplate entry = null)
         {
             var reply = new ItemTemplateEditReply { Result = result, Message = message ?? string.Empty };
             if (errors != null) { reply.Errors.AddRange(errors); }
@@ -287,7 +288,7 @@ namespace MUD.Core.Administration
             return reply;
         }
 
-        public static ItemTemplateRecord ToRecord(ItemTemplateEntry e)
+        public static ItemTemplateRecord ToRecord(ItemTemplate e)
         {
             var record = new ItemTemplateRecord
             {

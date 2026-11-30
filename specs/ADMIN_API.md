@@ -164,7 +164,7 @@ Backend of the website Modules page. All logic stays in `ModuleSupervisor` (D67,
 
 ## Terrain library (`List/Get/Create/Update/Delete` of fragments, feature templates and neighbour phrases)
 
-Backend of the terrain library editor (specs/TERRAIN_GENERATORS.md section 6). Logic: `MUD.Core/Administration/AdminApi.Library.cs`; storage seam
+Backend of the terrain library editor (specs/TERRAIN_GENERATORS.md section 6). Logic: `MUD.Core/Administration/AdminApi.Library.cs`; repository
 `ILibraryStore` (`MongoLibraryStore` in production, an in-memory fake in tests); the seed file and loader are in `MUD.Core/Generation/Terrains/LibrarySeed.cs`.
 
 **Deviation from TERRAIN_GENERATORS.md section 10.** That section sketched one `ListTerrainLibrary` plus `Save*` (with a `create` flag) and a single
@@ -198,8 +198,8 @@ rpcs `List<X>s`, `Get<X>`, `Create<X>`, `Update<X>`, `Delete<X>` (15 rpcs). `Res
 
 ## Areas (`ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`)
 
-Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/Administration/AdminApi.Areas.cs`; storage seam `IAreaStore`
-(`MongoAreaStore` in production, an in-memory fake in tests) in `MUD.Core/Areas/AreaStore.cs`; field rules `MUD.Data/AreaRules.cs`.
+Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/Administration/AdminApi.Areas.cs`; repository `IAreaRepository`
+(`AreaRepository` in production, an in-memory fake in tests) in `MUD.Core/Repositories/AreaRepository.cs`, entity `MUD.Core/Areas/Area.cs`; field rules `MUD.Data/AreaRules.cs`.
 
 - **Entity.** Mongo collection `area`: `_id` = the area prefix (a `RoomRules.CheckAreaPrefix` prefix, immutable), `name` (required, one line,
   at most 100 characters, no control characters), `description` (optional, one line, at most 200, no control characters), plus `updatedAt`
@@ -228,8 +228,8 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
 
 - **Update changes name and description only.** The id is the key: an update of an id that has no record is `NOT_FOUND`, never a rename. Renaming
   an area means moving its rooms (`MoveRoom`), which is out of scope here and said so on the page.
-- **Delete is refused while any room, terrain type or NPC template uses the area.** The counts are the number of rooms with `Area` equal to the id, the number of terrain types of the area (`terrain_type`) and the number of NPC templates of the area (`INpcTemplateStore.CountInArea`; the message names them: "1 NPC template still uses this area. ..."). Item templates are NOT
-  counted yet (a one-line addition to `RemoveArea` using `IItemTemplateStore.CountInArea`, which exists; left out because no card asked for it,
+- **Delete is refused while any room, terrain type or NPC template uses the area.** The counts are the number of rooms with `Area` equal to the id, the number of terrain types of the area (`terrain_type`) and the number of NPC templates of the area (`INpcTemplateRepository.CountInArea`; the message names them: "1 NPC template still uses this area. ..."). Item templates are NOT
+  counted yet (a one-line addition to `RemoveArea` using `IItemTemplateRepository.CountInArea`, which exists; left out because no card asked for it,
   so an area that still has item templates can be deleted and leaves them with an area that has no record: open question in specs/ITEM_TEMPLATES.md).
 - **Audit first**, entity `area`, `entity_id` = the prefix. Update: one row per changed field (`name`, `description`, old and new text). Create:
   one `*create*` row, new = the whole document. Delete: one `*delete*` row, old = the whole document. Rows are inserted before the write and
@@ -242,7 +242,7 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
   `DeleteArea` of it answers `REFUSED` with the fixed message "The default area cannot be deleted." (nothing audited, nothing removed). Update
   of its name and description works like any area. (The consolidation of `sample_area` and `sample_land` into it was removed after completion on 2026-11-29.)
 - **Backfill on start.** `World.CreateAdminApi` runs `AreaBackfill.Run` after the startup import: every distinct `Room.Area` without a record
-  gets one (`name` = a readable form of the prefix, `desert_oasis` -> `Desert oasis`; empty description). `IAreaStore.Insert` refuses an id that
+  gets one (`name` = a readable form of the prefix, `desert_oasis` -> `Desert oasis`; empty description). `IAreaRepository.Insert` refuses an id that
   exists, so it is idempotent and never overwrites. A room area that is not a valid prefix (legacy data) gets no record and is counted in
   the log line. The importer creates the record for a file's area on its own, using the file's name and description (specs/ROOM_FILES.md 4.1);
   it never overwrites one either.
@@ -252,7 +252,7 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
 ## Terrain types (`ListTerrainTypes`, `GetTerrainType`, `CreateTerrainType`, `UpdateTerrainType`, `DeleteTerrainType`)
 
 Backend of the terrain type editor (specs/TERRAIN_GENERATORS.md section 18). A terrain type belongs to an area and owns fragments, feature templates and
-neighbour phrases. Logic: `MUD.Core/Administration/AdminApi.TerrainTypes.cs`; storage seam `ILibraryStore.TerrainTypes` (`MongoLibraryStore` in
+neighbour phrases. Logic: `MUD.Core/Administration/AdminApi.TerrainTypes.cs`; repository `ILibraryStore.TerrainTypes` (`MongoLibraryStore` in
 production, an in-memory fake in tests); entity and id rules `MUD.Core/Generation/Terrains/TerrainType.cs`. Built by copying the Areas pattern (the five
 touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor / `World.CreateAdminApi`, and the web client `IAdminClient` /
 `GrpcAdminClient` / `FakeAdminClient`).
@@ -284,8 +284,8 @@ touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` 
 ## Item templates (`ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`)
 
 Backend of the website Item templates pages. The entity, its rules and open questions are in `specs/ITEM_TEMPLATES.md`; this section is the
-rpc surface. Logic: `MUD.Core/Administration/AdminApi.ItemTemplates.cs`; storage seam `IItemTemplateStore` (`MongoItemTemplateStore` in production,
-an in-memory fake in tests) in `MUD.Core/ItemTemplates/ItemTemplateStore.cs`; field rules `MUD.Core/ItemTemplates/ItemTemplateRules.cs`. Built
+rpc surface. Logic: `MUD.Core/Administration/AdminApi.ItemTemplates.cs`; repository `IItemTemplateRepository` (`ItemTemplateRepository` in production,
+an in-memory fake in tests) in `MUD.Core/Repositories/ItemTemplateRepository.cs`, entity `MUD.Core/ItemTemplates/ItemTemplate.cs`; field rules `MUD.Core/ItemTemplates/ItemTemplateRules.cs`. Built
 by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor and
 `World.CreateAdminApi`, and the web client `IAdminClient` / `GrpcAdminClient` / `FakeAdminClient`).
 
@@ -342,8 +342,8 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
 ## NPC templates (`ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate`)
 
 A data library only (entity, rules, deliberate gaps and open questions: `specs/NPC_TEMPLATES.md`). Copy of the Item templates section above without
-components, behaviors and references. Logic: `MUD.Core/Administration/AdminApi.NpcTemplates.cs`; storage seam `INpcTemplateStore` (`MongoNpcTemplateStore`,
-an in-memory fake in tests) in `MUD.Core/NpcTemplates/NpcTemplateStore.cs`; rules `NpcTemplateRules.cs`. The five touch points: `admin.proto`,
+components, behaviors and references. Logic: `MUD.Core/Administration/AdminApi.NpcTemplates.cs`; repository `INpcTemplateRepository` (`NpcTemplateRepository`,
+an in-memory fake in tests) in `MUD.Core/Repositories/NpcTemplateRepository.cs`, entity `MUD.Core/NpcTemplates/NpcTemplate.cs`; rules `NpcTemplateRules.cs`. The five touch points: `admin.proto`,
 `AdminApi.NpcTemplates.cs`, `AdminService.cs`, the `AdminApi` constructor and `World.CreateAdminApi`, and the web client (`IAdminClient`,
 `GrpcAdminClient`, `FakeAdminClient`).
 
@@ -469,8 +469,8 @@ Rules for the file: specs/ROOM_FILES.md section 4.1 "What an area export contain
 ## Seed maps (`ListSeedMaps`, `GetSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `ValidateSeedMap`)
 
 The generator's ASCII map files, stored in MongoDB so website edits survive a deploy (entity, seeding and the one map source: `specs/TERRAIN_GENERATORS.md` "Seed maps").
-Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; storage seam `ISeedMapStore` (`MongoSeedMapStore` in production, an in-memory fake in tests) in
-`MUD.Core/Generation/SeedMapStore.cs`. Built from the Areas pattern (touch points: `admin.proto`, `AdminApi.SeedMaps.cs`, `AdminService.cs`, the `AdminApi` constructor
+Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; repository `ISeedMapRepository` (`SeedMapRepository` in production, an in-memory fake in tests) in
+`MUD.Core/Repositories/SeedMapRepository.cs`, entity `MUD.Core/Generation/SeedMap.cs`. Built from the Areas pattern (touch points: `admin.proto`, `AdminApi.SeedMaps.cs`, `AdminService.cs`, the `AdminApi` constructor
 (`seedMaps`) and `World.CreateAdminApi`, and the web client `IAdminClient` / `GrpcAdminClient` / `FakeAdminClient`).
 
 - **Roles.** All six calls: creator or admin (token checked per call). Create, update and delete run on the game thread via `Mutate`, audit first, entity `seed_map`,
@@ -505,7 +505,7 @@ Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; storage seam `ISeedMapSto
   `RegenerateMap` / `RegenerateRooms` / `UpdateRooms` read the map text from the same source. The web client gained `RegenerateMapAsync(token, map, dryRun)` (the rpc already existed).
 - **Web.** `IAdminClient` has `ListSeedMapsAsync(token, area?)`, `GetSeedMapAsync` (null for an unknown name), `CreateSeedMapAsync`, `UpdateSeedMapAsync`, `DeleteSeedMapAsync`, `ValidateSeedMapAsync`, `RegenerateMapAsync`;
   `FakeAdminClient` (MUD.Web.Tests) implements them (`AddSeedMap`, `SeedMapResult`, `ValidateResult`, `RegenMapResult`).
-- **Not verified here:** `MongoSeedMapStore` and the startup seeding were not run against a real MongoDB (no database in the authoring sandbox); the fakes cover every branch.
+- **Not verified here:** `SeedMapRepository` and the startup seeding were not run against a real MongoDB (no database in the authoring sandbox); the fakes cover every branch.
 
 ## Behavior catalogue (`ListBehaviors`)
 
@@ -526,15 +526,15 @@ Card t_76412a51; the model, sources and rules are in `specs/BEHAVIOR_CATALOGUE.m
 
 ## Not verified here
 
-NPC templates: `MongoNpcTemplateStore` (the collection, duplicate-key handling, the area filter, `CountDocuments`) and its wiring in `World.CreateAdminApi` were
-not run against a database; the tests use an in-memory `INpcTemplateStore`. No index is created (as for item templates).
+NPC templates: `NpcTemplateRepository` (the collection, duplicate-key handling, the area filter, `CountDocuments`) and its wiring in `World.CreateAdminApi` were
+not run against a database; the tests use an in-memory `INpcTemplateRepository`. No index is created (as for item templates).
 
-Item templates: `MongoItemTemplateStore` (the collection, duplicate-key handling on insert, the area filter) and its wiring in `World.CreateAdminApi`
-were not run against a database; the tests use an in-memory `IItemTemplateStore`. No unique or area index is created: `_id` is unique by Mongo,
+Item templates: `ItemTemplateRepository` (the collection, duplicate-key handling on insert, the area filter) and its wiring in `World.CreateAdminApi`
+were not run against a database; the tests use an in-memory `IItemTemplateRepository`. No unique or area index is created: `_id` is unique by Mongo,
 and the area filter scans (the collection is small).
 
-Areas: `MongoAreaStore` (the collection, duplicate-key handling on insert) and the real backfill on start in `World.CreateAdminApi` were not run
-against a database; the tests use an in-memory `IAreaStore`.
+Areas: `AreaRepository` (the collection, duplicate-key handling on insert) and the real backfill on start in `World.CreateAdminApi` were not run
+against a database; the tests use an in-memory `IAreaRepository`.
 
 Terrain library: `MongoLibraryStore` (collections, the multikey indexes, `$inc` of the version, duplicate-key handling) and the real seed-on-start path in `World.CreateAdminApi` were not run against a database; the library tests use an in-memory `ILibraryStore`.
 

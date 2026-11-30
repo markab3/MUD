@@ -29,11 +29,11 @@ namespace MUD.Core.Commands
         protected abstract bool IsUpdate { get; }
         protected abstract string Verb { get; }
 
-        protected GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database)
+        protected GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database, ISeedMapRepository seedMaps)
             : this(rooms, settings, new MongoAuditStore(database), MongoLibrary(database))
         {
             // The seed_map collection first, the content directory only for a map without a record.
-            _maps = new StoreMapSource(new MongoSeedMapStore(database), new FileMapSource(settings.ContentDirectory));
+            _maps = new StoreMapSource(seedMaps, new FileMapSource(settings.ContentDirectory));
         }
 
         // Test seam: the audit store and library source are supplied instead of built from a database.
@@ -159,7 +159,7 @@ namespace MUD.Core.Commands
 
     public class RegenCommand : GenerationCommandBase
     {
-        public RegenCommand(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database) : base(rooms, settings, database) { }
+        public RegenCommand(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database, ISeedMapRepository seedMaps) : base(rooms, settings, database, seedMaps) { }
 
         internal RegenCommand(IRoomRepository rooms, WorldSettings settings, IAuditStore audit, Func<ILibrary> library) : base(rooms, settings, audit, library) { }
 
@@ -174,7 +174,7 @@ namespace MUD.Core.Commands
 
     public class UpdateCommand : GenerationCommandBase
     {
-        public UpdateCommand(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database) : base(rooms, settings, database) { }
+        public UpdateCommand(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database, ISeedMapRepository seedMaps) : base(rooms, settings, database, seedMaps) { }
 
         internal UpdateCommand(IRoomRepository rooms, WorldSettings settings, IAuditStore audit, Func<ILibrary> library) : base(rooms, settings, audit, library) { }
 

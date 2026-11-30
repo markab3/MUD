@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MUD.Contracts;
 using MUD.Core.Administration;
 using MUD.Core.Areas;
@@ -13,24 +14,8 @@ using Xunit;
 
 namespace MUD.Tests
 {
-    // Area entity (collection "area"): rules, backfill, importer behaviour and the Admin calls. No database: an in-memory IAreaStore.
-    // MongoAreaStore was NOT run here (no MongoDB in the sandbox); see specs/ADMIN_API.md "Not verified here".
-    public class FakeAreaStore : IAreaStore
-    {
-        public Dictionary<string, AreaEntry> Items = new Dictionary<string, AreaEntry>();
-        public bool FailReads;
-        public bool FailWrites;
-        public bool RaceOnWrite;   // another writer got there first: Insert/Replace/Delete report false
-        public int Inserts;
-
-        public IReadOnlyList<AreaEntry> List() { Check(false); return Items.Values.OrderBy(a => a.Id, StringComparer.Ordinal).ToList(); }
-        public AreaEntry Get(string id) { Check(false); return Items.TryGetValue(id, out var v) ? v : null; }
-        public bool Insert(AreaEntry e, string by) { Check(true); if (RaceOnWrite || Items.ContainsKey(e.Id)) { return false; } Inserts++; Items[e.Id] = e; return true; }
-        public bool Replace(AreaEntry e, string by) { Check(true); if (RaceOnWrite || !Items.ContainsKey(e.Id)) { return false; } Items[e.Id] = e; return true; }
-        public bool Delete(string id) { Check(true); return !RaceOnWrite && Items.Remove(id); }
-        private void Check(bool write) { if (write ? FailWrites : FailReads) { throw new InvalidOperationException("db down"); } }
-        public FakeAreaStore With(string id, string name = null, string description = "") { Items[id] = new AreaEntry { Id = id, Name = name ?? id, Description = description }; return this; }
-    }
+    // Area entity (collection "area"): rules, backfill, importer behaviour and the Admin calls. No database: an in-memory IAreaRepository.
+    // AreaRepository was NOT run here (no MongoDB in the sandbox); see specs/ADMIN_API.md "Not verified here".
 
     public class AreaRulesTests
     {
@@ -74,12 +59,12 @@ namespace MUD.Tests
         [Fact]
         public void TheDocumentRoundTrips_AndTolerantOfMissingFields()
         {
-            var entry = new AreaEntry { Id = "t", Name = "Test", Description = "d" };
-            BsonDocument document = AreaDocuments.ToDocument(entry);
+            var entry = new Area { Id = "t", Name = "Test", Description = "d" };
+            BsonDocument document = entry.ToBsonDocument();
             Assert.Equal("t", document["_id"].AsString);
-            AreaEntry back = AreaDocuments.From(document);
+            Area back = BsonSerializer.Deserialize<Area>(document);
             Assert.Equal(("t", "Test", "d"), (back.Id, back.Name, back.Description));
-            AreaEntry bare = AreaDocuments.From(new BsonDocument("_id", "x"));
+            Area bare = BsonSerializer.Deserialize<Area>(new BsonDocument("_id", "x"));
             Assert.Equal((string.Empty, string.Empty), (bare.Name, bare.Description));
         }
     }
@@ -89,7 +74,7 @@ namespace MUD.Tests
         [Fact]
         public void CreatesARecordForEveryDistinctRoomArea_WithAReadableName_AndNoDescription()
         {
-            var store = new FakeAreaStore();
+            var store = new FakeAreaRepository();
             var result = AreaBackfill.Run(store, new[] { "sample_area", "desert", "desert", "", null });
             Assert.Equal(2, result.Created);
             Assert.Equal("Sample area", store.Items["sample_area"].Name);
@@ -100,7 +85,7 @@ namespace MUD.Tests
         [Fact]
         public void NeverOverwritesAnExistingRecord_AndRunningTwiceChangesNothing()
         {
-            var store = new FakeAreaStore().With("desert", "The Great Desert", "Dunes.");
+            var store = new FakeAreaRepository().With("desert", "The Great Desert", "Dunes.");
             var first = AreaBackfill.Run(store, new[] { "desert", "temple" });
             Assert.Equal((1, 1), (first.Created, first.Skipped));
             Assert.Equal(("The Great Desert", "Dunes."), (store.Items["desert"].Name, store.Items["desert"].Description));
@@ -114,7 +99,7 @@ namespace MUD.Tests
         [Fact]
         public void ARoomAreaThatIsNotAValidPrefix_GetsNoRecord_AndIsCounted()
         {
-            var store = new FakeAreaStore();
+            var store = new FakeAreaRepository();
             var result = AreaBackfill.Run(store, new[] { "Bad Area", "ok" });
             Assert.Equal((1, 1), (result.Created, result.Invalid));
             Assert.Single(store.Items);
@@ -123,7 +108,7 @@ namespace MUD.Tests
         [Fact]
         public void NoRooms_NoRecords()
         {
-            Assert.Equal(0, AreaBackfill.Run(new FakeAreaStore(), null).Created);
+            Assert.Equal(0, AreaBackfill.Run(new FakeAreaRepository(), null).Created);
         }
     }
 
@@ -152,7 +137,7 @@ rooms:
         [Fact]
         public void ImportingCreatesTheRecord_FromTheFileNameAndDescription_WhenMissing()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             var result = new AreaImporter(new FakeStore(), areas).Import(File);
             Assert.True(result.Success);
             Assert.Equal("created", result.AreaRecord);
@@ -162,7 +147,7 @@ rooms:
         [Fact]
         public void ImportingNeverOverwritesAnExistingRecord_WebEditsWin()
         {
-            var areas = new FakeAreaStore().With("t", "Edited on the web", "Edited too.");
+            var areas = new FakeAreaRepository().With("t", "Edited on the web", "Edited too.");
             var result = new AreaImporter(new FakeStore(), areas).Import(File);
             Assert.True(result.Success);
             Assert.Equal("exists", result.AreaRecord);
@@ -173,7 +158,7 @@ rooms:
         [Fact]
         public void ImportingTwice_CreatesTheRecordOnce()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             var importer = new AreaImporter(new FakeStore(), areas);
             importer.Import(File);
             var again = importer.Import(File.Replace("Test land", "Renamed in the file"));
@@ -185,7 +170,7 @@ rooms:
         [Fact]
         public void ADryRun_WritesNoRecord()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             var result = new AreaImporter(new FakeStore(), areas).Import(File, dryRun: true);
             Assert.True(result.Success);
             Assert.Null(result.AreaRecord);
@@ -195,7 +180,7 @@ rooms:
         [Fact]
         public void AFailedValidation_WritesNoRecord()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             var result = new AreaImporter(new FakeStore(), areas).Import(File.Replace("  - key: hall", "  - key: Bad Key"));
             Assert.False(result.Success);
             Assert.Empty(areas.Items);
@@ -212,7 +197,7 @@ rooms:
         [Fact]
         public void AFileNameOrDescriptionThatCannotBeStored_FallsBack_AndSaysSo()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             string yaml = File.Replace("Test land", new string('n', 150)).Replace("A small test region.", new string('d', 300));
             var result = new AreaImporter(new FakeStore(), areas).Import(yaml);
             Assert.True(result.Success);
@@ -225,7 +210,7 @@ rooms:
         public void AnAreaStoreThatThrows_DoesNotStopTheRooms()
         {
             var rooms = new FakeStore();
-            var result = new AreaImporter(rooms, new FakeAreaStore { FailReads = true }).Import(File);
+            var result = new AreaImporter(rooms, new FakeAreaRepository { FailReads = true }).Import(File);
             Assert.True(result.Success);
             Assert.Null(result.AreaRecord);
             Assert.Contains("could not be checked or created", result.AreaRecordNote);
@@ -240,9 +225,9 @@ rooms:
             try
             {
                 System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "t.yaml"), File);
-                var service = new AreaFileService(new AreaImporter(new FakeStore(), new FakeAreaStore()), dir);
+                var service = new AreaFileService(new AreaImporter(new FakeStore(), new FakeAreaRepository()), dir);
                 Assert.Contains("  created the area record for 't'.", service.ImportAll());
-                var noted = new AreaFileService(new AreaImporter(new FakeStore(), new FakeAreaStore { FailReads = true }), dir).ImportAll();
+                var noted = new AreaFileService(new AreaImporter(new FakeStore(), new FakeAreaRepository { FailReads = true }), dir).ImportAll();
                 Assert.Contains(noted, l => l.StartsWith("  note: "));
             }
             finally { System.IO.Directory.Delete(dir, true); }
@@ -299,7 +284,7 @@ rooms:
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public SyncRoomRepo Rooms = new SyncRoomRepo();
             public AdminSessions Sessions = new AdminSessions();
-            public FakeAreaStore Areas = new FakeAreaStore();
+            public FakeAreaRepository Areas = new FakeAreaRepository();
             public Queries Queries;
             public List<string> Log = new List<string>();
             public AdminApi Api;

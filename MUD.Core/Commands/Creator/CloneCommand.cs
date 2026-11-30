@@ -1,5 +1,5 @@
 using System;
-using MongoDB.Driver;
+using MUD.Core.Repositories.Interfaces;
 using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Core.ItemTemplates;
@@ -12,23 +12,18 @@ namespace MUD.Core.Commands
     {
         public const string NoSuchTemplate = "No such item template.";
 
-        private readonly Func<string, ItemTemplateEntry> _lookup;
+        private readonly Func<string, ItemTemplate> _lookup;
 
-        // World's DI scan builds the command with the host's database.
-        public CloneCommand(IMongoDatabase database) : this(Lookup(database)) { }
+        // World's DI scan builds the command with the item template repository.
+        public CloneCommand(IItemTemplateRepository templates) : this(id => templates.Get(id)) { }
 
         // Test seam, as for regen and update: the template lookup is supplied instead of built from a database. Internal, so World's DI scan
         // (which only considers public constructors) never sees it.
-        internal CloneCommand(Func<string, ItemTemplateEntry> lookup)
+        internal CloneCommand(Func<string, ItemTemplate> lookup)
         {
             _lookup = lookup;
         }
 
-        private static Func<string, ItemTemplateEntry> Lookup(IMongoDatabase database)
-        {
-            var store = new MongoItemTemplateStore(database);
-            return id => store.Get(id);
-        }
 
         public string[] CommandKeywords { get => new string[] { "clone" }; }
 
@@ -57,7 +52,7 @@ namespace MUD.Core.Commands
                 return;
             }
 
-            ItemTemplateEntry template;
+            ItemTemplate template;
             try { template = _lookup(id); }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
             {
@@ -70,7 +65,7 @@ namespace MUD.Core.Commands
                 return;
             }
 
-            InventoryItem item = ItemTemplateCopy.ToItem(template);
+            InventoryItem item = template.ToItem();
             commandIssuer.Inventory.Add(item);
             // Write-through like 'get': the player is saved so the item survives a restart.
             (commandIssuer as Player)?.Save(true);

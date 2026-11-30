@@ -364,6 +364,7 @@ namespace MUD.Tests
             services.AddSingleton<WorldSettings>(new WorldSettings { ContentDirectory = _dir });
             services.AddSingleton<IMongoDatabase>(database);
             services.AddSingleton<IRoomRepository>(new SyncRoomRepo());
+            services.AddSingleton<MUD.Core.Repositories.Interfaces.ISeedMapRepository>(new FakeSeedMapRepository());
             var provider = services.BuildServiceProvider();
 
             foreach (var type in new[] { typeof(RegenCommand), typeof(UpdateCommand) })

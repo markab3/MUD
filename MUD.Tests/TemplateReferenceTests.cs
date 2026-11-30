@@ -36,10 +36,10 @@ rooms:
 
         private static string WithReward(string rewardYaml) { return Header + "          reward:\n" + rewardYaml; }
 
-        private static FakeItemTemplateStore Library(int version = 3)
+        private static FakeItemTemplateRepository Library(int version = 3)
         {
-            var store = new FakeItemTemplateStore();
-            store.Items["lib.sword"] = new ItemTemplateEntry
+            var store = new FakeItemTemplateRepository();
+            store.Items["lib.sword"] = new ItemTemplate
             {
                 Id = "lib.sword", Area = "lib", Short = "a steel sword", Long = "A fine steel sword.", Handles = { "sword", "blade" }, Adjectives = { "steel" }, Plurals = { "swords" },
                 Components = new BsonDocument("desert", new BsonDocument("edge", new BsonDocument("sharp", true))),
@@ -289,9 +289,9 @@ rooms:
             return p;
         }
 
-        private static ItemTemplateEntry Lamp()
+        private static ItemTemplate Lamp()
         {
-            return new ItemTemplateEntry
+            return new ItemTemplate
             {
                 Id = "t.lamp", Area = "t", Short = "a brass lamp", Long = "A brass lamp.", Handles = { "lamp" }, Version = 4,
                 Components = new BsonDocument("desert", new BsonDocument("fuel", new BsonDocument("amount", 5))),
@@ -391,11 +391,12 @@ rooms:
         }
 
         [Fact]
-        public void TheWorldsDiScanCanStillConstructTheCommand_WithTheHostsDatabase()
+        public void TheWorldsDiScanCanStillConstructTheCommand_WithTheItemTemplateRepository()
         {
             var database = new MongoDB.Driver.MongoClient("mongodb://localhost:1/?connectTimeoutMS=1").GetDatabase("unused");
             var services = new ServiceCollection();
             services.AddSingleton<MongoDB.Driver.IMongoDatabase>(database);
+            services.AddSingleton<MUD.Core.Repositories.Interfaces.IItemTemplateRepository>(new FakeItemTemplateRepository());
             var provider = services.BuildServiceProvider();
             var instance = ActivatorUtilities.CreateInstance(provider, typeof(CloneCommand));
             Assert.IsType<CloneCommand>(instance);

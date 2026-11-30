@@ -101,7 +101,7 @@ State per source: core is always `Available`; a module is `Running` (Connected o
 `Not started` (stopped and never started in this run), `Folder missing`, or `Not available now` (starting, backoff, failed, refused, stopping; the Modules
 page has the detail). Dormant entries are `Dormant`.
 
-Usage per behavior is a scan of the stored rooms (`IAdminQueries.ListRoomBehaviors`, only `_id` and `behaviors`) and item templates (`IItemTemplateStore.List`):
+Usage per behavior is a scan of the stored rooms (`IAdminQueries.ListRoomBehaviors`, only `_id` and `behaviors`) and item templates (`IItemTemplateRepository.List`):
 the total of rooms and of item templates that carry the (module, type) under any hook, and the first 50 keys of each in ordinal order. If the scan
 fails, `usage_unavailable` is set, every usage is empty and the page says so. The scan reads the whole room collection on each call; the page is a
 creator tool, not a hot path. If that grows costly, cache or index it then.

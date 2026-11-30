@@ -767,7 +767,7 @@ A **seed map** is a generator ASCII map (`generator`, `grid`, `legend`, `templat
 
 - **Storage.** Mongo collection `seed_map`: `_id` = the map name (the file name stem, `^[a-z0-9_]+$`, at most 64), `area` (= `generator.prefix`; the area has a record),
   `yaml` (the file text, at most 200 KB), `version` (1, +1 on every edit that changes the text), `source` (`file` = seeded from a repository file and never edited,
-  `web` = created or edited through the Admin API), `updatedAt`, `updatedBy`. Code: `MUD.Core/Generation/SeedMapStore.cs` (`ISeedMapStore`, `MongoSeedMapStore`).
+  `web` = created or edited through the Admin API), `updatedAt`, `updatedBy`. Code: entity `MUD.Core/Generation/SeedMap.cs`, repository `MUD.Core/Repositories/SeedMapRepository.cs` (`ISeedMapRepository`); map sources `IMapSource.cs`, `FileMapSource.cs`, `StoreMapSource.cs`, startup seeding `SeedMapSeeder.cs`.
 - **Why.** `<WorldSettings.ContentDirectory>/maps` is the release's copy of the repository files and `deploy.sh` builds a new release folder for every deploy, so a file written
   there by the website would be lost at the next deploy. In the collection, website edits survive deploys.
 - **The file directory is only a seed and a fallback.** At startup (next to the library seeding, `World.CreateAdminApi`) `SeedMapSeeder` inserts every

@@ -20,7 +20,7 @@ namespace MUD.Tests
         [Fact]
         public void TheDefaultAreaIsCreatedOnce_NeverOverwritten()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             Assert.True(DefaultArea.Ensure(areas));
             areas.Items["default"].Name = "Renamed";
             Assert.False(DefaultArea.Ensure(areas));
@@ -31,7 +31,7 @@ namespace MUD.Tests
         [Fact]
         public void AFreshInstallSeedsTheLibraryAndCreatesDefault()
         {
-            var areas = new FakeAreaStore();
+            var areas = new FakeAreaRepository();
             var store = new FakeLibraryStore();
             DefaultArea.Ensure(areas);
             var seeded = LibrarySeed.SeedIfFresh(store, areas, LibrarySeed.ReadEmbedded());

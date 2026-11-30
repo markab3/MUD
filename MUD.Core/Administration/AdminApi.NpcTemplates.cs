@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,7 +20,7 @@ namespace MUD.Core.Administration
         public const string NpcTemplateNothingChangedMessage = "Nothing was changed.";
         public const string NpcTemplateEntity = "npc_template";
 
-        private readonly INpcTemplateStore _npcTemplates;
+        private readonly INpcTemplateRepository _npcTemplates;
 
         // ------------------------------------------------------------------ reads (creator or admin)
 
@@ -29,7 +30,7 @@ namespace MUD.Core.Administration
             var reply = new ListNpcTemplatesReply();
             if (_npcTemplates == null) { return reply; }
             string area = (request.Area ?? string.Empty).Trim();
-            IReadOnlyList<NpcTemplateEntry> all = ReadNpcTemplates(() => _npcTemplates.List(area.Length == 0 ? null : area));
+            IReadOnlyList<NpcTemplate> all = ReadNpcTemplates(() => _npcTemplates.List(area.Length == 0 ? null : area));
             reply.Templates.AddRange(all.Select(ToRecord));
             return reply;
         }
@@ -37,7 +38,7 @@ namespace MUD.Core.Administration
         public GetNpcTemplateReply GetNpcTemplate(NpcTemplateIdRequest request)
         {
             Authorize(request.Token, AdminRole.Creator);
-            NpcTemplateEntry found = _npcTemplates == null ? null : ReadNpcTemplates(() => _npcTemplates.Get((request.Id ?? string.Empty).Trim()));
+            NpcTemplate found = _npcTemplates == null ? null : ReadNpcTemplates(() => _npcTemplates.Get((request.Id ?? string.Empty).Trim()));
             return found == null ? new GetNpcTemplateReply { Found = false } : new GetNpcTemplateReply { Found = true, Template = ToRecord(found) };
         }
 
@@ -75,7 +76,7 @@ namespace MUD.Core.Administration
             if (record == null) { return NpcTemplateReply(AdminResult.Invalid, null, new[] { AdminPlayerValidator.Error("record", "The NPC template is missing.") }); }
 
             var errors = new List<FieldError>();
-            NpcTemplateEntry entry = ValidateNpcTemplate(record, errors);
+            NpcTemplate entry = ValidateNpcTemplate(record, errors);
             if (errors.Count == 0)
             {
                 // Backstop: the area must have a record (the website offers only existing areas).
@@ -84,7 +85,7 @@ namespace MUD.Core.Administration
             }
             if (errors.Count > 0) { return NpcTemplateReply(AdminResult.Invalid, null, errors); }
 
-            NpcTemplateEntry stored;
+            NpcTemplate stored;
             try { stored = _npcTemplates.Get(entry.Id); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return NpcTemplateFailed("read", ex); }
             if (create && stored != null) { return NpcTemplateReply(AdminResult.AlreadyExists, NpcTemplateAlreadyExistsMessage); }
@@ -94,12 +95,12 @@ namespace MUD.Core.Administration
             if (create)
             {
                 entry.Version = 1;
-                rows.Add(new AuditChange("*create*", BsonNull.Value, NpcTemplateDocuments.ToDocument(entry)));
+                rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
             }
             else
             {
-                BsonDocument before = NpcTemplateDocuments.ToDocument(stored);
-                BsonDocument after = NpcTemplateDocuments.ToDocument(entry);
+                BsonDocument before = stored.ToDefinitionDocument();
+                BsonDocument after = entry.ToDefinitionDocument();
                 foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience",
                     "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma" })
                 {
@@ -129,13 +130,13 @@ namespace MUD.Core.Administration
         }
 
         // Normalizes the record into an entry and lists every broken rule (fixed sentences, nothing echoed). Null lists count as empty.
-        private static NpcTemplateEntry ValidateNpcTemplate(NpcTemplateRecord record, List<FieldError> errors)
+        private static NpcTemplate ValidateNpcTemplate(NpcTemplateRecord record, List<FieldError> errors)
         {
             string id = (record.Id ?? string.Empty).Trim();
             string area = (record.Area ?? string.Empty).Trim();
             string shortText = RoomRules.NormalizeText(record.Short ?? string.Empty);
             string longText = RoomRules.NormalizeText(record.Long ?? string.Empty);
-            var entry = new NpcTemplateEntry
+            var entry = new NpcTemplate
             {
                 Id = id, Area = area, Short = shortText, Long = longText,
                 MaxHealth = record.HasMaxHealth ? record.MaxHealth : (int?)null,
@@ -174,13 +175,13 @@ namespace MUD.Core.Administration
         {
             if (_npcTemplates == null) { return NpcTemplateReply(AdminResult.Refused, NpcTemplateUnavailableMessage); }
             string id = (rawId ?? string.Empty).Trim();
-            NpcTemplateEntry stored;
+            NpcTemplate stored;
             try { stored = id.Length == 0 ? null : _npcTemplates.Get(id); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return NpcTemplateFailed("read", ex); }
             if (stored == null) { return NpcTemplateReply(AdminResult.NotFound, NpcTemplateNotFoundMessage); }
             // Delete protection by references: nothing references an NPC template yet (no room, spawn or NPC class uses one), so there is none.
 
-            List<AuditRecord> entries = BuildEntries(actor, NpcTemplateEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", NpcTemplateDocuments.ToDocument(stored), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, NpcTemplateEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return NpcTemplateReply(AdminResult.AuditFailed, null); }
 
             bool deleted;
@@ -216,7 +217,7 @@ namespace MUD.Core.Administration
             return NpcTemplateReply(AdminResult.Failed, NpcTemplateWriteFailedMessage);
         }
 
-        private static NpcTemplateEditReply NpcTemplateReply(AdminResult result, string message, IEnumerable<FieldError> errors = null, NpcTemplateEntry entry = null)
+        private static NpcTemplateEditReply NpcTemplateReply(AdminResult result, string message, IEnumerable<FieldError> errors = null, NpcTemplate entry = null)
         {
             var reply = new NpcTemplateEditReply { Result = result, Message = message ?? string.Empty };
             if (errors != null) { reply.Errors.AddRange(errors); }
@@ -224,7 +225,7 @@ namespace MUD.Core.Administration
             return reply;
         }
 
-        public static NpcTemplateRecord ToRecord(NpcTemplateEntry e)
+        public static NpcTemplateRecord ToRecord(NpcTemplate e)
         {
             var record = new NpcTemplateRecord
             {

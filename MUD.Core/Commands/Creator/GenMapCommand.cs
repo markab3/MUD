@@ -2,6 +2,7 @@ using System.Linq;
 using MUD.Core.GameObjects;
 using MUD.Core.Generation;
 using MUD.Core.Components;
+using MUD.Core.Repositories.Interfaces;
 
 namespace MUD.Core.Commands
 {
@@ -17,12 +18,12 @@ namespace MUD.Core.Commands
 
         // Reads the terrain library (MongoDB) fresh on every run, so edits made through the admin API are used at once.
         // The library store is created on first use: a database that is down only fails genmap, not startup.
-        public GenMapCommand(WorldSettings settings, MongoDB.Driver.IMongoDatabase database)
+        public GenMapCommand(WorldSettings settings, MongoDB.Driver.IMongoDatabase database, ISeedMapRepository seedMaps)
         {
             MUD.Core.Generation.Terrains.StoreLibrary library = null;
             // The map text comes from the seed_map collection (the file directory only for a map without a record); the generated area file is
             // still written to <content directory>/<prefix>.yaml.
-            var maps = new StoreMapSource(new MUD.Core.Generation.MongoSeedMapStore(database), new FileMapSource(settings.ContentDirectory));
+            var maps = new StoreMapSource(seedMaps, new FileMapSource(settings.ContentDirectory));
             _service = new MapFileService(settings.ContentDirectory, maps, () =>
             {
                 if (library == null)

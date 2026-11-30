@@ -40,7 +40,7 @@ namespace MUD.Core.Administration
                 }
                 if (_itemTemplates != null)
                 {
-                    foreach (MUD.Core.ItemTemplates.ItemTemplateEntry template in _itemTemplates.List(null))
+                    foreach (MUD.Core.ItemTemplates.ItemTemplate template in _itemTemplates.List(null))
                     {
                         foreach (MUD.Core.Components.BehaviorRef entry in template.Behaviors ?? new List<MUD.Core.Components.BehaviorRef>())
                         {

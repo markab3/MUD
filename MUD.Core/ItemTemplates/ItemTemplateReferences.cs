@@ -2,58 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
-using MUD.Core.Components;
-using MUD.Core.GameObjects;
 
 namespace MUD.Core.ItemTemplates
 {
-    // Copies the fields of an item template into an item (specs/ITEM_TEMPLATES.md "References"). Used by the importer (reward) and the
-    // clone command. The copy is independent of the template afterwards.
-    public static class ItemTemplateCopy
-    {
-        // The template's free component object is read in the GameObject shape { module: { name: { ... } } }. Entries that do not fit
-        // that shape (not an object, or an object whose members are not objects) cannot be stored on an item and are skipped.
-        public static Dictionary<string, Dictionary<string, BsonDocument>> ComponentsOf(ItemTemplateEntry template)
-        {
-            var result = new Dictionary<string, Dictionary<string, BsonDocument>>();
-            if (template == null || template.Components == null) { return result; }
-            foreach (BsonElement module in template.Components)
-            {
-                if (!module.Value.IsBsonDocument || !ComponentName.IsValidPart(module.Name)) { continue; }
-                var named = new Dictionary<string, BsonDocument>();
-                foreach (BsonElement part in module.Value.AsBsonDocument)
-                {
-                    if (part.Value.IsBsonDocument && ComponentName.IsValidPart(part.Name)) { named[part.Name] = part.Value.AsBsonDocument.DeepClone().AsBsonDocument; }
-                }
-                if (named.Count > 0) { result[module.Name] = named; }
-            }
-            return result;
-        }
-
-        public static List<BehaviorRef> BehaviorsOf(ItemTemplateEntry template)
-        {
-            return (template == null ? new List<BehaviorRef>() : template.Behaviors ?? new List<BehaviorRef>())
-                .Where(b => b != null)
-                .Select(b => b.Clone())
-                .ToList();
-        }
-
-        // A new item (new id) holding a copy of everything the template defines.
-        public static InventoryItem ToItem(ItemTemplateEntry template)
-        {
-            return new InventoryItem
-            {
-                ShortDescription = template.Short,
-                LongDescription = template.Long,
-                Handles = new List<string>(template.Handles ?? new List<string>()),
-                Adjectives = new List<string>(template.Adjectives ?? new List<string>()),
-                Plurals = new List<string>(template.Plurals ?? new List<string>()),
-                Components = ComponentsOf(template),
-                Behaviors = BehaviorsOf(template),
-            };
-        }
-    }
-
     // A stored search reward that carries a template id (specs/ITEM_TEMPLATES.md "Referenced by").
     public sealed class ItemTemplateReference
     {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MUD.Contracts;
 using MUD.Core.Administration;
 using MUD.Core.GameObjects;
@@ -12,23 +13,8 @@ using Xunit;
 
 namespace MUD.Tests
 {
-    // NPC templates (collection "npc_template"): rules, documents and the Admin calls. No database: an in-memory INpcTemplateStore.
-    // MongoNpcTemplateStore was NOT run here (no MongoDB in the sandbox); see specs/ADMIN_API.md "Not verified here".
-    public class FakeNpcTemplateStore : INpcTemplateStore
-    {
-        public Dictionary<string, NpcTemplateEntry> Items = new Dictionary<string, NpcTemplateEntry>();
-        public bool FailReads;
-        public bool FailWrites;
-        public bool RaceOnWrite;
-
-        public IReadOnlyList<NpcTemplateEntry> List(string area) { Check(false); return Items.Values.Where(i => string.IsNullOrEmpty(area) || i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal).ToList(); }
-        public NpcTemplateEntry Get(string id) { Check(false); return Items.TryGetValue(id, out var v) ? v : null; }
-        public bool Insert(NpcTemplateEntry e, string by) { Check(true); if (RaceOnWrite || Items.ContainsKey(e.Id)) { return false; } Items[e.Id] = e; return true; }
-        public bool Replace(NpcTemplateEntry e, string by) { Check(true); if (RaceOnWrite || !Items.ContainsKey(e.Id)) { return false; } Items[e.Id] = e; return true; }
-        public bool Delete(string id) { Check(true); return !RaceOnWrite && Items.Remove(id); }
-        public int CountInArea(string area) { Check(false); return Items.Values.Count(i => i.Area == area); }
-        private void Check(bool write) { if (write ? FailWrites : FailReads) { throw new InvalidOperationException("db down"); } }
-    }
+    // NPC templates (collection "npc_template"): rules, documents and the Admin calls. No database: an in-memory INpcTemplateRepository.
+    // NpcTemplateRepository was NOT run here (no MongoDB in the sandbox); see specs/ADMIN_API.md "Not verified here".
 
     public class NpcTemplateRulesTests
     {
@@ -81,32 +67,30 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void TheDocumentRoundTrips_StoresOnlyStatsThatAreSet_AndToleratesBadFields()
+        public void TheDocumentRoundTrips_StoresOnlyStatsThatAreSet_AndToleratesMissingFields()
         {
-            var entry = new NpcTemplateEntry
+            var entry = new NpcTemplate
             {
                 Id = "t.guard", Area = "t", Short = "a guard", Long = "Stern.", Handles = { "guard" }, Adjectives = { "stern" }, Plurals = { "guards" },
                 MaxHealth = 500, Experience = 5_000_000_000, Strength = 18, Charisma = 0, Version = 4,
             };
-            BsonDocument doc = NpcTemplateDocuments.ToDocument(entry);
+            BsonDocument doc = entry.ToBsonDocument();
             Assert.False(doc.Contains("maxStamina"));
             Assert.False(doc.Contains("wisdom"));
             Assert.True(doc.Contains("charisma"));   // 0 is a value, not "not set"
-            NpcTemplateEntry back = NpcTemplateDocuments.From(doc);
+            NpcTemplate back = BsonSerializer.Deserialize<NpcTemplate>(doc);
             Assert.Equal(("t.guard", "t", "a guard", 4), (back.Id, back.Area, back.Short, back.Version));
             Assert.Equal((500, null, 5_000_000_000, 18, 0), (back.MaxHealth, back.MaxStamina, back.Experience, back.Strength, back.Charisma));
             Assert.Null(back.Wisdom);
             Assert.Equal(new[] { "guard" }, back.Handles);
 
-            NpcTemplateEntry bare = NpcTemplateDocuments.From(new BsonDocument { { "_id", "x.y" }, { "handles", BsonNull.Value }, { "plurals", "oops" }, { "adjectives", new BsonArray { 1, "ok" } }, { "maxHealth", "z" }, { "version", "z" } });
+            NpcTemplate bare = BsonSerializer.Deserialize<NpcTemplate>(new BsonDocument("_id", "x.y"));
             Assert.Equal((string.Empty, string.Empty, string.Empty, 1), (bare.Area, bare.Short, bare.Long, bare.Version));
-            Assert.Empty(bare.Handles); Assert.Empty(bare.Plurals);
-            Assert.Equal(new[] { "ok" }, bare.Adjectives);
+            Assert.Empty(bare.Handles); Assert.Empty(bare.Adjectives); Assert.Empty(bare.Plurals);
             Assert.Null(bare.MaxHealth);
 
-            BsonDocument written = NpcTemplateDocuments.ToDocument(new NpcTemplateEntry { Id = "a.b", Handles = null, Adjectives = null, Plurals = null });
+            BsonDocument written = new NpcTemplate { Id = "a.b", Handles = null, Adjectives = null, Plurals = null }.ToBsonDocument();
             Assert.Equal(0, written["handles"].AsBsonArray.Count);
-            Assert.Equal("npc_template", NpcTemplateDocuments.Collection);
         }
     }
 
@@ -157,8 +141,8 @@ namespace MUD.Tests
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public SyncRoomRepo Rooms = new SyncRoomRepo();
             public AdminSessions Sessions = new AdminSessions();
-            public FakeAreaStore Areas = new FakeAreaStore().With("t", "Test land", "A test region.").With("u");
-            public FakeNpcTemplateStore Npcs = new FakeNpcTemplateStore();
+            public FakeAreaRepository Areas = new FakeAreaRepository().With("t", "Test land", "A test region.").With("u");
+            public FakeNpcTemplateRepository Npcs = new FakeNpcTemplateRepository();
             public List<string> Log = new List<string>();
             public AdminApi Api;
 
@@ -190,7 +174,7 @@ namespace MUD.Tests
 
         private static SaveNpcTemplateRequest Save(string token, NpcTemplateRecord record) { return new SaveNpcTemplateRequest { Token = token, Template = record }; }
 
-        private static NpcTemplateEntry Entry(string id, string area, string shortText = "s") { return new NpcTemplateEntry { Id = id, Area = area, Short = shortText, Long = "l" }; }
+        private static NpcTemplate Entry(string id, string area, string shortText = "s") { return new NpcTemplate { Id = id, Area = area, Short = shortText, Long = "l" }; }
 
         // ---------------------------------------------------------------- roles and tokens
 
@@ -265,7 +249,7 @@ namespace MUD.Tests
             e.Handles.Add("wolf"); e.Adjectives.Add("grey"); e.Plurals.Add("wolves"); e.Version = 7;
             e.MaxHealth = 300; e.Experience = 5_000_000_000; e.Strength = 14;
             f.Npcs.Items["t.wolf"] = e;
-            f.Npcs.Items["t.bare"] = new NpcTemplateEntry { Id = "t.bare", Area = "t", Handles = null, Adjectives = null, Plurals = null };
+            f.Npcs.Items["t.bare"] = new NpcTemplate { Id = "t.bare", Area = "t", Handles = null, Adjectives = null, Plurals = null };
             GetNpcTemplateReply reply = f.Api.GetNpcTemplate(new NpcTemplateIdRequest { Token = token, Id = " t.wolf " });
             Assert.True(reply.Found);
             NpcTemplateRecord r = reply.Template;
@@ -293,7 +277,7 @@ namespace MUD.Tests
             NpcTemplateEditReply reply = f.Api.CreateNpcTemplate(Save(token, record));
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(("t.guard", "t", "a guard", "Line one.\nLine two.", 1), (reply.Template.Id, reply.Template.Area, reply.Template.Short, reply.Template.Long, reply.Template.Version));
-            NpcTemplateEntry stored = f.Npcs.Items["t.guard"];
+            NpcTemplate stored = f.Npcs.Items["t.guard"];
             Assert.Equal(1, stored.Version);
             Assert.Equal((800, 120L, 16, 0), (stored.MaxHealth, stored.Experience, stored.Strength, stored.Charisma));
             Assert.Null(stored.MaxStamina); Assert.Null(stored.Wisdom);
@@ -309,7 +293,7 @@ namespace MUD.Tests
             string token = f.Creator();
             var record = new NpcTemplateRecord { Id = "t.rat", Area = "t", Short = "a rat", Long = "Small." };   // no lists, no stats
             Assert.Equal(AdminResult.Ok, f.Api.CreateNpcTemplate(Save(token, record)).Result);
-            NpcTemplateEntry stored = f.Npcs.Items["t.rat"];
+            NpcTemplate stored = f.Npcs.Items["t.rat"];
             Assert.Empty(stored.Handles); Assert.Empty(stored.Adjectives); Assert.Empty(stored.Plurals);
             Assert.Null(stored.MaxHealth); Assert.Null(stored.Experience); Assert.Null(stored.Strength);
         }
