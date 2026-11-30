@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -45,14 +46,17 @@ namespace MUD.Core.Modules
 
         public string FilePath { get { return _path; } }
 
-        /// <summary>Reads the file. Returns false, and keeps the earlier grants, when it exists but cannot be read or parsed.</summary>
-        public bool Reload()
+        /// <summary>
+        /// Reads the file and says which modules' grants changed. A file that exists but cannot be read or parsed keeps the earlier grants
+        /// and answers <see cref="GrantsReload.Failed"/>.
+        /// </summary>
+        public GrantsReload Reload()
         {
             if (!File.Exists(_path))
             {
-                lock (_lock) { _granted = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal); }
+                var none = new GrantsReload(true, true, Replace(new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)));
                 _log("Module grants file not found at " + _path + ": no module has any grant.");
-                return true;
+                return none;
             }
             try
             {
@@ -76,15 +80,37 @@ namespace MUD.Core.Modules
                         loaded[entry.Key] = set;
                     }
                 }
-                lock (_lock) { _granted = loaded; }
+                var reload = new GrantsReload(true, false, Replace(loaded));
                 _log("Module grants loaded from " + _path + " (" + loaded.Count + " module(s)).");
-                return true;
+                return reload;
             }
             catch (Exception ex)
             {
                 _log("Module grants file " + _path + " could not be read; the earlier grants stay in force: " + ex.Message);
-                return false;
+                return GrantsReload.Failed;
             }
+        }
+
+        /// <summary>Makes the new grants the current ones and compares them with the ones they replace.</summary>
+        private IReadOnlyList<ModuleGrantChange> Replace(Dictionary<string, HashSet<string>> loaded)
+        {
+            Dictionary<string, HashSet<string>> before;
+            lock (_lock)
+            {
+                before = _granted;
+                _granted = loaded;
+            }
+            var changes = new List<ModuleGrantChange>();
+            foreach (string module in before.Keys.Union(loaded.Keys, StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal))
+            {
+                HashSet<string> was, now;
+                if (!before.TryGetValue(module, out was)) { was = new HashSet<string>(StringComparer.Ordinal); }
+                if (!loaded.TryGetValue(module, out now)) { now = new HashSet<string>(StringComparer.Ordinal); }
+                List<string> added = now.Except(was).OrderBy(c => c, StringComparer.Ordinal).ToList();
+                List<string> removed = was.Except(now).OrderBy(c => c, StringComparer.Ordinal).ToList();
+                if (added.Count > 0 || removed.Count > 0) { changes.Add(new ModuleGrantChange(module, added, removed)); }
+            }
+            return changes;
         }
 
         /// <summary>True when the module is granted the capability (exact match of the string).</summary>

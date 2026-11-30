@@ -1149,7 +1149,8 @@ namespace MUD.Tests
             Assert.False(registry.Grants.IsGranted("late", "state"));
             File.WriteAllText(registry.Grants.FilePath, "modules:\n  late:\n    - state\n");
             command.DoCommand(admin, new object[] { "grants reload" });
-            Assert.Contains("Grants reloaded", Assert.Single(admin.Messages));
+            Assert.Contains("Grants reloaded", admin.Messages[0]);
+            Assert.Contains("late: +state, not running, left alone", admin.Messages[1]);
             Assert.True(registry.Grants.IsGranted("late", "state"));
         }
 
@@ -1165,6 +1166,141 @@ namespace MUD.Tests
             ModuleRegistry registry;
             ModuleSupervisor supervisor = NewSupervisor(FastOptions(), out registry);
             Assert.Contains("No modules found", ModulesCommand.Describe(supervisor)[0]);
+        }
+
+        // ---- `modules grants reload` restarts the running modules whose grants changed ----
+
+        /// <summary>A hosted supervisor with a baseline grants file already loaded and one ready module per name (each recording its starts).</summary>
+        private async Task<(ModuleSupervisor Supervisor, ModuleRegistry Registry, RecordingLiving Admin, ModulesCommand Command)> ReadyModulesWithGrantsAsync(string baseline, params string[] names)
+        {
+            foreach (string name in names) { WriteRecordingModule(name); }
+            ModuleSupervisorOptions options = FastOptions();
+            options.DeployRoot = Path.Combine(_directory, "deploy");
+            ModuleRegistry registry; RunDirectory runDirectory;
+            ModuleSupervisor supervisor = NewHostedSupervisor(options, out registry, out runDirectory);
+            File.WriteAllText(registry.Grants.FilePath, baseline);
+            Assert.True(registry.Grants.Reload().Succeeded);
+            supervisor.Start();
+            foreach (string name in names) { await ConnectReadyAsync(registry, supervisor, runDirectory, name, 1); }
+            foreach (string name in names) { Assert.True(WaitFor(() => StatusOf(supervisor, name).State == ModuleState.Ready)); }
+            RecordingLiving admin, plain;
+            ModulesCommand command = CommandWithSupervisor(supervisor, out admin, out plain);
+            return (supervisor, registry, admin, command);
+        }
+
+        private static void ReloadGrants(ModuleRegistry registry, ModulesCommand command, RecordingLiving admin, string newGrants)
+        {
+            if (newGrants == null) { File.Delete(registry.Grants.FilePath); } else { File.WriteAllText(registry.Grants.FilePath, newGrants); }
+            admin.Messages.Clear();
+            command.DoCommand(admin, new object[] { "grants reload" });
+        }
+
+        [Fact]
+        public async Task AGrantAddedToARunningModuleRestartsIt()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n", "desert");
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules:\n  desert:\n    - read\n    - state\n    - timer.schedule\n");
+            Assert.Contains("desert: +state +timer.schedule, restarting", t.Admin.Messages);
+            Assert.True(WaitFor(() => Lines("desert", ".tokens").Length == 2));
+        }
+
+        [Fact]
+        public async Task AGrantRemovedFromARunningModuleRestartsIt()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n    - state\n", "desert");
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules:\n  desert:\n    - read\n");
+            Assert.Contains("desert: -state, restarting", t.Admin.Messages);
+            Assert.True(WaitFor(() => Lines("desert", ".tokens").Length == 2));
+        }
+
+        [Fact]
+        public async Task UnchangedGrantsRestartNothingAndSaySo()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n    - state\n", "desert");
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules:\n  desert:\n    - state\n    - read\n");   // same set, other order
+            Assert.Contains("No module grants changed.", Assert.Single(t.Admin.Messages));
+            Thread.Sleep(300);
+            Assert.Single(Lines("desert", ".tokens"));
+        }
+
+        [Fact]
+        public async Task OnlyTheModuleWhoseGrantsChangedRestarts()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n  temple:\n    - read\n", "desert", "temple");
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules:\n  desert:\n    - read\n    - state\n  temple:\n    - read\n");
+            Assert.Contains("desert: +state, restarting", t.Admin.Messages);
+            Assert.DoesNotContain(t.Admin.Messages, m => m.StartsWith("temple"));
+            Assert.True(WaitFor(() => Lines("desert", ".tokens").Length == 2));
+            Thread.Sleep(300);
+            Assert.Single(Lines("temple", ".tokens"));
+        }
+
+        [Fact]
+        public async Task AStoppedModuleIsLeftAloneAndToldSo()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n", "desert");
+            t.Supervisor.RequestStop("desert");
+            Assert.True(WaitFor(() => StatusOf(t.Supervisor, "desert").State == ModuleState.Stopped));
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules:\n  desert:\n    - read\n    - state\n");
+            Assert.Contains("desert: +state, not running, left alone; its next start uses the new grants", t.Admin.Messages);
+            Thread.Sleep(300);
+            Assert.Single(Lines("desert", ".tokens"));
+            Assert.Equal(ModuleState.Stopped, StatusOf(t.Supervisor, "desert").State);
+        }
+
+        [Fact]
+        public async Task AModuleMidUpdateIsSkippedAndTheReplySaysWhatToDo()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n", "desert");
+            string operation = MUD.Core.Deployment.OperationsWriter.Begin(Path.Combine(_directory, "deploy"), "module:desert", "handover", "start-new", "a", "b", "running");
+            Assert.NotEqual(string.Empty, operation);
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules:\n  desert:\n    - read\n    - state\n");
+            string line = Assert.Single(t.Admin.Messages, m => m.StartsWith("desert: +state, not restarted"));
+            Assert.Contains("in progress", line);
+            Assert.Contains("modules restart desert", line);
+            Thread.Sleep(300);
+            Assert.Single(Lines("desert", ".tokens"));
+        }
+
+        [Fact]
+        public async Task ABrokenGrantsFileKeepsTheEarlierGrantsAndRestartsNothing()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n", "desert");
+            ReloadGrants(t.Registry, t.Command, t.Admin, "modules: [this is: not valid");
+            Assert.Contains("earlier grants stay in force and no module was restarted", Assert.Single(t.Admin.Messages));
+            Assert.True(t.Registry.Grants.IsGranted("desert", "read"));
+            Thread.Sleep(300);
+            Assert.Single(Lines("desert", ".tokens"));
+        }
+
+        [Fact]
+        public async Task AMissingGrantsFileRemovesEveryGrantAndRestartsEveryRunningModuleThatHadAny()
+        {
+            var t = await ReadyModulesWithGrantsAsync("modules:\n  desert:\n    - read\n  temple:\n    - state\n  hello: []\n", "desert", "temple", "hello");
+            ReloadGrants(t.Registry, t.Command, t.Admin, null);
+            Assert.Contains("No grants file at", t.Admin.Messages[0]);
+            Assert.Contains("no module has any grant now", t.Admin.Messages[0]);
+            Assert.Contains("desert: -read, restarting", t.Admin.Messages);
+            Assert.Contains("temple: -state, restarting", t.Admin.Messages);
+            Assert.DoesNotContain(t.Admin.Messages, m => m.StartsWith("hello"));   // it had no grants to lose
+            Assert.True(WaitFor(() => Lines("desert", ".tokens").Length == 2 && Lines("temple", ".tokens").Length == 2));
+            Assert.Single(Lines("hello", ".tokens"));
+        }
+
+        [Fact]
+        public void AModuleLeavingOrEnteringTheFileCountsAsChanged()
+        {
+            string path = Path.Combine(_directory, "g.yaml");
+            File.WriteAllText(path, "modules:\n  gone:\n    - state\n");
+            var grants = new ModuleGrants(path, _log.Add);
+            Assert.Equal("gone", Assert.Single(grants.Reload().Changes).Module);
+            File.WriteAllText(path, "modules:\n  fresh:\n    - read\n    - state\n");
+            GrantsReload reload = grants.Reload();
+            Assert.Equal(new[] { "fresh", "gone" }, reload.Changes.Select(c => c.Module).ToArray());
+            Assert.Equal(new[] { "read", "state" }, reload.Changes[0].Added);
+            Assert.Equal(new[] { "state" }, reload.Changes[1].Removed);
+            Assert.Equal("+read +state", reload.Changes[0].Describe());
+            Assert.Empty(grants.Reload().Changes);
         }
 
         private static GrpcChannel ChannelFor(string socketPath)

@@ -14,7 +14,7 @@ namespace MUD.Core.Commands
     /// </summary>
     public class ModulesCommand : ICommand
     {
-        public const string Syntax = "Syntax: modules list | modules rescan | modules start <name> | modules stop <name> | modules restart <name> | modules grants reload";
+        public const string Syntax = "Syntax: modules list | modules rescan | modules start <name> | modules stop <name> | modules restart <name> | modules grants reload (restarts the running modules whose grants changed)";
 
         private readonly World _world;
 
@@ -27,7 +27,7 @@ namespace MUD.Core.Commands
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
 
-        public string HelpText { get => "Admin only. Show and control the out-of-process modules. `list` shows every module and its state; `rescan` looks in the modules directory for new or changed modules (it never restarts a running one); `start`, `stop` and `restart` act on one module; `grants reload` re-reads the grants file.\r\n\r\n" + Syntax; }
+        public string HelpText { get => "Admin only. Show and control the out-of-process modules. `list` shows every module and its state; `rescan` looks in the modules directory for new or changed modules (it never restarts a running one); `start`, `stop` and `restart` act on one module; `grants reload` re-reads the grants file and restarts the running modules whose grants changed (a module that is not running uses the new grants when it starts).\r\n\r\n" + Syntax; }
 
         public object[] ParseCommand(Living commandIssuer, string input)
         {
@@ -71,14 +71,41 @@ namespace MUD.Core.Commands
                     commandIssuer.ReceiveMessage(supervisor.RequestRestart(name), OutputChannel.System);
                     return;
                 case "grants" when words.Length == 2 && string.Equals(words[1], "reload", StringComparison.OrdinalIgnoreCase):
-                    commandIssuer.ReceiveMessage(supervisor.Registry.Grants.Reload()
-                        ? "Grants reloaded from " + supervisor.Registry.Grants.FilePath + ". They apply to the next module start."
-                        : "The grants file could not be read; the earlier grants stay in force. See the core log.", OutputChannel.System);
+                    foreach (string line in ReloadGrants(supervisor)) { commandIssuer.ReceiveMessage(line, OutputChannel.System); }
                     return;
                 default:
                     commandIssuer.ReceiveMessage(Syntax, OutputChannel.System);
                     return;
             }
+        }
+
+        /// <summary>`grants reload`: re-reads the grants file, restarts the running modules whose grants changed, and says what it did.</summary>
+        public static string[] ReloadGrants(ModuleSupervisor supervisor)
+        {
+            GrantsReload reload = supervisor.Registry.Grants.Reload();
+            if (!reload.Succeeded) { return new[] { "The grants file could not be read; the earlier grants stay in force and no module was restarted. See the core log." }; }
+            string source = reload.FileMissing
+                ? "No grants file at " + supervisor.Registry.Grants.FilePath + ": no module has any grant now."
+                : "Grants reloaded from " + supervisor.Registry.Grants.FilePath + ".";
+            if (reload.Changes.Count == 0) { return new[] { source + " No module grants changed." }; }
+            var lines = new System.Collections.Generic.List<string> { source };
+            foreach (GrantRestart restart in supervisor.RestartForGrantChanges(reload.Changes))
+            {
+                string what = restart.Change.Module + ": " + restart.Change.Describe() + ", ";
+                switch (restart.Action)
+                {
+                    case GrantRestartAction.Restarting:
+                        lines.Add(what + "restarting");
+                        break;
+                    case GrantRestartAction.Busy:
+                        lines.Add(what + "not restarted: a hand-over, update or restart is in progress for it. The new grants are loaded; once it has finished, run `modules restart " + restart.Change.Module + "` (running `modules grants reload` again finds no change)");
+                        break;
+                    default:
+                        lines.Add(what + "not running, left alone; its next start uses the new grants");
+                        break;
+                }
+            }
+            return lines.ToArray();
         }
 
         /// <summary>The lines of `modules list`.</summary>

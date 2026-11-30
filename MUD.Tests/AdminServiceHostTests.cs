@@ -61,7 +61,7 @@ namespace MUD.Tests
             File.WriteAllText(grants, "modules: {}\n");
             File.SetUnixFileMode(grants, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             var moduleGrants = new ModuleGrants(grants, _log.Add);
-            Assert.True(moduleGrants.Reload());
+            Assert.True(moduleGrants.Reload().Succeeded);
             return new ModuleRegistry(new ModuleTokenRegistry(), moduleGrants, ContractVersion.Current, new ModuleHostOptions(), _log.Add);
         }
 

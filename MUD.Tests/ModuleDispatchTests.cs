@@ -112,7 +112,7 @@ namespace MUD.Tests
 
             _tokens = new ModuleTokenRegistry();
             var grants = new ModuleGrants(grantsPath, _log.Add);
-            Assert.True(grants.Reload());
+            Assert.True(grants.Reload().Succeeded);
             _registry = new ModuleRegistry(_tokens, grants, 1, _options, _log.Add);
 
             _world = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), _clock);
