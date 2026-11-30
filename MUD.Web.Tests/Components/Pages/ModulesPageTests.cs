@@ -61,11 +61,11 @@ public class ModulesRepoListTests
         return r;
     }
 
-    private static FakeAdminClient Core(DeploymentStatusReply d, UpdateStatusReply? u = null) => new() { DeploymentStatus = d, UpdateStatus = u ?? Idle() };
+    private static FakeCore Core(DeploymentStatusReply d, UpdateStatusReply? u = null) => new() { Deployment = { DeploymentStatus = d, UpdateStatus = u ?? Idle() } };
 
-    private static async Task<ModulesPresenter> Loaded(FakeAdminClient core, bool admin = true, Func<DateTime>? now = null)
+    private static async Task<ModulesPresenter> Loaded(FakeCore core, bool admin = true, Func<DateTime>? now = null)
     {
-        var p = new ModulesPresenter(core, Token, admin, now);
+        var p = new ModulesPresenter(core.Deployment, core.Module, Token, admin, now);
         Assert.Equal(ModulesOutcome.Ok, await p.LoadListAsync());
         return p;
     }
@@ -92,7 +92,7 @@ public class ModulesRepoListTests
         Assert.Equal(new[] { "desert" }, p.Entries.Select(e => e.Name));
 
         // A new module was added to the branch: it is in the list although core has no record of it and nothing is deployed.
-        core.DeploymentStatus = Deployment(Module("desert", "up_to_date"), Module("market", "not_deployed", state: null));
+        core.Deployment.DeploymentStatus = Deployment(Module("desert", "up_to_date"), Module("market", "not_deployed", state: null));
         await p.LoadListAsync();
         Assert.Equal(new[] { "desert", "market" }, p.Entries.Select(e => e.Name));
         var market = p.Entries[1];
@@ -103,7 +103,7 @@ public class ModulesRepoListTests
         Assert.True(market.UpdateNeeded);
 
         // desert was renamed to sands in the branch: the new name is not deployed, the old one is a deployed folder the branch no longer has.
-        core.DeploymentStatus = Deployment(Module("desert", "orphan"), Module("sands", "not_deployed", state: null));
+        core.Deployment.DeploymentStatus = Deployment(Module("desert", "orphan"), Module("sands", "not_deployed", state: null));
         await p.LoadListAsync();
         Assert.Equal("Not in the repo (orphan)", p.Entries.Single(e => e.Name == "desert").StatusText);
         Assert.Equal("not in the branch", p.Entries.Single(e => e.Name == "desert").RepoPath);
@@ -162,7 +162,7 @@ public class ModulesRepoListTests
 
         d = Deployment(Module("desert", "out_of_date", deployed: Old, behind: 1));
         d.RepoError = "The repository could not be fetched.";
-        core.DeploymentStatus = d;
+        core.Deployment.DeploymentStatus = d;
         await p.LoadListAsync();
         Assert.True(p.Stale);
         Assert.Equal("The repository could not be fetched.", p.RepoError);
@@ -211,17 +211,17 @@ public class ModulesRepoListTests
         var core = Core(Deployment(Module("a", "out_of_date", deployed: Old), Module("b", "up_to_date")));
         var p = await Loaded(core);
         Assert.Equal(ModulesOutcome.Ok, await p.UpdateAllAsync());
-        Assert.Equal(new[] { Token }, core.StartModulesUpdateAllCalls);
-        Assert.Empty(core.StartModuleUpdateCalls);
+        Assert.Equal(new[] { Token }, core.Module.StartModulesUpdateAllCalls);
+        Assert.Empty(core.Module.StartModuleUpdateCalls);
         Assert.Equal("The module update has started.", p.Notice);
 
         var core2 = Core(Deployment(Module("a", "out_of_date", deployed: Old), Module("b", "up_to_date")));
         var q = await Loaded(core2);
         Assert.Equal(ModulesOutcome.Ok, await q.UpdateModuleAsync("a"));
-        Assert.Equal(new[] { (Token, "a") }, core2.StartModuleUpdateCalls);
+        Assert.Equal(new[] { (Token, "a") }, core2.Module.StartModuleUpdateCalls);
         Assert.Equal(ModulesOutcome.Failed, await q.UpdateModuleAsync("b"));              // not offered for an up to date module: no call
         Assert.Equal(ModulesOutcome.Failed, await q.UpdateModuleAsync("nope"));           // nor for a name the list does not have
-        Assert.Single(core2.StartModuleUpdateCalls);
+        Assert.Single(core2.Module.StartModuleUpdateCalls);
     }
 
     [Theory]
@@ -231,7 +231,7 @@ public class ModulesRepoListTests
     public async Task CoresRefusal_IsShownAsItsOwnSentence(AdminResult result, string message)
     {
         var core = Core(Deployment(Module("a", "out_of_date", deployed: Old)));
-        core.StartModuleUpdateResult = new StartUpdateReply { Result = result, Message = message };
+        core.Module.StartModuleUpdateResult = new StartUpdateReply { Result = result, Message = message };
         var p = await Loaded(core);
         Assert.Equal(ModulesOutcome.Failed, await p.UpdateModuleAsync("a"));
         Assert.Equal(message, p.Notice);
@@ -242,11 +242,11 @@ public class ModulesRepoListTests
     public async Task AuditFailure_AndAFailedLaunch_AreFixedSentences()
     {
         var core = Core(Deployment(Module("a", "out_of_date", deployed: Old)));
-        core.StartModuleUpdateResult = new StartUpdateReply { Result = AdminResult.AuditFailed };
+        core.Module.StartModuleUpdateResult = new StartUpdateReply { Result = AdminResult.AuditFailed };
         var p = await Loaded(core);
         await p.UpdateModuleAsync("a");
         Assert.Equal(Messages.PlayerAuditFailed, p.Error);
-        core.StartModuleUpdateResult = new StartUpdateReply { Result = AdminResult.Failed, Message = "secret detail" };
+        core.Module.StartModuleUpdateResult = new StartUpdateReply { Result = AdminResult.Failed, Message = "secret detail" };
         await p.UpdateModuleAsync("a");
         Assert.Equal(ModulesPresenter.StartFailedText, p.Error);
     }
@@ -259,14 +259,14 @@ public class ModulesRepoListTests
         var core = Core(Deployment(Module("a", "out_of_date", deployed: Old)));
         var p = await Loaded(core, admin: false);
         Assert.Single(p.Entries);
-        Assert.Empty(core.UpdateStatusCalls);
+        Assert.Empty(core.Deployment.UpdateStatusCalls);
         Assert.False(p.CanStartUpdate);
         Assert.False(p.UpdateAllEnabled);
         Assert.False(p.CanAct(p.Entries[0]));
         Assert.Equal(ModulesOutcome.Failed, await p.UpdateModuleAsync("a"));
         Assert.Equal(ModulesOutcome.Failed, await p.UpdateAllAsync());
-        Assert.Empty(core.StartModuleUpdateCalls);
-        Assert.Empty(core.StartModulesUpdateAllCalls);
+        Assert.Empty(core.Module.StartModuleUpdateCalls);
+        Assert.Empty(core.Module.StartModulesUpdateAllCalls);
     }
 
     [Fact]
@@ -285,12 +285,12 @@ public class ModulesProgressTests
     private const string Token = "tok";
     private static readonly string Old = new string('a', 40);
 
-    private static FakeAdminClient Core(UpdateStatusReply status, params ComponentDeployment[] modules) =>
-        new() { DeploymentStatus = ModulesRepoListTests.Deployment(modules), UpdateStatus = status };
+    private static FakeCore Core(UpdateStatusReply status, params ComponentDeployment[] modules) =>
+        new() { Deployment = { DeploymentStatus = ModulesRepoListTests.Deployment(modules), UpdateStatus = status } };
 
-    private static async Task<ModulesPresenter> Loaded(FakeAdminClient core, Func<DateTime>? now = null)
+    private static async Task<ModulesPresenter> Loaded(FakeCore core, Func<DateTime>? now = null)
     {
-        var p = new ModulesPresenter(core, Token, true, now);
+        var p = new ModulesPresenter(core.Deployment, core.Module, Token, true, now);
         await p.LoadListAsync();
         return p;
     }
@@ -401,7 +401,7 @@ public class ModulesProgressTests
         Assert.Equal("1 min 05 s", p.ElapsedText);
         Assert.Contains("Updating 2 modules: building...", p.OperationLine);
         Assert.Equal(ModulesOutcome.Failed, await p.UpdateModuleAsync("hello"));
-        Assert.Empty(core.StartModuleUpdateCalls);
+        Assert.Empty(core.Module.StartModuleUpdateCalls);
     }
 
     [Fact]
@@ -449,12 +449,12 @@ public class ModulesProgressTests
     [Fact]
     public async Task Polling_GoesOnWhileTheOperationRuns_AndEndsWhenItHasFinished()
     {
-        var core = new FakeAdminClient { DeploymentStatus = ModulesRepoListTests.Deployment(ModulesRepoListTests.Module("desert", "out_of_date", deployed: Old)) };
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Idle());
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "build", ("desert", "running", "build", "")));
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "handover", ("desert", "running", "switch", "")));
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Finished("ok", "module:desert", ("desert", "ok", "stop-old", "handed over")));
-        var p = new ModulesPresenter(core, Token, true);
+        var core = new FakeCore { Deployment = { DeploymentStatus = ModulesRepoListTests.Deployment(ModulesRepoListTests.Module("desert", "out_of_date", deployed: Old)) } };
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Idle());
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "build", ("desert", "running", "build", "")));
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "handover", ("desert", "running", "switch", "")));
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Finished("ok", "module:desert", ("desert", "ok", "stop-old", "handed over")));
+        var p = new ModulesPresenter(core.Deployment, core.Module, Token, true);
         await p.LoadListAsync();
         Assert.False(p.ShouldPoll);
         Assert.True(await p.PollAsync());
@@ -469,15 +469,15 @@ public class ModulesProgressTests
     [Fact]
     public async Task CircuitLoss_MidOperation_KeepsTheLastGoodDataAndKeepsPolling_ThenAFreshPresenterResumesFromCore()
     {
-        var core = new FakeAdminClient { DeploymentStatus = ModulesRepoListTests.Deployment(ModulesRepoListTests.Module("desert", "out_of_date", deployed: Old)) };
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "build", ("desert", "running", "build", "")));
-        var p = new ModulesPresenter(core, Token, true);
+        var core = new FakeCore { Deployment = { DeploymentStatus = ModulesRepoListTests.Deployment(ModulesRepoListTests.Module("desert", "out_of_date", deployed: Old)) } };
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "build", ("desert", "running", "build", "")));
+        var p = new ModulesPresenter(core.Deployment, core.Module, Token, true);
         await p.LoadListAsync();
         Assert.True(p.ShouldPoll);
 
         // Core goes away in the middle: the page keeps what it had, says the game is not reachable, and keeps asking.
         core.Unavailable = true;
-        core.DeploymentScript.Enqueue(new CoreUnavailableException());
+        core.Deployment.DeploymentScript.Enqueue(new CoreUnavailableException());
         Assert.True(await p.PollAsync());
         Assert.True(p.CoreAway);
         Assert.Equal(Messages.Unavailable, p.Error);
@@ -488,18 +488,18 @@ public class ModulesProgressTests
 
         // Core is back and the operation has finished: the same presenter shows the result.
         core.Unavailable = false;
-        core.DeploymentScript.Clear();
-        core.UpdateScript.Clear();
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Finished("ok", "module:desert", ("desert", "ok", "stop-old", "handed over")));
+        core.Deployment.DeploymentScript.Clear();
+        core.Deployment.UpdateScript.Clear();
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Finished("ok", "module:desert", ("desert", "ok", "stop-old", "handed over")));
         Assert.False(await p.PollAsync());
         Assert.False(p.CoreAway);
         Assert.Null(p.Error);
         Assert.Equal("ok", p.Entries.Single().ResultState);
 
         // The circuit itself was replaced (a new page): a fresh presenter rebuilds everything from core's files.
-        core.UpdateScript.Clear();
-        core.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "handover", ("desert", "running", "stop-old", "")));
-        var again = new ModulesPresenter(core, Token, true);
+        core.Deployment.UpdateScript.Clear();
+        core.Deployment.UpdateScript.Enqueue(ModulesRepoListTests.Running("module:desert", "handover", ("desert", "running", "stop-old", "")));
+        var again = new ModulesPresenter(core.Deployment, core.Module, Token, true);
         await again.LoadListAsync();
         Assert.True(again.ShouldPoll);
         Assert.Contains("stop-old=Current", Marks(again.Entries.Single().Phases));
@@ -508,8 +508,8 @@ public class ModulesProgressTests
     [Fact]
     public async Task ASessionEndedByARestart_SaysSoAndStopsAsking()
     {
-        var core = new FakeAdminClient { RefuseModuleCalls = true, RefuseBecauseSessionEnded = true };
-        var p = new ModulesPresenter(core, Token, true);
+        var core = new FakeCore { RefuseModuleCalls = true, RefuseBecauseSessionEnded = true };
+        var p = new ModulesPresenter(core.Deployment, core.Module, Token, true);
         Assert.Equal(ModulesOutcome.Failed, await p.LoadListAsync());
         Assert.True(p.SessionEnded);
         Assert.Equal(UpdatePresenter.SessionEndedText, p.Error);
@@ -521,7 +521,7 @@ public class ModulesProgressTests
     [Fact]
     public async Task TheAdminBanner_ShowsAModuleUpdateOnEveryPage_AndLinksToTheModulesPage()
     {
-        var core = new FakeAdminClient { UpdateStatus = ModulesRepoListTests.Running("module:desert", "build", ("desert", "running", "build", "")) };
+        var core = new FakeCore { Deployment = { UpdateStatus = ModulesRepoListTests.Running("module:desert", "build", ("desert", "running", "build", "")) } };
         await using var page = await Harness.Page<MUD.Web.Components.Shared.UpdateBanner>.OpenAsync(core, role: AccountRole.Admin);
         var html = string.Empty;
         for (var i = 0; i < 40 && !html.Contains("mud-update-banner"); i++) { await Task.Delay(50); html = await page.Html(); }
@@ -545,11 +545,11 @@ public class ModulesPageMarkupTests
 {
     private static string Read(string relative) => Harness.Read(relative);
 
-    private static Type Page() => typeof(IAdminClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages.Modules");
+    private static Type Page() => typeof(ISessionClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages.Modules");
 
-    private static FakeAdminClient Core(UpdateStatusReply? status = null, params ComponentDeployment[] modules) =>
-        new() { DeploymentStatus = ModulesRepoListTests.Deployment(modules.Length > 0 ? modules : new[] { ModulesRepoListTests.Module("desert", "out_of_date", deployed: new string('a', 40), behind: 2), ModulesRepoListTests.Module("temple", "up_to_date") }),
-            UpdateStatus = status ?? ModulesRepoListTests.Idle() };
+    private static FakeCore Core(UpdateStatusReply? status = null, params ComponentDeployment[] modules) =>
+        new() { Deployment = { DeploymentStatus = ModulesRepoListTests.Deployment(modules.Length > 0 ? modules : new[] { ModulesRepoListTests.Module("desert", "out_of_date", deployed: new string('a', 40), behind: 2), ModulesRepoListTests.Module("temple", "up_to_date") }),
+            UpdateStatus = status ?? ModulesRepoListTests.Idle() } };
 
     private static string Tag(string html, string id) => Regex.Matches(html, @"<(button|a)\b[^>]*>").Select(m => m.Value).Single(t => t.Contains($"id=\"{id}\""));
 
@@ -619,7 +619,7 @@ public class ModulesPageMarkupTests
         Assert.DoesNotContain("mod-stop-", html);
         Assert.DoesNotContain("mod-restart-", html);
         Assert.DoesNotContain("mod-log", html);
-        Assert.Empty(core.UpdateStatusCalls);
+        Assert.Empty(core.Deployment.UpdateStatusCalls);
     }
 
     [Fact]
@@ -655,7 +655,7 @@ public class ModulesPageMarkupTests
     public async Task AStaleRepository_ShowsTheErrorLine_AndTheLastGoodData()
     {
         var core = Core();
-        core.DeploymentStatus.RepoError = "The repository could not be fetched.";
+        core.Deployment.DeploymentStatus.RepoError = "The repository could not be fetched.";
         await using var page = await Harness.Page<MUD.Web.Components.Pages.Modules>.OpenAsync(core, role: AccountRole.Admin);
         var html = await page.Html();
         Assert.Contains("id=\"mod-repoerror\"", html);
@@ -700,9 +700,9 @@ public class ModulesPageMarkupTests
         await page.Invoke("AskOne", "desert");
         var html = await page.Html();
         Assert.Contains("Update the module desert?", html);
-        Assert.Empty(core.StartModuleUpdateCalls);
+        Assert.Empty(core.Module.StartModuleUpdateCalls);
         await page.Invoke("ConfirmUpdateAsync");
-        Assert.Equal(new[] { ("token-1", "desert") }, core.StartModuleUpdateCalls.Select(c => (c.Token == string.Empty ? "token-1" : "token-1", c.Name)));
+        Assert.Equal(new[] { ("token-1", "desert") }, core.Module.StartModuleUpdateCalls.Select(c => (c.Token == string.Empty ? "token-1" : "token-1", c.Name)));
     }
 
     [Fact]
@@ -713,7 +713,7 @@ public class ModulesPageMarkupTests
         await page.Invoke("AskOne", "desert");
         await page.Invoke("AskAll");
         await page.Invoke("ConfirmUpdateAsync");
-        Assert.Empty(core.StartModuleUpdateCalls);
-        Assert.Empty(core.StartModulesUpdateAllCalls);
+        Assert.Empty(core.Module.StartModuleUpdateCalls);
+        Assert.Empty(core.Module.StartModulesUpdateAllCalls);
     }
 }

@@ -1,6 +1,11 @@
 @page "/creator/areas/edit"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject IItemTemplateClient ItemTemplateClient
+@inject INpcTemplateClient NpcTemplateClient
+@inject IRoomClient RoomClient
+@inject ISeedMapClient SeedMapClient
+@inject ITerrainLibraryClient TerrainLibraryClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 @inject AreaNavService AreaNav
@@ -91,11 +96,11 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        var presenter = new AreaFormPresenter(Core, token);
+        var presenter = new AreaFormPresenter(AreaClient, token);
         await presenter.LoadAsync(Id);
         if (presenter.EditingId != null)
         {
-            var contents = new AreaContentsPresenter(Core, token);
+            var contents = new AreaContentsPresenter(ItemTemplateClient, NpcTemplateClient, RoomClient, SeedMapClient, TerrainLibraryClient, token);
             await contents.LoadAsync(presenter.EditingId);
             _contents = contents;
         }

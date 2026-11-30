@@ -7,7 +7,7 @@ namespace MUD.Web.Components.Pages;
 public sealed record NpcTemplateGroup(string AreaId, string Name, string Description, IReadOnlyList<NpcTemplateRecord> Items);
 
 // The NPC template list logic (/creator/npcs). A read-only placeholder: templates grouped by area, nothing to create, edit or delete yet
-// (specs/NPC_TEMPLATES.md). Free of HttpContext and IActionResult (WEB_BLAZOR.md 4.1). Everything goes through IAdminClient.
+// (specs/NPC_TEMPLATES.md). Free of HttpContext and IActionResult (WEB_BLAZOR.md 4.1). Everything goes through INpcTemplateClient and IAreaClient.
 public sealed class NpcTemplateListPresenter
 {
     public const string UnavailableError = "The game is not reachable right now. Please try again later.";
@@ -16,14 +16,15 @@ public sealed class NpcTemplateListPresenter
     public const string Notice = "NPC templates are not available yet. This page is a placeholder.";
     public const string Empty = "There are no NPC templates yet.";
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly INpcTemplateClient _npcTemplateClient;
     private readonly string _token;
     private IReadOnlyList<AreaRecord> _areas = Array.Empty<AreaRecord>();
     private IReadOnlyList<NpcTemplateRecord> _items = Array.Empty<NpcTemplateRecord>();
 
-    public NpcTemplateListPresenter(IAdminClient core, string token)
+    public NpcTemplateListPresenter(IAreaClient areaClient, INpcTemplateClient npcTemplateClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _npcTemplateClient = npcTemplateClient;
         _token = token;
     }
 
@@ -61,8 +62,8 @@ public sealed class NpcTemplateListPresenter
         Error = null;
         try
         {
-            _areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
-            _items = (await _core.ListNpcTemplatesAsync(_token, null, cancellation)).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+            _areas = (await _areaClient.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            _items = (await _npcTemplateClient.ListNpcTemplatesAsync(_token, null, cancellation)).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
             return true;
         }
         catch (CoreUnavailableException) { Error = UnavailableError; }

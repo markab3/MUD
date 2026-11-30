@@ -13,12 +13,25 @@ var url = Environment.GetEnvironmentVariable("MUD_WEB_URL");
 builder.WebHost.UseUrls(string.IsNullOrWhiteSpace(url) ? "http://127.0.0.1:5080" : url);
 
 // Accounts and sign-in go through core's Admin service on frontends.sock (D22, D31). The cookie holds only the session token.
-builder.Services.AddSingleton<IAdminClient>(_ =>
+// One interface per area (WEB_BLAZOR.md 4.1b); every page and service injects only the ones it uses. All twelve share one channel.
+builder.Services.AddSingleton(_ =>
 {
     var socketPath = Environment.GetEnvironmentVariable("MUD_FRONTENDS_SOCKET");
     if (string.IsNullOrWhiteSpace(socketPath)) { socketPath = CoreSocket.ResolvePath(); }
-    return new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(socketPath)));
+    return new Admin.AdminClient(CoreSocket.OpenChannel(socketPath));
 });
+builder.Services.AddSingleton<ISessionClient, GrpcSessionClient>();
+builder.Services.AddSingleton<IRoomClient, GrpcRoomClient>();
+builder.Services.AddSingleton<IPlayerClient, GrpcPlayerClient>();
+builder.Services.AddSingleton<IModuleClient, GrpcModuleClient>();
+builder.Services.AddSingleton<IBehaviorClient, GrpcBehaviorClient>();
+builder.Services.AddSingleton<IGenerationClient, GrpcGenerationClient>();
+builder.Services.AddSingleton<ISeedMapClient, GrpcSeedMapClient>();
+builder.Services.AddSingleton<IDeploymentClient, GrpcDeploymentClient>();
+builder.Services.AddSingleton<ITerrainLibraryClient, GrpcTerrainLibraryClient>();
+builder.Services.AddSingleton<IAreaClient, GrpcAreaClient>();
+builder.Services.AddSingleton<IItemTemplateClient, GrpcItemTemplateClient>();
+builder.Services.AddSingleton<INpcTemplateClient, GrpcNpcTemplateClient>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAccountService, SessionAccountService>();
 // Still used by the password page until core throttles password changes as well.

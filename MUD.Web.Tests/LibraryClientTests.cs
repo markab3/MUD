@@ -9,8 +9,8 @@ using Xunit;
 
 namespace MUD.Web.Tests;
 
-// The terrain library calls of the web's client: GrpcAdminClient over a real Unix socket against a stand-in for core's Admin service,
-// and the FakeAdminClient the page tests use. Every result branch of core's reply is passed through unchanged; the transport
+// The terrain library calls of the web's client: GrpcTerrainLibraryClient over a real Unix socket against a stand-in for core's Admin service,
+// and the FakeTerrainLibraryClient the page tests use. Every result branch of core's reply is passed through unchanged; the transport
 // statuses map onto the two exceptions.
 public class LibraryGrpcClientTests : IDisposable
 {
@@ -119,7 +119,7 @@ public class LibraryGrpcClientTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "wl" + Guid.NewGuid().ToString("N").Substring(0, 8));
     private WebApplication? _app;
 
-    private async Task<GrpcAdminClient> Start()
+    private async Task<GrpcTerrainLibraryClient> Start()
     {
         Directory.CreateDirectory(_directory);
         var socket = Path.Combine(_directory, "f.sock");
@@ -130,7 +130,7 @@ public class LibraryGrpcClientTests : IDisposable
         _app = builder.Build();
         _app.MapGrpcService<StandIn>();
         await _app.StartAsync();
-        return new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
+        return new GrpcTerrainLibraryClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
     }
 
     public void Dispose()
@@ -214,7 +214,7 @@ public class LibraryGrpcClientTests : IDisposable
         Assert.False((await Assert.ThrowsAsync<CoreRefusedException>(() => client.CreateTerrainTypeAsync("low", new TerrainTypeRecord { Id = "a.x" }))).SessionEnded);
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.DeleteTerrainTypeAsync("busy", "a.x"));
 
-        var none = new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "none.sock"))));
+        var none = new GrpcTerrainLibraryClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "none.sock"))));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => none.ListTerrainTypesAsync("tok"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => none.UpdateTerrainTypeAsync("tok", new TerrainTypeRecord { Id = "a.x" }));
     }
@@ -244,7 +244,7 @@ public class LibraryGrpcClientTests : IDisposable
     public async Task WhenNothingListens_EveryLibraryCallReportsCoreUnavailable()
     {
         Directory.CreateDirectory(_directory);
-        var client = new GrpcAdminClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "none.sock"))));
+        var client = new GrpcTerrainLibraryClient(new Admin.AdminClient(CoreSocket.OpenChannel(Path.Combine(_directory, "none.sock"))));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.ListFragmentsAsync("tok"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.GetFragmentAsync("tok", "x"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => client.CreateFeatureTemplateAsync("tok", new FeatureTemplateRecord { Id = "x" }));
@@ -259,7 +259,7 @@ public class FakeLibraryClientTests
     [Fact]
     public async Task OkWrites_ChangeTheFakesStores_AndRecordTheTokenAndCall()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeTerrainLibraryClient();
         Assert.Equal(AdminResult.Ok, (await core.CreateFragmentAsync("tok", Fragment("a"))).Result);
         Assert.Equal("a", Assert.Single(await core.ListFragmentsAsync("tok")).Id);
         Assert.Equal(AdminResult.Ok, (await core.DeleteFragmentAsync("tok", "a")).Result);
@@ -275,7 +275,7 @@ public class FakeLibraryClientTests
     [InlineData(AdminResult.Invalid)]
     public async Task ANonOkResult_IsAnsweredAndTheStoreIsLeftAlone(AdminResult result)
     {
-        var core = new FakeAdminClient { LibraryResult = result, LibraryMessage = "fixed" };
+        var core = new FakeTerrainLibraryClient { LibraryResult = result, LibraryMessage = "fixed" };
         var reply = await core.CreateNeighborPhraseAsync("tok", new NeighborPhraseRecord { Id = "p" });
         Assert.Equal((result, "fixed"), (reply.Result, reply.Message));
         Assert.Empty(core.NeighborPhrases);
@@ -284,18 +284,18 @@ public class FakeLibraryClientTests
     [Fact]
     public async Task UnavailableAndRefusedAreRaisedByEveryLibraryCall()
     {
-        var down = new FakeAdminClient { Unavailable = true };
+        var down = new FakeTerrainLibraryClient { Unavailable = true };
         await Assert.ThrowsAsync<CoreUnavailableException>(() => down.ListFeatureTemplatesAsync("tok"));
         await Assert.ThrowsAsync<CoreUnavailableException>(() => down.UpdateFragmentAsync("tok", Fragment("a")));
 
-        var refusing = new FakeAdminClient { RefuseLibraryCalls = true, RefuseBecauseSessionEndedForLibrary = true };
+        var refusing = new FakeTerrainLibraryClient { RefuseLibraryCalls = true, RefuseBecauseSessionEndedForLibrary = true };
         Assert.True((await Assert.ThrowsAsync<CoreRefusedException>(() => refusing.GetNeighborPhraseAsync("tok", "p"))).SessionEnded);
     }
 
     [Fact]
     public async Task TemplateVersionIsOwnedByTheFake_LikeCore()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeTerrainLibraryClient();
         await core.CreateFeatureTemplateAsync("tok", new FeatureTemplateRecord { Id = "t", Short = "s", Long = "l", Version = 99 });
         Assert.Equal(1, (await core.GetFeatureTemplateAsync("tok", "t"))!.Version);
         await core.UpdateFeatureTemplateAsync("tok", new FeatureTemplateRecord { Id = "t", Short = "s", Long = "changed", Version = 99 });

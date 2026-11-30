@@ -23,7 +23,7 @@ public sealed record ComponentSection(
     string LastOperation,
     bool OutOfDate);
 
-// The Update page logic (admin only; specs/DEPLOYMENT.md "Updating from the website"). Plain logic over IAdminClient so it can be tested with a fake
+// The Update page logic (admin only; specs/DEPLOYMENT.md "Updating from the website"). Plain logic over IDeploymentClient so it can be tested with a fake
 // client. Core does the work: this only asks for the status and for an update, an abort or a branch change. A request can name a component from the
 // fixed enum or a branch (which core checks against a strict pattern and the remote) and nothing else.
 //
@@ -42,14 +42,14 @@ public sealed class UpdatePresenter
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan HeadRefreshInterval = TimeSpan.FromSeconds(60);
 
-    private readonly IAdminClient _core;
+    private readonly IDeploymentClient _deploymentClient;
     private readonly string _token;
     private readonly Func<DateTime> _now;
     private bool _sawRunning;
 
-    public UpdatePresenter(IAdminClient core, string token, Func<DateTime>? utcNow = null)
+    public UpdatePresenter(IDeploymentClient deploymentClient, string token, Func<DateTime>? utcNow = null)
     {
-        _core = core;
+        _deploymentClient = deploymentClient;
         _token = token;
         _now = utcNow ?? (() => DateTime.UtcNow);
     }
@@ -102,7 +102,7 @@ public sealed class UpdatePresenter
         UpdateStatusReply reply;
         try
         {
-            reply = await _core.GetUpdateStatusAsync(_token, cancellation);
+            reply = await _deploymentClient.GetUpdateStatusAsync(_token, cancellation);
         }
         catch (CoreUnavailableException)
         {
@@ -140,7 +140,7 @@ public sealed class UpdatePresenter
         else if (_sawRunning && IsFinal(reply.State)) { _sawRunning = false; }
 
         // The commits side by side. A failure here is not the page's failure: the sections then say "unknown".
-        try { Deployment = await _core.GetDeploymentStatusAsync(_token, cancellation); }
+        try { Deployment = await _deploymentClient.GetDeploymentStatusAsync(_token, cancellation); }
         catch (Exception ex) when (ex is CoreUnavailableException || ex is CoreRefusedException) { }
         return UpdateOutcome.Ok;
     }
@@ -218,7 +218,7 @@ public sealed class UpdatePresenter
         Error = null;
         try
         {
-            var reply = await _core.StartUpdateAsync(_token, which, cancellation);
+            var reply = await _deploymentClient.StartUpdateAsync(_token, which, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -254,7 +254,7 @@ public sealed class UpdatePresenter
         Error = null;
         try
         {
-            var reply = await _core.AbortUpdateAsync(_token, cancellation);
+            var reply = await _deploymentClient.AbortUpdateAsync(_token, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -312,7 +312,7 @@ public sealed class UpdatePresenter
         BranchBusy = true;
         try
         {
-            var reply = await _core.SetUpdateBranchAsync(_token, wanted, cancellation);
+            var reply = await _deploymentClient.SetUpdateBranchAsync(_token, wanted, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:

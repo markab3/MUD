@@ -34,12 +34,16 @@ public sealed class AreaContentsPresenter
     public const int MaxRooms = 100;
     public const string Unavailable = "This list could not be loaded right now. Try again later.";
 
-    private readonly IAdminClient _core;
+    private readonly IItemTemplateClient _itemTemplateClient;
+    private readonly INpcTemplateClient _npcTemplateClient;
+    private readonly IRoomClient _roomClient;
+    private readonly ISeedMapClient _seedMapClient;
+    private readonly ITerrainLibraryClient _terrainLibraryClient;
     private readonly string _token;
 
-    public AreaContentsPresenter(IAdminClient core, string token)
+    public AreaContentsPresenter(IItemTemplateClient itemTemplateClient, INpcTemplateClient npcTemplateClient, IRoomClient roomClient, ISeedMapClient seedMapClient, ITerrainLibraryClient terrainLibraryClient, string token)
     {
-        _core = core;
+        _itemTemplateClient = itemTemplateClient; _npcTemplateClient = npcTemplateClient; _roomClient = roomClient; _seedMapClient = seedMapClient; _terrainLibraryClient = terrainLibraryClient;
         _token = token;
     }
 
@@ -66,19 +70,19 @@ public sealed class AreaContentsPresenter
         Rooms.NewLabel = "New room"; Rooms.NewHref = WebRoutes.CreatorAt(area, null, null, null);
 
         await Fill(Items, async () =>
-            (await _core.ListItemTemplatesAsync(_token, area, cancellation)).Where(i => i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal)
+            (await _itemTemplateClient.ListItemTemplatesAsync(_token, area, cancellation)).Where(i => i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal)
                 .Select(i => new AreaContentEntry(string.IsNullOrWhiteSpace(i.Short) ? i.Id : i.Short + " (" + i.Id + ")", WebRoutes.ItemTemplateEdit(i.Id))).ToList());
         await Fill(Npcs, async () =>
-            (await _core.ListNpcTemplatesAsync(_token, area, cancellation)).Where(i => i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal)
+            (await _npcTemplateClient.ListNpcTemplatesAsync(_token, area, cancellation)).Where(i => i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal)
                 .Select(i => new AreaContentEntry(string.IsNullOrWhiteSpace(i.Short) ? i.Id : i.Short + " (" + i.Id + ")", WebRoutes.NpcTemplatesFor(area))).ToList());
         await Fill(Terrain, async () =>
-            (await _core.ListTerrainTypesAsync(_token, area, cancellation)).Where(t => t.Area == area).OrderBy(t => t.Id, StringComparer.Ordinal)
+            (await _terrainLibraryClient.ListTerrainTypesAsync(_token, area, cancellation)).Where(t => t.Area == area).OrderBy(t => t.Id, StringComparer.Ordinal)
                 .Select(t => new AreaContentEntry(string.IsNullOrWhiteSpace(t.Name) ? t.Id : t.Name + " (" + t.Id + ")", WebRoutes.TerrainFor(area, t.Id))).ToList());
         await Fill(SeedMaps, async () =>
-            (await _core.ListSeedMapsAsync(_token, area, cancellation)).Where(m => m.Area == area).OrderBy(m => m.Name, StringComparer.Ordinal)
+            (await _seedMapClient.ListSeedMapsAsync(_token, area, cancellation)).Where(m => m.Area == area).OrderBy(m => m.Name, StringComparer.Ordinal)
                 .Select(m => new AreaContentEntry(m.Name, WebRoutes.SeedMapEdit(m.Name, area))).ToList());
         await Fill(Rooms, async () =>
-            (await _core.ListRoomsAsync(_token, cancellation)).Where(r => r.Area == area).Select(r => r.Key).OrderBy(k => k, StringComparer.Ordinal)
+            (await _roomClient.ListRoomsAsync(_token, cancellation)).Where(r => r.Area == area).Select(r => r.Key).OrderBy(k => k, StringComparer.Ordinal)
                 .Select(k => new AreaContentEntry(k, WebRoutes.RoomEdit(k))).ToList(), MaxRooms);
     }
 

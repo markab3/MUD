@@ -9,17 +9,18 @@ public enum TerrainListOutcome { Ok, Failed }
 // The terrain library list logic, free of HttpContext, TempData and IActionResult (WEB_BLAZOR.md 4.1). The page is organised as the data is:
 // an AREA owns terrain types, a TERRAIN TYPE owns fragments, feature templates and neighbour phrases. The query string is the only state:
 // ?area=&terrain=&tab=&q=&tag=. Choosing another area resets the terrain to the first terrain type of that area (or to none).
-// Everything goes through IAdminClient; core enforces the role and validates every write. Messages are fixed strings or core's own wording.
+// Everything goes through ITerrainLibraryClient and IAreaClient; core enforces the role and validates every write. Messages are fixed strings or core's own wording.
 public sealed class TerrainListPresenter
 {
     public sealed record Row(string Kind, string Id, string Terrain, int Weight, string Details);
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly ITerrainLibraryClient _terrainLibraryClient;
     private readonly string _token;
 
-    public TerrainListPresenter(IAdminClient core, string token)
+    public TerrainListPresenter(IAreaClient areaClient, ITerrainLibraryClient terrainLibraryClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _terrainLibraryClient = terrainLibraryClient;
         _token = token;
     }
 
@@ -96,18 +97,18 @@ public sealed class TerrainListPresenter
         TagFilter = string.IsNullOrWhiteSpace(tag) ? null : tag.Trim();
         try
         {
-            Areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            Areas = (await _areaClient.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
             // No area supplied by the link: the default area is chosen.
             Area = Areas.Any(a => a.Id == area) ? area : string.IsNullOrWhiteSpace(area) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId) ? MUD.Data.AreaRules.DefaultId : null;
             Types = Area == null ? Array.Empty<TerrainTypeRecord>()
-                : (await _core.ListTerrainTypesAsync(_token, Area, cancellation)).Where(t => t.Area == Area).OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
+                : (await _terrainLibraryClient.ListTerrainTypesAsync(_token, Area, cancellation)).Where(t => t.Area == Area).OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
             Terrain = Types.Any(t => t.Id == terrain) ? terrain : Types.FirstOrDefault()?.Id;
             Fragments = Array.Empty<FragmentRecord>(); Features = Array.Empty<FeatureTemplateRecord>(); Phrases = Array.Empty<NeighborPhraseRecord>();
             if (Terrain != null)
             {
-                Fragments = await _core.ListFragmentsAsync(_token, Terrain, null, cancellation);
-                Features = await _core.ListFeatureTemplatesAsync(_token, Terrain, null, cancellation);
-                Phrases = await _core.ListNeighborPhrasesAsync(_token, Terrain, null, cancellation);
+                Fragments = await _terrainLibraryClient.ListFragmentsAsync(_token, Terrain, null, cancellation);
+                Features = await _terrainLibraryClient.ListFeatureTemplatesAsync(_token, Terrain, null, cancellation);
+                Phrases = await _terrainLibraryClient.ListNeighborPhrasesAsync(_token, Terrain, null, cancellation);
             }
             Rows = BuildRows();
             TypeName = CurrentType?.Name; TypeDescription = CurrentType?.Description;
@@ -131,7 +132,7 @@ public sealed class TerrainListPresenter
         try
         {
             var have = Types.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-            Suggestions = (await _core.ListTerrainColorsAsync(_token, cancellation))
+            Suggestions = (await _terrainLibraryClient.ListTerrainColorsAsync(_token, cancellation))
                 .Where(c => c.Area.Length > 0 ? c.Area == Area : c.Map == Area).Select(c => c.Terrain).Where(n => !string.IsNullOrEmpty(n) && !have.Contains(Area + "." + n))
                 .Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
         }
@@ -231,9 +232,9 @@ public sealed class TerrainListPresenter
         {
             var reply = kind switch
             {
-                TerrainLibrary.Fragment => await _core.DeleteFragmentAsync(_token, id ?? string.Empty, cancellation),
-                TerrainLibrary.Feature => await _core.DeleteFeatureTemplateAsync(_token, id ?? string.Empty, cancellation),
-                _ => await _core.DeleteNeighborPhraseAsync(_token, id ?? string.Empty, cancellation),
+                TerrainLibrary.Fragment => await _terrainLibraryClient.DeleteFragmentAsync(_token, id ?? string.Empty, cancellation),
+                TerrainLibrary.Feature => await _terrainLibraryClient.DeleteFeatureTemplateAsync(_token, id ?? string.Empty, cancellation),
+                _ => await _terrainLibraryClient.DeleteNeighborPhraseAsync(_token, id ?? string.Empty, cancellation),
             };
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;
             switch (reply.Result)
@@ -296,7 +297,7 @@ public sealed class TerrainListPresenter
     {
         try
         {
-            var reply = creating ? await _core.CreateTerrainTypeAsync(_token, record, cancellation) : await _core.UpdateTerrainTypeAsync(_token, record, cancellation);
+            var reply = creating ? await _terrainLibraryClient.CreateTerrainTypeAsync(_token, record, cancellation) : await _terrainLibraryClient.UpdateTerrainTypeAsync(_token, record, cancellation);
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;
             switch (reply.Result)
             {
@@ -332,7 +333,7 @@ public sealed class TerrainListPresenter
         Notice = null;
         try
         {
-            var reply = await _core.DeleteTerrainTypeAsync(_token, id ?? string.Empty, cancellation);
+            var reply = await _terrainLibraryClient.DeleteTerrainTypeAsync(_token, id ?? string.Empty, cancellation);
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;
             switch (reply.Result)
             {

@@ -17,12 +17,13 @@ public sealed class SeedMapListPresenter
 
     private static readonly Regex ColorPattern = new("^#[0-9A-Fa-f]{6}$");
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly ISeedMapClient _seedMapClient;
     private readonly string _token;
 
-    public SeedMapListPresenter(IAdminClient core, string token)
+    public SeedMapListPresenter(IAreaClient areaClient, ISeedMapClient seedMapClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _seedMapClient = seedMapClient;
         _token = token;
     }
 
@@ -47,10 +48,10 @@ public sealed class SeedMapListPresenter
         Error = null;
         try
         {
-            Scope = AreaScope.Resolve(await _core.ListAreasAsync(_token, cancellation), area);
+            Scope = AreaScope.Resolve(await _areaClient.ListAreasAsync(_token, cancellation), area);
             if (!Scope.IsKnown) { Maps = Array.Empty<SeedMapRecord>(); return true; }
             var id = Scope.Area!.Id;
-            Maps = (await _core.ListSeedMapsAsync(_token, id, cancellation)).Where(m => m.Area == id).OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
+            Maps = (await _seedMapClient.ListSeedMapsAsync(_token, id, cancellation)).Where(m => m.Area == id).OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
             return true;
         }
         catch (CoreUnavailableException) { Error = UnavailableError; }

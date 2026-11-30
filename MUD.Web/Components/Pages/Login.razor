@@ -1,6 +1,6 @@
 @page "/login"
 @attribute [AllowAnonymous]
-@inject IAdminClient Core
+@inject ISessionClient SessionClient
 @inject NavigationManager Navigation
 <PageTitle>Log in - Planar Realms</PageTitle>
 <div class="mud-login">
@@ -37,7 +37,7 @@
     private async Task SubmitAsync()
     {
         var remoteKey = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var presenter = new LoginPresenter(Core);
+        var presenter = new LoginPresenter(SessionClient);
         var outcome = await presenter.SignInAsync(Form.Name, Form.Password, remoteKey, HttpContext.RequestAborted);
         if (outcome == LoginOutcome.SignedIn)
         {

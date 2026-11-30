@@ -11,7 +11,7 @@ Owner decisions (fixed; they supersede earlier WASM / JSON API / DTO-project tex
 
 1. Blazor **Server** (.NET 8 Blazor Web App, interactive server rendering) with `Microsoft.FluentUI.AspNetCore.Components`.
    Not WebAssembly. No JSON API, no client project, no shared DTO project, no wasm-tools.
-2. Components run in the `MUD.Web` host and inject `IAdminClient` (gRPC to core) directly. The browser never touches core.
+2. Components run in the `MUD.Web` host and inject the per-area client interfaces they use (`IAreaClient`, `IRoomClient`, ...; gRPC to core, see 4.1b). The browser never touches core.
    `NoDatabaseAccessTests` still holds.
 3. Login and logout stay plain HTTP (cookies cannot be set from a circuit). `SessionAuthenticationHandler` stays; components read
    the user through `AuthenticationState`; the session token is re-checked on circuit start and periodically (D31).
@@ -61,7 +61,7 @@ Plus `Pages/Shared/_Layout.cshtml`: a bare `<nav>`; **no CSS, no stylesheet, no 
 
 ### 1.2 Services (`MUD.Web/Services`)
 
-`AdminClient.cs` (`IAdminClient`, `GrpcAdminClient`, `CoreRefusedException`, `CoreUnavailableException`, `CoreSocket`), `SessionAuthentication.cs`
+the per-area clients (`SessionClient.cs`, `RoomClient.cs`, ... each an `I<Area>Client` and its `Grpc<Area>Client`; see 4.1b) and `CoreClient.cs` (`GrpcCoreClient`, `CoreRefusedException`, `CoreUnavailableException`, `CoreSocket`), `SessionAuthentication.cs`
 (cookie `mud.session`, `SessionAuthenticationHandler`, `SessionAccountService`), `LoginThrottle.cs`, `RoomCreation.cs`
 (`RoomCreationService`, uses `MUD.Data.RoomRules`), `RoomMapLayout.cs`, `RoomRecord.cs`, `PlayerEditing.cs` (`PlayerRules`), `Account.cs`.
 All of these stay as they are (they are not page-technology specific). `MUD.Web` keeps its `MUD.Data` reference (for `RoomRules`)
@@ -71,7 +71,7 @@ and `MUD.Contracts`; both are fine because everything runs on the server.
 
 | File | Methods | Classes | Fate |
 |---|---|---|---|
-| `AccountSessionTests.cs` | 41 | `FakeAdminClient`, `LoginPageTests`, `LogoutPageTests`, `SessionAuthenticationHandlerTests`, `SessionAccountServiceTests`, `PasswordPageTests`, `LoginThrottleTests`, `CoreSocketTests`, `NoMongoForAccountsTests`, `GrpcAdminClientSocketTests` | page tests port to logic classes (6.2); the rest stay |
+| `AccountSessionTests.cs` | 41 | `LoginPageTests`, `LogoutPageTests`, `SessionAuthenticationHandlerTests`, `SessionAccountServiceTests`, `PasswordPageTests`, `LoginThrottleTests`, `CoreSocketTests`, `NoMongoForAccountsTests`, `GrpcSessionAndRoomClientSocketTests` | page tests port to logic classes (6.2); the rest stay |
 | `CreatorTests.cs` | 12 | `CreatorPolicyTests`, `RoomFormValidationTests` | stay |
 | `LibraryClientTests.cs` | 9 | `LibraryGrpcClientTests`, `FakeLibraryClientTests` | stay |
 | `ModulesPageTests.cs` | 19 | `ModulesPageTests` | port |
@@ -114,7 +114,7 @@ added to `MUD.Web.csproj`; no new project in `MUD.sln` except the optional compo
 - **Login is static SSR** (not interactive): it must set the cookie, which only a normal HTTP response can do. It carries `[ExcludeFromInteractiveRouting]`
   and `App.razor` picks the render mode per page (`HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null`), so the rest of the app
   navigates inside one circuit without full page loads. **[verify]** this .NET 8 pattern in the spike.
-- Logout is a **minimal endpoint** `POST /logout` with antiforgery (`app.MapPost("/logout", ...)`) that calls `IAdminClient.LogoutAsync`, deletes the cookie
+- Logout is a **minimal endpoint** `POST /logout` with antiforgery (`app.MapPost("/logout", ...)`) that calls `ISessionClient.LogoutAsync`, deletes the cookie
   and redirects to `/login`. `GET /logout` redirects to `/` (as today). The nav's Log out is an HTML `<form method="post" action="/logout">`
   with `<AntiforgeryToken />`, a real browser POST rather than a circuit event. **[verify]** that the token component works on an interactive page in .NET 8; fallback:
   a button that first calls `LogoutAsync` in the circuit and then navigates with `forceLoad` to a `/logout/done` endpoint that only deletes the cookie (POST-only property then lost; Open question 8).
@@ -126,7 +126,7 @@ added to `MUD.Web.csproj`; no new project in `MUD.sln` except the optional compo
 
 During migration the Razor Pages owned the final URLs, so the Blazor components lived under a temporary prefix **`/next`** (`@page "/next/character"`, ...) and all
 internal links were built from one constants class (now `WebRoutes`), whose prefix was `"/next"` during migration. After the cutover `WebRoutes.Prefix` is `""` and no `/next` route exists.
-Both UIs share the same cookie, the same `IAdminClient` and the same policies, so a user can use either. The cutover card changes the prefix constant and every `@page`
+Both UIs share the same cookie, the same session client and the same policies, so a user can use either. The cutover card changes the prefix constant and every `@page`
 (they use `@page Routes.X` constants where Razor allows, else a find/replace guarded by a route-table test), removes Razor Pages and deletes `_Layout`.
 Per-page cutover (delete a Razor page and take its URL in the same PR) is allowed too (Open question 10).
 
@@ -141,7 +141,7 @@ A circuit lives longer than a request and has no `HttpContext` after start, so:
   `HttpContext` (cascading parameter of `App.razor`, or an `IHttpContextAccessor` read in a circuit handler during connection) **[verify]**. The token never reaches the browser's JS, and is not
   stored in component state that is rendered; components get it only through `CircuitSession`.
 - `SessionAuthenticationStateProvider : RevalidatingServerAuthenticationStateProvider` (replaces the default). Initial state is the principal the handler built.
-  `RevalidationInterval = 30 s` (**[verify]** choice). `ValidateAuthenticationStateAsync` calls `IAdminClient.GetSessionAsync(token)`:
+  `RevalidationInterval = 30 s` (**[verify]** choice). `ValidateAuthenticationStateAsync` calls `ISessionClient.GetSessionAsync(token)`:
   - null (logout, retire, demote, core restart): state becomes anonymous; components redirect to `/login` with `forceLoad` (D31, same as a stale cookie today).
   - role differs: state is rebuilt with the CURRENT role, so a lowered role removes creator/admin UI and policies within one interval;
   - `CoreUnavailableException`: keep the last state (do not sign the user out because core is restarting), mark `CoreStatus.Unavailable` for the shell banner.
@@ -184,7 +184,7 @@ unencrypted, so the localhost bind stays; the password page runs over the Signal
 ### 4.1 Pattern: logic classes plus thin components
 
 To keep the existing tests useful, each PageModel's logic moves into a plain scoped class with no `HttpContext`, `ModelState`, `TempData` or `IActionResult`, and the component only binds and renders.
-Naming: `<Page>Presenter`, in the same folder as its page (see 4.1a). Each takes `IAdminClient` and `CircuitSession`, exposes the same state the page model had (form fields, `Error`, `Notice`, `Rows`, flags), and returns an `Outcome` enum
+Naming: `<Page>Presenter`, in the same folder as its page (see 4.1a). Each takes the client interfaces it uses (4.1b) and the token, exposes the same state the page model had (form fields, `Error`, `Notice`, `Rows`, flags), and returns an `Outcome` enum
 (`Ok`, `NoChange`, `Invalid`, `NotFound`, `Denied`, `Unavailable`, `SignedOut`, ...) instead of an `IActionResult`. Message sentences move **verbatim** into `Messages.cs` constants (`LoginModel.GenericError`, `RetiredError`, `UnavailableError`, `RoomEditModel.RegenWarning`, ...).
 
 | PageModel | New components | Notes |
@@ -218,6 +218,35 @@ What the presenter owns and what the page keeps (applies to every page, and was 
 - The presenter owns state, validation, the save/redirect decision, the draft and its comparison with the stored form, the open confirmations, and view-model building (labels, texts, row lists). A write method that decides where the page goes returns a small record (`RoomEditNext`, `TerrainEditNext`, `PlayerEditNext`, `SeedMapNext`: Url, Notice) and the page only calls `Notices.Set` and `NavigateTo` on it.
 - The page's `@code` keeps rendering glue: parameters and the circuit token, lifecycle calls, event handlers that call the presenter, `Drafts` (browser storage through JS interop), `Notices`, `Navigation`, the busy flag, timers and `StateHasChanged` plumbing.
 - Not extracted: the draft handling (`Edit`, `SaveDraftAsync`, the `OnAfterRenderAsync` offer) and the one-write-at-a-time busy flag are kept by each page that has them (RoomEdit, TerrainEdit, PlayerEdit have the draft code; the busy flag is also in TerrainList, SeedMapEdit, each with its own). The repetition suggests a concept ("a page with a draft in the browser and a pinned Save bar") but the pages differ in what a draft is compared with, when it is offered and what a finished write means, so no shared base class was made; a later card can name it once those three have settled.
+
+### 4.1b The web's clients of core: one interface per area
+
+There is no `IAdminClient`. The web's view of core's Admin service is split along the concepts the rpc service and the admin pages already have
+(table in `specs/ADMIN_API.md`, "The web's view of the Admin service"): `ISessionClient`, `IRoomClient`, `IPlayerClient`, `IAreaClient`,
+`IItemTemplateClient`, `INpcTemplateClient`, `ITerrainLibraryClient`, `ISeedMapClient`, `IBehaviorClient`, `IGenerationClient`, `IModuleClient`,
+`IDeploymentClient` (update and deployment status), in `MUD.Web/Services/<Area>Client.cs`. There is no audit interface because no web page uses audit.
+
+- **Who injects what.** A page injects only the interfaces its presenter takes (`@inject IAreaClient AreaClient`, ...) and passes them to the
+  presenter's constructor; a presenter or service takes only the interfaces its code calls (`AreaNavService` takes `IAreaClient`, `RoomDirectory`
+  `IRoomClient`, `UpdateStatusService` `IDeploymentClient`, `RoomCreationService` `IAreaClient` and `IRoomClient`). Nothing takes the whole service.
+- **No composed interface.** The login flow (`LoginPresenter`, `PasswordPresenter`, `CharacterPresenter`) and the circuit's token handling
+  (`SessionAuthenticationHandler`, `SessionAuthenticationStateProvider`, `SessionRevalidator`, the logout endpoint) are all session calls, so they take
+  `ISessionClient` and need nothing bigger.
+- **Implementation.** One gRPC-backed class per area (`GrpcAreaClient`, ...), each deriving from `GrpcCoreClient` (`CoreClient.cs`), which owns the
+  10 s call deadline and the one mapping of a failed call to `CoreRefusedException` / `CoreUnavailableException`. The rpc groups are independent, so a
+  class per area keeps each file about one concept. `Program.cs` registers one `Admin.AdminClient` (one channel) and each `I<Area>Client` as a singleton.
+  Behaviour, deadlines, null/empty handling and exceptions are as they were; the rpc contract did not change.
+- **Test doubles.** `MUD.Web.Tests/Support/` holds one `Fake<Area>Client` per interface (it implements only that interface and keeps only that area's
+  state and call records). A test builds the fake it needs (`new FakeAreaClient().AddArea("a")`) and passes it to the presenter or service. Tests that
+  render a whole page need several; `Support/FakeCore.cs` groups one fake per interface (`core.Area`, `core.Room`, ...), registers each under its interface
+  and offers the seeding shortcuts (`AddArea`, `AddRoom`, ...) and the whole-core switches (`Unavailable`, `Crash`, ...). It is a bundle for the page
+  harness, not a client: it implements none of the interfaces.
+- **Test files.** The page tests that used to share the fake in `AccountSessionTests.cs` no longer depend on it. Files over 1,000 lines were split by concept:
+  `AccountSessionTests` (the fake moved out), `ItemTemplateWebTests` into `ItemTemplateClientTests`, `ItemTemplatePresenterTests`, `ItemTemplatePageRenderTests`;
+  `MapArrowTests` into `MapArrowTests`, `MapExitWriteTests`, `MapLevelTests`; `BlazorRoomTests` into `BlazorRoomTests` (edit presenter), `BlazorCreatorTests`, `RoomComponentGuardTests`.
+- **Repetition left on purpose.** The `Unavailable` / `Refuse*` / token-recording members of the fakes repeat across the 12 fakes. They are the same idea, a
+  scripted core, but each area records different calls and refuses on different switches, so they are not shared through a base class (it would couple 12
+  fakes to one scripting shape). If a fake base class turns out to be worth having, it is its own card.
 
 ### 4.2 Rules that must not regress
 
@@ -344,13 +373,13 @@ Decisions:
 
 ### 8.1 Projects
 
-Existing `MUD.Web.Tests` keeps xunit and the `FakeAdminClient`. Add **bUnit** (`bunit`, net8-compatible **[verify]**; it supports xunit 2.x) there rather than a new project if package versions allow;
+Existing `MUD.Web.Tests` keeps xunit and the fakes in `Support/`. Add **bUnit** (`bunit`, net8-compatible **[verify]**; it supports xunit 2.x) there rather than a new project if package versions allow;
 otherwise a new `MUD.Web.Components.Tests`. Fluent components need `Services.AddFluentUIComponents()` and `JSInterop.Mode = Loose` **[verify]**.
 
 ### 8.2 PageModel tests port to presenter tests
 
-Because logic moves into `*Presenter` classes (4.1) that take `IAdminClient` and `CircuitSession`, the existing PageModel tests port by replacing the page-model construction, `ModelState`, `TempData` and `IActionResult`
-assertions with presenter state and `Outcome` assertions; the arrangement over `FakeAdminClient` and the expectations (messages, calls made, "core not asked when locked out") stay. Each of the 253 tests is ported, kept, moved to bUnit, or deleted with a reason in the PR description. Required additions:
+Because logic moves into `*Presenter` classes (4.1) that take the per-area client interfaces and the token, the existing PageModel tests port by replacing the page-model construction, `ModelState`, `TempData` and `IActionResult`
+assertions with presenter state and `Outcome` assertions; the arrangement over the per-interface fakes and the expectations (messages, calls made, "core not asked when locked out") stay. Each of the 253 tests is ported, kept, moved to bUnit, or deleted with a reason in the PR description. Required additions:
 
 - `SessionAuthenticationStateProvider`: revalidation returns anonymous for a null session, rebuilds the principal on a role change, keeps state when core is unavailable, and calls `GetSession` with the circuit's token;
 - `CircuitSession` is filled once and never shared across circuits;
@@ -466,7 +495,7 @@ from it). `RoomEditPresenter` exposes `Behaviors` (`BehaviorRow`: hook, module, 
 JSON is shown as it came) and `Searches` (`SearchRow`), both read-only, refilled on every load and empty when core sends none. Layout: one card per entry
 at every width (an `<ol>` of `.mud-behavior`, no table), the config in a native `<details>` (collapsed, no script; the `<summary>` is 44px high), the `<pre>`
 scrolls inside its own box (`max-height: 40vh`), long type names wrap. CSS in `mobile.css` under "Room behaviors", palette variables only. Tests:
-`RoomBehaviorsPageTests` renders the real page with `HtmlRenderer` over `FakeAdminClient` (order, empty state, config, search, older core, save leaves them).
+`RoomBehaviorsPageTests` renders the real page with `HtmlRenderer` over `FakeCore` (order, empty state, config, search, older core, save leaves them).
 
 ## Appendix C. Player and module pages as built (card t_459edd31)
 

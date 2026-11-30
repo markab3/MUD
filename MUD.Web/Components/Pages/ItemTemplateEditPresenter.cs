@@ -23,12 +23,14 @@ public sealed class ItemTemplateEditPresenter
     // The hooks core knows (BehaviorHooks.All), offered as suggestions only: core validates the hook.
     public static readonly IReadOnlyList<string> KnownHooks = new[] { "heartbeat", "command.entered", "living.exit", "living.enter", "item.drop", "item.take" };
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly IBehaviorClient _behaviorClient;
+    private readonly IItemTemplateClient _itemTemplateClient;
     private readonly string _token;
 
-    public ItemTemplateEditPresenter(IAdminClient core, string token, string? id)
+    public ItemTemplateEditPresenter(IAreaClient areaClient, IBehaviorClient behaviorClient, IItemTemplateClient itemTemplateClient, string token, string? id)
     {
-        _core = core;
+        _areaClient = areaClient; _behaviorClient = behaviorClient; _itemTemplateClient = itemTemplateClient;
         _token = token;
         OriginalId = string.IsNullOrWhiteSpace(id) ? null : id;
     }
@@ -116,7 +118,7 @@ public sealed class ItemTemplateEditPresenter
     {
         try
         {
-            Catalogue = await _core.ListBehaviorsAsync(_token, cancellation);
+            Catalogue = await _behaviorClient.ListBehaviorsAsync(_token, cancellation);
             return BehaviorsPresenter.ProvidedKeys(Catalogue);
         }
         catch (Exception) { Catalogue = null; return null; }
@@ -154,7 +156,7 @@ public sealed class ItemTemplateEditPresenter
         Missing = ItemTemplateMissing.None;
         try
         {
-            Areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            Areas = (await _areaClient.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
             if (IsNew)
             {
                 // The default area unless a link supplied one (the page sets NewArea from the query string after this load).
@@ -163,7 +165,7 @@ public sealed class ItemTemplateEditPresenter
                 Provided = await LoadProvidedAsync(cancellation);
                 return ItemTemplateEditOutcome.Ok;
             }
-            var item = await _core.GetItemTemplateAsync(_token, OriginalId!, cancellation);
+            var item = await _itemTemplateClient.GetItemTemplateAsync(_token, OriginalId!, cancellation);
             if (item == null) { return Gone(ItemTemplateMissing.NotFound, GoneText); }
             Fill(item);
             Provided = await LoadProvidedAsync(cancellation);
@@ -195,7 +197,7 @@ public sealed class ItemTemplateEditPresenter
     {
         References = Array.Empty<ItemTemplateReferenceRecord>();
         ReferencesError = null;
-        try { References = (await _core.ListItemTemplateReferencesAsync(_token, OriginalId!, cancellation)).References.ToList(); }
+        try { References = (await _itemTemplateClient.ListItemTemplateReferencesAsync(_token, OriginalId!, cancellation)).References.ToList(); }
         catch (Exception) { ReferencesError = ReferencesUnavailableText; }
     }
 
@@ -244,7 +246,7 @@ public sealed class ItemTemplateEditPresenter
 
         try
         {
-            var reply = IsNew ? await _core.CreateItemTemplateAsync(_token, record, cancellation) : await _core.UpdateItemTemplateAsync(_token, record, cancellation);
+            var reply = IsNew ? await _itemTemplateClient.CreateItemTemplateAsync(_token, record, cancellation) : await _itemTemplateClient.UpdateItemTemplateAsync(_token, record, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:

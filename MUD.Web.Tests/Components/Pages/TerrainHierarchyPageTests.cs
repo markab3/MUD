@@ -65,11 +65,11 @@ public class TerrainHierarchyPageTests
 
         private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, T component) { _provider = provider; _renderer = renderer; _root = root; Component = component; }
 
-        public static async Task<Page<T>> OpenAsync(FakeAdminClient core, Dictionary<string, object?>? query = null)
+        public static async Task<Page<T>> OpenAsync(FakeCore core, Dictionary<string, object?>? query = null)
         {
             TestNav.Navigations.Clear();
             var services = new ServiceCollection();
-            services.AddSingleton<IAdminClient>(core);
+            core.Register(services);
             services.AddSingleton<NavigationManager, TestNav>();
             services.AddSingleton<NoticeService>();
             services.AddSingleton<IJSRuntime>(new NoJs());
@@ -111,15 +111,15 @@ public class TerrainHierarchyPageTests
         public async ValueTask DisposeAsync() { await _renderer.DisposeAsync(); await _provider.DisposeAsync(); }
     }
 
-    private static FakeAdminClient Core()
+    private static FakeCore Core()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeCore();
         core.AddArea("a", "Alpha", "First.", 4).AddArea("b", "Beta", "", 0).AddArea("c", "Gamma");
         core.AddTerrainType("a.forest", "Forest").AddTerrainType("a.grass", "Grass").AddTerrainType("b.sand", "Sand");
-        core.Fragments["g1"] = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Green.", Weight = 1, Terrain = "a.grass", Tags = { "calm" } };
-        core.Fragments["g2"] = new FragmentRecord { Id = "g2", Slot = "opening", Text = "Trees.", Weight = 1, Terrain = "a.forest" };
-        core.FeatureTemplates["t1"] = new FeatureTemplateRecord { Id = "t1", Short = "a rock", Long = "A rock.", Weight = 1, Chance = 1, Version = 1, Terrain = "a.grass" };
-        core.NeighborPhrases["p1"] = new NeighborPhraseRecord { Id = "p1", NeighborTerrain = "a.forest", Text = "Trees {dir}.", Weight = 1, Terrain = "a.grass" };
+        core.TerrainLibrary.Fragments["g1"] = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Green.", Weight = 1, Terrain = "a.grass", Tags = { "calm" } };
+        core.TerrainLibrary.Fragments["g2"] = new FragmentRecord { Id = "g2", Slot = "opening", Text = "Trees.", Weight = 1, Terrain = "a.forest" };
+        core.TerrainLibrary.FeatureTemplates["t1"] = new FeatureTemplateRecord { Id = "t1", Short = "a rock", Long = "A rock.", Weight = 1, Chance = 1, Version = 1, Terrain = "a.grass" };
+        core.TerrainLibrary.NeighborPhrases["p1"] = new NeighborPhraseRecord { Id = "p1", NeighborTerrain = "a.forest", Text = "Trees {dir}.", Weight = 1, Terrain = "a.grass" };
         return core;
     }
 
@@ -207,7 +207,7 @@ public class TerrainHierarchyPageTests
         await page.Invoke("SaveNewTypeAsync");
         html = await page.Html();
         Assert.Contains("Terrain type created.", html);
-        Assert.True(core.TerrainTypes.ContainsKey("c.moor"));
+        Assert.True(core.TerrainLibrary.TerrainTypes.ContainsKey("c.moor"));
         Assert.Equal("/creator/terrain?area=c&terrain=c.moor", TestNav.Navigations.Last().Uri);
         Assert.Contains("<option value=\"c.moor\" selected", html);
         Assert.DoesNotContain("No terrain types yet", html);
@@ -223,19 +223,19 @@ public class TerrainHierarchyPageTests
         var html = await page.Html();
         Assert.Contains("role=\"alertdialog\"", html);
         Assert.Contains("(a.grass)", html);
-        Assert.DoesNotContain(core.TerrainTypeCalls, c => c.StartsWith("DeleteTerrainType"));
-        core.TerrainTypeResult = AdminResult.Refused;
-        core.TerrainTypeMessage = refusal;
+        Assert.DoesNotContain(core.TerrainLibrary.TerrainTypeCalls, c => c.StartsWith("DeleteTerrainType"));
+        core.TerrainLibrary.TerrainTypeResult = AdminResult.Refused;
+        core.TerrainLibrary.TerrainTypeMessage = refusal;
         await page.Invoke("ConfirmDeleteTypeAsync");
         html = await page.Html();
         Assert.Contains(refusal, html);
-        Assert.True(core.TerrainTypes.ContainsKey("a.grass"));
+        Assert.True(core.TerrainLibrary.TerrainTypes.ContainsKey("a.grass"));
         Assert.DoesNotContain("role=\"alertdialog\"", html);
         // Now it works.
-        core.TerrainTypeResult = AdminResult.Ok;
+        core.TerrainLibrary.TerrainTypeResult = AdminResult.Ok;
         await page.Invoke("AskType");
         await page.Invoke("ConfirmDeleteTypeAsync");
-        Assert.False(core.TerrainTypes.ContainsKey("a.grass"));
+        Assert.False(core.TerrainLibrary.TerrainTypes.ContainsKey("a.grass"));
         Assert.Contains("Terrain type deleted.", await page.Html());
     }
 
@@ -349,7 +349,7 @@ public class TerrainHierarchyPageTests
         var p = page.Presenter<TerrainListPresenter>();
         p.TypeName = "Meadow"; p.TypeDescription = "Soft.";
         await page.Invoke("SaveCurrentTypeAsync");
-        Assert.Equal(("Meadow", "Soft."), (core.TerrainTypes["a.grass"].Name, core.TerrainTypes["a.grass"].Description));
+        Assert.Equal(("Meadow", "Soft."), (core.TerrainLibrary.TerrainTypes["a.grass"].Name, core.TerrainLibrary.TerrainTypes["a.grass"].Description));
         var html = await page.Html();
         Assert.Contains("Terrain type saved.", html);
         Assert.Contains("a.grass - Meadow", html);
@@ -363,7 +363,7 @@ public class TerrainHierarchyPageTests
         page.Presenter<TerrainListPresenter>().TypeName = "Draft";
         await page.Refresh();
         Assert.Contains("id=\"tt-name\" value=\"Draft\"", await page.Html());
-        Assert.Equal("Grass", core.TerrainTypes["a.grass"].Name);   // nothing was written
+        Assert.Equal("Grass", core.TerrainLibrary.TerrainTypes["a.grass"].Name);   // nothing was written
     }
 
     [Fact]
@@ -384,7 +384,7 @@ public class TerrainHierarchyPageTests
     {
         await using var none = await Page<TerrainList>.OpenAsync(Core(), Q());
         Assert.DoesNotContain("mud-pinbar", await none.Html());
-        await using var down = await Page<TerrainList>.OpenAsync(new FakeAdminClient { Unavailable = true }, Q("a"));
+        await using var down = await Page<TerrainList>.OpenAsync(new FakeCore { Unavailable = true }, Q("a"));
         var html = await down.Html();
         Assert.Contains(TerrainLibrary.UnavailableError, html);
         Assert.DoesNotContain("mud-pinbar", html);
@@ -437,7 +437,7 @@ public class TerrainHierarchyPageTests
     public async Task Edit_AnEntryWithAMissingTerrainType_RendersAndShowsMissing_ThenSavingNeedsAChoice()
     {
         var core = Core();
-        core.Fragments["stray"] = new FragmentRecord { Id = "stray", Slot = "opening", Text = "Gone.", Weight = 1, Terrain = "a.vanished" };
+        core.TerrainLibrary.Fragments["stray"] = new FragmentRecord { Id = "stray", Slot = "opening", Text = "Gone.", Weight = 1, Terrain = "a.vanished" };
         await using var page = await Page<TerrainEdit>.OpenAsync(core, new() { ["Kind"] = "fragment", ["Id"] = "stray" });
         var html = await page.Html();
         Assert.Contains("(missing: a.vanished)", html);
@@ -445,10 +445,10 @@ public class TerrainHierarchyPageTests
         await page.Invoke("SaveAsync");
         html = await page.Html();
         Assert.Contains(TerrainEditPresenter.TerrainRequired, html);
-        Assert.Equal("a.vanished", core.Fragments["stray"].Terrain);
+        Assert.Equal("a.vanished", core.TerrainLibrary.Fragments["stray"].Terrain);
         await page.Invoke("Edit", (Action)(() => page.Presenter<TerrainEditPresenter>().ChooseTerrain("a.forest")));
         await page.Invoke("SaveAsync");
-        Assert.Equal("a.forest", core.Fragments["stray"].Terrain);
+        Assert.Equal("a.forest", core.TerrainLibrary.Fragments["stray"].Terrain);
         Assert.DoesNotContain("(missing:", await page.Html());
     }
 
@@ -480,7 +480,7 @@ public class TerrainHierarchyPageTests
     public async Task Areas_ACountThatCouldNotBeLoaded_ShowsAQuestionMark_NotAWrongZero()
     {
         var core = Core();
-        core.RefuseItemTemplateCalls = true;
+        core.ItemTemplate.RefuseItemTemplateCalls = true;
         await using var page = await Page<AreaList>.OpenAsync(core);
         var html = await page.Html();
         Assert.Contains("? item templates</a>", html);

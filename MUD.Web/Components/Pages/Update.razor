@@ -1,7 +1,7 @@
 @page "/admin/update"
 @attribute [Authorize(Policy = WebPolicies.AdminOnly)]
 @implements IDisposable
-@inject IAdminClient Core
+@inject IDeploymentClient DeploymentClient
 @inject UpdateStatusService Banner
 <PageTitle>Update - Planar Realms</PageTitle>
 <h1>Update</h1>
@@ -144,7 +144,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        _presenter = new UpdatePresenter(Core, token);
+        _presenter = new UpdatePresenter(DeploymentClient, token);
         await _presenter.LoadAsync();
         _presenter.ShowConfiguredBranch();
         EnsurePolling();

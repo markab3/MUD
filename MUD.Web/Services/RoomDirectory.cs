@@ -7,10 +7,10 @@ namespace MUD.Web.Services;
 // use asks again; callers then get null ("unknown") and show no unknown-key message.
 public sealed class RoomDirectory
 {
-    private readonly IAdminClient _core;
+    private readonly IRoomClient _roomClient;
     private Task<IReadOnlyList<RoomRecord>?>? _load;
 
-    public RoomDirectory(IAdminClient core) { _core = core; }
+    public RoomDirectory(IRoomClient roomClient) { _roomClient = roomClient; }
 
     public void Invalidate() => _load = null;
 
@@ -26,7 +26,7 @@ public sealed class RoomDirectory
     {
         try
         {
-            var rooms = (await _core.ListRoomsAsync(token)).Select(RoomRecord.From).ToList();
+            var rooms = (await _roomClient.ListRoomsAsync(token)).Select(RoomRecord.From).ToList();
             return rooms;
         }
         catch (CoreUnavailableException) { return null; }

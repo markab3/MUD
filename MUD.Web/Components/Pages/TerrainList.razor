@@ -1,6 +1,7 @@
 @page "/creator/terrain"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject ITerrainLibraryClient TerrainLibraryClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 <PageTitle>Terrain library - Planar Realms</PageTitle>
@@ -222,7 +223,7 @@ else
         {
             _token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         }
-        var presenter = new TerrainListPresenter(Core, _token);
+        var presenter = new TerrainListPresenter(AreaClient, TerrainLibraryClient, _token);
         await presenter.LoadAsync(Area, Terrain, Tab, TextFilter, TagFilter);
         presenter.Notice = Notices.Take();
         _presenter = presenter;

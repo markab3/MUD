@@ -369,24 +369,24 @@ public class CharacterPresenterTests
     [Fact]
     public async Task Load_AsksCoreForTheCallersOwnRecord_WithTheirToken_AndNothingElse()
     {
-        var core = new FakeAdminClient();
-        core.OwnPlayers["tok-pat"] = Own("Pat");
-        core.OwnPlayers["tok-quinn"] = Own("Quinn");
-        var presenter = new CharacterPresenter(core, "tok-pat");
+        var core = new FakeCore();
+        core.Session.OwnPlayers["tok-pat"] = Own("Pat");
+        core.Session.OwnPlayers["tok-quinn"] = Own("Quinn");
+        var presenter = new CharacterPresenter(core.Session, "tok-pat");
         await presenter.LoadAsync();
         Assert.Equal("Pat", presenter.Own!.Name);
         Assert.Null(presenter.Error);
-        Assert.Equal(new[] { "tok-pat" }, core.OwnPlayerTokens);
-        Assert.Empty(core.PlayerTokens); // never the creator-only GetPlayer
+        Assert.Equal(new[] { "tok-pat" }, core.Session.OwnPlayerTokens);
+        Assert.Empty(core.Player.PlayerTokens); // never the creator-only GetPlayer
         Assert.Equal("Player", CharacterPresenter.RoleText(presenter.Own.Role));
     }
 
     [Fact]
     public async Task ACreatorAlsoSeesOnlyTheirOwnRecord()
     {
-        var core = new FakeAdminClient().AddPlayer("Pat");
-        core.OwnPlayers["tok-cris"] = Own("Cris", AdminRole.Creator);
-        var presenter = new CharacterPresenter(core, "tok-cris");
+        var core = new FakeCore().AddPlayer("Pat");
+        core.Session.OwnPlayers["tok-cris"] = Own("Cris", AdminRole.Creator);
+        var presenter = new CharacterPresenter(core.Session, "tok-cris");
         await presenter.LoadAsync();
         Assert.Equal("Cris", presenter.Own!.Name);
         Assert.Equal("Creator", CharacterPresenter.RoleText(presenter.Own.Role));
@@ -395,8 +395,8 @@ public class CharacterPresenterTests
     [Fact]
     public async Task WhenCoreIsDown_ThePageShowsTheExistingCoreDownMessage()
     {
-        var core = new FakeAdminClient { Unavailable = true };
-        var presenter = new CharacterPresenter(core, "tok");
+        var core = new FakeCore { Unavailable = true };
+        var presenter = new CharacterPresenter(core.Session, "tok");
         await presenter.LoadAsync();
         Assert.Null(presenter.Own);
         Assert.Equal(Messages.Unavailable, presenter.Error);
@@ -405,8 +405,8 @@ public class CharacterPresenterTests
     [Fact]
     public async Task WhenCoreRefusesTheToken_NothingIsShown_AndAFixedSentenceIs()
     {
-        var core = new FakeAdminClient { RefuseOwnPlayer = true };
-        var presenter = new CharacterPresenter(core, "tok");
+        var core = new FakeCore { Session = { RefuseOwnPlayer = true } };
+        var presenter = new CharacterPresenter(core.Session, "tok");
         await presenter.LoadAsync();
         Assert.Null(presenter.Own);
         Assert.Equal(Messages.CharacterRefused, presenter.Error);
@@ -423,7 +423,7 @@ public class CharacterPresenterTests
     [Fact]
     public void ThePage_IsAuthorizeOnly_UsesTheSelfViewCall_AndShowsNoCredentialFields()
     {
-        var type = typeof(IAdminClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages.Character");
+        var type = typeof(ISessionClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages.Character");
         Assert.Contains(type.GetCustomAttributes(typeof(RouteAttribute), false).Cast<RouteAttribute>(), r => r.Template == "/character");
         Assert.NotEmpty(type.GetCustomAttributes(typeof(AuthorizeAttribute), false));
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

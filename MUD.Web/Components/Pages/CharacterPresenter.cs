@@ -8,12 +8,12 @@ namespace MUD.Web.Components.Pages;
 // echoed beyond the fixed sentences below.
 public sealed class CharacterPresenter
 {
-    private readonly IAdminClient _core;
+    private readonly ISessionClient _sessionClient;
     private readonly string _token;
 
-    public CharacterPresenter(IAdminClient core, string token)
+    public CharacterPresenter(ISessionClient sessionClient, string token)
     {
-        _core = core;
+        _sessionClient = sessionClient;
         _token = token;
     }
 
@@ -26,7 +26,7 @@ public sealed class CharacterPresenter
     {
         Own = null;
         Error = null;
-        try { Own = await _core.GetOwnPlayerAsync(_token, cancellation); }
+        try { Own = await _sessionClient.GetOwnPlayerAsync(_token, cancellation); }
         catch (CoreUnavailableException) { Error = Messages.Unavailable; }
         catch (CoreRefusedException) { Error = Messages.CharacterRefused; }
     }

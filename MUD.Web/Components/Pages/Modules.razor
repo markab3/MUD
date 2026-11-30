@@ -1,7 +1,8 @@
 @page "/creator/modules"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
 @implements IDisposable
-@inject IAdminClient Core
+@inject IDeploymentClient DeploymentClient
+@inject IModuleClient ModuleClient
 <PageTitle>Modules - Planar Realms</PageTitle>
 <h1>Modules</h1>
 @if (_presenter == null)
@@ -178,7 +179,7 @@ else
         var user = (await AuthState).User;
         _admin = user.IsInRole(nameof(AccountRole.Admin));
         var token = user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        _presenter = new ModulesPresenter(Core, token, _admin);
+        _presenter = new ModulesPresenter(DeploymentClient, ModuleClient, token, _admin);
         await _presenter.LoadListAsync();
         EnsurePolling();
         StartHeadRefresh();

@@ -11,13 +11,15 @@ public sealed class CreatorMapPresenter
     public const string GeneratedFallbackFill = "#d6d3d1";
     private static readonly System.Text.RegularExpressions.Regex ColorPattern = new("^#[0-9A-Fa-f]{6}$");
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly IRoomClient _roomClient;
+    private readonly ITerrainLibraryClient _terrainLibraryClient;
     private readonly string _token;
     private readonly Dictionary<(string Map, string Terrain), string> _colors = new();
 
-    public CreatorMapPresenter(IAdminClient core, string token)
+    public CreatorMapPresenter(IAreaClient areaClient, IRoomClient roomClient, ITerrainLibraryClient terrainLibraryClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _roomClient = roomClient; _terrainLibraryClient = terrainLibraryClient;
         _token = token;
     }
 
@@ -64,7 +66,7 @@ public sealed class CreatorMapPresenter
         }
         try
         {
-            var room = await _core.GetRoomAsync(_token, action.OwnerKey, cancellation);
+            var room = await _roomClient.GetRoomAsync(_token, action.OwnerKey, cancellation);
             if (room == null)
             {
                 WireError = Messages.MapExitChanged;
@@ -102,7 +104,7 @@ public sealed class CreatorMapPresenter
             request.Exits.AddRange(exits);
             request.FeaturesPresent = true;
             request.Features.AddRange(room.Features);
-            var reply = await _core.UpdateRoomAsync(_token, request, cancellation);
+            var reply = await _roomClient.UpdateRoomAsync(_token, request, cancellation);
             switch (reply.Result)
             {
                 case MUD.Contracts.AdminResult.Ok:
@@ -141,7 +143,7 @@ public sealed class CreatorMapPresenter
         IReadOnlyList<RoomRecord> all;
         try
         {
-            all = (await _core.ListRoomsAsync(_token, cancellation)).Select(RoomRecord.From).ToList();
+            all = (await _roomClient.ListRoomsAsync(_token, cancellation)).Select(RoomRecord.From).ToList();
         }
         catch (CoreUnavailableException)
         {
@@ -160,7 +162,7 @@ public sealed class CreatorMapPresenter
         var recordIds = new List<string>();
         try
         {
-            foreach (var a in await _core.ListAreasAsync(_token, cancellation))
+            foreach (var a in await _areaClient.ListAreasAsync(_token, cancellation))
             {
                 recordIds.Add(a.Id);
                 _names[a.Id] = a.Name;
@@ -184,7 +186,7 @@ public sealed class CreatorMapPresenter
             // Colours are cosmetic: when core cannot give them, generated rooms get the neutral generated colour.
             try
             {
-                foreach (var c in await _core.ListTerrainColorsAsync(_token, cancellation))
+                foreach (var c in await _terrainLibraryClient.ListTerrainColorsAsync(_token, cancellation))
                 {
                     if (ColorPattern.IsMatch(c.Color)) { _colors[(c.Map, c.Terrain)] = c.Color; }
                 }

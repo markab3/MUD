@@ -9,7 +9,7 @@ public enum ItemTemplateOutcome { Ok, Failed }
 public sealed record ItemTemplateGroup(string AreaId, string Name, string Description, IReadOnlyList<ItemTemplateRecord> Items);
 
 // The item template list logic (/creator/items): templates grouped by area, a text filter and delete. Free of HttpContext and IActionResult
-// (WEB_BLAZOR.md 4.1). Everything goes through IAdminClient; core enforces the role and the delete rules.
+// (WEB_BLAZOR.md 4.1). Everything goes through IItemTemplateClient and IAreaClient; core enforces the role and the delete rules.
 public sealed class ItemTemplateListPresenter
 {
     public const string UnavailableError = "The game is not reachable right now. Please try again later.";
@@ -21,14 +21,15 @@ public sealed class ItemTemplateListPresenter
     public const string DeleteConfirm = "Delete this item template? Anything that copied it keeps its copy.";
     public const string Help = "Item templates are reusable item definitions, organised by area. The id is the area prefix and a local key, like a room key, and cannot be changed once the template exists.";
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
+    private readonly IItemTemplateClient _itemTemplateClient;
     private readonly string _token;
     private IReadOnlyList<AreaRecord> _areas = Array.Empty<AreaRecord>();
     private IReadOnlyList<ItemTemplateRecord> _items = Array.Empty<ItemTemplateRecord>();
 
-    public ItemTemplateListPresenter(IAdminClient core, string token)
+    public ItemTemplateListPresenter(IAreaClient areaClient, IItemTemplateClient itemTemplateClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient; _itemTemplateClient = itemTemplateClient;
         _token = token;
     }
 
@@ -75,8 +76,8 @@ public sealed class ItemTemplateListPresenter
         Error = null;
         try
         {
-            _areas = (await _core.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
-            _items = (await _core.ListItemTemplatesAsync(_token, null, cancellation)).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+            _areas = (await _areaClient.ListAreasAsync(_token, cancellation)).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
+            _items = (await _itemTemplateClient.ListItemTemplatesAsync(_token, null, cancellation)).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
             return ItemTemplateOutcome.Ok;
         }
         catch (CoreUnavailableException) { Error = UnavailableError; }
@@ -103,7 +104,7 @@ public sealed class ItemTemplateListPresenter
         Notice = null;
         try
         {
-            var reply = await _core.DeleteItemTemplateAsync(_token, id ?? string.Empty, cancellation);
+            var reply = await _itemTemplateClient.DeleteItemTemplateAsync(_token, id ?? string.Empty, cancellation);
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;
             switch (reply.Result)
             {

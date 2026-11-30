@@ -117,35 +117,35 @@ public class LinkAdjacentTests
     [Fact]
     public async Task Presenter_LinkAdjacent_AddsToTheFormOnly_AndNeverCallsCore()
     {
-        var core = new FakeAdminClient().AddRoom("t.me", "t", 5, 5, 0).AddRoom("t.n", "t", 5, 6, 0);
-        var presenter = new RoomEditPresenter(core, "token-1", "t.me");
+        var core = new FakeCore().AddRoom("t.me", "t", 5, 5, 0).AddRoom("t.n", "t", 5, 6, 0);
+        var presenter = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, "token-1", "t.me");
         await presenter.LoadAsync();
-        var calls = core.RoomTokens.Count;
-        var result = presenter.LinkAdjacent(core.Rooms.Values.Select(RoomRecord.From).ToList());
-        Assert.Equal(calls, core.RoomTokens.Count);
-        Assert.Empty(core.RoomUpdates);
+        var calls = core.Room.RoomTokens.Count;
+        var result = presenter.LinkAdjacent(core.Room.Rooms.Values.Select(RoomRecord.From).ToList());
+        Assert.Equal(calls, core.Room.RoomTokens.Count);
+        Assert.Empty(core.Room.RoomUpdates);
         Assert.Equal("Added 1 exit to the form: north -> t.n. Save to apply.", result.Status);
         Assert.Equal(("north", "t.n"), (presenter.Exits.Single().Dir, presenter.Exits.Single().To));
-        Assert.Empty(core.Rooms["t.n"].Exits);
+        Assert.Empty(core.Room.Rooms["t.n"].Exits);
     }
 
     [Fact]
     public async Task Presenter_LinkAdjacent_NothingToAdd_SaysSo()
     {
-        var core = new FakeAdminClient().AddRoom("t.me", "t", 5, 5, 0);
-        var presenter = new RoomEditPresenter(core, "token-1", "t.me");
+        var core = new FakeCore().AddRoom("t.me", "t", 5, 5, 0);
+        var presenter = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, "token-1", "t.me");
         await presenter.LoadAsync();
-        Assert.Equal("No adjacent rooms to link.", presenter.LinkAdjacent(core.Rooms.Values.Select(RoomRecord.From).ToList()).Status);
+        Assert.Equal("No adjacent rooms to link.", presenter.LinkAdjacent(core.Room.Rooms.Values.Select(RoomRecord.From).ToList()).Status);
     }
 
     [Fact]
     public async Task Presenter_LinkAdjacent_StopsAtTheFormLimit_AndSaysSo()
     {
-        var core = new FakeAdminClient().AddRoom("t.me", "t", 5, 5, 0).AddRoom("t.n", "t", 5, 6, 0).AddRoom("t.e", "t", 6, 5, 0);
-        var presenter = new RoomEditPresenter(core, "token-1", "t.me");
+        var core = new FakeCore().AddRoom("t.me", "t", 5, 5, 0).AddRoom("t.n", "t", 5, 6, 0).AddRoom("t.e", "t", 6, 5, 0);
+        var presenter = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, "token-1", "t.me");
         await presenter.LoadAsync();
         presenter.Exits = Enumerable.Range(0, RoomEditPresenter.MaxFormExits - 1).Select(i => new ExitInput { Dir = "door" + i, To = "t.x" }).ToList();
-        var result = presenter.LinkAdjacent(core.Rooms.Values.Select(RoomRecord.From).ToList());
+        var result = presenter.LinkAdjacent(core.Room.Rooms.Values.Select(RoomRecord.From).ToList());
         Assert.Equal(RoomEditPresenter.MaxFormExits, presenter.Exits.Count);
         Assert.Equal(1, result.NotAddedForLimit);
         Assert.Contains("1 more not added", result.Status);
@@ -196,10 +196,10 @@ public class LinkAdjacentTests
 
         private Page(ServiceProvider provider, HtmlRenderer renderer, Func<string> root, RoomEdit edit) { _provider = provider; _renderer = renderer; _root = root; _edit = edit; }
 
-        public static async Task<Page> OpenAsync(FakeAdminClient core, string key)
+        public static async Task<Page> OpenAsync(FakeCore core, string key)
         {
             var services = new ServiceCollection();
-            services.AddSingleton<IAdminClient>(core);
+            core.Register(services);
             services.AddSingleton<NavigationManager, TestNav>();
             services.AddSingleton<NoticeService>();
             services.AddSingleton<IJSRuntime>(new NoJs());
@@ -230,14 +230,14 @@ public class LinkAdjacentTests
     }
 
     // t.me at (5,5,0) with an exit north to t.old; neighbours: t.n (north, already linked), t.e (east), t.s (south), and one above.
-    private static FakeAdminClient World() => new FakeAdminClient()
+    private static FakeCore World() => new FakeCore()
         .AddRoom("t.me", "t", 5, 5, 0, ("north", "t.old"))
         .AddRoom("t.n", "t", 5, 6, 0)
         .AddRoom("t.e", "t", 6, 5, 0)
         .AddRoom("t.s", "t", 5, 4, 0)
         .AddRoom("t.up", "t", 5, 5, 1);
 
-    private static int Writes(FakeAdminClient c) => c.RoomUpdates.Count + c.RoomCreates.Count + c.RoomDeletes.Count;
+    private static int Writes(FakeCore c) => c.Room.RoomUpdates.Count + c.Room.RoomCreates.Count + c.Room.RoomDeletes.Count;
 
     [Fact]
     public async Task Page_ShowsTheButton_InTheExitsSection_WithAnAriaLiveStatus()
@@ -261,9 +261,9 @@ public class LinkAdjacentTests
         Assert.Contains("Added 2 exits to the form: east -&gt; t.e, south -&gt; t.s. Save to apply.", html);
         Assert.Equal(2, Regex.Matches(html, "New, not saved yet").Count);
         Assert.DoesNotContain("t.up", html.Substring(html.IndexOf("Added 2 exits", StringComparison.Ordinal)).Split("</details>")[0]);
-        Assert.Empty(core.Rooms["t.e"].Exits);
-        Assert.Empty(core.Rooms["t.s"].Exits);
-        Assert.Single(core.Rooms["t.me"].Exits);
+        Assert.Empty(core.Room.Rooms["t.e"].Exits);
+        Assert.Empty(core.Room.Rooms["t.s"].Exits);
+        Assert.Single(core.Room.Rooms["t.me"].Exits);
     }
 
     [Fact]
@@ -271,12 +271,12 @@ public class LinkAdjacentTests
     {
         var core = World();
         await using var page = await Page.OpenAsync(core, "t.me");
-        var before = core.RoomTokens.Count;
+        var before = core.Room.RoomTokens.Count;
         await page.Call("LinkAdjacentAsync");
-        var afterFirst = core.RoomTokens.Count;
+        var afterFirst = core.Room.RoomTokens.Count;
         Assert.True(afterFirst - before <= 1);
         await page.Call("LinkAdjacentAsync");
-        Assert.Equal(afterFirst, core.RoomTokens.Count);
+        Assert.Equal(afterFirst, core.Room.RoomTokens.Count);
         Assert.Equal(0, Writes(core));
     }
 
@@ -300,9 +300,9 @@ public class LinkAdjacentTests
         var core = World();
         await using var page = await Page.OpenAsync(core, "t.me");
         await page.Call("LinkAdjacentAsync");
-        Assert.Empty(core.RoomUpdates);
+        Assert.Empty(core.Room.RoomUpdates);
         await page.Call("SaveAsync");
-        var sent = Assert.Single(core.RoomUpdates);
+        var sent = Assert.Single(core.Room.RoomUpdates);
         Assert.Equal(new[] { "north>t.old", "east>t.e", "south>t.s" }, sent.Exits.Select(e => e.Name + ">" + e.To).ToArray());
         Assert.DoesNotContain("New, not saved yet", await page.Html());
     }
@@ -317,7 +317,7 @@ public class LinkAdjacentTests
         presenter.Exits.Add(new ExitInput { Dir = "east", To = "t.elsewhere" });
         await page.Call("LinkAdjacentAsync");
         await page.Call("SaveAsync");
-        Assert.Equal(new[] { "north>t.old", "east>t.elsewhere", "south>t.s" }, core.RoomUpdates.Single().Exits.Select(e => e.Name + ">" + e.To).ToArray());
+        Assert.Equal(new[] { "north>t.old", "east>t.elsewhere", "south>t.s" }, core.Room.RoomUpdates.Single().Exits.Select(e => e.Name + ">" + e.To).ToArray());
     }
 
     [Fact]

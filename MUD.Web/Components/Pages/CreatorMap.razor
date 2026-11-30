@@ -1,6 +1,8 @@
 @page "/creator/world"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject IRoomClient RoomClient
+@inject ITerrainLibraryClient TerrainLibraryClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 <PageTitle>World - Planar Realms</PageTitle>
@@ -151,7 +153,7 @@ else
             _token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
             _notice = Notices.Take();
         }
-        var presenter = new CreatorMapPresenter(Core, _token);
+        var presenter = new CreatorMapPresenter(AreaClient, RoomClient, TerrainLibraryClient, _token);
         var outcome = await presenter.LoadAsync(Area, Z, default, Gx, Gy);
         if (outcome == MapOutcome.Denied)
         {
@@ -172,9 +174,9 @@ else
         _busy = true;
         try
         {
-            var write = new CreatorMapPresenter(Core, _token);
+            var write = new CreatorMapPresenter(AreaClient, RoomClient, TerrainLibraryClient, _token);
             await write.ApplyAsync(action);
-            var presenter = new CreatorMapPresenter(Core, _token);
+            var presenter = new CreatorMapPresenter(AreaClient, RoomClient, TerrainLibraryClient, _token);
             var outcome = await presenter.LoadAsync(Area, Z, default, Gx, Gy);
             if (outcome == MapOutcome.Denied) { Navigation.NavigateTo(WebRoutes.AccessDenied); return; }
             presenter.CarryWire(write.WireNotice, write.WireError);

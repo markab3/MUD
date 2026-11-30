@@ -9,12 +9,12 @@ public enum PasswordOutcome { Changed, Failed }
 // address come from the circuit's user. Nothing submitted is ever kept: the component clears its fields after each submit.
 public sealed class PasswordPresenter
 {
-    private readonly IAdminClient _core;
+    private readonly ISessionClient _sessionClient;
     private readonly LoginThrottle _throttle;
 
-    public PasswordPresenter(IAdminClient core, LoginThrottle throttle)
+    public PasswordPresenter(ISessionClient sessionClient, LoginThrottle throttle)
     {
-        _core = core;
+        _sessionClient = sessionClient;
         _throttle = throttle;
     }
 
@@ -37,7 +37,7 @@ public sealed class PasswordPresenter
         ChangePasswordReply reply;
         try
         {
-            reply = await _core.ChangePasswordAsync(token, current ?? string.Empty, replacement ?? string.Empty, confirm ?? string.Empty, cancellation);
+            reply = await _sessionClient.ChangePasswordAsync(token, current ?? string.Empty, replacement ?? string.Empty, confirm ?? string.Empty, cancellation);
         }
         catch (CoreUnavailableException)
         {

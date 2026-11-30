@@ -1,6 +1,9 @@
 @page "/creator/rooms/{Key}"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject IBehaviorClient BehaviorClient
+@inject IGenerationClient GenerationClient
+@inject IRoomClient RoomClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 @inject DraftStore Drafts
@@ -213,7 +216,7 @@ else
         _user = user.FindFirstValue(ClaimTypes.Name) ?? string.Empty;
         _draftKey = DraftStore.KeyFor(_user, WebRoutes.RoomEdit(Key));
         RoomsDirectory.Invalidate();
-        var presenter = new RoomEditPresenter(Core, _token, Key);
+        var presenter = new RoomEditPresenter(AreaClient, BehaviorClient, GenerationClient, RoomClient, _token, Key);
         if (await presenter.LoadAsync() == RoomEditOutcome.Ok)
         {
             await presenter.LoadAreasAsync();

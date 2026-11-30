@@ -11,15 +11,17 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // The terrain library pages of the Blazor UI (WEB_BLAZOR.md 4.1): TerrainPagesTests ported from the Razor page models to the presenters.
-// Same arrangement over FakeAdminClient, same sentences and calls. HTTP status codes become TerrainEditMissing values (WEB_BLAZOR.md 7.3).
+// Same arrangement over the fakes in Support, same sentences and calls. HTTP status codes become TerrainEditMissing values (WEB_BLAZOR.md 7.3).
 // The Razor pages and their tests stay until the cutover card. LibraryClientTests (gRPC client and fake) are unchanged.
 public class TerrainPresenterTests
 {
     private const string Token = "token-1";
 
-    private static FakeAdminClient Core()
+    private static FakeAreaClient Areas() => new FakeAreaClient().AddArea("a").AddArea("b").AddArea("c");
+
+    private static FakeTerrainLibraryClient Core()
     {
-        var core = new FakeAdminClient();
+        var core = new FakeTerrainLibraryClient();
         var f1 = new FragmentRecord { Id = "g1", Slot = "opening", Text = "Grass.", Weight = 2 };
         f1.Terrain = "a.grass"; f1.Tags.Add("calm");
         var f2 = new FragmentRecord { Id = "orphan", Slot = "opening", Text = "Nothing.", Weight = 1, Terrain = "a.forest" };
@@ -27,23 +29,23 @@ public class TerrainPresenterTests
         t1.Terrain = "a.forest";
         var p1 = new NeighborPhraseRecord { Id = "p1", NeighborTerrain = "a.river", Text = "A river flows {dir} of here.", Weight = 1 };
         p1.Terrain = "a.grass";
-        core.AddArea("a").AddArea("b").AddArea("c");
+
         core.AddTerrainType("a.forest").AddTerrainType("a.grass").AddTerrainType("a.river").AddTerrainType("b.sand");
         core.Fragments["g1"] = f1; core.Fragments["orphan"] = f2;
         core.FeatureTemplates["t1"] = t1; core.NeighborPhrases["p1"] = p1;
         return core;
     }
 
-    private static async Task<TerrainListPresenter> List(FakeAdminClient core, string? area = null, string? terrain = null, string? tab = null, string? text = null, string? tag = null)
+    private static async Task<TerrainListPresenter> List(FakeTerrainLibraryClient core, string? area = null, string? terrain = null, string? tab = null, string? text = null, string? tag = null)
     {
-        var list = new TerrainListPresenter(core, Token);
+        var list = new TerrainListPresenter(Areas(), core, Token);
         await list.LoadAsync(area, terrain, tab, text, tag);
         return list;
     }
 
-    private static async Task<TerrainEditPresenter> Edit(FakeAdminClient core, string? kind, string? id, string? area = null, string? terrain = null)
+    private static async Task<TerrainEditPresenter> Edit(FakeTerrainLibraryClient core, string? kind, string? id, string? area = null, string? terrain = null)
     {
-        var edit = new TerrainEditPresenter(core, Token, kind, id, area, terrain);
+        var edit = new TerrainEditPresenter(Areas(), core, Token, kind, id, area, terrain);
         await edit.LoadAsync();
         return edit;
     }
@@ -161,9 +163,9 @@ public class TerrainPresenterTests
     [Fact]
     public async Task List_CoreRefusedSession_ShowsTheForbiddenMessage()
     {
-        var core = Core();
-        core.RefuseAreaCalls = true;
-        var page = new TerrainListPresenter(core, Token);
+        var areas = Areas();
+        areas.RefuseAreaCalls = true;
+        var page = new TerrainListPresenter(areas, Core(), Token);
         Assert.Equal(TerrainListOutcome.Failed, await page.LoadAsync("a", null, null, null, null));
         Assert.Equal(TerrainLibrary.ForbiddenError, page.Error);
         Assert.Empty(page.Rows);
@@ -172,7 +174,7 @@ public class TerrainPresenterTests
     [Fact]
     public async Task List_CoreUnavailable_ShowsAFixedMessage()
     {
-        var page = new TerrainListPresenter(new FakeAdminClient { Unavailable = true }, Token);
+        var page = new TerrainListPresenter(new FakeAreaClient { Unavailable = true }, new FakeTerrainLibraryClient(), Token);
         Assert.Equal(TerrainListOutcome.Failed, await page.LoadAsync(null, null, null, null, null));
         Assert.Equal(TerrainLibrary.UnavailableError, page.Error);
     }
@@ -366,7 +368,7 @@ public class TerrainPresenterTests
     public async Task Delete_Ok_SaysDeleted_AndRemoves(string kind, string id)
     {
         var core = Core();
-        var page = new TerrainListPresenter(core, Token);
+        var page = new TerrainListPresenter(Areas(), core, Token);
         Assert.Equal(TerrainListOutcome.Ok, await page.DeleteAsync(kind, id));
         Assert.Equal("Deleted.", page.Notice);
         Assert.False(core.Fragments.ContainsKey(id) || core.FeatureTemplates.ContainsKey(id) || core.NeighborPhrases.ContainsKey(id));
@@ -383,7 +385,7 @@ public class TerrainPresenterTests
     {
         var core = Core();
         core.LibraryResult = result;
-        var page = new TerrainListPresenter(core, Token);
+        var page = new TerrainListPresenter(Areas(), core, Token);
         Assert.Equal(TerrainListOutcome.Ok, await page.DeleteAsync("fragment", "g1"));
         Assert.Equal(expected, page.Notice);
         Assert.True(core.Fragments.ContainsKey("g1"));
@@ -394,7 +396,7 @@ public class TerrainPresenterTests
     {
         var core = Core();
         core.LibraryResult = AdminResult.NoChange;
-        var page = new TerrainListPresenter(core, Token);
+        var page = new TerrainListPresenter(Areas(), core, Token);
         await page.DeleteAsync("fragment", "g1");
         Assert.Equal("Nothing was changed.", page.Notice);
         core.LibraryMessage = "Already gone.";
@@ -406,7 +408,7 @@ public class TerrainPresenterTests
     public async Task Delete_UnknownKind_IsRefusedWithoutACall()
     {
         var core = Core();
-        var page = new TerrainListPresenter(core, Token);
+        var page = new TerrainListPresenter(Areas(), core, Token);
         Assert.Equal(TerrainListOutcome.Failed, await page.DeleteAsync("bogus", "g1"));
         Assert.Equal(TerrainLibrary.FailedError, page.Error);
         Assert.Empty(core.LibraryCalls);
@@ -417,7 +419,7 @@ public class TerrainPresenterTests
     {
         var core = Core();
         core.RefuseLibraryCalls = true;
-        var page = new TerrainListPresenter(core, Token);
+        var page = new TerrainListPresenter(Areas(), core, Token);
         Assert.Equal(TerrainListOutcome.Failed, await page.DeleteAsync("fragment", "g1"));
         Assert.Equal(TerrainLibrary.ForbiddenError, page.Error);
     }
@@ -569,7 +571,7 @@ public class TerrainPresenterTests
     [Fact]
     public async Task Edit_CoreUnavailableOrRefused_ShowsFixedMessages()
     {
-        var down = await Edit(new FakeAdminClient { Unavailable = true }, "fragment", "g1");
+        var down = await Edit(new FakeTerrainLibraryClient { Unavailable = true }, "fragment", "g1");
         Assert.Equal(TerrainEditMissing.Unavailable, down.Missing);
         Assert.Equal(TerrainLibrary.UnavailableError, down.Error);
         var core = Core();
@@ -693,7 +695,7 @@ public class TerrainPresenterTests
     public async Task Save_UnknownKind_NeverReachesCore()
     {
         var core = Core();
-        var page = new TerrainEditPresenter(core, Token, "bogus", null) { NewId = "x" };
+        var page = new TerrainEditPresenter(Areas(), core, Token, "bogus", null) { NewId = "x" };
         Assert.Equal(TerrainEditOutcome.Missing, await page.SaveAsync());
         Assert.Empty(core.LibraryCalls);
     }
@@ -721,7 +723,7 @@ public class TerrainPresenterTests
     // ---- shape ----
 
     private static Type Component(string name) =>
-        typeof(IAdminClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages." + name);
+        typeof(ISessionClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages." + name);
 
     [Fact]
     public void TerrainEdit_HasNoDetailField_TheLongFieldIsTheLookText_AndAnOldDraftWithDetailIsIgnored()
@@ -740,7 +742,7 @@ public class TerrainPresenterTests
     [Fact]
     public void TheVersionHintNoLongerNamesDetail()
     {
-        Assert.DoesNotContain("detail", new TerrainEditPresenter(new FakeAdminClient(), Token, TerrainLibrary.Feature, "x").VersionHint, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("detail", new TerrainEditPresenter(new FakeAreaClient(), new FakeTerrainLibraryClient(), Token, TerrainLibrary.Feature, "x").VersionHint, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Read(string relative)

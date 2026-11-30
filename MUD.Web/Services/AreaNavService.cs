@@ -11,16 +11,16 @@ public sealed class AreaNavService
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(30);
 
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
     private readonly Func<DateTime> _now;
     private DateTime _loadedAt = DateTime.MinValue;
     private string _token = string.Empty;
 
-    public AreaNavService(IAdminClient core) : this(core, () => DateTime.UtcNow) { }
+    public AreaNavService(IAreaClient areaClient) : this(areaClient, () => DateTime.UtcNow) { }
 
-    public AreaNavService(IAdminClient core, Func<DateTime> now)
+    public AreaNavService(IAreaClient areaClient, Func<DateTime> now)
     {
-        _core = core;
+        _areaClient = areaClient;
         _now = now;
     }
 
@@ -41,7 +41,7 @@ public sealed class AreaNavService
         LoadCount++;
         try
         {
-            Areas = (await _core.ListAreasAsync(_token, cancellation)).ToList();
+            Areas = (await _areaClient.ListAreasAsync(_token, cancellation)).ToList();
             Status = Areas.Count == 0 ? AreaNavStatus.Empty : AreaNavStatus.Ok;
         }
         catch (Exception e) when (e is not OperationCanceledException)

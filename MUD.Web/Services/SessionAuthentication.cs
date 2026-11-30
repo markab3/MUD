@@ -53,12 +53,12 @@ public static class SessionAuthentication
 // (logout, retire, demote, core restart) is anonymous, and the stale cookie is removed.
 public sealed class SessionAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
-    private readonly IAdminClient _core;
+    private readonly ISessionClient _sessionClient;
 
-    public SessionAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IAdminClient core)
+    public SessionAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ISessionClient sessionClient)
         : base(options, logger, encoder)
     {
-        _core = core;
+        _sessionClient = sessionClient;
     }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -71,7 +71,7 @@ public sealed class SessionAuthenticationHandler : AuthenticationHandler<Authent
         SessionInfoReply? session;
         try
         {
-            session = await _core.GetSessionAsync(token, Context.RequestAborted);
+            session = await _sessionClient.GetSessionAsync(token, Context.RequestAborted);
         }
         catch (CoreUnavailableException)
         {

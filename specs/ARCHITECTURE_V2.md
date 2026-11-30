@@ -272,6 +272,10 @@ Rules that survive unchanged (and where they are enforced in V2):
 In phases 1 to 5 the telnet front end is a project inside the core process and calls the core API as a C# interface;
 the `frontends.sock` endpoint only exists from phase 4 and is first used by the web (phase 6) and the telnet process (phase 7).
 
+The web sees the Admin service through one small interface per area (`ISessionClient`, `IRoomClient`, `IAreaClient`, `IDeploymentClient`, ...; list in
+`specs/ADMIN_API.md`, rules in `specs/WEB_BLAZOR.md` 4.1b), all over one channel on `frontends.sock`. There is no interface that covers the whole service:
+a page, presenter or service takes only the areas it calls, and the test doubles are one fake per interface.
+
 Responsibilities:
 
 | Process | Owns | Does not do |

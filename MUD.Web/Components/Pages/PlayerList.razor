@@ -1,6 +1,6 @@
 @page "/creator/players"
 @attribute [Authorize(Policy = WebPolicies.AdminOnly)]
-@inject IAdminClient Core
+@inject IPlayerClient PlayerClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 <PageTitle>Players - Planar Realms</PageTitle>
@@ -106,7 +106,7 @@ else
         {
             _token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         }
-        var presenter = new PlayerListPresenter(Core, _token);
+        var presenter = new PlayerListPresenter(PlayerClient, _token);
         await presenter.LoadAsync(Filter, Sort, PageNumber ?? 1);
         _presenter = presenter;
         _liveError = null;
@@ -119,7 +119,7 @@ else
     private async Task<Action?> ApplyFilterAsync(string text, CancellationToken cancellation)
     {
         var descending = _presenter?.Descending ?? false;
-        var presenter = new PlayerListPresenter(Core, _token);
+        var presenter = new PlayerListPresenter(PlayerClient, _token);
         var outcome = await presenter.LoadAsync(text, descending ? "desc" : "asc", 1, cancellation);
         if (cancellation.IsCancellationRequested) { return null; }
         return () =>

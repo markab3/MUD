@@ -23,34 +23,34 @@ public class RoomCreationServiceTests
     [Fact]
     public async Task Create_SendsTheFullKeyAndTheFormToCore_WithTheToken()
     {
-        var core = new FakeAdminClient();
-        var result = await new RoomCreationService(core).CreateAsync(Form(), "token-1");
+        var core = new FakeCore();
+        var result = await new RoomCreationService(core.Area, core.Room).CreateAsync(Form(), "token-1");
         Assert.Equal(RoomCreationStatus.Created, result.Status);
         Assert.Equal("t.new", result.CreatedKey);
-        var sent = Assert.Single(core.RoomCreates);
+        var sent = Assert.Single(core.Room.RoomCreates);
         Assert.Equal("t.new", sent.Key);
         Assert.Equal("t", sent.Area);
         Assert.Equal("a new room", sent.ShortDescription);
         Assert.Equal("Long.", sent.LongDescription);
         var exit = Assert.Single(sent.Exits);
         Assert.Equal(("north", "t.hall"), (exit.Name, exit.To));
-        Assert.Equal(new[] { "token-1" }, core.RoomTokens);
+        Assert.Equal(new[] { "token-1" }, core.Room.RoomTokens);
     }
 
     [Fact]
     public async Task Create_BlankCoordinates_AreSentAsAbsent_NotZero()
     {
-        var core = new FakeAdminClient();
-        await new RoomCreationService(core).CreateAsync(Form(), "token-1");
-        var sent = Assert.Single(core.RoomCreates);
+        var core = new FakeCore();
+        await new RoomCreationService(core.Area, core.Room).CreateAsync(Form(), "token-1");
+        var sent = Assert.Single(core.Room.RoomCreates);
         Assert.False(sent.HasX);
         Assert.False(sent.HasY);
         Assert.False(sent.HasZ);
 
         var placed = Form();
         placed.X = 0; placed.Y = 3; placed.Z = -1;
-        await new RoomCreationService(core).CreateAsync(placed, "token-1");
-        var second = core.RoomCreates[1];
+        await new RoomCreationService(core.Area, core.Room).CreateAsync(placed, "token-1");
+        var second = core.Room.RoomCreates[1];
         Assert.Equal((0, 3, -1), (second.X, second.Y, second.Z));
         Assert.True(second.HasX);
     }
@@ -58,16 +58,16 @@ public class RoomCreationServiceTests
     [Fact]
     public async Task Create_ExistingKey_IsReportedAsKeyExists()
     {
-        var core = new FakeAdminClient { RoomEditResult = AdminResult.AlreadyExists };
-        Assert.Equal(RoomCreationStatus.KeyExists, (await new RoomCreationService(core).CreateAsync(Form("hall"), "token-1")).Status);
+        var core = new FakeCore { Room = { RoomEditResult = AdminResult.AlreadyExists } };
+        Assert.Equal(RoomCreationStatus.KeyExists, (await new RoomCreationService(core.Area, core.Room).CreateAsync(Form("hall"), "token-1")).Status);
     }
 
     [Fact]
     public async Task Create_InvalidReply_CarriesCoreFieldErrors()
     {
-        var core = new FakeAdminClient { RoomEditResult = AdminResult.Invalid };
-        core.RoomEditErrors.Add(new FieldError { Field = "Short", Message = "Too long." });
-        var result = await new RoomCreationService(core).CreateAsync(Form(), "token-1");
+        var core = new FakeCore { Room = { RoomEditResult = AdminResult.Invalid } };
+        core.Room.RoomEditErrors.Add(new FieldError { Field = "Short", Message = "Too long." });
+        var result = await new RoomCreationService(core.Area, core.Room).CreateAsync(Form(), "token-1");
         Assert.Equal(RoomCreationStatus.Invalid, result.Status);
         Assert.Contains(result.FieldErrors, e => e.Field == "Short" && e.Message == "Too long.");
     }
@@ -76,9 +76,9 @@ public class RoomCreationServiceTests
     public async Task Create_ForbiddenResultOrRefusedSession_IsForbidden()
     {
         Assert.Equal(RoomCreationStatus.Forbidden,
-            (await new RoomCreationService(new FakeAdminClient { RoomEditResult = AdminResult.Forbidden }).CreateAsync(Form(), "t")).Status);
+            (await new RoomCreationService(new FakeAreaClient(), new FakeRoomClient { RoomEditResult = AdminResult.Forbidden }).CreateAsync(Form(), "t")).Status);
         Assert.Equal(RoomCreationStatus.Forbidden,
-            (await new RoomCreationService(new FakeAdminClient { RefuseRoomCalls = true }).CreateAsync(Form(), "t")).Status);
+            (await new RoomCreationService(new FakeAreaClient(), new FakeRoomClient { RefuseRoomCalls = true }).CreateAsync(Form(), "t")).Status);
     }
 
     [Theory]
@@ -87,25 +87,25 @@ public class RoomCreationServiceTests
     [InlineData(AdminResult.Refused)]
     public async Task Create_OtherRefusals_AreFailed(AdminResult result)
     {
-        var core = new FakeAdminClient { RoomEditResult = result };
-        Assert.Equal(RoomCreationStatus.Failed, (await new RoomCreationService(core).CreateAsync(Form(), "token-1")).Status);
+        var core = new FakeCore { Room = { RoomEditResult = result } };
+        Assert.Equal(RoomCreationStatus.Failed, (await new RoomCreationService(core.Area, core.Room).CreateAsync(Form(), "token-1")).Status);
     }
 
     [Fact]
     public async Task Create_InvalidLocalKey_IsRejectedHere_AndCoreIsNotCalled()
     {
-        var core = new FakeAdminClient();
-        var result = await new RoomCreationService(core).CreateAsync(Form("Bad Key"), "token-1");
+        var core = new FakeCore();
+        var result = await new RoomCreationService(core.Area, core.Room).CreateAsync(Form("Bad Key"), "token-1");
         Assert.Equal(RoomCreationStatus.Invalid, result.Status);
         Assert.Contains(result.FieldErrors, e => e.Field == "Key");
-        Assert.Empty(core.RoomCreates);
+        Assert.Empty(core.Room.RoomCreates);
     }
 
     [Fact]
     public async Task Create_WhenCoreIsUnavailable_Throws()
     {
         await Assert.ThrowsAsync<CoreUnavailableException>(() =>
-            new RoomCreationService(new FakeAdminClient { Unavailable = true }).CreateAsync(Form(), "token-1"));
+            new RoomCreationService(new FakeAreaClient(), new FakeRoomClient { Unavailable = true }).CreateAsync(Form(), "token-1"));
     }
 }
 

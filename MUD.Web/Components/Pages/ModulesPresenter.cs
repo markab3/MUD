@@ -45,15 +45,16 @@ public sealed class ModulesPresenter
     public const string StaleText = "The repository could not be reached; this is the last data that was read.";
     public const string UnknownText = "Unknown";
 
-    private readonly IAdminClient _core;
+    private readonly IDeploymentClient _deploymentClient;
+    private readonly IModuleClient _moduleClient;
     private readonly string _token;
     private readonly bool _admin;
     private readonly Func<DateTime> _now;
     private bool _sawRunning;
 
-    public ModulesPresenter(IAdminClient core, string token, bool admin = false, Func<DateTime>? utcNow = null)
+    public ModulesPresenter(IDeploymentClient deploymentClient, IModuleClient moduleClient, string token, bool admin = false, Func<DateTime>? utcNow = null)
     {
-        _core = core;
+        _deploymentClient = deploymentClient; _moduleClient = moduleClient;
         _token = token;
         _admin = admin;
         _now = utcNow ?? (() => DateTime.UtcNow);
@@ -198,7 +199,7 @@ public sealed class ModulesPresenter
         Error = null;
         try
         {
-            Items = await _core.ListModulesAsync(_token, cancellation);
+            Items = await _moduleClient.ListModulesAsync(_token, cancellation);
             return ModulesOutcome.Ok;
         }
         catch (CoreUnavailableException) { Error = Messages.Unavailable; }
@@ -213,7 +214,7 @@ public sealed class ModulesPresenter
     public async Task<ModulesOutcome> LoadListAsync(CancellationToken cancellation = default)
     {
         DeploymentStatusReply reply;
-        try { reply = await _core.GetDeploymentStatusAsync(_token, cancellation); }
+        try { reply = await _deploymentClient.GetDeploymentStatusAsync(_token, cancellation); }
         catch (CoreUnavailableException)
         {
             CoreAway = true;
@@ -247,7 +248,7 @@ public sealed class ModulesPresenter
         {
             try
             {
-                var status = await _core.GetUpdateStatusAsync(_token, cancellation);
+                var status = await _deploymentClient.GetUpdateStatusAsync(_token, cancellation);
                 UpdatesNotConfigured = status.Result == AdminResult.Refused || !status.Enabled;
                 Status = UpdatesNotConfigured ? null : status;
                 if (OperationRunning) { _sawRunning = true; }
@@ -359,7 +360,7 @@ public sealed class ModulesPresenter
         Error = null;
         try
         {
-            var reply = name == null ? await _core.StartModulesUpdateAllAsync(_token, cancellation) : await _core.StartModuleUpdateAsync(_token, name, cancellation);
+            var reply = name == null ? await _moduleClient.StartModulesUpdateAllAsync(_token, cancellation) : await _moduleClient.StartModuleUpdateAsync(_token, name, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:
@@ -397,9 +398,9 @@ public sealed class ModulesPresenter
             var n = name ?? string.Empty;
             var (call, okText) = action switch
             {
-                ModuleAction.Start => (_core.StartModuleAsync(_token, n, cancellation), "Start requested."),
-                ModuleAction.Stop => (_core.StopModuleAsync(_token, n, cancellation), "Stop requested."),
-                _ => (_core.RestartModuleAsync(_token, n, cancellation), "Restart requested. " + Messages.ModuleRestartHint),
+                ModuleAction.Start => (_moduleClient.StartModuleAsync(_token, n, cancellation), "Start requested."),
+                ModuleAction.Stop => (_moduleClient.StopModuleAsync(_token, n, cancellation), "Stop requested."),
+                _ => (_moduleClient.RestartModuleAsync(_token, n, cancellation), "Restart requested. " + Messages.ModuleRestartHint),
             };
             var reply = await call;
             var message = string.IsNullOrWhiteSpace(reply.Message) ? null : reply.Message;

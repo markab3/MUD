@@ -16,13 +16,13 @@ public static class SessionRevalidator
     //  - unknown token (logout, retire, demote, core restart): SignedOut (the user becomes anonymous);
     //  - core cannot answer: Keep (the user is not signed out because core is restarting);
     //  - otherwise Replace when the name or role differs from the current principal, else Keep. The new principal carries the CURRENT role.
-    public static async Task<RevalidationResult> RevalidateAsync(IAdminClient core, ClaimsPrincipal current, CancellationToken cancellation = default)
+    public static async Task<RevalidationResult> RevalidateAsync(ISessionClient sessionClient, ClaimsPrincipal current, CancellationToken cancellation = default)
     {
         var token = current.FindFirstValue(SessionAuthentication.TokenClaim);
         if (string.IsNullOrEmpty(token)) { return new RevalidationResult(Revalidation.SignedOut); }
 
         SessionInfoReply? session;
-        try { session = await core.GetSessionAsync(token, cancellation); }
+        try { session = await sessionClient.GetSessionAsync(token, cancellation); }
         catch (CoreUnavailableException) { return new RevalidationResult(Revalidation.Keep); }
 
         if (session == null) { return new RevalidationResult(Revalidation.SignedOut); }
@@ -43,18 +43,18 @@ public sealed class SessionAuthenticationStateProvider : RevalidatingServerAuthe
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
-    private readonly IAdminClient _core;
+    private readonly ISessionClient _sessionClient;
 
-    public SessionAuthenticationStateProvider(ILoggerFactory loggerFactory, IAdminClient core) : base(loggerFactory)
+    public SessionAuthenticationStateProvider(ILoggerFactory loggerFactory, ISessionClient sessionClient) : base(loggerFactory)
     {
-        _core = core;
+        _sessionClient = sessionClient;
     }
 
     protected override TimeSpan RevalidationInterval => Interval;
 
     protected override async Task<bool> ValidateAuthenticationStateAsync(AuthenticationState authenticationState, CancellationToken cancellationToken)
     {
-        var result = await SessionRevalidator.RevalidateAsync(_core, authenticationState.User, cancellationToken);
+        var result = await SessionRevalidator.RevalidateAsync(_sessionClient, authenticationState.User, cancellationToken);
         switch (result.Action)
         {
             case Revalidation.SignedOut:

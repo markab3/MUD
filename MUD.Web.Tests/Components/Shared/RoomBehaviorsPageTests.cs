@@ -16,7 +16,7 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // The read-only Behaviors section of the room edit page (WEB_BLAZOR.md 4.1). The real RoomEdit page is rendered to HTML with the
-// framework's HtmlRenderer over FakeAdminClient (no browser, no database); the section is never part of the form that is saved.
+// framework's HtmlRenderer over FakeCore (no browser, no database); the section is never part of the form that is saved.
 public class RoomBehaviorsPageTests
 {
     private const string Token = "token-1";
@@ -47,10 +47,10 @@ public class RoomBehaviorsPageTests
         }
     }
 
-    private static async Task<string> RenderAsync(FakeAdminClient core, string key)
+    private static async Task<string> RenderAsync(FakeCore core, string key)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IAdminClient>(core);
+        core.Register(services);
         services.AddSingleton<NavigationManager, TestNav>();
         services.AddSingleton<NoticeService>();
         services.AddSingleton<IJSRuntime>(new NoJs());
@@ -72,10 +72,10 @@ public class RoomBehaviorsPageTests
         protected override void NavigateToCore(string uri, bool forceLoad) { }
     }
 
-    private static FakeAdminClient Core()
+    private static FakeCore Core()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
-        var room = core.Rooms["t.hall"];
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
+        var room = core.Room.Rooms["t.hall"];
         room.Behaviors.Add(new RoomBehavior { Hook = "room.entered", Module = "zeta", Type = "Welcome", Priority = 5, ConfigJson = "{\"greeting\":\"hi <b>there</b>\",\"n\":[1,2]}" });
         room.Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "alpha", Type = "A.Very.Long.Namespace.QualifiedTypeNameThatKeepsGoing", Priority = -1, ConfigJson = "{}" });
         return core;
@@ -121,7 +121,7 @@ public class RoomBehaviorsPageTests
     [Fact]
     public async Task Page_WithNoBehaviors_ShowsTheEmptyState_AndNoSearchSubsection()
     {
-        var core = new FakeAdminClient().AddRoom("t.hall");
+        var core = new FakeCore().AddRoom("t.hall");
         var section = Section(await RenderAsync(core, "t.hall"));
         Assert.Contains("No behaviors attached.", section);
         Assert.DoesNotContain("<h3>Search</h3>", section);
@@ -132,7 +132,7 @@ public class RoomBehaviorsPageTests
     public async Task Page_ShowsSearchEntries_IdTargetAndRefreshTime()
     {
         var core = Core();
-        core.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "table", Target = "oak table", RefreshMs = 90000, RewardShort = "a coin" });
+        core.Room.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "table", Target = "oak table", RefreshMs = 90000, RewardShort = "a coin" });
         var section = Section(await RenderAsync(core, "t.hall"));
         Assert.Contains("<h3>Search</h3>", section);
         Assert.Contains("<dd>table</dd>", section);
@@ -143,8 +143,8 @@ public class RoomBehaviorsPageTests
 
     private static async Task<string> SearchSection(params RoomSearchEntry[] entries)
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
-        core.Rooms["t.hall"].Searches.AddRange(entries);
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
+        core.Room.Rooms["t.hall"].Searches.AddRange(entries);
         return Section(await RenderAsync(core, "t.hall"));
     }
 
@@ -199,13 +199,13 @@ public class RoomBehaviorsPageTests
     public async Task Save_KeepsDiscoveryEntries_AndSendsNothingAboutThem()
     {
         var core = Core();
-        core.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "floor", Target = "floor", RefreshMs = 600000, Discovery = new RoomSearchDiscovery { Id = "hidden_button", Found = "f", Again = "a" } });
-        var before = core.Rooms["t.hall"].Clone();
-        var p = new RoomEditPresenter(core, Token, "t.hall");
+        core.Room.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "floor", Target = "floor", RefreshMs = 600000, Discovery = new RoomSearchDiscovery { Id = "hidden_button", Found = "f", Again = "a" } });
+        var before = core.Room.Rooms["t.hall"].Clone();
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, Token, "t.hall");
         await p.LoadAsync();
         p.Short = "edited";
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
-        Assert.Equal(before.Searches, core.Rooms["t.hall"].Searches);
+        Assert.Equal(before.Searches, core.Room.Rooms["t.hall"].Searches);
         Assert.Equal("hidden_button", p.Searches.Single().Discovery!.Id);
         Assert.Contains("hidden_button", Section(await RenderAsync(core, "t.hall")));
     }
@@ -214,7 +214,7 @@ public class RoomBehaviorsPageTests
     public async Task Page_StillRenders_WhenCoreSendsNoBehaviorsOrSearches_AsAnOlderCoreDoes()
     {
         // An older core leaves fields 11 and 12 unset: the lists are empty, nothing else changes.
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
         var html = await RenderAsync(core, "t.hall");
         Assert.Contains("Edit room", html);
         Assert.Contains("Save room", html);
@@ -238,22 +238,22 @@ public class RoomBehaviorsPageTests
     public async Task Save_SendsTheBehaviorsBackUnchanged_AndNeverTheSearches()
     {
         var core = Core();
-        core.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "table", Target = "oak table", RefreshMs = 90000 });
-        var before = core.Rooms["t.hall"].Clone();
-        var p = new RoomEditPresenter(core, Token, "t.hall");
+        core.Room.Rooms["t.hall"].Searches.Add(new RoomSearchEntry { Id = "table", Target = "oak table", RefreshMs = 90000 });
+        var before = core.Room.Rooms["t.hall"].Clone();
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, Token, "t.hall");
         await p.LoadAsync();
         p.Short = "edited";
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
 
-        var sent = Assert.Single(core.RoomUpdates);
+        var sent = Assert.Single(core.Room.RoomUpdates);
         // The request has no field for searches. Behaviors travel as the whole list (behaviors_set), here exactly as stored (priority kept).
         Assert.DoesNotContain(typeof(RoomEditRequest).GetProperties(), x => x.Name.Contains("Search"));
         Assert.True(sent.BehaviorsSet);
         Assert.Equal(new[] { ("room.entered", "zeta", "Welcome", 5), ("command.entered", "alpha", "A.Very.Long.Namespace.QualifiedTypeNameThatKeepsGoing", -1) },
             sent.Behaviors.Select(b => (b.Hook, b.Module, b.Type, b.Priority)).ToArray());
         Assert.Equal("t.hall", sent.Key);
-        Assert.Equal(before.Behaviors, core.Rooms["t.hall"].Behaviors);
-        Assert.Equal(before.Searches, core.Rooms["t.hall"].Searches);
+        Assert.Equal(before.Behaviors, core.Room.Rooms["t.hall"].Behaviors);
+        Assert.Equal(before.Searches, core.Room.Rooms["t.hall"].Searches);
         Assert.Equal(new[] { "room.entered", "command.entered" }, p.Behaviors.Select(b => b.Hook).ToArray());
         Assert.Single(p.Searches);
 
@@ -267,11 +267,11 @@ public class RoomBehaviorsPageTests
     public async Task Move_RegenAndDelete_DoNotSendBehaviors()
     {
         var core = Core();
-        var p = new RoomEditPresenter(core, Token, "t.hall");
+        var p = new RoomEditPresenter(core.Area, core.Behavior, core.Generation, core.Room, Token, "t.hall");
         await p.LoadAsync();
         await p.UpdateAsync();
         await p.RegenAsync();
-        Assert.Equal(2, core.Rooms["t.hall"].Behaviors.Count);
+        Assert.Equal(2, core.Room.Rooms["t.hall"].Behaviors.Count);
         Assert.Equal(2, p.Behaviors.Count);
     }
 

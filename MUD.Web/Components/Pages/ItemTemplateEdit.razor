@@ -1,6 +1,8 @@
 @page "/creator/items/edit"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject IBehaviorClient BehaviorClient
+@inject IItemTemplateClient ItemTemplateClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 <PageTitle>Item template - Planar Realms</PageTitle>
@@ -149,7 +151,7 @@ else
 
     private async Task LoadAsync(string? notice)
     {
-        var presenter = new ItemTemplateEditPresenter(Core, _token, Id);
+        var presenter = new ItemTemplateEditPresenter(AreaClient, BehaviorClient, ItemTemplateClient, _token, Id);
         await presenter.LoadAsync();
         if (presenter.IsNew && presenter.Areas.Any(a => a.Id == AreaQuery)) { presenter.NewArea = AreaQuery; }
         presenter.Notice = notice;

@@ -372,8 +372,8 @@ public class RoomKeyCompleteTests
     [Fact]
     public async Task Directory_LoadsOncePerCircuit_UntilInvalidated()
     {
-        var core = new FakeAdminClient().AddRoom("t.a").AddRoom("t.b");
-        var dir = new RoomDirectory(core);
+        var core = new FakeCore().AddRoom("t.a").AddRoom("t.b");
+        var dir = new RoomDirectory(core.Room);
         var first = await dir.GetAsync("tok");
         core.AddRoom("t.c");
         var second = await dir.GetAsync("tok");
@@ -381,15 +381,15 @@ public class RoomKeyCompleteTests
         Assert.Equal(2, second!.Count);
         dir.Invalidate();
         Assert.Equal(3, (await dir.GetAsync("tok"))!.Count);
-        Assert.Equal(2, core.RoomTokens.Count);
+        Assert.Equal(2, core.Room.RoomTokens.Count);
     }
 
     [Fact]
     public async Task Directory_CoreFailure_ReturnsNull_AndIsNotCached()
     {
-        var core = new FakeAdminClient().AddRoom("t.a");
+        var core = new FakeCore().AddRoom("t.a");
         core.Unavailable = true;
-        var dir = new RoomDirectory(core);
+        var dir = new RoomDirectory(core.Room);
         Assert.Null(await dir.GetAsync("tok"));
         core.Unavailable = false;
         Assert.Single((await dir.GetAsync("tok"))!);
@@ -412,10 +412,10 @@ public class RoomKeyCompleteTests
         }
     }
 
-    private static async Task<string> RenderAsync(FakeAdminClient core, RenderFragment content)
+    private static async Task<string> RenderAsync(FakeCore core, RenderFragment content)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IAdminClient>(core);
+        core.Register(services);
         services.AddScoped<RoomDirectory>();
         services.AddLogging();
         await using var provider = services.BuildServiceProvider();
@@ -427,7 +427,7 @@ public class RoomKeyCompleteTests
         });
     }
 
-    private static FakeAdminClient Core() => new FakeAdminClient().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start"));
+    private static FakeCore Core() => new FakeCore().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start"));
 
     [Fact]
     public async Task Render_ClosedCombobox_HasTheAriaContract()

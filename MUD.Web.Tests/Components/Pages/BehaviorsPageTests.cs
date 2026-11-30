@@ -14,7 +14,7 @@ namespace MUD.Web.Tests;
 
 // The Behaviors catalogue page (specs/BEHAVIOR_CATALOGUE.md, WEB_BLAZOR.md): groups by source, filter, entries with hooks and settings tables,
 // example block, used-by links, empty and unavailable states, the menu item per role, and the catalogue links on the room and item template pages.
-// Rendered with HtmlRenderer over FakeAdminClient (no browser, no database).
+// Rendered with HtmlRenderer over FakeCore (no browser, no database).
 public class BehaviorsPageTests
 {
     private static BehaviorEntry Entry(string module, string type, string source, BehaviorSourceState state, string title = "", string summary = "", bool meta = true)
@@ -59,9 +59,9 @@ public class BehaviorsPageTests
         return reply;
     }
 
-    private static FakeAdminClient Core() => new FakeAdminClient { BehaviorsReply = Reply() };
+    private static FakeCore Core() => new FakeCore { Behavior = { BehaviorsReply = Reply() } };
 
-    private static Task<Harness.Page<Behaviors>> Open(FakeAdminClient core, AccountRole role = AccountRole.Creator, string? path = null) =>
+    private static Task<Harness.Page<Behaviors>> Open(FakeCore core, AccountRole role = AccountRole.Creator, string? path = null) =>
         Harness.Page<Behaviors>.OpenAsync(core, path: path, role: role);
 
     // ---- the page ----
@@ -198,10 +198,10 @@ public class BehaviorsPageTests
     [Fact]
     public async Task EmptyAndUnavailableStates()
     {
-        await using var empty = await Open(new FakeAdminClient());
+        await using var empty = await Open(new FakeCore());
         Assert.Contains("id=\"bh-empty\"", await empty.Html());
 
-        await using var down = await Open(new FakeAdminClient { Unavailable = true });
+        await using var down = await Open(new FakeCore { Unavailable = true });
         var html = await down.Html();
         Assert.Contains(BehaviorsPresenter.UnavailableError, html);
         Assert.DoesNotContain("mud-bh-title", html);
@@ -212,7 +212,7 @@ public class BehaviorsPageTests
         Assert.Contains(BehaviorsPresenter.ForbiddenError, await refused.Html());
 
         var failing = Core();
-        failing.BehaviorsFail = true;
+        failing.Behavior.BehaviorsFail = true;
         await using var failed = await Open(failing);
         Assert.Contains(BehaviorsPresenter.FailedError, await failed.Html());
     }
@@ -221,7 +221,7 @@ public class BehaviorsPageTests
     public async Task WhenUsageCouldNotBeRead_ThePageSaysSo()
     {
         var core = Core();
-        core.BehaviorsReply.UsageUnavailable = true;
+        core.Behavior.BehaviorsReply.UsageUnavailable = true;
         await using var page = await Open(core);
         Assert.Contains("id=\"bh-usage-error\"", await page.Html());
     }
@@ -251,7 +251,7 @@ public class BehaviorsPageTests
     [Fact]
     public async Task Groups_CoreIsOneGroupSortedByModuleThenType_ModulesByName_EntriesByTitle_DormantLast()
     {
-        var p = new BehaviorsPresenter(new FakeAdminClient { BehaviorsReply = Grouped() }, "t");
+        var p = new BehaviorsPresenter(new FakeBehaviorClient { BehaviorsReply = Grouped() }, "t");
         await p.LoadAsync();
         Assert.Equal(new[] { "core", "module:alpha", "module:zeta", "dormant" }, p.Groups.Select(g => g.Source).ToArray());
         Assert.Equal("Built into the game", p.Groups[0].Heading);
@@ -262,7 +262,7 @@ public class BehaviorsPageTests
     [Fact]
     public async Task EveryGroup_IsACollapsibleDetails_WithACountAndTheStateBadge_CoreShowsItsModuleNamesPerBehavior()
     {
-        await using var page = await Open(new FakeAdminClient { BehaviorsReply = Grouped() });
+        await using var page = await Open(new FakeCore { Behavior = { BehaviorsReply = Grouped() } });
         var html = await page.Html();
         foreach (var source in new[] { "core", "module:alpha", "module:zeta", "dormant" })
         {
@@ -278,7 +278,7 @@ public class BehaviorsPageTests
     [Fact]
     public async Task ThePath_IsInTheExpandedContent_AndInTheSummaryOnlyWhenItFits_AndDormantShowsNone()
     {
-        await using var page = await Open(new FakeAdminClient { BehaviorsReply = Grouped() });
+        await using var page = await Open(new FakeCore { Behavior = { BehaviorsReply = Grouped() } });
         var html = WebUtility.HtmlDecode(await page.Html());
         string Entry(string id) => Regex.Match(html, "<details class=\"mud-collapse mud-bh\" id=\"" + id + "\".*?</details>", RegexOptions.Singleline).Value;
         var food = Entry("bh-zeta--Beta");
@@ -309,7 +309,7 @@ public class BehaviorsPageTests
     [Fact]
     public async Task TheLiveFilter_OnThePage_ChangesWhatTheGroupsShow_WithoutAnyOtherAction()
     {
-        await using var page = await Open(new FakeAdminClient { BehaviorsReply = Grouped() });
+        await using var page = await Open(new FakeCore { Behavior = { BehaviorsReply = Grouped() } });
         Assert.Contains("8 behaviors", await page.Html());
         await page.Settle("secretexit", "ApplyFilterAsync");
         var html = await page.Html();
@@ -325,7 +325,7 @@ public class BehaviorsPageTests
     [Fact]
     public async Task TheFilter_MatchesTitleTypeModuleSummaryAndConfigNames_AndDropsEmptyGroups()
     {
-        var p = new BehaviorsPresenter(Core(), "t");
+        var p = new BehaviorsPresenter(Core().Behavior, "t");
         await p.LoadAsync();
         Assert.Equal(5, p.MatchCount);
         p.Filter = "hidden control";        // summary
@@ -383,11 +383,11 @@ public class BehaviorsPageTests
     public async Task ThePresenter_CallsTheCatalogueOnceWithTheToken_AndReportsFixedErrors()
     {
         var core = Core();
-        var p = new BehaviorsPresenter(core, "tok");
+        var p = new BehaviorsPresenter(core.Behavior, "tok");
         Assert.True(await p.LoadAsync());
-        Assert.Equal(1, core.BehaviorCalls);
+        Assert.Equal(1, core.Behavior.BehaviorCalls);
         Assert.Null(p.Error);
-        var down = new BehaviorsPresenter(new FakeAdminClient { Unavailable = true }, "tok");
+        var down = new BehaviorsPresenter(new FakeBehaviorClient { Unavailable = true }, "tok");
         Assert.False(await down.LoadAsync());
         Assert.Equal(BehaviorsPresenter.UnavailableError, down.Error);
     }
@@ -403,13 +403,13 @@ public class BehaviorCatalogueLinkTests
         return reply;
     }
 
-    private static FakeAdminClient RoomCore(bool catalogue = true)
+    private static FakeCore RoomCore(bool catalogue = true)
     {
-        var core = new FakeAdminClient().AddRoom("t.hall", "t", 1, 1, 0);
-        var room = core.Rooms["t.hall"];
+        var core = new FakeCore().AddRoom("t.hall", "t", 1, 1, 0);
+        var room = core.Room.Rooms["t.hall"];
         room.Behaviors.Add(new RoomBehavior { Hook = "living.enter", Module = "zeta", Type = "Welcome", ConfigJson = "{}" });
         room.Behaviors.Add(new RoomBehavior { Hook = "heartbeat", Module = "zeta", Type = "Welcom", ConfigJson = "{}" });
-        if (catalogue) { core.BehaviorsReply = Catalogue(); }
+        if (catalogue) { core.Behavior.BehaviorsReply = Catalogue(); }
         return core;
     }
 
@@ -428,7 +428,7 @@ public class BehaviorCatalogueLinkTests
     public async Task TheRoomPage_StillRendersWhenTheCatalogueCannotBeRead_WithPlainTextAndNoDormantLabel()
     {
         var core = RoomCore();
-        core.BehaviorsFail = true;
+        core.Behavior.BehaviorsFail = true;
         await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new() { ["Key"] = "t.hall" });
         var html = await page.Html();
         Assert.Contains("Welcome", html);
@@ -439,11 +439,11 @@ public class BehaviorCatalogueLinkTests
     [Fact]
     public async Task TheItemTemplatePage_LinksAProvidedBehavior_AndMarksAnUnknownOneDormant()
     {
-        var core = new FakeAdminClient().AddArea("t", "Test");
+        var core = new FakeCore().AddArea("t", "Test");
         core.AddItemTemplate("t.sword", "a sword");
-        core.ItemTemplates["t.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "zeta", Type = "Welcome", ConfigJson = "{}" });
-        core.ItemTemplates["t.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "zeta", Type = "Nope", ConfigJson = "{}" });
-        core.BehaviorsReply = Catalogue();
+        core.ItemTemplate.ItemTemplates["t.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "zeta", Type = "Welcome", ConfigJson = "{}" });
+        core.ItemTemplate.ItemTemplates["t.sword"].Behaviors.Add(new RoomBehavior { Hook = "item.take", Module = "zeta", Type = "Nope", ConfigJson = "{}" });
+        core.Behavior.BehaviorsReply = Catalogue();
         await using var page = await Harness.Page<ItemTemplateEdit>.OpenAsync(core, new() { ["Id"] = "t.sword" });
         var html = await page.Html();
         Assert.Contains("href=\"/creator/behaviors#bh-zeta--Welcome\"", html);

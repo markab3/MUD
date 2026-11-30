@@ -1,6 +1,7 @@
 @page "/creator/seed-maps/edit"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject ISeedMapClient SeedMapClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 <PageTitle>@(_presenter != null && !_presenter.IsNew ? "Edit seed map" : "New seed map") - Planar Realms</PageTitle>
@@ -149,7 +150,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        var presenter = new SeedMapEditPresenter(Core, token);
+        var presenter = new SeedMapEditPresenter(AreaClient, SeedMapClient, token);
         await presenter.LoadAsync(Name, Area);
         _presenter = presenter;
     }

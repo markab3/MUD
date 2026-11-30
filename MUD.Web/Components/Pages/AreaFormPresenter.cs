@@ -8,12 +8,12 @@ namespace MUD.Web.Components.Pages;
 // always writes the id it loaded (EditingId), never the typed one. Core validates every field; its messages are shown as they are.
 public sealed class AreaFormPresenter
 {
-    private readonly IAdminClient _core;
+    private readonly IAreaClient _areaClient;
     private readonly string _token;
 
-    public AreaFormPresenter(IAdminClient core, string token)
+    public AreaFormPresenter(IAreaClient areaClient, string token)
     {
-        _core = core;
+        _areaClient = areaClient;
         _token = token;
     }
 
@@ -37,7 +37,7 @@ public sealed class AreaFormPresenter
         if (string.IsNullOrWhiteSpace(id)) { Error = AreaListPresenter.GoneError; return false; }
         try
         {
-            var area = await _core.GetAreaAsync(_token, id.Trim(), cancellation);
+            var area = await _areaClient.GetAreaAsync(_token, id.Trim(), cancellation);
             if (area == null) { Error = AreaListPresenter.GoneError; return false; }
             EditingId = area.Id;
             FormId = area.Id;
@@ -65,7 +65,7 @@ public sealed class AreaFormPresenter
         };
         try
         {
-            var reply = creating ? await _core.CreateAreaAsync(_token, record, cancellation) : await _core.UpdateAreaAsync(_token, record, cancellation);
+            var reply = creating ? await _areaClient.CreateAreaAsync(_token, record, cancellation) : await _areaClient.UpdateAreaAsync(_token, record, cancellation);
             switch (reply.Result)
             {
                 case AdminResult.Ok:

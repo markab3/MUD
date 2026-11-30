@@ -41,6 +41,39 @@ Messages are fixed sentences. No token, password or stored value is put in a sta
 | `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
 | `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleHandOver`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` | admin only |
 
+## The web's view of the Admin service: one interface per area
+
+The web does not have one client for the whole service. `MUD.Web/Services` has one small interface per area, each with one gRPC-backed class
+(`Grpc<Area>Client`, deriving from `GrpcCoreClient`, which owns the call deadline and the mapping of a failed call to `CoreRefusedException` /
+`CoreUnavailableException`) and, in `MUD.Web.Tests/Support`, one fake (`Fake<Area>Client`). A page, presenter or service injects only the interfaces it
+uses. All the classes share one `Admin.AdminClient` (one channel); `Program.cs` registers each interface.
+
+| Interface (file) | Rpcs |
+|---|---|
+| `ISessionClient` (`SessionClient.cs`) | `WebAuthenticate`, `Logout`, `GetSession`, `ChangePassword`, `GetOwnPlayer` |
+| `IRoomClient` (`RoomClient.cs`) | `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ExportArea` |
+| `IPlayerClient` (`PlayerClient.cs`) | `ListPlayers`, `GetPlayer`, `UpdatePlayer` |
+| `IAreaClient` (`AreaClient.cs`) | `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea` |
+| `IItemTemplateClient` (`ItemTemplateClient.cs`) | the item template calls and `ListItemTemplateReferences` |
+| `INpcTemplateClient` (`NpcTemplateClient.cs`) | the NPC template calls |
+| `ITerrainLibraryClient` (`TerrainLibraryClient.cs`) | terrain types, fragments, feature templates, neighbor phrases, `ListTerrainColors` |
+| `ISeedMapClient` (`SeedMapClient.cs`) | the seed map calls, `ValidateSeedMap`, `RegenerateMap` |
+| `IBehaviorClient` (`BehaviorClient.cs`) | `ListBehaviors` |
+| `IGenerationClient` (`GenerationClient.cs`) | `RegenerateRooms`, `UpdateRooms` |
+| `IModuleClient` (`ModuleClient.cs`) | `ListModules`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleUpdate`, `StartModulesUpdateAll` |
+| `IDeploymentClient` (`DeploymentClient.cs`) | `GetDeploymentStatus`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` |
+
+There is no interface for audit: the website has no audit page and the web client has never called an audit rpc; the audit rows are written by core
+(`ListAudit` is in the table above only because the service has it). The first web page that reads it adds an `IAuditClient` by the rule below.
+There is no composed interface and no `IAdminClient`: nothing needs the whole service. The login flow takes `ISessionClient`; the circuit's token
+handling (`SessionAuthenticationStateProvider`, `SessionRevalidator`, the authentication handler, the logout endpoint) takes `ISessionClient`.
+
+**The touch points for a new rpc.** `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor / `World.CreateAdminApi`, and the web side:
+the method on the interface of its area (or a new `I<Area>Client` with its `Grpc<Area>Client`, its registration in `Program.cs` and its `Fake<Area>Client`
+in `MUD.Web.Tests/Support`, when it opens a new area), plus the page that calls it. A fake implements exactly the one interface; a page test that
+renders a page over several interfaces builds a `FakeCore` (`Support/FakeCore.cs`), which only groups one fake per interface and registers them.
+In the area sections below, "the web client" means the interface named there.
+
 Not in this card: `GetRoomMap` (the map is laid out by the web from `ListRooms`, as `RoomMapLayout` does today), `GetStats` and `Flush` (sketched in
 CORE_API 7.2, not needed by any page). Each is a later addition if a page turns out to need it.
 
@@ -194,7 +227,7 @@ rpcs `List<X>s`, `Get<X>`, `Create<X>`, `Update<X>`, `Delete<X>` (15 rpcs). `Res
 - **Audit first.** One audit row per changed field for an update (`entity` `terrain_fragment`, `terrain_feature` or `terrain_neighbor_phrase`; `entity_id` the id; field = the document field name such as `text` or `terrain`; old and new values). Create writes one row, field `*create*`, new = the whole document; delete one row, field `*delete*`, old = the whole document. Rows are inserted before the write and marked applied (or rejected) after. No row, no write.
 - **Collections** (Mongo, written by core only): `terrain_fragments`, `terrain_features`, `terrain_neighbor_phrases` (`_id` = entity id, plus `updatedAt`, `updatedBy`; index on `terrain`) and `terrain_meta` (`_id: "library"`, `version`, `seededAt`).
 - **Seeding.** On core start, if `terrain_meta` has no `library` document, the embedded `terrain-library.yaml` (source: `MUD.Core/Generation/Library/terrain-library.yaml`, `schema_version: 2`) is validated and loaded: first the area `default` and its terrain types (inserts that never overwrite an existing record), then the entries scoped to them; the meta document is written last. (The conversion of legacy `terrains`-list documents, `LibraryMigration`, was removed after completion on 2026-11-29.) If the meta document exists the file is not read again, so admin edits survive restarts. A file that fails validation seeds nothing and is logged; the Admin service still starts (library calls then see an empty library). An unreachable database at start leaves the service without a library (calls answer `REFUSED`).
-- **Web.** `IAdminClient` has the same fifteen calls (`ListFragmentsAsync(token, terrain?, area?)`, `GetFragmentAsync`, `CreateFragmentAsync`, ...); `Get*` returns null for an unknown id; the reply result carries every branch above; exceptions as for rooms (`CoreRefusedException`, `CoreUnavailableException`). `FakeAdminClient` (MUD.Web.Tests) implements them with in-memory dictionaries and the same version rule.
+- **Web.** `ITerrainLibraryClient` has the same fifteen calls (`ListFragmentsAsync(token, terrain?, area?)`, `GetFragmentAsync`, `CreateFragmentAsync`, ...); `Get*` returns null for an unknown id; the reply result carries every branch above; exceptions as for rooms (`CoreRefusedException`, `CoreUnavailableException`). `FakeTerrainLibraryClient` (MUD.Web.Tests) implements them with in-memory dictionaries and the same version rule.
 
 ## Areas (`ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`)
 
@@ -246,16 +279,16 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
   exists, so it is idempotent and never overwrites. A room area that is not a valid prefix (legacy data) gets no record and is counted in
   the log line. The importer creates the record for a file's area on its own, using the file's name and description (specs/ROOM_FILES.md 4.1);
   it never overwrites one either.
-- **Web.** `IAdminClient` has `ListAreasAsync`, `GetAreaAsync` (null for an unknown id), `CreateAreaAsync`, `UpdateAreaAsync`, `DeleteAreaAsync`; the reply
-  result carries every branch above; exceptions as for rooms. `FakeAdminClient` (MUD.Web.Tests) implements them with an in-memory dictionary.
+- **Web.** `IAreaClient` has `ListAreasAsync`, `GetAreaAsync` (null for an unknown id), `CreateAreaAsync`, `UpdateAreaAsync`, `DeleteAreaAsync`; the reply
+  result carries every branch above; exceptions as for rooms. `FakeAreaClient` (MUD.Web.Tests) implements them with an in-memory dictionary.
 
 ## Terrain types (`ListTerrainTypes`, `GetTerrainType`, `CreateTerrainType`, `UpdateTerrainType`, `DeleteTerrainType`)
 
 Backend of the terrain type editor (specs/TERRAIN_GENERATORS.md section 18). A terrain type belongs to an area and owns fragments, feature templates and
 neighbour phrases. Logic: `MUD.Core/Administration/AdminApi.TerrainTypes.cs`; repository `ITerrainTypeRepository` (`TerrainTypeRepository` in
 production, an in-memory fake in tests); entity and id rules `MUD.Core/Generation/Terrains/TerrainType.cs`. Built by copying the Areas pattern (the five
-touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor / `World.CreateAdminApi`, and the web client `IAdminClient` /
-`GrpcAdminClient` / `FakeAdminClient`).
+touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor / `World.CreateAdminApi`, and the web client `IAreaClient` /
+`GrpcAreaClient` / `FakeAreaClient`).
 
 - **Entity.** Mongo collection `terrain_type`: `_id` = `<area>.<local>` (the area is the part before the last `.`, a valid area prefix that has a record; `local`
   matches `^[a-z0-9_]+$` and equals the map legend template name; at most 128 characters), `area`, `name` (required, one line, at most 100), `description`
@@ -279,7 +312,7 @@ touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` 
   | `FAILED` | the database read or write failed (the audit rows are marked rejected for a failed write) |
 
 - **Audit first**, entity `terrain_type`, `entity_id` = the id. Update: one row per changed field (`name`, `description`). Create: one `*create*` row, new = the whole document. Delete: one `*delete*` row, old = the whole document. Rows are inserted before the write and marked applied or rejected after; no row, no write. (Terrain type writes do not bump the library version: they do not change generated text; the entries do.)
-- **Web.** `IAdminClient` has `ListTerrainTypesAsync(token, area?)`, `GetTerrainTypeAsync` (null for an unknown id), `CreateTerrainTypeAsync`, `UpdateTerrainTypeAsync`, `DeleteTerrainTypeAsync`; the reply result carries every branch above; exceptions as for rooms. `FakeAdminClient` (MUD.Web.Tests) implements them with an in-memory dictionary (`AddTerrainType`).
+- **Web.** `ITerrainLibraryClient` has `ListTerrainTypesAsync(token, area?)`, `GetTerrainTypeAsync` (null for an unknown id), `CreateTerrainTypeAsync`, `UpdateTerrainTypeAsync`, `DeleteTerrainTypeAsync`; the reply result carries every branch above; exceptions as for rooms. `FakeTerrainLibraryClient` (MUD.Web.Tests) implements them with an in-memory dictionary (`AddTerrainType`).
 
 ## Item templates (`ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`)
 
@@ -287,7 +320,7 @@ Backend of the website Item templates pages. The entity, its rules and open ques
 rpc surface. Logic: `MUD.Core/Administration/AdminApi.ItemTemplates.cs`; repository `IItemTemplateRepository` (`ItemTemplateRepository` in production,
 an in-memory fake in tests) in `MUD.Core/Repositories/ItemTemplateRepository.cs`, entity `MUD.Core/ItemTemplates/ItemTemplate.cs`; field rules `MUD.Core/ItemTemplates/ItemTemplateRules.cs`. Built
 by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor and
-`World.CreateAdminApi`, and the web client `IAdminClient` / `GrpcAdminClient` / `FakeAdminClient`).
+`World.CreateAdminApi`, and the web client `IItemTemplateClient` / `GrpcItemTemplateClient` / `FakeItemTemplateClient`).
 
 - **Roles.** All six calls: creator or admin, token checked per call (status codes as in the table above). Writes run on the game thread via `Mutate`.
 - **Contract.** `ItemTemplateRecord { id, area, short, long, handles, adjectives, plurals, components_json, behaviors (RoomBehavior), version }`.
@@ -332,8 +365,8 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
   same scan (`IRoomRepository.WithTemplateReward(templateId)`: the rooms whose `search.entries` has an element with `reward.templateId` equal
   to the id; `_id` and `search` only); a failing scan makes the delete `FAILED` with the template kept. The count is of rewards, not rooms.
   Not refused (nothing is stored for them): an item taken from a reward, or made by `clone`, never carries a reference.
-- **Web.** `IAdminClient` has `ListItemTemplatesAsync(token, area?)`, `GetItemTemplateAsync` (null for an unknown id), `CreateItemTemplateAsync`,
-  `UpdateItemTemplateAsync`, `DeleteItemTemplateAsync`, `ListItemTemplateReferencesAsync`; exceptions as for rooms. `FakeAdminClient` implements them
+- **Web.** `IItemTemplateClient` has `ListItemTemplatesAsync(token, area?)`, `GetItemTemplateAsync` (null for an unknown id), `CreateItemTemplateAsync`,
+  `UpdateItemTemplateAsync`, `DeleteItemTemplateAsync`, `ListItemTemplateReferencesAsync`; exceptions as for rooms. `FakeItemTemplateClient` implements them
   with an in-memory dictionary (references: a settable reply, and `CrashOnReferences`).
 - Tests: `MUD.Tests/ItemTemplateTests.cs` (rules, documents, every rpc branch, roles, audit failure, races, null lists, bad key prefix, unknown area,
   oversize config, delete refusal and its count, the references call and the scan, the template copy), `MUD.Tests/TemplateReferenceTests.cs`
@@ -344,8 +377,8 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
 A data library only (entity, rules, deliberate gaps and open questions: `specs/NPC_TEMPLATES.md`). Copy of the Item templates section above without
 components, behaviors and references. Logic: `MUD.Core/Administration/AdminApi.NpcTemplates.cs`; repository `INpcTemplateRepository` (`NpcTemplateRepository`,
 an in-memory fake in tests) in `MUD.Core/Repositories/NpcTemplateRepository.cs`, entity `MUD.Core/NpcTemplates/NpcTemplate.cs`; rules `NpcTemplateRules.cs`. The five touch points: `admin.proto`,
-`AdminApi.NpcTemplates.cs`, `AdminService.cs`, the `AdminApi` constructor and `World.CreateAdminApi`, and the web client (`IAdminClient`,
-`GrpcAdminClient`, `FakeAdminClient`).
+`AdminApi.NpcTemplates.cs`, `AdminService.cs`, the `AdminApi` constructor and `World.CreateAdminApi`, and the web client (`INpcTemplateClient`,
+`GrpcNpcTemplateClient`, `FakeNpcTemplateClient`).
 
 - **Roles.** All five calls: creator or admin; writes run on the game thread via `Mutate`.
 - **Contract.** `NpcTemplateRecord { id, area, short, long, handles, adjectives, plurals, optional max_health, max_stamina, max_alacrity, optional int64 experience,
@@ -366,8 +399,8 @@ an in-memory fake in tests) in `MUD.Core/Repositories/NpcTemplateRepository.cs`,
 - **Collection** `npc_template`: `_id`, `area`, `short`, `long`, `handles`, `adjectives`, `plurals`, the stats that are set (`maxHealth`, `maxStamina`, `maxAlacrity`,
   `experience`, `strength`, ...), `version`, `updatedAt`, `updatedBy`. Nothing is seeded.
 - **Area delete** counts NPC templates (see "Areas").
-- **Web.** `IAdminClient` has `ListNpcTemplatesAsync(token, area?)`, `GetNpcTemplateAsync` (null for unknown), `CreateNpcTemplateAsync`, `UpdateNpcTemplateAsync`,
-  `DeleteNpcTemplateAsync`; `FakeAdminClient` implements them (`AddNpcTemplate`, `NpcTemplateResult`).
+- **Web.** `INpcTemplateClient` has `ListNpcTemplatesAsync(token, area?)`, `GetNpcTemplateAsync` (null for unknown), `CreateNpcTemplateAsync`, `UpdateNpcTemplateAsync`,
+  `DeleteNpcTemplateAsync`; `FakeNpcTemplateClient` implements them (`AddNpcTemplate`, `NpcTemplateResult`).
 - Tests: `MUD.Tests/NpcTemplateTests.cs` (rules, documents, every rpc branch and role, validation, version bump, area delete refusal), `MUD.Web.Tests/NpcTemplateWebTests.cs` (gRPC client over a socket, fake client).
 
 ## Update (`GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch`)
@@ -375,7 +408,7 @@ an in-memory fake in tests) in `MUD.Core/Repositories/NpcTemplateRepository.cs`,
 Backend of the website's Admin > Update page. How the update itself runs, its configuration, the branch and recovery: `specs/DEPLOYMENT.md` "Updating from the website".
 Logic: `MUD.Core/Deployment/AdminApi.Update.cs` over `UpdateManager` (`MUD.Core/Deployment/UpdateManager.cs`), `UpdateBranchStore` and `CountdownAnnouncer` (`MUD.Core/Deployment`); the host seam is `IUpdateRunner`
 (`SystemUpdateRunner` in production, a fake in tests) and `IBranchInspector` (the repository inspector). Touch points: `admin.proto`, `AdminApi.Update.cs`, `AdminService.cs`, `AdminApi.WithUpdates` and
-`WithBranchInspector` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient`, `GrpcAdminClient`, `FakeAdminClient`).
+`WithBranchInspector` (called from `MUD.Main/Program.cs`), and the web client (`IDeploymentClient`, `GrpcDeploymentClient`, `FakeDeploymentClient`).
 
 - **Roles.** All four calls: **admin only** (`PermissionDenied` for a creator or player, `Unauthenticated` for a bad token). The role is checked before anything else, so a non-admin cannot make core ask the remote.
 - **`GetUpdateStatus(TokenRequest) -> UpdateStatusReply`**: read-only, nothing is audited or written. `REFUSED` with "Updating from the website is not configured on this host." when disabled, the branch or a path is
@@ -402,7 +435,7 @@ Logic: `MUD.Core/Deployment/AdminApi.Update.cs` over `UpdateManager` (`MUD.Core/
 ## Module updates (`StartModuleUpdate`, `StartModulesUpdateAll`; card D of the deploy series)
 
 Backend of the Modules page's **Update module** and **Update all modules**. How an update runs: `specs/DEPLOYMENT.md` "Module updates". Logic: `MUD.Core/Deployment/AdminApi.ModuleUpdate.cs` over `UpdateManager`
-(`LaunchModules`), `DeploymentStatusService.GetFresh`, `ModuleDeployment` / `ModuleUpdateFiles` / `ModuleUpdateDriver` (`MUD.Core/Deployment`). Touch points: `admin.proto`, `AdminService.cs`, `IAdminClient`.
+(`LaunchModules`), `DeploymentStatusService.GetFresh`, `ModuleDeployment` / `ModuleUpdateFiles` / `ModuleUpdateDriver` (`MUD.Core/Deployment`). Touch points: `admin.proto`, `AdminService.cs`, `IModuleClient` and `IDeploymentClient`.
 
 - **Roles.** Both calls: **admin only**, checked before anything else on the calling thread and again on the game thread (`Mutate`); a creator or player gets `PermissionDenied`, a bad token `Unauthenticated`. A non-admin cannot make core fetch.
 - **`StartModuleUpdate(ModuleRequest{token, name}) -> StartUpdateReply`**: the request carries ONLY a module name. It must match `^[a-z0-9_]{1,60}$` (`INVALID`, "That is not a module name.", before anything else) and be in the module list of the
@@ -429,7 +462,7 @@ Backend of the Modules page's **Update module** and **Update all modules**. How 
 
 Read-only status of what runs, what is deployed and what the configured branch holds. Records and rules: `specs/DEPLOYMENT.md` "Deploy records and component deploys".
 Logic: `MUD.Core/Deployment/AdminApi.Deployment.cs` over `DeploymentStatusService` (`MUD.Core/Deployment/`). Touch points: `admin.proto`, `AdminApi.Deployment.cs`,
-`AdminService.cs`, `AdminApi.WithDeploymentStatus` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient.GetDeploymentStatusAsync`, `GrpcAdminClient`, `FakeAdminClient`).
+`AdminService.cs`, `AdminApi.WithDeploymentStatus` (called from `MUD.Main/Program.cs`), and the web client (`IDeploymentClient.GetDeploymentStatusAsync`, `GrpcDeploymentClient`, `FakeDeploymentClient`).
 The Update page (card B) and the Modules page (card D) use it.
 
 - **Role.** Creator or admin (like `ListModules`); a player gets `PermissionDenied`, a bad token `Unauthenticated`. The request is the token only. Nothing is audited or written (the first
@@ -471,7 +504,7 @@ Rules for the file: specs/ROOM_FILES.md section 4.1 "What an area export contain
 The generator's ASCII map files, stored in MongoDB so website edits survive a deploy (entity, seeding and the one map source: `specs/TERRAIN_GENERATORS.md` "Seed maps").
 Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; repository `ISeedMapRepository` (`SeedMapRepository` in production, an in-memory fake in tests) in
 `MUD.Core/Repositories/SeedMapRepository.cs`, entity `MUD.Core/Generation/SeedMap.cs`. Built from the Areas pattern (touch points: `admin.proto`, `AdminApi.SeedMaps.cs`, `AdminService.cs`, the `AdminApi` constructor
-(`seedMaps`) and `World.CreateAdminApi`, and the web client `IAdminClient` / `GrpcAdminClient` / `FakeAdminClient`).
+(`seedMaps`) and `World.CreateAdminApi`, and the web client `ISeedMapClient` / `GrpcSeedMapClient` / `FakeSeedMapClient`).
 
 - **Roles.** All six calls: creator or admin (token checked per call). Create, update and delete run on the game thread via `Mutate`, audit first, entity `seed_map`,
   `entity_id` = the name. `ValidateSeedMap` and the reads write and audit nothing.
@@ -503,8 +536,8 @@ Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; repository `ISeedMapRepos
 - **Reads** answer from the stored records; with no store the list is empty and `GetSeedMap` says not found; a database failure answers gRPC `Unavailable`.
 - **Related changes.** `TerrainColor` gained `area` (the map's generator prefix); `ListTerrainColors` now reads the same source (collection first, files as fallback) and answers `Unavailable` on a database failure instead of an empty list.
   `RegenerateMap` / `RegenerateRooms` / `UpdateRooms` read the map text from the same source. The web client gained `RegenerateMapAsync(token, map, dryRun)` (the rpc already existed).
-- **Web.** `IAdminClient` has `ListSeedMapsAsync(token, area?)`, `GetSeedMapAsync` (null for an unknown name), `CreateSeedMapAsync`, `UpdateSeedMapAsync`, `DeleteSeedMapAsync`, `ValidateSeedMapAsync`, `RegenerateMapAsync`;
-  `FakeAdminClient` (MUD.Web.Tests) implements them (`AddSeedMap`, `SeedMapResult`, `ValidateResult`, `RegenMapResult`).
+- **Web.** `ISeedMapClient` has `ListSeedMapsAsync(token, area?)`, `GetSeedMapAsync` (null for an unknown name), `CreateSeedMapAsync`, `UpdateSeedMapAsync`, `DeleteSeedMapAsync`, `ValidateSeedMapAsync`, `RegenerateMapAsync`;
+  `FakeSeedMapClient` (MUD.Web.Tests) implements them (`AddSeedMap`, `SeedMapResult`, `ValidateResult`, `RegenMapResult`).
 - **Not verified here:** `SeedMapRepository` and the startup seeding were not run against a real MongoDB (no database in the authoring sandbox); the fakes cover every branch.
 
 ## Behavior catalogue (`ListBehaviors`)
@@ -512,7 +545,7 @@ Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; repository `ISeedMapRepos
 Card t_76412a51; the model, sources and rules are in `specs/BEHAVIOR_CATALOGUE.md`. Logic: `MUD.Core/Administration/AdminApi.Behaviors.cs`. Five touch points:
 `admin.proto` (`ListBehaviors`, `BehaviorEntry`, `BehaviorHookInfo`, `BehaviorConfigField`, `BehaviorUsage`, `BehaviorSourceInfo`, `BehaviorSourceState`), `AdminApi.Behaviors.cs`,
 `AdminService.cs`, the `AdminApi` constructor (no new dependency: it uses the module control, the queries and the item template store it already has) and the web client
-`IAdminClient.ListBehaviorsAsync`. `IRoomRepository.ListBehaviors()` (Mongo reads only `_id` and `behaviors`).
+`IBehaviorClient.ListBehaviorsAsync`. `IRoomRepository.ListBehaviors()` (Mongo reads only `_id` and `behaviors`).
 
 - **`ListBehaviors(TokenRequest) -> ListBehaviorsReply`**: creator or admin, read-only, no audit. `behaviors[]` are the entries (core first, then modules by name,
   then dormant), each with the authored metadata, `source` (`core`, `module:<name>`, `dormant`), `state` and `usage` (`room_count`, `item_template_count`, and at

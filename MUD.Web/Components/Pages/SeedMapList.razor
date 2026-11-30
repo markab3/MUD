@@ -1,6 +1,7 @@
 @page "/creator/seed-maps"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
-@inject IAdminClient Core
+@inject IAreaClient AreaClient
+@inject ISeedMapClient SeedMapClient
 @inject NoticeService Notices
 <PageTitle>Seed maps - Planar Realms</PageTitle>
 <h1>Seed maps</h1>
@@ -66,7 +67,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        var presenter = new SeedMapListPresenter(Core, token);
+        var presenter = new SeedMapListPresenter(AreaClient, SeedMapClient, token);
         await presenter.LoadAsync(Area);
         presenter.Notice = Notices.Take();
         _presenter = presenter;

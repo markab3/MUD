@@ -9,9 +9,9 @@ public enum LoginOutcome { SignedIn, Failed }
 // The component sets the cookie from Token when the outcome is SignedIn.
 public sealed class LoginPresenter
 {
-    private readonly IAdminClient _core;
+    private readonly ISessionClient _sessionClient;
 
-    public LoginPresenter(IAdminClient core) { _core = core; }
+    public LoginPresenter(ISessionClient sessionClient) { _sessionClient = sessionClient; }
 
     public string? Error { get; private set; }
     public string? Token { get; private set; }
@@ -22,7 +22,7 @@ public sealed class LoginPresenter
         WebAuthReply reply;
         try
         {
-            reply = await _core.WebAuthenticateAsync(name ?? string.Empty, password ?? string.Empty, remoteKey, cancellation);
+            reply = await _sessionClient.WebAuthenticateAsync(name ?? string.Empty, password ?? string.Empty, remoteKey, cancellation);
         }
         catch (CoreUnavailableException)
         {

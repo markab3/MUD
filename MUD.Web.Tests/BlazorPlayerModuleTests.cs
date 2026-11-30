@@ -12,7 +12,7 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // The player and module pages of the Blazor UI (WEB_BLAZOR.md 4.1): PlayerPagesTests and ModulesPageTests ported from the Razor page
-// models to the presenters. Same arrangement over FakeAdminClient, same sentences and calls. PlayerRulesTests stay where they are.
+// models to the presenters. Same arrangement over FakePlayerClient, same sentences and calls. PlayerRulesTests stay where they are.
 // HTTP status codes become PlayerEditMissing values (WEB_BLAZOR.md 7.3). The Razor pages and their tests stay until the cutover card.
 public class PlayerListPresenterTests
 {
@@ -21,7 +21,7 @@ public class PlayerListPresenterTests
     [Fact]
     public async Task List_AsksCoreForTheFilteredSortedPage_WithTheCircuitToken()
     {
-        var core = new FakeAdminClient();
+        var core = new FakePlayerClient();
         for (var i = 0; i < 120; i++) { core.AddPlayer("P" + i.ToString("D3")); }
         core.AddPlayer("Zelda", AdminRole.Admin).AddPlayer("Bob", AdminRole.Creator);
 
@@ -56,7 +56,7 @@ public class PlayerListPresenterTests
     [Fact]
     public async Task List_CutsALongFilter_AndNeverSendsAPageBelowOne()
     {
-        var core = new FakeAdminClient().AddPlayer("Ann");
+        var core = new FakePlayerClient().AddPlayer("Ann");
         var list = new PlayerListPresenter(core, Token);
         await list.LoadAsync(new string('x', 200), null, -4);
         var call = core.PlayerListCalls.First();
@@ -67,7 +67,7 @@ public class PlayerListPresenterTests
     [Fact]
     public async Task List_EmptyResult_IsPageOneOfOne()
     {
-        var list = new PlayerListPresenter(new FakeAdminClient(), Token);
+        var list = new PlayerListPresenter(new FakePlayerClient(), Token);
         Assert.Equal(PlayerListOutcome.Ok, await list.LoadAsync(null, null, 1));
         Assert.Empty(list.Items);
         Assert.Equal(1, list.Page);
@@ -77,7 +77,7 @@ public class PlayerListPresenterTests
     [Fact]
     public async Task List_CoreUnavailable_ShowsAFixedMessage()
     {
-        var list = new PlayerListPresenter(new FakeAdminClient { Unavailable = true }, Token);
+        var list = new PlayerListPresenter(new FakePlayerClient { Unavailable = true }, Token);
         Assert.Equal(PlayerListOutcome.Failed, await list.LoadAsync(null, null, 1));
         Assert.Equal(Messages.Unavailable, list.Error);
         Assert.Empty(list.Items);
@@ -86,7 +86,7 @@ public class PlayerListPresenterTests
     [Fact]
     public async Task List_CoreRefusesTheToken_ShowsAFixedMessage()
     {
-        var list = new PlayerListPresenter(new FakeAdminClient { RefusePlayerCalls = true }, Token);
+        var list = new PlayerListPresenter(new FakePlayerClient { RefusePlayerCalls = true }, Token);
         await list.LoadAsync(null, null, 1);
         Assert.Equal(Messages.PlayerListForbidden, list.Error);
     }
@@ -103,7 +103,7 @@ public class PlayerListPresenterTests
     [Fact]
     public async Task UrlFor_KeepsFilterAndSort_AndCanFlipTheSort()
     {
-        var core = new FakeAdminClient().AddPlayer("Ann");
+        var core = new FakePlayerClient().AddPlayer("Ann");
         var list = new PlayerListPresenter(core, Token);
         await list.LoadAsync("an", "desc", 1);
         Assert.Equal("/creator/players?q=an&sort=desc&page=3", list.UrlFor(3));
@@ -122,10 +122,10 @@ public class PlayerEditPresenterTests
 {
     private const string Token = "token-1";
 
-    private static FakeAdminClient Core() =>
-        new FakeAdminClient().AddPlayer("Ann").AddPlayer("Ben", AdminRole.Creator).AddPlayer("Ada", AdminRole.Admin).AddPlayer("Cat", AdminRole.Creator).AddPlayer("Eve", AdminRole.Admin);
+    private static FakePlayerClient Core() =>
+        new FakePlayerClient().AddPlayer("Ann").AddPlayer("Ben", AdminRole.Creator).AddPlayer("Ada", AdminRole.Admin).AddPlayer("Cat", AdminRole.Creator).AddPlayer("Eve", AdminRole.Admin);
 
-    private static PlayerEditPresenter Make(FakeAdminClient core, AccountRole editor, string key) => new(core, Token, editor, key);
+    private static PlayerEditPresenter Make(FakePlayerClient core, AccountRole editor, string key) => new(core, Token, editor, key);
 
     // ---- reading ----
 
@@ -189,12 +189,12 @@ public class PlayerEditPresenterTests
     [Fact]
     public async Task Load_CoreUnavailable_AndCoreRefusal_AreMissingWithFixedMessages()
     {
-        var down = Make(new FakeAdminClient { Unavailable = true }, AccountRole.Admin, "ann");
+        var down = Make(new FakePlayerClient { Unavailable = true }, AccountRole.Admin, "ann");
         await down.LoadAsync();
         Assert.Equal(PlayerEditMissing.Unavailable, down.Missing);
         Assert.Equal(Messages.Unavailable, down.Error);
 
-        var refused = Make(new FakeAdminClient { RefusePlayerCalls = true }, AccountRole.Admin, "ann");
+        var refused = Make(new FakePlayerClient { RefusePlayerCalls = true }, AccountRole.Admin, "ann");
         await refused.LoadAsync();
         Assert.Equal(PlayerEditMissing.Forbidden, refused.Missing);
         Assert.Equal(Messages.PlayerForbidden, refused.Error);
@@ -343,7 +343,7 @@ public class PlayerEditPresenterTests
     [Fact]
     public async Task Save_CoreUnavailable_IsMissingUnavailable()
     {
-        var p = Make(new FakeAdminClient { Unavailable = true }, AccountRole.Creator, "ann");
+        var p = Make(new FakePlayerClient { Unavailable = true }, AccountRole.Creator, "ann");
         await p.SaveAsync();
         Assert.Equal(PlayerEditMissing.Unavailable, p.Missing);
         Assert.Equal(Messages.Unavailable, p.Error);
@@ -360,7 +360,7 @@ public class PlayerEditPresenterTests
         admin.Retired = true;
         Assert.True(admin.WouldRetire);
 
-        var already = Make(new FakeAdminClient().AddPlayer("Ann", AdminRole.Player, retired: true), AccountRole.Admin, "ann");
+        var already = Make(new FakePlayerClient().AddPlayer("Ann", AdminRole.Player, retired: true), AccountRole.Admin, "ann");
         await already.LoadAsync();
         Assert.False(already.WouldRetire);
 
@@ -411,8 +411,8 @@ public class ModulesPresenterTests
 {
     private const string Token = "token-1";
 
-    private static FakeAdminClient Core() =>
-        new FakeAdminClient()
+    private static FakeModuleClient Core() =>
+        new FakeModuleClient()
             .AddModule("alpha", ModuleRunState.Ready, required: true, version: "1.2")
             .AddModule("beta", ModuleRunState.Failed, lastFailure: "exited with code 3")
             .AddModule("gamma", ModuleRunState.Stopped);
@@ -422,7 +422,7 @@ public class ModulesPresenterTests
         new object[] { ModuleAction.Start }, new object[] { ModuleAction.Stop }, new object[] { ModuleAction.Restart },
     };
 
-    private static List<string> Calls(FakeAdminClient core, ModuleAction action) => action switch
+    private static List<string> Calls(FakeModuleClient core, ModuleAction action) => action switch
     {
         ModuleAction.Start => core.ModuleStarts,
         ModuleAction.Stop => core.ModuleStops,
@@ -433,7 +433,7 @@ public class ModulesPresenterTests
     public async Task List_ShowsEveryModuleWithItsFacts()
     {
         var core = Core();
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         Assert.Equal(ModulesOutcome.Ok, await p.LoadAsync());
         Assert.Equal(new[] { "alpha", "beta", "gamma" }, p.Items.Select(i => i.Name));
         Assert.Equal(new[] { Token }, core.ModuleTokens);
@@ -472,7 +472,7 @@ public class ModulesPresenterTests
     [Fact]
     public async Task List_CoreUnavailable_ShowsTheMessage()
     {
-        var p = new ModulesPresenter(new FakeAdminClient { Unavailable = true }, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), new FakeModuleClient { Unavailable = true }, Token);
         Assert.Equal(ModulesOutcome.Failed, await p.LoadAsync());
         Assert.Equal(Messages.Unavailable, p.Error);
         Assert.Empty(p.Items);
@@ -481,7 +481,7 @@ public class ModulesPresenterTests
     [Fact]
     public async Task List_CoreRefuses_ShowsForbidden()
     {
-        var p = new ModulesPresenter(new FakeAdminClient { RefuseModuleCalls = true }, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), new FakeModuleClient { RefuseModuleCalls = true }, Token);
         await p.LoadAsync();
         Assert.Equal(Messages.ModuleForbidden, p.Error);
     }
@@ -491,7 +491,7 @@ public class ModulesPresenterTests
     {
         var core = Core();
         core.ModuleActionResult = AdminResult.Ok;
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         Assert.Equal(ModulesOutcome.Ok, await p.ActAsync(action, "alpha"));
         Assert.Equal(new[] { "alpha" }, Calls(core, action));
         Assert.Equal(new[] { Token }, core.ModuleTokens);
@@ -501,7 +501,7 @@ public class ModulesPresenterTests
     [Fact]
     public async Task Restart_NoticeSaysNewInstanceStartsBeforeOldStops()
     {
-        var p = new ModulesPresenter(Core(), Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), Core(), Token);
         await p.ActAsync(ModuleAction.Restart, "alpha");
         Assert.Contains("starts a new instance before it stops the old one", p.Notice);
     }
@@ -511,7 +511,7 @@ public class ModulesPresenterTests
     {
         var core = Core();
         core.ModuleActionMessage = "Queued by core.";
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         await p.ActAsync(action, "alpha");
         Assert.Equal("Queued by core.", p.Notice);
     }
@@ -521,7 +521,7 @@ public class ModulesPresenterTests
     {
         var core = Core();
         core.ModuleActionResult = AdminResult.NotFound;
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         Assert.Equal(ModulesOutcome.Ok, await p.ActAsync(action, "nope"));
         Assert.Equal("That module does not exist.", p.Notice);
     }
@@ -532,7 +532,7 @@ public class ModulesPresenterTests
         var core = Core();
         core.ModuleActionResult = AdminResult.Refused;
         core.ModuleActionMessage = "The supervisor is not running.";
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         await p.ActAsync(action, "alpha");
         Assert.Equal("The supervisor is not running.", p.Notice);
     }
@@ -542,7 +542,7 @@ public class ModulesPresenterTests
     {
         var core = Core();
         core.ModuleActionResult = AdminResult.NoChange;
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         await p.ActAsync(action, "alpha");
         Assert.Equal("Nothing was changed.", p.Notice);
     }
@@ -553,7 +553,7 @@ public class ModulesPresenterTests
         var core = Core();
         core.ModuleActionResult = AdminResult.Forbidden;
         core.ModuleActionMessage = "internal detail";
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         await p.ActAsync(action, "alpha");
         Assert.Equal(Messages.ModuleForbidden, p.Notice);
     }
@@ -563,7 +563,7 @@ public class ModulesPresenterTests
     {
         var core = Core();
         core.Unavailable = true;
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         Assert.Equal(ModulesOutcome.Failed, await p.ActAsync(action, "alpha"));
         Assert.Equal(Messages.Unavailable, p.Error);
     }
@@ -574,7 +574,7 @@ public class ModulesPresenterTests
         // A creator can forge the call; core refuses it and the page says so.
         var core = Core();
         core.RefuseModuleCalls = true;
-        var p = new ModulesPresenter(core, Token);
+        var p = new ModulesPresenter(new FakeDeploymentClient(), core, Token);
         Assert.Equal(ModulesOutcome.Failed, await p.ActAsync(action, "alpha"));
         Assert.Equal(Messages.ModuleForbidden, p.Error);
     }
@@ -583,7 +583,7 @@ public class ModulesPresenterTests
     public async Task Act_MissingName_IsSentAsEmpty(ModuleAction action)
     {
         var core = Core();
-        await new ModulesPresenter(core, Token).ActAsync(action, null);
+        await new ModulesPresenter(new FakeDeploymentClient(), core, Token).ActAsync(action, null);
         Assert.Equal(new[] { "" }, Calls(core, action));
     }
 
@@ -609,7 +609,7 @@ public class PlayerModuleComponentTests
     }
 
     private static Type Component(string name) =>
-        typeof(IAdminClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages." + name);
+        typeof(ISessionClient).Assembly.GetTypes().Single(t => t.FullName == "MUD.Web.Components.Pages." + name);
 
     [Theory]
     [InlineData("Modules", "/creator/modules")]
