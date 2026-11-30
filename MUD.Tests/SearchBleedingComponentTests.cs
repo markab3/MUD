@@ -8,6 +8,7 @@ using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Core.Import;
 using Xunit;
+using MUD.Core.Behaviors.Livings;
 
 namespace MUD.Tests
 {

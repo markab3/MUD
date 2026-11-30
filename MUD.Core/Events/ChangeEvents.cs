@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using MongoDB.Bson;
-using MUD.Core.Components;
 using MUD.Core.GameObjects;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.Events
 {

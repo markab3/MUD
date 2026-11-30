@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
-using MUD.Core.Components;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.GameObjects
 {

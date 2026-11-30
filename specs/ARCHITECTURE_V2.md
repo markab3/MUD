@@ -418,6 +418,32 @@ with `required`, kinds it applies to, a typed config schema, an example, notes),
 keeps the last successful describe per module. The Admin service lists everything with state and usage (`ListBehaviors`) and the website shows it at `/creator/behaviors`.
 The metadata is advisory: it changes nothing at run time, and a stored entry nothing provides stays dormant (D10, D55, D60). See `specs/BEHAVIOR_CATALOGUE.md`.
 
+### 5.4b Where behavior code lives (folder map; card t_1e3bebce)
+
+Behavior code is organised by what the behavior attaches to (`appliesTo` of the catalogue), one file per behavior, and a behavior's code, data and metadata stay together
+(DESIGN_PRINCIPLES.md section 8). Moving a behavior between folders changes no stored data: `BehaviorRef` is stored as `hook`, `module`, `type`, `priority`, `config`,
+`schemaVersion` with no discriminator or type name, so a CLR namespace never reaches the database (`BehaviorStoredFormTests` pins the form).
+
+```
+MUD.Core/Behaviors/                  everything about behaviors in core
+  BehaviorRef.cs, BehaviorHooks.cs,    the plumbing: the entry stored on an entity, the hook names, who holds entries,
+  IBehaviorHolder.cs,                  the in-process (module, type) -> handler registry
+  InProcessBehaviorRegistry.cs
+  Catalogue/                           BehaviorInfo (+ field/hook/schema types), BehaviorDescriptionParser, BehaviorValidator
+  Items/                               ItemVerbBehavior (base), FoodBehavior, WandBehavior
+  Rooms/                               SecretExitBehavior
+  Livings/                             BleedingBehavior, BleedingStatus (the data class of the behavior)
+MUD.Core/Components/                 component machinery only: ComponentRegistry, ComponentName, ComponentKind, Roles, Search
+MUD.Modules.Sdk/                     ModuleDefinition, ModuleBehavior (one class per behavior type), BehaviorMetadata, ...
+MUD.Modules.<Name>/                  <Name>Module.cs (wiring: name, capabilities, registration, own start/timers), <Name>Settings.cs if any,
+  Behaviors/                           one file per behavior type: <Type>Behavior.cs holds class, metadata and handler
+  State/                               only when several behaviors share a state type (see MODULE_SDK.md)
+```
+
+Today: Hello holds 1 behavior, Desert 2, Temple 2, so no module has subfolders in `Behaviors/` (the split by what a behavior attaches to starts above about five).
+Core subfolders are named for the kind of thing the behavior attaches to: `Items`, `Rooms`, `Livings` (a `Features` folder appears when a core behavior attaches to a feature).
+Component semantics are not touched by this layout; the owner is reconsidering whether components are needed at all.
+
 ### 5.5 Every event is hookable, and the limits that makes necessary (D9)
 
 All world change is an event processed on the core game thread. **Every** event is hookable, including change events such as

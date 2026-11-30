@@ -595,3 +595,10 @@ decides which types the module provides.
 contract: core's scan reads only the properties it knows and has never failed on others, and the new array is optional. An old module that prints no `behaviors`
 is parsed as before; a new module's extra array is ignored by an old core. Bad metadata (wrong shape, unknown hook or kind, text over its limit, an example that
 fails its own fields) is dropped per entry with one log line and never stops the module. Format, limits and the SDK builder: `specs/BEHAVIOR_CATALOGUE.md`.
+
+## 12. Module project layout (card t_1e3bebce)
+
+Every module project has the same shape: `<Name>Module.cs` (wiring: name, capabilities, registration of its behaviors, its own start and timers), settings in a module-level file if it has any,
+and a `Behaviors/` folder with one `ModuleBehavior` file per behavior type; `State/` holds a state type only when several behaviors share it. The sections 7 and 8 above describe what the
+desert and temple modules do; the files are listed in MODULE_DESERT.md and MODULE_TEMPLE.md. The abstraction and the rules for subfolders are in MODULE_SDK.md ("ModuleBehavior and the
+module project layout"). The wire contract (manifest, `--describe`, deliveries) does not depend on the layout.

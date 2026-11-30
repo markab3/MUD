@@ -4,6 +4,10 @@ Status: built in phase 5 card P5-2. Implements MODULES section 8 (example B) as 
 (D54, D57, D58, D60, D62, D63, D64, D65, D67, D69, D73, D74). Project `MUD.Modules.Temple`, assembly name `temple`, so it publishes as
 `modules/temple/temple` (D67).
 
+File layout (card t_1e3bebce): `TempleModule.cs` is the wiring (name, capabilities, registration, start-up reconciliation, rearm timers), `Behaviors/TempleTrapBehavior.cs` and
+`Behaviors/TempleLeverBehavior.cs` one behavior each (class, metadata, handler), and `State/TempleState.cs` the spent traps and levers both behaviors write (a lever disarms the
+traps of its list), with the `Spent` record. Two behaviors: no subfolders in `Behaviors/`.
+
 ## What it does
 
 Walking into a trapped room drops you into a pit and spends the trap; a lever in the antechamber disarms a group of traps; everything
@@ -79,7 +83,7 @@ Without `state` or `timer.schedule` the module starts, logs why, and does nothin
 
 ## Tests
 
-`MUD.Tests/TempleModuleTests.cs` runs the real module through the real SDK against core's real module host over a Unix domain socket (the P4-5
+`MUD.Tests/Modules/TempleModuleTests.cs` runs the real module through the real SDK against core's real module host over a Unix domain socket (the P4-5
 harness). Covered: manifest, trap spring and its effects, spent trap, the two-player race, no loop through a trapped pit, missing pit room, trap
 rearm, lever disarm and consumed line, lines that are not the lever, double pull, joint rearm, restart while spent, restart after the rearm time,
 repeated reconciliation, stray timer, missing capabilities, skipped sweep. Not covered: MongoDB, a published module started by core's

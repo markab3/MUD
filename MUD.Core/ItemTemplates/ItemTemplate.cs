@@ -5,6 +5,7 @@ using MongoDB.Bson.Serialization.Attributes;
 using MUD.Core.Components;
 using MUD.Core.GameObjects;
 using MUD.Data;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.ItemTemplates
 {

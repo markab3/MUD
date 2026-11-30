@@ -531,7 +531,7 @@ namespace MUD.Core.Import
                     Adjectives = new List<string>(def.Reward.Adjectives),
                     Plurals = new List<string>(def.Reward.Plurals),
                     Components = def.Reward.Components ?? new Dictionary<string, Dictionary<string, BsonDocument>>(),
-                    Behaviors = new List<MUD.Core.Components.BehaviorRef>(def.Reward.Behaviors ?? new List<MUD.Core.Components.BehaviorRef>()),
+                    Behaviors = new List<MUD.Core.Behaviors.BehaviorRef>(def.Reward.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>()),
                     TemplateId = def.Reward.TemplateId,
                     TemplateVersion = def.Reward.TemplateVersion
                 },

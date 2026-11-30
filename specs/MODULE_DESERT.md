@@ -4,6 +4,10 @@ Status: built in phase 5 card P5-1. Implements MODULES section 7 (example A) as 
 (D50, D57, D58, D59, D60, D61, D62, D65, D67, D69, D71, D72, D73, D74). Project `MUD.Modules.Desert`, assembly name `desert`, so it
 publishes as `modules/desert/desert` (D67).
 
+File layout (card t_1e3bebce): `DesertModule.cs` is the wiring (name, capabilities, registration, start-up reconciliation, timers, spawning), `DesertSettings.cs` the module settings,
+`Behaviors/DesertStormRoomBehavior.cs` and `Behaviors/DesertStormExposureBehavior.cs` one behavior each (class, metadata, handler), and `State/Storm.cs` and `State/DesertState.cs`
+the state both behaviors and the module work on (the storm and the three state documents). Two behaviors: no subfolders in `Behaviors/`.
+
 ## What it does
 
 A sandstorm appears now and then, drifts from room to room along an authored list, scours the livings who walk into its room, and ends by
@@ -72,7 +76,7 @@ Without `state` or `timer.schedule` the module starts, logs why, and does nothin
 
 ## Tests
 
-`MUD.Tests/DesertModuleTests.cs` runs the real module through the real SDK against core's real module host over a Unix domain socket (the
+`MUD.Tests/Modules/DesertModuleTests.cs` runs the real module through the real SDK against core's real module host over a Unix domain socket (the
 P4-5 harness). Covered: manifest, settings file, spawn, drift, scour and its end, double scour, storm end and its repeat, maximum steps,
 restart mid-storm, restart after the storm should have ended, repeated reconciliation, partial grants. Not covered: MongoDB, a published
 module started by core's supervisor, telnet play, load.

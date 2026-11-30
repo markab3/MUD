@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
 using MUD.Core;
-using MUD.Core.Components;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using MUD.CoreApi;
 using Xunit;
+using MUD.Core.Behaviors;
+using MUD.Core.Behaviors.Livings;
 
 namespace MUD.Tests
 {

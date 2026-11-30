@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using MUD.Core.GameObjects;
-using MUD.Core.Components;
 using MUD.Core.Repositories;
 
 namespace MUD.Core.Commands

@@ -604,4 +604,4 @@ Logic: `MUD.Core/Administration/AdminApi.Generation.cs` over `MUD.Core/Generatio
 
 ### `BehaviorEntry.source_file` (card t_30857e54)
 
-`string source_file = 16` on `BehaviorEntry`: the file that declares the behavior, relative to the repository root with `/` separators (`MUD.Core/Components/FoodBehavior.cs`). Optional and additive (a client built before it ignores it, an entry from an older module leaves it empty); empty for dormant entries; capped at 200 characters; core only forwards a module's value when it is a plain relative path. Captured at build time (see `specs/BEHAVIOR_CATALOGUE.md` "Source file"), never typed by hand.
+`string source_file = 16` on `BehaviorEntry`: the file that declares the behavior, relative to the repository root with `/` separators (`MUD.Core/Behaviors/Items/FoodBehavior.cs`). Optional and additive (a client built before it ignores it, an entry from an older module leaves it empty); empty for dormant entries; capped at 200 characters; core only forwards a module's value when it is a plain relative path. Captured at build time (see `specs/BEHAVIOR_CATALOGUE.md` "Source file"), never typed by hand.

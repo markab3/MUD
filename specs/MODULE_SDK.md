@@ -7,8 +7,8 @@ The protocol can be spoken without the SDK (the wire contract is language-neutra
 
 | Project | What it is |
 |---|---|
-| `MUD.Modules.Sdk` | Library. `ModuleDefinition` (what a module declares), `ModuleRunner` (connection loop, Ping loop, one delivery at a time, verdicts, `--describe`), `ModuleContext` (named helper methods that call core, D40), `ModuleEvents` (builders for emitted event records), `Payloads` (generic map helpers). References `MUD.Contracts` and `Grpc.Net.Client`. |
-| `MUD.Modules.Hello` | The trivial module. Assembly name `hello`, so it publishes as `modules/hello/hello` (D67). |
+| `MUD.Modules.Sdk` | Library. `ModuleDefinition` (what a module declares), `ModuleBehavior` (one behavior type of a module), `ModuleRunner` (connection loop, Ping loop, one delivery at a time, verdicts, `--describe`), `ModuleContext` (named helper methods that call core, D40), `ModuleEvents` (builders for emitted event records), `Payloads` (generic map helpers). References `MUD.Contracts` and `Grpc.Net.Client`. |
+| `MUD.Modules.Hello` | The trivial module. Assembly name `hello`, so it publishes as `modules/hello/hello` (D67). Layout: `HelloModule.cs` (wiring), `Behaviors/HelloGreeterBehavior.cs`. |
 | `MUD.Tests/ModuleTestHarness.cs` | The test harness. Lives in `MUD.Tests` because it needs core internals. |
 
 ## A module in a screenful
@@ -156,6 +156,29 @@ The harness has `StartCandidateAsync`, `SwitchToCandidate` and `StopOldInstanceA
 The metadata describes the behavior only: it grants nothing and does not change how the handler runs. Keep the field names equal to the keys the handler reads from
 `call.Config`; the tests of the three modules check that. Details, limits and what core does with bad metadata: `specs/BEHAVIOR_CATALOGUE.md`.
 
+## ModuleBehavior and the module project layout (card t_1e3bebce)
+
+A behavior type of a module is one class: `ModuleBehavior` (abstract; `Type`, `Hooks`, optional `Metadata`, `HandleAsync(BehaviorCall, ModuleContext)`). The module implements it once per behavior type and registers
+the instances in its `Define` method with `ModuleDefinition.Behavior(ModuleBehavior)`; the handler runs one delivery at a time exactly as one registered with a lambda. The older
+`ModuleDefinition.Behavior(type, hooks, handler, metadata)` overload is unchanged and still the shortest way to a one-off behavior; `ModuleDescribeGoldenTests` registers both side by side.
+The constructor of every subclass must say `: base()`: the base constructor captures `[CallerFilePath]`, and only an explicit call records the subclass's file as `source_file`.
+
+```
+MUD.Modules.<Name>/
+  Program.cs              ModuleRunner.RunProcessAsync(<Name>Module.Define(...), args)
+  <Name>Module.cs         wiring: module name, requested capabilities, registration of the behaviors, the module's own start and timer handlers
+  <Name>Settings.cs       module-private settings (only when the module has any; Desert has)
+  Behaviors/              one file per behavior type: <Type>Behavior.cs = the ModuleBehavior class, its metadata, its handler,
+                          and any small state type only that behavior owns (Hello's MoveCount sits beside HelloGreeterBehavior)
+  State/                  only when several behaviors share a state type; the file is named for that concept
+                          (Desert: Storm and DesertState; Temple: TempleState and Spent)
+```
+
+- No subfolders inside `Behaviors/` until it holds more than about five behaviors; then split by what the behavior attaches to (`Rooms/`, `Items/`, `Livings/`), as `MUD.Core/Behaviors` does.
+  Today Hello holds 1 behavior, Desert 2 and Temple 2.
+- The module class keeps what is not one behavior's: the start-up reconciliation (D13, D74) and the timers, because they work on the state of all behaviors.
+- The wire contract and `--describe` do not depend on the layout: only the `source_file` of each behavior changes when a behavior moves (it names the file of the class).
+
 ## Source file of a behavior (card t_30857e54)
 
-`ModuleDefinition.Behavior(type, hooks, handler, metadata)` also captures the file that called it (`[CallerFilePath]`, a trailing optional parameter you do not pass) and `ModuleRunner.Describe` prints it as `source_file` of that behavior's entry in `behaviors`, relative to the repository root (`MUD.Modules.Desert/DesertModule.cs`). Register each behavior in the file that implements it, so the page shows the right file; if you register from a helper in another file, that file is what shows. The conversion lives in one place, `MUD.Contracts.SourcePaths` (a Windows and a Linux build both give `/` separated paths). The field is optional: a module built before it has none and the Behaviors page shows "path not provided". Core drops a `source_file` that is not a plain relative path (rooted, `..`, markup characters, over 200 characters) and keeps the rest of the entry. Behavior without metadata prints no `source_file` (there is no entry to put it in).
+`ModuleDefinition.Behavior(type, hooks, handler, metadata)` also captures the file that called it, and a `ModuleBehavior` captures the file of its own class (`[CallerFilePath]`, a trailing optional parameter you do not pass) and `ModuleRunner.Describe` prints it as `source_file` of that behavior's entry in `behaviors`, relative to the repository root (`MUD.Modules.Desert/Behaviors/DesertStormRoomBehavior.cs`). With the lambda overload, register each behavior in the file that implements it so the page shows the right file. The conversion lives in one place, `MUD.Contracts.SourcePaths` (a Windows and a Linux build both give `/` separated paths). The field is optional: a module built before it has none and the Behaviors page shows "path not provided". Core drops a `source_file` that is not a plain relative path (rooted, `..`, markup characters, over 200 characters) and keeps the rest of the entry. Behavior without metadata prints no `source_file` (there is no entry to put it in).

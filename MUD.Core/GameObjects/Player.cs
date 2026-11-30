@@ -4,7 +4,6 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 using MUD.Core.Commands;
-using MUD.Core.Components;
 using MUD.Core.Events;
 using MUD.Core.Formatting;
 using MUD.Core.Repositories.Interfaces;
@@ -12,6 +11,7 @@ using MUD.Data;
 using MUD.CoreApi;
 using MUD.Core.Sessions;
 using System.Threading;
+using MUD.Core.Behaviors;
 
 namespace MUD.Core.GameObjects
 {

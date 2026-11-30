@@ -1254,8 +1254,8 @@ namespace MUD.Tests
         private static void AddBehaviorsAndSearch(Fixture f)
         {
             Room hall = f.Rooms.Cache["t.hall"];
-            hall.Behaviors.Add(new MUD.Core.Components.BehaviorRef("room.entered", "desert", "Trap", 3, new BsonDocument { { "damage", 5 }, { "name", "a \"quoted\" \u00e9" }, { "tags", new BsonArray { "a", 1.5 } } }));
-            hall.Behaviors.Add(new MUD.Core.Components.BehaviorRef("room.tick", "desert", "Plain"));
+            hall.Behaviors.Add(new MUD.Core.Behaviors.BehaviorRef("room.entered", "desert", "Trap", 3, new BsonDocument { { "damage", 5 }, { "name", "a \"quoted\" \u00e9" }, { "tags", new BsonArray { "a", 1.5 } } }));
+            hall.Behaviors.Add(new MUD.Core.Behaviors.BehaviorRef("room.tick", "desert", "Plain"));
             hall.Search.Entries.Add(new MUD.Core.Components.SearchEntry { EntryId = "table", Target = "table", RefreshMilliseconds = 60000, Reward = new InventoryItem { ShortDescription = "a coin", LongDescription = "secret reward detail" } });
             hall.Search.Entries.Add(new MUD.Core.Components.SearchEntry { EntryId = "rug", Target = "rug", RefreshMilliseconds = 5 });
             f.Rooms.Stored["t.hall"] = hall.ToBsonDocument();

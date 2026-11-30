@@ -11,19 +11,19 @@ using MUD.Core.Formatting;
 
 namespace MUD.Core.GameObjects
 {
-    public class Living : GameObject, MUD.Core.Components.IBehaviorHolder
+    public class Living : GameObject, MUD.Core.Behaviors.IBehaviorHolder
     {
         // Behavior entries (owner decisions D5, D53): stored as the embedded array "behaviors", on players and NPCs.
         // Not dispatched yet.
         [BsonElement("behaviors")]
-        public List<MUD.Core.Components.BehaviorRef> Behaviors
+        public List<MUD.Core.Behaviors.BehaviorRef> Behaviors
         {
             // Never null, including for a stored document that has no behaviors element.
-            get { return _behaviors ?? (_behaviors = new List<MUD.Core.Components.BehaviorRef>()); }
+            get { return _behaviors ?? (_behaviors = new List<MUD.Core.Behaviors.BehaviorRef>()); }
             set { _behaviors = value; }
         }
 
-        private List<MUD.Core.Components.BehaviorRef> _behaviors;
+        private List<MUD.Core.Behaviors.BehaviorRef> _behaviors;
 
         // Creator and admin roles (owner decisions D45, G30): the core component "roles", stored as the embedded
         // document "roles": { creator, admin, currentDirectory }. The website reads creator and admin from it.
@@ -161,7 +161,7 @@ namespace MUD.Core.GameObjects
             // an entry nothing is registered for is dormant, skipped and counted (D10, D60). The world calls this for
             // every player; other entities with an entry are reached through the heartbeat index (D56). Without a bound
             // dispatcher (tests, tools) a throwaway one with the in-process registry does the same work.
-            if (!MUD.Core.Events.EventDispatcher.HasEntry(this, MUD.Core.Components.BehaviorHooks.Heartbeat)) { return; }
+            if (!MUD.Core.Events.EventDispatcher.HasEntry(this, MUD.Core.Behaviors.BehaviorHooks.Heartbeat)) { return; }
             (MUD.Core.Events.EventDispatcher.Current ?? new MUD.Core.Events.EventDispatcher(log: message => { })).DeliverHeartbeat(this);
         }
 
@@ -302,10 +302,10 @@ namespace MUD.Core.GameObjects
             Room fromRoom = CurrentLocation;
             EventDispatcher dispatcher = _world == null ? null : _world.Events;
             bool hooked = dispatcher != null
-                && (EventDispatcher.HasEntry(this, MUD.Core.Components.BehaviorHooks.LivingExit)
-                    || EventDispatcher.HasEntry(this, MUD.Core.Components.BehaviorHooks.LivingEnter)
-                    || EventDispatcher.HasEntry(fromRoom, MUD.Core.Components.BehaviorHooks.LivingExit)
-                    || EventDispatcher.HasEntry(roomToEnter, MUD.Core.Components.BehaviorHooks.LivingEnter));
+                && (EventDispatcher.HasEntry(this, MUD.Core.Behaviors.BehaviorHooks.LivingExit)
+                    || EventDispatcher.HasEntry(this, MUD.Core.Behaviors.BehaviorHooks.LivingEnter)
+                    || EventDispatcher.HasEntry(fromRoom, MUD.Core.Behaviors.BehaviorHooks.LivingExit)
+                    || EventDispatcher.HasEntry(roomToEnter, MUD.Core.Behaviors.BehaviorHooks.LivingEnter));
 
             if (!hooked)
             {
@@ -367,9 +367,9 @@ namespace MUD.Core.GameObjects
         // How a mover's own entries are matched (D54): the mover is a party under BOTH hooks, because it both leaves one
         // room and enters another. The room being left is consulted under living.exit and the room being entered under
         // living.enter. The event stays one entity.move (D4); a Deny from any of them vetoes the whole move (D6).
-        private static readonly string[] MoverHooks = { MUD.Core.Components.BehaviorHooks.LivingExit, MUD.Core.Components.BehaviorHooks.LivingEnter };
-        private static readonly string[] ExitHooks = { MUD.Core.Components.BehaviorHooks.LivingExit };
-        private static readonly string[] EnterHooks = { MUD.Core.Components.BehaviorHooks.LivingEnter };
+        private static readonly string[] MoverHooks = { MUD.Core.Behaviors.BehaviorHooks.LivingExit, MUD.Core.Behaviors.BehaviorHooks.LivingEnter };
+        private static readonly string[] ExitHooks = { MUD.Core.Behaviors.BehaviorHooks.LivingExit };
+        private static readonly string[] EnterHooks = { MUD.Core.Behaviors.BehaviorHooks.LivingEnter };
 
         private List<EventParty> MoveParties(Room fromRoom, Room toRoom)
         {

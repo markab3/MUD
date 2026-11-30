@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core;
-using MUD.Core.Components;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using MUD.Core.Modules;
@@ -16,7 +15,8 @@ using MUD.CoreApi;
 using MUD.Main;
 using MUD.Modules.Sdk;
 using Xunit;
-using BehaviorRef = MUD.Core.Components.BehaviorRef;
+using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
+using MUD.Core.Behaviors;
 
 namespace MUD.Tests
 {
