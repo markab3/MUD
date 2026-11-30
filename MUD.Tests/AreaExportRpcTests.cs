@@ -44,8 +44,8 @@ rooms:
         [Fact]
         public void HeaderTakesNameAndDescriptionFromTheAreaRecord()
         {
-            var areas = new FakeAreaStore();
-            areas.Items["t"] = new MUD.Core.Areas.AreaEntry { Id = "t", Name = "The \"Test\" land", Description = "A small test region." };
+            var areas = new FakeAreaRepository();
+            areas.Items["t"] = new MUD.Core.Areas.Area { Id = "t", Name = "The \"Test\" land", Description = "A small test region." };
             var result = new AreaExporter(Imported(), areas).ExportArea("t");
             Assert.True(result.Success, string.Join("; ", result.Errors));
             Assert.Contains("  name: \"The \\\"Test\\\" land\"\n", result.Yaml);
@@ -56,7 +56,7 @@ rooms:
         [Fact]
         public void HeaderFallsBackToThePrefix_WithoutARecord_AndWithoutAnAreaStore()
         {
-            foreach (var exporter in new[] { new AreaExporter(Imported()), new AreaExporter(Imported(), new FakeAreaStore()) })
+            foreach (var exporter in new[] { new AreaExporter(Imported()), new AreaExporter(Imported(), new FakeAreaRepository()) })
             {
                 var result = exporter.ExportArea("t");
                 Assert.True(result.Success);
@@ -68,7 +68,7 @@ rooms:
         [Fact]
         public void AnAreaStoreThatThrows_StillExports_WithThePrefixAsName()
         {
-            var result = new AreaExporter(Imported(), new FakeAreaStore { FailReads = true }).ExportArea("t");
+            var result = new AreaExporter(Imported(), new FakeAreaRepository { FailReads = true }).ExportArea("t");
             Assert.True(result.Success);
             Assert.Contains("  name: \"t\"\n", result.Yaml);
         }
@@ -76,12 +76,12 @@ rooms:
         [Fact]
         public void TheExportedFileReimportsToTheSameName_AndNeverOverwritesAnExistingRecord()
         {
-            var areas = new FakeAreaStore();
-            areas.Items["t"] = new MUD.Core.Areas.AreaEntry { Id = "t", Name = "Test land", Description = "A small test region." };
+            var areas = new FakeAreaRepository();
+            areas.Items["t"] = new MUD.Core.Areas.Area { Id = "t", Name = "Test land", Description = "A small test region." };
             var exported = new AreaExporter(Imported(), areas).ExportArea("t");
 
             // Fresh world: the record is created from the file's header.
-            var fresh = new FakeAreaStore();
+            var fresh = new FakeAreaRepository();
             var created = new AreaImporter(new FakeStore(), fresh).Import(exported.Yaml);
             Assert.True(created.Success, string.Join("; ", created.Errors));
             Assert.Equal("created", created.AreaRecord);
@@ -97,8 +97,8 @@ rooms:
         [Fact]
         public void RoundTripIsStable_ExportImportExport_AndTheSecondImportChangesNothing()
         {
-            var areas = new FakeAreaStore();
-            areas.Items["t"] = new MUD.Core.Areas.AreaEntry { Id = "t", Name = "Test land", Description = "A small test region." };
+            var areas = new FakeAreaRepository();
+            areas.Items["t"] = new MUD.Core.Areas.Area { Id = "t", Name = "Test land", Description = "A small test region." };
             var store = Imported();
             var first = new AreaExporter(store, areas).ExportArea("t");
             Assert.True(first.Success);
@@ -244,7 +244,7 @@ rooms:
             public Audit Audit = new Audit();
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public SyncRoomRepo Rooms = new SyncRoomRepo();
-            public FakeAreaStore Areas = new FakeAreaStore();
+            public FakeAreaRepository Areas = new FakeAreaRepository();
             public List<string> Log = new List<string>();
             public AdminApi Api;
 
@@ -279,7 +279,7 @@ rooms:
         {
             var f = new Fixture();
             f.AddRoom("t.start"); f.AddRoom("t.hall");
-            f.Areas.Items["t"] = new MUD.Core.Areas.AreaEntry { Id = "t", Name = "Test land", Description = "d" };
+            f.Areas.Items["t"] = new MUD.Core.Areas.Area { Id = "t", Name = "Test land", Description = "d" };
             foreach (var token in new[] { f.Login("Cora", creator: true), f.Login("Adam", admin: true) })
             {
                 var reply = f.Api.ExportArea(Req(token, "t"));

@@ -483,10 +483,10 @@ namespace MUD.Core
         {
             // Area records (specs/ADMIN_API.md "Areas"): every distinct Room.Area gets a record when it has none. Idempotent; never overwrites.
             // The importer ran before this (ImportContent), so an area file's own name and description win over the readable-name fallback.
-            MUD.Core.Areas.MongoAreaStore areaStore = null;
+            MUD.Core.Repositories.Interfaces.IAreaRepository areaStore = null;
             try
             {
-                areaStore = new MUD.Core.Areas.MongoAreaStore(database);
+                areaStore = _serviceProvider.GetService<IAreaRepository>();
                 var queries = new MUD.Core.Administration.MongoAdminQueries(database);
                 var roomAreas = queries.ListRooms().Select(d => d.TryGetValue("Area", out var v) && v.IsString ? v.AsString : null).ToList();
                 MUD.Core.Areas.DefaultArea.Ensure(areaStore, Console.WriteLine);   // the default area always exists; never overwritten
@@ -500,11 +500,11 @@ namespace MUD.Core
             }
             // Seed maps (specs/TERRAIN_GENERATORS.md): the generator's map files live in the seed_map collection so website edits survive a deploy.
             // Every <content>/maps/*.map.yaml without a record is inserted (its area is created when missing); an existing record is NEVER overwritten.
-            MUD.Core.Generation.MongoSeedMapStore seedMapStore = null;
+            MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMapStore = null;
             MUD.Core.Generation.IMapSource mapSource = new MUD.Core.Generation.FileMapSource(_settings.ContentDirectory);
             try
             {
-                seedMapStore = new MUD.Core.Generation.MongoSeedMapStore(database);
+                seedMapStore = _serviceProvider.GetService<ISeedMapRepository>();
                 if (areaStore != null) { MUD.Core.Generation.SeedMapSeeder.Run(seedMapStore, areaStore, mapSource, Console.WriteLine); }
                 mapSource = new MUD.Core.Generation.StoreMapSource(seedMapStore, mapSource);
             }
@@ -532,8 +532,8 @@ namespace MUD.Core
                 libraryStore = null;
                 libraryCache = null;
             }
-            MUD.Core.ItemTemplates.IItemTemplateStore itemTemplateStore = new MUD.Core.ItemTemplates.MongoItemTemplateStore(database);
-            MUD.Core.NpcTemplates.INpcTemplateStore npcTemplateStore = new MUD.Core.NpcTemplates.MongoNpcTemplateStore(database);
+            var itemTemplateStore = _serviceProvider.GetService<IItemTemplateRepository>();
+            var npcTemplateStore = _serviceProvider.GetService<INpcTemplateRepository>();
             return new MUD.Core.Administration.AdminApi(
                 new MUD.Core.Administration.WorldAdminHost(this, _settings.StartRoomKey),
                 GetPlayerRepository(),
@@ -953,7 +953,7 @@ namespace MUD.Core
             try
             {
                 var database = _serviceProvider.GetService<IMongoDatabase>();
-                MUD.Core.Areas.DefaultArea.Ensure(new MUD.Core.Areas.MongoAreaStore(database), Console.WriteLine);
+                MUD.Core.Areas.DefaultArea.Ensure(_serviceProvider.GetService<IAreaRepository>(), Console.WriteLine);
                 if (!string.IsNullOrWhiteSpace(_settings.StartRoomKey))
                 {
                     var rooms = database.GetCollection<MongoDB.Bson.BsonDocument>("room");
@@ -975,7 +975,7 @@ namespace MUD.Core
             if (string.IsNullOrWhiteSpace(_settings.ContentDirectory) || !_settings.ImportOnStartup) { return; }
 
             var store = new MUD.Core.Import.RoomRepositoryImportStore(_serviceProvider.GetService<IRoomRepository>());
-            var service = new MUD.Core.Import.AreaFileService(new MUD.Core.Import.AreaImporter(store, new MUD.Core.Areas.MongoAreaStore(_serviceProvider.GetService<IMongoDatabase>()), new MUD.Core.ItemTemplates.MongoItemTemplateStore(_serviceProvider.GetService<IMongoDatabase>())), _settings.ContentDirectory);
+            var service = new MUD.Core.Import.AreaFileService(new MUD.Core.Import.AreaImporter(store, _serviceProvider.GetService<IAreaRepository>(), _serviceProvider.GetService<IItemTemplateRepository>()), _settings.ContentDirectory);
             foreach (var line in service.ImportAll())
             {
                 Console.WriteLine(line);

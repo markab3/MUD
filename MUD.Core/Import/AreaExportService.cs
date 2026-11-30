@@ -13,7 +13,7 @@ namespace MUD.Core.Import
         private readonly AreaExporter _exporter;
         private readonly string _contentDirectory;
 
-        public AreaExportService(IRoomImportStore store, string contentDirectory, MUD.Core.Areas.IAreaStore areas = null)
+        public AreaExportService(IRoomImportStore store, string contentDirectory, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null)
         {
             _exporter = new AreaExporter(store, areas);
             _contentDirectory = contentDirectory;

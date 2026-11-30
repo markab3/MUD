@@ -47,8 +47,8 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
 - **`clone <area>.<local>`** (creator command, the existing `CloneCommand`): puts a new item copied from the template into the creator's
   inventory (short, long, handles, adjectives, plurals, components and behaviors) and saves the player. An unknown id answers `No such item
   template.`; a non-creator is refused as before; no id gives the syntax line. The clone records no `templateId`: it is a loose item, not a
-  tracked reference. The command reads the library through a lookup function (`Func<string, ItemTemplateEntry>`): the public constructor
-  builds it from `IMongoDatabase` (World's DI scan supplies the database, as for `import`), an `internal` constructor takes the function
+  tracked reference. The command reads the library through a lookup function (`Func<string, ItemTemplate>`): the public constructor
+  takes `IItemTemplateRepository` (World's DI scan supplies it, as for `import`), an `internal` constructor takes the function
   directly (the seam of `regen` / `update`), so tests need no Mongo. Core could read the Mongo library from a command cleanly this way; no
   other seam was needed.
 - **Referenced by.** The references are the stored search rewards that carry the template's id. `DeleteItemTemplate` is refused (`REFUSED`,
@@ -70,7 +70,7 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
 2. **`proto`.** Should it save an item as a template? Left as a stub.
 3. **Deleting an area with templates.** `DeleteArea` counts only rooms, so an area can be deleted while it still has templates, leaving them in a
    group without an area record (the list still shows them, named by prefix). Should delete be refused like it is for rooms?
-   `IItemTemplateStore.CountInArea` exists for this.
+   `IItemTemplateRepository.CountInArea` exists for this.
 4. **File form.** ROOM_FILES.md open question 5: should templates also be YAML files (import and export)? Not built.
 5. **Component data schema.** It is free JSON today. Should the known component types be offered or checked?
 6. **Moving a template to another area** means a new id (the id is the key); there is no move rpc, as the area is the prefix.

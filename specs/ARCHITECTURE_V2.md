@@ -57,7 +57,7 @@ This section describes the code as it is today and is unchanged by the decisions
 |---|---|---|
 | `MUD.Main` | Host. `Program.cs` reads `MUD_MONGO_URI`, `MUD_BIND_ADDRESS`, `MUD_PORT`, builds `World`, runs startup import, `EnableWebSync()`, creates the telnet `Server` | `MUD.Main/Program.cs` (lines ~99-293). Also contains the pre-login glue (`LoginSession` wiring, `WorldLoginHandler`) |
 | `MUD.Core` | Game logic: `World`, `GameLoop`, game objects, commands, repositories, formatting, YAML import/export, map generator; `Deployment/` holds all deployment work (release and operation records, the website Update page and module update backends, the countdown) | References `MUD.Telnet` and `MUD.Data` (`MUD.Core/MUD.Core.csproj`). Core therefore **depends on telnet types today** (see 2.6) |
-| `MUD.Data` | Mongo plumbing: `Entity`, `Repository<T>`, class maps, `PersistenceWorker`, `IClock`, `RoomRules`, `PlayerFields` | `MUD.Data/*.cs`. Also holds code shared with the web (`RoomRules`, `PlayerFields`) |
+| `MUD.Data` | Mongo plumbing: `Entity`, `Repository<T>`, `AuthoredEntity` / `AuthoredRepository<T>` (authored records: author-chosen id, write stamp, no model cache) and `TemplateEntity` / `TemplateRepository<T>` (item and NPC templates), class maps, `PersistenceWorker`, `IClock`, `RoomRules`, `PlayerFields` | `MUD.Data/*.cs`. Also holds code shared with the web (`RoomRules`, `PlayerFields`) |
 | `MUD.Telnet` | Raw-socket telnet `Server`/`Client`, `OutboundQueue`, `LoginSession`, `LoginThrottle`, `TelnetLimits`, `ConnectionTracker` | `MUD.Telnet/*.cs`; no package dependencies. Contains the login state machine and brute-force throttle, not only wire protocol |
 | `MUD.PlanarRealms` | Content assembly: one room subclass `TowerOfAellioc_1` (feature setup in constructor, its search lambda commented out) | `MUD.PlanarRealms/Planes/AstralCentrum/Rooms/TowerOfAellioc_1.cs`; loaded by name in `World.LoadTypes()` |
 | `MUD.Web` | ASP.NET Core Razor Pages site (login, character, creator room create/edit/map, player list/edit, password change) | Talks to MongoDB directly: `MUD.Web/Program.cs` registers `IMongoClient`, `MongoAccountStore`, `MongoRoomReader`, `MongoRoomEditStore`, `MongoPlayerEditStore`, `MongoAuditLog`. References only `MUD.Data` |
@@ -158,6 +158,8 @@ Definition vs state: `SaveState()` writes only `Items` via `$set`; `Save()` of a
 used by in-game build/terraform; import refreshes the cached live room through `RefreshCached`/`ApplyDefinition`.
 Player saves write only game-owned fields (`PlayerFields.NotWrittenByGame` excludes web-owned fields and `Rev`).
 `Repository<T>` has one lock per repository, held across the Mongo round trip; the model cache is never evicted.
+
+Authored records (areas, item templates, NPC templates, seed maps) follow the Player and Room pattern: a typed entity (`Area`, `ItemTemplate`, `NpcTemplate`, `SeedMap`, in `MUD.Core/Areas`, `ItemTemplates`, `NpcTemplates`, `Generation`), an `I<Entity>Repository` in `MUD.Core/Repositories/Interfaces` and the repository in `MUD.Core/Repositories`. Their stored shape is the one the former hand-written stores wrote (golden documents in `MUD.Tests/AuthoredEntityShapeTests.cs`). They use `Repository<T>.UsesCache = false`: plain data, several writers in core (admin API, importer, commands, startup seeding), so every read goes to the collection and no copy can go stale.
 
 ### 2.6 Area YAML import (specs/ROOM_FILES.md)
 

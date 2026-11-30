@@ -20,7 +20,7 @@ namespace MUD.Core.Administration
         public const string AreaNothingChangedMessage = "Nothing was changed.";
         public const string AreaEntity = "area";
 
-        private readonly IAreaStore _areas;
+        private readonly IAreaRepository _areas;
 
         // ------------------------------------------------------------------ reads (creator or admin)
 
@@ -29,7 +29,7 @@ namespace MUD.Core.Administration
             Authorize(request.Token, AdminRole.Creator);
             var reply = new ListAreasReply();
             if (_areas == null) { return reply; }
-            IReadOnlyList<AreaEntry> all = ReadAreas(() => _areas.List());
+            IReadOnlyList<Area> all = ReadAreas(() => _areas.List());
             Dictionary<string, int> counts = ReadAreas(() => RoomCountsByArea());
             reply.Areas.AddRange(all.Select(a => ToRecord(a, CountOf(counts, a.Id))));
             return reply;
@@ -38,7 +38,7 @@ namespace MUD.Core.Administration
         public GetAreaReply GetArea(AreaIdRequest request)
         {
             Authorize(request.Token, AdminRole.Creator);
-            AreaEntry found = _areas == null ? null : ReadAreas(() => _areas.Get((request.Id ?? string.Empty).Trim()));
+            Area found = _areas == null ? null : ReadAreas(() => _areas.Get((request.Id ?? string.Empty).Trim()));
             if (found == null) { return new GetAreaReply { Found = false }; }
             Dictionary<string, int> counts = ReadAreas(() => RoomCountsByArea());
             return new GetAreaReply { Found = true, Area = ToRecord(found, CountOf(counts, found.Id)) };
@@ -110,15 +110,15 @@ namespace MUD.Core.Administration
             if (problem != null) { errors.Add(AdminPlayerValidator.Error("Description", AdminPlayerValidator.Capitalize(problem))); }
             if (errors.Count > 0) { return AreaReply(AdminResult.Invalid, null, errors); }
 
-            AreaEntry stored;
+            Area stored;
             try { stored = _areas.Get(id); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return AreaFailed("read", id, ex); }
             if (create && stored != null) { return AreaReply(AdminResult.AlreadyExists, AreaAlreadyExistsMessage); }
             if (!create && stored == null) { return AreaReply(AdminResult.NotFound, AreaNotFoundMessage); }
 
-            var entry = new AreaEntry { Id = id, Name = name, Description = description };
+            var entry = new Area { Id = id, Name = name, Description = description };
             var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, AreaDocuments.ToDocument(entry))); }
+            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
             else
             {
                 // Only the name and the description can change; the id is the key.
@@ -149,7 +149,7 @@ namespace MUD.Core.Administration
             string id = (rawId ?? string.Empty).Trim();
             // The default area is always there (checked first: the answer does not depend on what it holds).
             if (id == AreaRules.DefaultId) { return AreaReply(AdminResult.Refused, AreaRules.DefaultDeleteRefusedMessage); }
-            AreaEntry stored;
+            Area stored;
             int roomCount, terrainTypeCount, npcTemplateCount;
             try
             {
@@ -166,7 +166,7 @@ namespace MUD.Core.Administration
                 return AreaReply(AdminResult.Refused, AreaInUseMessage(roomCount, terrainTypeCount, npcTemplateCount), null, stored);
             }
 
-            List<AuditRecord> entries = BuildEntries(actor, AreaEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", AreaDocuments.ToDocument(stored), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, AreaEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return AreaReply(AdminResult.AuditFailed, null); }
 
             bool deleted;
@@ -206,7 +206,7 @@ namespace MUD.Core.Administration
             return AreaReply(AdminResult.Failed, AreaWriteFailedMessage);
         }
 
-        private static AreaEditReply AreaReply(AdminResult result, string message, IEnumerable<FieldError> errors = null, AreaEntry entry = null)
+        private static AreaEditReply AreaReply(AdminResult result, string message, IEnumerable<FieldError> errors = null, Area entry = null)
         {
             var reply = new AreaEditReply { Result = result, Message = message ?? string.Empty };
             if (errors != null) { reply.Errors.AddRange(errors); }
@@ -214,7 +214,7 @@ namespace MUD.Core.Administration
             return reply;
         }
 
-        public static AreaRecord ToRecord(AreaEntry a, int roomCount)
+        public static AreaRecord ToRecord(Area a, int roomCount)
         {
             return new AreaRecord { Id = a.Id ?? string.Empty, Name = a.Name ?? string.Empty, Description = a.Description ?? string.Empty, RoomCount = roomCount };
         }

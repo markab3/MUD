@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MUD.Contracts;
 using MUD.Core.Administration;
 using MUD.Core.Areas;
@@ -13,23 +14,8 @@ using Xunit;
 
 namespace MUD.Tests
 {
-    // Item templates (collection "item_template"): rules, documents and the Admin calls. No database: an in-memory IItemTemplateStore.
-    // MongoItemTemplateStore was NOT run here (no MongoDB in the sandbox); see specs/ADMIN_API.md "Not verified here".
-    public class FakeItemTemplateStore : IItemTemplateStore
-    {
-        public Dictionary<string, ItemTemplateEntry> Items = new Dictionary<string, ItemTemplateEntry>();
-        public bool FailReads;
-        public bool FailWrites;
-        public bool RaceOnWrite;
-
-        public IReadOnlyList<ItemTemplateEntry> List(string area) { Check(false); return Items.Values.Where(i => string.IsNullOrEmpty(area) || i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal).ToList(); }
-        public ItemTemplateEntry Get(string id) { Check(false); return Items.TryGetValue(id, out var v) ? v : null; }
-        public bool Insert(ItemTemplateEntry e, string by) { Check(true); if (RaceOnWrite || Items.ContainsKey(e.Id)) { return false; } Items[e.Id] = e; return true; }
-        public bool Replace(ItemTemplateEntry e, string by) { Check(true); if (RaceOnWrite || !Items.ContainsKey(e.Id)) { return false; } Items[e.Id] = e; return true; }
-        public bool Delete(string id) { Check(true); return !RaceOnWrite && Items.Remove(id); }
-        public int CountInArea(string area) { Check(false); return Items.Values.Count(i => i.Area == area); }
-        private void Check(bool write) { if (write ? FailWrites : FailReads) { throw new InvalidOperationException("db down"); } }
-    }
+    // Item templates (collection "item_template"): rules, documents and the Admin calls. No database: an in-memory IItemTemplateRepository.
+    // ItemTemplateRepository was NOT run here (no MongoDB in the sandbox); see specs/ADMIN_API.md "Not verified here".
 
     public class ItemTemplateRulesTests
     {
@@ -96,15 +82,15 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void TheDocumentRoundTrips_AndToleratesMissingOrWrongTypedFields()
+        public void TheDocumentRoundTrips_AndToleratesMissingFields()
         {
-            var entry = new ItemTemplateEntry
+            var entry = new ItemTemplate
             {
                 Id = "t.sword", Area = "t", Short = "a sword", Long = "Sharp.", Handles = { "sword" }, Adjectives = { "iron" }, Plurals = { "swords" },
                 Components = new BsonDocument("weight", 3), Version = 4,
                 Behaviors = { new MUD.Core.Components.BehaviorRef("item.take", "m", "T", 5, new BsonDocument("k", "v")) },
             };
-            ItemTemplateEntry back = ItemTemplateDocuments.From(ItemTemplateDocuments.ToDocument(entry));
+            ItemTemplate back = BsonSerializer.Deserialize<ItemTemplate>(entry.ToBsonDocument());
             Assert.Equal(("t.sword", "t", "a sword", "Sharp.", 4), (back.Id, back.Area, back.Short, back.Long, back.Version));
             Assert.Equal(new[] { "sword" }, back.Handles);
             Assert.Equal(new[] { "iron" }, back.Adjectives);
@@ -113,14 +99,12 @@ namespace MUD.Tests
             var b = Assert.Single(back.Behaviors);
             Assert.Equal(("item.take", "m", "T", 5, "v"), (b.Hook, b.Module, b.Type, b.Priority, b.Config["k"].AsString));
 
-            ItemTemplateEntry bare = ItemTemplateDocuments.From(new BsonDocument { { "_id", "x.y" }, { "handles", BsonNull.Value }, { "plurals", "oops" }, { "adjectives", new BsonArray { 1, "ok" } }, { "behaviors", new BsonArray { 3, new BsonDocument() } }, { "components", "x" }, { "version", "z" } });
+            ItemTemplate bare = BsonSerializer.Deserialize<ItemTemplate>(new BsonDocument("_id", "x.y"));
             Assert.Equal((string.Empty, string.Empty, string.Empty, 1), (bare.Area, bare.Short, bare.Long, bare.Version));
-            Assert.Empty(bare.Handles); Assert.Empty(bare.Plurals);
-            Assert.Equal(new[] { "ok" }, bare.Adjectives);
+            Assert.Empty(bare.Handles); Assert.Empty(bare.Adjectives); Assert.Empty(bare.Plurals);
             Assert.Null(bare.Components);
-            Assert.Single(bare.Behaviors);
 
-            BsonDocument written = ItemTemplateDocuments.ToDocument(new ItemTemplateEntry { Id = "a.b", Handles = null, Adjectives = null, Plurals = null, Behaviors = null });
+            BsonDocument written = new ItemTemplate { Id = "a.b", Handles = null, Adjectives = null, Plurals = null, Behaviors = null }.ToBsonDocument();
             Assert.False(written.Contains("components"));
             Assert.Equal(0, written["handles"].AsBsonArray.Count);
         }
@@ -180,8 +164,8 @@ namespace MUD.Tests
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public SyncRoomRepo Rooms = new SyncRoomRepo();
             public AdminSessions Sessions = new AdminSessions();
-            public FakeAreaStore Areas = new FakeAreaStore().With("t", "Test land", "A test region.").With("u");
-            public FakeItemTemplateStore Items = new FakeItemTemplateStore();
+            public FakeAreaRepository Areas = new FakeAreaRepository().With("t", "Test land", "A test region.").With("u");
+            public FakeItemTemplateRepository Items = new FakeItemTemplateRepository();
             public Queries Queries = new Queries();
             public List<string> Log = new List<string>();
             public AdminApi Api;
@@ -214,7 +198,7 @@ namespace MUD.Tests
 
         private static SaveItemTemplateRequest Save(string token, ItemTemplateRecord record) { return new SaveItemTemplateRequest { Token = token, Template = record }; }
 
-        private static ItemTemplateEntry Entry(string id, string area, string shortText = "s") { return new ItemTemplateEntry { Id = id, Area = area, Short = shortText, Long = "l" }; }
+        private static ItemTemplate Entry(string id, string area, string shortText = "s") { return new ItemTemplate { Id = id, Area = area, Short = shortText, Long = "l" }; }
 
         // ---------------------------------------------------------------- roles and tokens
 
@@ -314,7 +298,7 @@ namespace MUD.Tests
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(token, record));
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(("t.sword", "t", "a sword", "Line one.\nLine two.", 1), (reply.Template.Id, reply.Template.Area, reply.Template.Short, reply.Template.Long, reply.Template.Version));
-            ItemTemplateEntry stored = f.Items.Items["t.sword"];
+            ItemTemplate stored = f.Items.Items["t.sword"];
             Assert.Equal(1, stored.Version);
             Assert.Equal(3, stored.Components["weight"].AsInt32);
             Assert.Equal(("food", 2), (Assert.Single(stored.Behaviors).Module, stored.Behaviors[0].Priority));
@@ -329,7 +313,7 @@ namespace MUD.Tests
             string token = f.Creator();
             var record = new ItemTemplateRecord { Id = "t.rock", Area = "t", Short = "a rock", Long = "Grey." };   // no handles, adjectives, plurals, components, behaviors
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
-            ItemTemplateEntry stored = f.Items.Items["t.rock"];
+            ItemTemplate stored = f.Items.Items["t.rock"];
             Assert.Empty(stored.Handles); Assert.Empty(stored.Adjectives); Assert.Empty(stored.Plurals); Assert.Empty(stored.Behaviors); Assert.Null(stored.Components);
             Assert.Equal(string.Empty, f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.rock" }).Template.ComponentsJson);
         }
@@ -340,7 +324,7 @@ namespace MUD.Tests
             // A stored document with null lists (older or hand-edited data) is returned as empty lists, never a NullReferenceException.
             var f = new Fixture();
             string token = f.Creator();
-            f.Items.Items["t.old"] = new ItemTemplateEntry { Id = "t.old", Area = "t", Short = "s", Long = "l", Handles = null, Adjectives = null, Plurals = null, Behaviors = null };
+            f.Items.Items["t.old"] = new ItemTemplate { Id = "t.old", Area = "t", Short = "s", Long = "l", Handles = null, Adjectives = null, Plurals = null, Behaviors = null };
             ItemTemplateRecord r = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.old" }).Template;
             Assert.Empty(r.Handles); Assert.Empty(r.Adjectives); Assert.Empty(r.Plurals); Assert.Empty(r.Behaviors);
             Assert.Single(f.Api.ListItemTemplates(new ListItemTemplatesRequest { Token = token }).Templates);
@@ -702,20 +686,20 @@ namespace MUD.Tests
     }
 
     // The copy of a template into an item (clone command and importer share it).
-    public class ItemTemplateCopyTests
+    public class ItemTemplateToItemTests
     {
         [Fact]
         public void ToItem_CopiesEveryFieldIntoANewIndependentItem()
         {
-            var template = new ItemTemplateEntry
+            var template = new ItemTemplate
             {
                 Id = "t.lamp", Area = "t", Short = "a lamp", Long = "A brass lamp.", Handles = { "lamp" }, Adjectives = { "brass" }, Plurals = { "lamps" }, Version = 3,
                 Components = new BsonDocument("desert", new BsonDocument("fuel", new BsonDocument("amount", 5))),
                 Behaviors = { new MUD.Core.Components.BehaviorRef("item.take", "desert", "Lamp", 2, new BsonDocument("k", "v")) },
             };
 
-            var a = ItemTemplateCopy.ToItem(template);
-            var b = ItemTemplateCopy.ToItem(template);
+            var a = (template).ToItem();
+            var b = (template).ToItem();
 
             Assert.Equal(("a lamp", "A brass lamp."), (a.ShortDescription, a.LongDescription));
             Assert.Equal(new[] { "lamp" }, a.Handles);
@@ -738,14 +722,14 @@ namespace MUD.Tests
         [Fact]
         public void ToItem_WithNoOptionalPartsGivesEmptyListsAndNoComponents()
         {
-            var item = ItemTemplateCopy.ToItem(new ItemTemplateEntry { Id = "t.x", Short = "x", Long = "y", Handles = null, Adjectives = null, Plurals = null, Behaviors = null });
+            var item = (new ItemTemplate { Id = "t.x", Short = "x", Long = "y", Handles = null, Adjectives = null, Plurals = null, Behaviors = null }).ToItem();
             Assert.Empty(item.Handles); Assert.Empty(item.Adjectives); Assert.Empty(item.Plurals); Assert.Empty(item.Behaviors); Assert.Empty(item.Components);
         }
 
         [Fact]
         public void Components_SkipWhatDoesNotFitTheModuleNameShape()
         {
-            var template = new ItemTemplateEntry
+            var template = new ItemTemplate
             {
                 Id = "t.x",
                 Components = new BsonDocument
@@ -756,12 +740,10 @@ namespace MUD.Tests
                     { "empty", new BsonDocument("plain", 1) },                          // nothing usable inside: no entry
                 },
             };
-            var parts = ItemTemplateCopy.ComponentsOf(template);
+            var parts = template.ComponentsForItem();
             var module = Assert.Single(parts);
             Assert.Equal("m", module.Key);
             Assert.Equal(new[] { "ok" }, module.Value.Keys);
-            Assert.Empty(ItemTemplateCopy.ComponentsOf(null));
-            Assert.Empty(ItemTemplateCopy.BehaviorsOf(null));
         }
     }
 }

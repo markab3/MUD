@@ -10,9 +10,9 @@ namespace MUD.Core.Commands
     {
         private readonly AreaExportService _service;
 
-        public ExportCommand(IRoomRepository roomRepository, WorldSettings settings, MongoDB.Driver.IMongoDatabase database)
+        public ExportCommand(IRoomRepository roomRepository, WorldSettings settings, IAreaRepository areas)
         {
-            _service = new AreaExportService(new RoomRepositoryImportStore(roomRepository), settings.ContentDirectory, new MUD.Core.Areas.MongoAreaStore(database));
+            _service = new AreaExportService(new RoomRepositoryImportStore(roomRepository), settings.ContentDirectory, areas);
         }
 
         public string[] CommandKeywords { get => new string[] { "export" }; }

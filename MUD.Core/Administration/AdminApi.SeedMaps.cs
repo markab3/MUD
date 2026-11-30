@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +11,7 @@ using MUD.Core.Generation.Terrains;
 namespace MUD.Core.Administration
 {
     // Seed map calls of the Admin service (specs/ADMIN_API.md "Seed maps"). A seed map is the generator's ASCII map file stored in MongoDB
-    // (collection seed_map, storage seam ISeedMapStore); its area is the map's generator.prefix. Audit first, writes on the game thread via Mutate.
+    // (collection seed_map, storage seam ISeedMapRepository); its area is the map's generator.prefix. Audit first, writes on the game thread via Mutate.
     public sealed partial class AdminApi
     {
         public const string SeedMapUnavailableMessage = "The seed maps are not available.";
@@ -27,7 +28,7 @@ namespace MUD.Core.Administration
         // More rooms than this in one area and the per-map generated count is not worked out (-1): it would read every room.
         private const int MaxRoomsToCount = 5000;
 
-        private readonly ISeedMapStore _seedMaps;
+        private readonly ISeedMapRepository _seedMaps;
 
         // The seed_map collection first, the content directory for a map without a record (the same source the commands and regen use).
         private IMapSource MapSource()
@@ -81,8 +82,8 @@ namespace MUD.Core.Administration
             var reply = new ValidateSeedMapReply();
             var problems = new List<SeedMapProblem>();
             string name = (request.Name ?? string.Empty).Trim();
-            if (name.Length > 0) { AddIfProblem(problems, SeedMapRules.CheckName(name)); }
-            if (SeedMapRules.IsTooLarge(yaml)) { problems.Add(new SeedMapProblem { Message = SeedMapTooLargeMessage }); }
+            if (name.Length > 0) { AddIfProblem(problems, SeedMap.CheckName(name)); }
+            if (SeedMap.IsTooLarge(yaml)) { problems.Add(new SeedMapProblem { Message = SeedMapTooLargeMessage }); }
             else
             {
                 GenerateResult result;
@@ -141,8 +142,8 @@ namespace MUD.Core.Administration
             string name = (rawName ?? string.Empty).Trim();
             string yaml = rawYaml ?? string.Empty;
             var problems = new List<SeedMapProblem>();
-            AddIfProblem(problems, SeedMapRules.CheckName(name));
-            if (SeedMapRules.IsTooLarge(yaml)) { problems.Add(new SeedMapProblem { Message = SeedMapTooLargeMessage }); }
+            AddIfProblem(problems, SeedMap.CheckName(name));
+            if (SeedMap.IsTooLarge(yaml)) { problems.Add(new SeedMapProblem { Message = SeedMapTooLargeMessage }); }
             if (problems.Count > 0) { return SeedMapReply(AdminResult.Invalid, null, problems); }
 
             SeedMap stored;
@@ -172,7 +173,7 @@ namespace MUD.Core.Administration
 
             var entry = new SeedMap { Id = name, Area = prefix, Yaml = yaml, Version = create ? 1 : stored.Version + 1, Source = SeedMap.SourceWeb };
             var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, SeedMapDocuments.ToDocument(entry))); }
+            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
             else
             {
                 // The whole old and new text, so an edit can be undone from the audit trail.
@@ -211,7 +212,7 @@ namespace MUD.Core.Administration
             if (generated == null) { return SeedMapReply(AdminResult.Refused, "The generated rooms of this seed map could not be counted. Nothing was changed.", null, stored); }
             if (generated.Count > 0) { return SeedMapReply(AdminResult.Refused, SeedMapInUseMessage(generated.Count), null, stored); }
 
-            List<AuditRecord> entries = BuildEntries(actor, SeedMapEntity, name, name, new List<AuditChange> { new AuditChange("*delete*", SeedMapDocuments.ToDocument(stored), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, SeedMapEntity, name, name, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return SeedMapReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

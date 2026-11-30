@@ -17,20 +17,7 @@ using RoomGenOutcome = MUD.Core.Generation.RoomGenOutcome;
 namespace MUD.Tests
 {
     // Seed maps (specs/TERRAIN_GENERATORS.md "Seed maps", specs/ADMIN_API.md "Seed maps"): the seed_map collection, the map source, the startup seeding and
-    // the Admin calls. No database: in-memory stores and fakes (MongoSeedMapStore was NOT run here).
-    public class FakeSeedMapStore : ISeedMapStore
-    {
-        public Dictionary<string, SeedMap> Items = new Dictionary<string, SeedMap>();
-        public bool FailReads, FailWrites, RaceOnWrite;
-        public int Reads;
-
-        public IReadOnlyList<SeedMap> List() { Check(false); return Items.Values.OrderBy(m => m.Id, StringComparer.Ordinal).ToList(); }
-        public SeedMap Get(string id) { Check(false); return Items.TryGetValue(id, out var m) ? m : null; }
-        public bool Insert(SeedMap m, string by) { Check(true); if (RaceOnWrite || Items.ContainsKey(m.Id)) { return false; } m.UpdatedBy = by; Items[m.Id] = m; return true; }
-        public bool Replace(SeedMap m, string by) { Check(true); if (RaceOnWrite || !Items.ContainsKey(m.Id)) { return false; } m.UpdatedBy = by; Items[m.Id] = m; return true; }
-        public bool Delete(string id) { Check(true); return !RaceOnWrite && Items.Remove(id); }
-        private void Check(bool write) { Reads++; if (write ? FailWrites : FailReads) { throw new InvalidOperationException("db down"); } }
-    }
+    // the Admin calls. No database: in-memory stores and fakes (SeedMapRepository was NOT run here).
 
     internal class DictionaryMapSource : IMapSource
     {
@@ -93,8 +80,8 @@ namespace MUD.Tests
         {
             Write("sample_land", SeedMapFixtures.SampleMapText());
             Write("ruins", SeedMapFixtures.Small("ruins"));
-            var store = new FakeSeedMapStore();
-            var areas = new FakeAreaStore();
+            var store = new FakeSeedMapRepository();
+            var areas = new FakeAreaRepository();
             var log = new List<string>();
 
             var result = SeedMapSeeder.Run(store, areas, new FileMapSource(_dir), log.Add);
@@ -114,9 +101,9 @@ namespace MUD.Tests
         public void NeverOverwritesAnExistingRecord_WebEditsWin_AndAnExistingAreaIsKept()
         {
             Write("ruins", SeedMapFixtures.Small("ruins", "from-file"));
-            var store = new FakeSeedMapStore();
+            var store = new FakeSeedMapRepository();
             store.Items["ruins"] = new SeedMap { Id = "ruins", Area = "ruins", Yaml = "edited on the web", Version = 4, Source = SeedMap.SourceWeb };
-            var areas = new FakeAreaStore().With("ruins", "Hand named ruins", "kept");
+            var areas = new FakeAreaRepository().With("ruins", "Hand named ruins", "kept");
 
             var result = SeedMapSeeder.Run(store, areas, new FileMapSource(_dir), null);
 
@@ -130,8 +117,8 @@ namespace MUD.Tests
         public void IsIdempotent_ASecondRunInsertsNothing()
         {
             Write("ruins", SeedMapFixtures.Small("ruins"));
-            var store = new FakeSeedMapStore();
-            var areas = new FakeAreaStore();
+            var store = new FakeSeedMapRepository();
+            var areas = new FakeAreaRepository();
             SeedMapSeeder.Run(store, areas, new FileMapSource(_dir), null);
             var second = SeedMapSeeder.Run(store, areas, new FileMapSource(_dir), null);
             Assert.Equal((0, 1, 0), (second.Inserted, second.Existing, second.AreasCreated));
@@ -144,11 +131,11 @@ namespace MUD.Tests
             Write("broken", "this: [is not a map");
             Write("noprefix", "generator:\n  name: x\ngrid: ['.']\n");
             Write("badprefix", "generator:\n  prefix: \"Bad Prefix\"\n");
-            Write("big", SeedMapFixtures.Small("big") + "# " + new string('x', SeedMapRules.MaxYamlBytes) + "\n");
+            Write("big", SeedMapFixtures.Small("big") + "# " + new string('x', SeedMap.MaxYamlBytes) + "\n");
             Write("UPPER", SeedMapFixtures.Small("upper"));
             Write("ruins", SeedMapFixtures.Small("ruins"));
-            var store = new FakeSeedMapStore();
-            var areas = new FakeAreaStore();
+            var store = new FakeSeedMapRepository();
+            var areas = new FakeAreaRepository();
             var log = new List<string>();
 
             var result = SeedMapSeeder.Run(store, areas, new FileMapSource(_dir), log.Add);
@@ -164,8 +151,8 @@ namespace MUD.Tests
         public void WithNoStoreOrNoAreas_DoesNothing()
         {
             Write("ruins", SeedMapFixtures.Small("ruins"));
-            Assert.Equal(0, SeedMapSeeder.Run(null, new FakeAreaStore(), new FileMapSource(_dir), null).Inserted);
-            Assert.Equal(0, SeedMapSeeder.Run(new FakeSeedMapStore(), null, new FileMapSource(_dir), null).Inserted);
+            Assert.Equal(0, SeedMapSeeder.Run(null, new FakeAreaRepository(), new FileMapSource(_dir), null).Inserted);
+            Assert.Equal(0, SeedMapSeeder.Run(new FakeSeedMapRepository(), null, new FileMapSource(_dir), null).Inserted);
         }
 
         [Fact]
@@ -174,8 +161,8 @@ namespace MUD.Tests
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "MUD.Main", "Content", "maps"))) { dir = dir.Parent; }
             Assert.NotNull(dir);
-            var store = new FakeSeedMapStore();
-            var areas = new FakeAreaStore();
+            var store = new FakeSeedMapRepository();
+            var areas = new FakeAreaRepository();
             SeedMapSeeder.Run(store, areas, new FileMapSource(Path.Combine(dir.FullName, "MUD.Main", "Content")), null);
             Assert.Equal(("default", "sample_city"), (store.Items["sample_land"].Area, store.Items["sample_city"].Area));
         }
@@ -211,7 +198,7 @@ namespace MUD.Tests
         [Fact]
         public void StoreSource_TheRecordWinsOverTheFile_TheFileIsTheFallbackForANameWithoutARecord()
         {
-            var store = new FakeSeedMapStore();
+            var store = new FakeSeedMapRepository();
             store.Items["both"] = new SeedMap { Id = "both", Area = "fromdb", Yaml = SeedMapFixtures.Small("fromdb"), Version = 3, Source = "web" };
             store.Items["db_only"] = new SeedMap { Id = "db_only", Area = "dbonly", Yaml = SeedMapFixtures.Small("dbonly"), Version = 1, Source = "web" };
             var source = new StoreMapSource(store, new FileMapSource(_dir));
@@ -230,7 +217,7 @@ namespace MUD.Tests
         [Fact]
         public void StoreSource_ADeletedRecordFallsBackToTheFile_AndWithoutAFallbackIsSimplyGone()
         {
-            var store = new FakeSeedMapStore();
+            var store = new FakeSeedMapRepository();
             store.Items["both"] = new SeedMap { Id = "both", Area = "fromdb", Yaml = SeedMapFixtures.Small("fromdb") };
             var source = new StoreMapSource(store, new FileMapSource(_dir));
             store.Items.Clear();
@@ -241,7 +228,7 @@ namespace MUD.Tests
         [Fact]
         public void StoreSource_ADatabaseFailureIsNotHiddenByTheFallback()
         {
-            var store = new FakeSeedMapStore { FailReads = true };
+            var store = new FakeSeedMapRepository { FailReads = true };
             var source = new StoreMapSource(store, new FileMapSource(_dir));
             Assert.Throws<InvalidOperationException>(() => source.ReadText("both"));
             Assert.Throws<InvalidOperationException>(() => source.Names());
@@ -269,7 +256,7 @@ namespace MUD.Tests
             Assert.False(File.Exists(Path.Combine(_dir, "webonly.yaml")));
             Assert.Contains(new MapFileService(_dir, texts, () => SeedMapFixtures.SeedLibrary()).Generate("nope", true), l => l.StartsWith("No such map file"));
             // a database failure of the source is reported without exception text
-            var down = new MapFileService(_dir, new StoreMapSource(new FakeSeedMapStore { FailReads = true }, null), () => SeedMapFixtures.SeedLibrary()).Generate("x", true);
+            var down = new MapFileService(_dir, new StoreMapSource(new FakeSeedMapRepository { FailReads = true }, null), () => SeedMapFixtures.SeedLibrary()).Generate("x", true);
             Assert.DoesNotContain(down, l => l.Contains("db down"));
             Assert.Contains(down, l => l.Contains("could not be read"));
         }
@@ -322,8 +309,8 @@ namespace MUD.Tests
             var before = Snapshot(viaFile);
             Assert.Equal(before, Snapshot(viaStore));
 
-            var seeded = new FakeSeedMapStore();
-            SeedMapSeeder.Run(seeded, new FakeAreaStore(), new FileMapSource(_dir), null);
+            var seeded = new FakeSeedMapRepository();
+            SeedMapSeeder.Run(seeded, new FakeAreaRepository(), new FileMapSource(_dir), null);
             // the file directory is NOT consulted by the store source: empty fallback proves the record text was used
             var storeSource = new StoreMapSource(seeded, null);
 
@@ -342,8 +329,8 @@ namespace MUD.Tests
         {
             var lib = SeedMapFixtures.SeedLibrary();
             var store = Imported(lib);
-            var seeded = new FakeSeedMapStore();
-            SeedMapSeeder.Run(seeded, new FakeAreaStore(), new FileMapSource(_dir), null);
+            var seeded = new FakeSeedMapRepository();
+            SeedMapSeeder.Run(seeded, new FakeAreaRepository(), new FileMapSource(_dir), null);
             // an edit that changes the seed: the regen output must differ from the file's
             seeded.Items[SeedMapFixtures.Land].Yaml = SeedMapFixtures.SampleMapText().Replace("seed:", "seed: \"web-edit\" #");
             var service = new GenerationService(store, () => lib, new StoreMapSource(seeded, new FileMapSource(_dir)), null);
@@ -356,7 +343,7 @@ namespace MUD.Tests
         public void ARegenForAMapOnlyInTheStore_Works_AndForAMapNowhere_ReportsNoSuchMap()
         {
             var lib = SeedMapFixtures.SeedLibrary();
-            var seeded = new FakeSeedMapStore();
+            var seeded = new FakeSeedMapRepository();
             seeded.Items["web_only"] = new SeedMap { Id = "web_only", Area = "webonly", Yaml = SeedMapFixtures.Small("webonly") };
             var service = new GenerationService(new FakeStore(), () => lib, new StoreMapSource(seeded, new FileMapSource(_dir)), null);
             Assert.Empty(service.RegenerateMap("web_only", true, null).Errors);
@@ -414,8 +401,8 @@ namespace MUD.Tests
             public SyncRoomRepo Rooms = new SyncRoomRepo();
             public AdminSessions Sessions = new AdminSessions();
             public FakeLibraryStore Library = new FakeLibraryStore { Version = 5 };
-            public FakeAreaStore Areas = new FakeAreaStore().With("demo", "Demo").With("other", "Other").With("default", "Default");
-            public FakeSeedMapStore Maps = new FakeSeedMapStore();
+            public FakeAreaRepository Areas = new FakeAreaRepository().With("demo", "Demo").With("other", "Other").With("default", "Default");
+            public FakeSeedMapRepository Maps = new FakeSeedMapRepository();
             public List<string> Log = new List<string>();
             public string Dir;
             public AdminApi Api;
@@ -535,7 +522,7 @@ namespace MUD.Tests
         public void Create_Invalid_ForAnOversizeText_NoGeneratorRun_NothingWritten()
         {
             using var f = new Fixture();
-            var big = SeedMapFixtures.Small("demo") + "# " + new string('x', SeedMapRules.MaxYamlBytes) + "\n";
+            var big = SeedMapFixtures.Small("demo") + "# " + new string('x', SeedMap.MaxYamlBytes) + "\n";
             var reply = f.Create(f.Creator(), "ruins", big);
             Assert.Equal(AdminResult.Invalid, reply.Result);
             Assert.Equal(AdminApi.SeedMapTooLargeMessage, reply.Problems.Single().Message);
@@ -698,7 +685,7 @@ namespace MUD.Tests
             var expected = MapGenerator.Generate(broken, "ruins", SeedMapFixtures.SeedLibrary()).Errors;
             Assert.NotEmpty(expected);
             Assert.Equal(expected, f.Update(token, "ruins", broken).Problems.Select(p => p.Message));
-            Assert.Equal(AdminApi.SeedMapTooLargeMessage, f.Update(token, "ruins", SeedMapFixtures.Small("demo") + new string('x', SeedMapRules.MaxYamlBytes)).Problems.Single().Message);
+            Assert.Equal(AdminApi.SeedMapTooLargeMessage, f.Update(token, "ruins", SeedMapFixtures.Small("demo") + new string('x', SeedMap.MaxYamlBytes)).Problems.Single().Message);
             Assert.Equal(AdminResult.Invalid, f.Update(token, "Bad Name", Edited("demo")).Result);
             Assert.Equal(1, f.Maps.Items["ruins"].Version);
         }
@@ -871,7 +858,7 @@ namespace MUD.Tests
             var ghost = f.Api.ValidateSeedMap(new ValidateSeedMapRequest { Token = token, Yaml = SeedMapFixtures.Small("ghost") });
             Assert.Equal(AdminApi.SeedMapNoAreaMessage, ghost.Problems.Single().Message);
             Assert.False(f.Api.ValidateSeedMap(new ValidateSeedMapRequest { Token = token, Name = "Bad Name", Yaml = SeedMapFixtures.Small("demo") }).Valid);
-            var big = f.Api.ValidateSeedMap(new ValidateSeedMapRequest { Token = token, Yaml = new string('x', SeedMapRules.MaxYamlBytes + 1) });
+            var big = f.Api.ValidateSeedMap(new ValidateSeedMapRequest { Token = token, Yaml = new string('x', SeedMap.MaxYamlBytes + 1) });
             Assert.Equal(AdminApi.SeedMapTooLargeMessage, big.Problems.Single().Message);
         }
 

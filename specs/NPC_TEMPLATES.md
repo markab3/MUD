@@ -7,7 +7,7 @@ its admin API and a read-only placeholder page. The editor is a later card.
 
 ## Entity
 
-Collection `npc_template` (`MUD.Core/NpcTemplates/NpcTemplateStore.cs`, `NpcTemplateRules.cs`). Built by copying the item template pattern
+Collection `npc_template` (entity `MUD.Core/NpcTemplates/NpcTemplate.cs`, repository `MUD.Core/Repositories/NpcTemplateRepository.cs`, `NpcTemplateRules.cs`). Built by copying the item template pattern
 (`specs/ITEM_TEMPLATES.md`).
 
 | field | rule |

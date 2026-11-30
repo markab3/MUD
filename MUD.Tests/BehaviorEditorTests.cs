@@ -206,8 +206,8 @@ namespace MUD.Tests
             public Audit Audit = new Audit();
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public SyncRoomRepo Rooms = new SyncRoomRepo();
-            public FakeItemTemplateStore Items = new FakeItemTemplateStore();
-            public FakeAreaStore Areas = new FakeAreaStore().With("t", "Test land", "A test region.");
+            public FakeItemTemplateRepository Items = new FakeItemTemplateRepository();
+            public FakeAreaRepository Areas = new FakeAreaRepository().With("t", "Test land", "A test region.");
             public Modules ModuleList = new Modules();
             public AdminApi Api;
             public string Creator, Player;
@@ -440,7 +440,7 @@ namespace MUD.Tests
         public void ItemTemplateStoredDormantEntriesStayUntouchedWhenSentBackUnchanged()
         {
             var f = new Fixture();
-            f.Items.Items["t.apple"] = new ItemTemplateEntry { Id = "t.apple", Area = "t", Short = "an apple", Long = "Red.", Handles = { "apple" }, Version = 1, Behaviors = { new BehaviorRef("item.take", "gone", "Old", 7, BsonDocument.Parse("{\"z\":1}")) } };
+            f.Items.Items["t.apple"] = new ItemTemplate { Id = "t.apple", Area = "t", Short = "an apple", Long = "Red.", Handles = { "apple" }, Version = 1, Behaviors = { new BehaviorRef("item.take", "gone", "Old", 7, BsonDocument.Parse("{\"z\":1}")) } };
             ItemTemplateRecord edit = Template(Rb("item.take", "gone", "Old", "{\"z\":1}", 7));
             edit.Short = "a bigger apple";
             Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(f.Creator, edit)).Result);

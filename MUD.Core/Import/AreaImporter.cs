@@ -108,20 +108,20 @@ namespace MUD.Core.Import
         };
 
         private readonly IRoomImportStore _store;
-        private readonly MUD.Core.Areas.IAreaStore _areas;
+        private readonly MUD.Core.Repositories.Interfaces.IAreaRepository _areas;
 
         // areas: when given, importing a file creates the area record if it is missing (name and description from the file) and never
         // touches a record that exists (specs/ROOM_FILES.md section 4). Without it the importer writes rooms only.
         // templates: when given, a search reward 'template: <area>.<local>' is resolved against it at import time (specs/ROOM_FILES.md). Without
         // it such a reward is a validation error, never silently dropped.
-        public AreaImporter(IRoomImportStore store, MUD.Core.Areas.IAreaStore areas = null, MUD.Core.ItemTemplates.IItemTemplateStore templates = null)
+        public AreaImporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository templates = null)
         {
             _store = store;
             _areas = areas;
             _templates = templates;
         }
 
-        private readonly MUD.Core.ItemTemplates.IItemTemplateStore _templates;
+        private readonly MUD.Core.Repositories.Interfaces.IItemTemplateRepository _templates;
 
         // replaceBehaviors: by default a behavior entry in the file whose (hook, module, type) already exists on the
         // stored room is reported and skipped, and stored entries absent from the file are kept (the database is the
@@ -237,7 +237,7 @@ namespace MUD.Core.Import
                     description = string.Empty;
                 }
                 // Insert refuses an id that exists, so a record created by someone else in between is not overwritten either.
-                result.AreaRecord = _areas.Insert(new MUD.Core.Areas.AreaEntry { Id = area.Prefix, Name = name, Description = description }, "import") ? "created" : "exists";
+                result.AreaRecord = _areas.Insert(new MUD.Core.Areas.Area { Id = area.Prefix, Name = name, Description = description }, "import") ? "created" : "exists";
             }
             catch (Exception ex)
             {
@@ -345,7 +345,7 @@ namespace MUD.Core.Import
                     var reward = prop.Reward;
                     if (reward == null || reward.TemplateRef == null) { continue; }
                     var where = string.Format("Room '{0}', search '{1}'", room.FullKey, prop.Id);
-                    MUD.Core.ItemTemplates.ItemTemplateEntry template = null;
+                    MUD.Core.ItemTemplates.ItemTemplate template = null;
                     if (_templates == null) { errors.Add(string.Format("{0}: reward template '{1}' cannot be checked because the item template library is not available.", where, reward.TemplateRef)); continue; }
                     try { template = _templates.Get(reward.TemplateRef); }
                     catch (Exception ex) when (!(ex is OutOfMemoryException)) { errors.Add(string.Format("{0}: reward template '{1}' could not be read ({2}).", where, reward.TemplateRef, ex.GetType().Name)); continue; }
@@ -356,8 +356,8 @@ namespace MUD.Core.Import
                     reward.Handles = new List<string>(template.Handles ?? new List<string>());
                     reward.Adjectives = new List<string>(template.Adjectives ?? new List<string>());
                     reward.Plurals = new List<string>(template.Plurals ?? new List<string>());
-                    reward.Components = MUD.Core.ItemTemplates.ItemTemplateCopy.ComponentsOf(template);
-                    reward.Behaviors = MUD.Core.ItemTemplates.ItemTemplateCopy.BehaviorsOf(template);
+                    reward.Components = template.ComponentsForItem();
+                    reward.Behaviors = template.BehaviorsForItem();
                     reward.TemplateId = template.Id;
                     reward.TemplateVersion = template.Version;
                     reward.TemplateRef = null;
