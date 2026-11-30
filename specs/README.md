@@ -9,6 +9,7 @@ commit `ce8f7b9`).
 | [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) | Standing design intent: total persistence, definition vs state, string ids, YAML content pipeline, branch and commit conventions, no helper grab bags |
 | [SPEC.md](SPEC.md) | Project purpose, scope, tech stack, known issues, open questions |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Module layout, dependency graph, boot sequence, DI, game loop, data flow, domain model, persistence |
+| [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md) | **Current** project and folder map: every project and what references what, folder-by-folder tables for MUD.Core, MUD.Data, MUD.Web, the SDK and modules (what belongs, what does not), scripts, contracts, specs, content, tests, and "adding a new ..." lists. Checked by `MUD.Tests/ProjectLayoutTests.cs` |
 | [API.md](API.md) | Key interfaces: ICommand, telnet Server/Client, IRepository, ITerminalHandler, entity extension points, World |
 | [CONFIGURATION.md](CONFIGURATION.md) | Runtime config (environment, appsettings), build, local dev |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | systemd user unit, `scripts/deploy.sh`, rollback, triggering deploys |
