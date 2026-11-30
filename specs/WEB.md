@@ -382,6 +382,14 @@ through `IDeploymentClient` and `IModuleClient` (`GetDeploymentStatusAsync` for 
 - Manual refresh only (a Refresh link); no auto refresh, no JavaScript, no CDN. All text is Razor-encoded.
 - Tests: `MUD.Web.Tests/ModulesPageTests.cs`, over `FakeModuleClient` and `FakeDeploymentClient` (`AddModule`, `ModuleStarts`, `ModuleStops`, `ModuleRestarts`).
 
+**Module log (card t_595d243b).** Each module entry has a second collapsible section, `Log` (`<details class="mud-section mud-collapse mud-modlog" id="mod-modlog-<name>">`, arrow at the left), closed at first and loading nothing until it is opened. The update run's own
+log section, inside the Update box, is now labelled `Update log` so the two cannot be mixed up. An open Log shows: a note that core keeps the log in memory only and starts it empty when core restarts; the last 200 lines in a monospace box that
+scrolls inside itself (`.mud-modlog-lines`, `overflow-y: auto`, lines wrap, so the page never scrolls sideways at 360px); each line as a small source label (`out`, `err`, `core`), the UTC time of day and the text, printed as plain text; error
+lines (`err`, and any line containing `exception`, `fail`, `refused` or `not granted`, any case) in the palette's error colour (`.mud-error`); a full-width `Show more` (only when older lines exist; it asks for 200 more of the newest lines);
+and a full-width `Refresh`. While at least one Log is open and the browser tab is visible (`document.visibilityState`, read through `window.mudPage` in `app.js`) the page asks core every 3 s for the lines after the last id it has and appends
+them; collapsing the last open Log stops the timer. A core that cannot be reached, a refusal or an unknown module shows a notice inside that section and leaves the lines already shown; the rest of the page is untouched.
+Backend: ADMIN_API.md "Module log" (`GetModuleLog`, creator or admin, read-only). Logic: `ModuleLogView` (one per module, held by `ModulesPresenter.LogOf`), the page's toggle/timer code in `Modules.razor`.
+
 ## Areas page (`/creator/areas`)
 
 Built (`Components/Pages/AreaList.razor`, `AreaListPresenter`). Policy `CreatorOrAdmin`; the heading of the Areas menu section links here. Everything goes

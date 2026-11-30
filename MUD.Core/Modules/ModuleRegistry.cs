@@ -34,9 +34,12 @@ namespace MUD.Core.Modules
             _coreContractVersion = coreContractVersion;
             _options = options ?? new ModuleHostOptions();
             _log = log ?? Console.WriteLine;
+            Logs = new ModuleLogs(_log, _options.LogLinesPerModule);
         }
 
-        public ModuleHostOptions Options { get { return _options; } }
+        public ModuleHostOptions Options { get { return _options; } }
+        /// <summary>The in-memory log of every module, by name (owned here; the supervisor and the admin API reach it through the registry).</summary>
+        public ModuleLogs Logs { get; }
 
         /// <summary>
         /// The delivery core sends first to the new instance of a module hand-over, in the same step that points the game at it (MODULES 5.3b).
@@ -130,7 +133,7 @@ namespace MUD.Core.Modules
         {
             if (!Promote(candidate, out previous)) { return false; }
             var activated = new CoreEvent { EventId = "activated", Name = ActivatedEventName, Phase = Phase.After, Payload = new Google.Protobuf.WellKnownTypes.Struct() };
-            if (!candidate.TryEnqueue(activated)) { _log("Module '" + candidate.ModuleName + "' hand-over: the activation message could not be queued; the new instance runs without its live start-up."); }
+            if (!candidate.TryEnqueue(activated)) { Logs.Report(candidate.ModuleName, "Module '" + candidate.ModuleName + "' hand-over: the activation message could not be queued; the new instance runs without its live start-up."); }
             return true;
         }
 
@@ -144,7 +147,7 @@ namespace MUD.Core.Modules
             if (request == null || !_tokens.Validate(moduleName, request.Token, out sequence))
             {
                 // The reply does not say whether the name or the token was wrong.
-                _log("Module handshake refused for '" + moduleName + "': the token is not the one core issued for this module.");
+                Logs.Report(moduleName, "Module handshake refused for '" + moduleName + "': the token is not the one core issued for this module.");
                 reply.Refusal = "Authentication failed: the token is not valid for this module.";
                 return reply;
             }
@@ -153,7 +156,7 @@ namespace MUD.Core.Modules
             {
                 string message = "Contract version mismatch: module '" + moduleName + "' sent version " + request.ContractVersion
                     + ", core speaks version " + _coreContractVersion + ". Strict equality is required; rebuild the module against the current contracts.";
-                _log("Module handshake refused: " + message);
+                Logs.Report(moduleName, "Module handshake refused: " + message);
                 reply.Refusal = message;
                 RaiseRefused(moduleName, message);
                 return reply;
@@ -162,13 +165,13 @@ namespace MUD.Core.Modules
             Manifest manifest = request.Manifest;
             if (manifest == null)
             {
-                _log("Module handshake refused for '" + moduleName + "': no manifest was sent.");
+                Logs.Report(moduleName, "Module handshake refused for '" + moduleName + "': no manifest was sent.");
                 reply.Refusal = "No manifest was sent. The first call must carry the manifest.";
                 return reply;
             }
             if (!string.IsNullOrEmpty(manifest.Name) && !string.Equals(manifest.Name, moduleName, StringComparison.Ordinal))
             {
-                _log("Module handshake refused for '" + moduleName + "': the manifest names '" + manifest.Name + "'.");
+                Logs.Report(moduleName, "Module handshake refused for '" + moduleName + "': the manifest names '" + manifest.Name + "'.");
                 reply.Refusal = "The manifest name '" + manifest.Name + "' does not match the module name '" + moduleName + "'.";
                 return reply;
             }
@@ -191,7 +194,7 @@ namespace MUD.Core.Modules
             {
                 string message = "Module '" + moduleName + "' requires capabilities that the grants file does not allow: " + string.Join(", ", missingRequired)
                     + ". Edit " + _grants.FilePath + " and reload the grants.";
-                _log("Module handshake refused: " + message);
+                Logs.Report(moduleName, "Module handshake refused: " + message);
                 reply.Refusal = message;
                 reply.Rejected.AddRange(rejected);
                 RaiseRefused(moduleName, message);
@@ -205,7 +208,7 @@ namespace MUD.Core.Modules
                 long lastAccepted;
                 if (_lastAcceptedSequence.TryGetValue(moduleName, out lastAccepted) && sequence <= lastAccepted)
                 {
-                    _log("Module handshake refused for '" + moduleName + "': this token was already used for a connection.");
+                    Logs.Report(moduleName, "Module handshake refused for '" + moduleName + "': this token was already used for a connection.");
                     reply.Refusal = "This token was already used. Core issues a new token for every start.";
                     return reply;
                 }
@@ -233,16 +236,16 @@ namespace MUD.Core.Modules
             // A newer spawn of the same module replaces the older connection (restart overlap, CORE_API 7.3).
             if (replaced != null)
             {
-                _log("Module '" + moduleName + "' reconnected with a newer token: the earlier connection is closed.");
+                Logs.Report(moduleName, "Module '" + moduleName + "' reconnected with a newer token: the earlier connection is closed.");
                 replaced.Close();
                 RaiseDisconnected(replaced);
             }
 
             if (rejected.Count > 0)
             {
-                _log("WARNING: module '" + moduleName + "' starts with a partial grant. Not granted: " + string.Join(", ", rejected) + ".");
+                Logs.Report(moduleName, "WARNING: module '" + moduleName + "' starts with a partial grant. Not granted: " + string.Join(", ", rejected) + ".");
             }
-            _log("Module '" + moduleName + "' (version " + connection.ModuleVersion + ") connected as " + connection.ConnectionId + (connection.IsPending ? " (pending: the running instance keeps serving until it is Ready)" : "") + "; granted: "
+            Logs.Report(moduleName, "Module '" + moduleName + "' (version " + connection.ModuleVersion + ") connected as " + connection.ConnectionId + (connection.IsPending ? " (pending: the running instance keeps serving until it is Ready)" : "") + "; granted: "
                 + (granted.Count == 0 ? "nothing" : string.Join(", ", granted)) + ".");
 
             reply.Ok = true;
@@ -258,7 +261,7 @@ namespace MUD.Core.Modules
         {
             if (connection.IsClosed || connection.IsReady) { return; }
             connection.IsReady = true;
-            _log("Module '" + connection.ModuleName + "' is ready.");
+            Logs.Report(connection.ModuleName, "Module '" + connection.ModuleName + "' is ready.");
             Raise(Ready, connection);
         }
 
@@ -283,7 +286,7 @@ namespace MUD.Core.Modules
             connection.Close();
             if (removed)
             {
-                _log("Module '" + connection.ModuleName + "' disconnected (" + reason + ").");
+                Logs.Report(connection.ModuleName, "Module '" + connection.ModuleName + "' disconnected (" + reason + ").");
                 RaiseDisconnected(connection);
             }
         }

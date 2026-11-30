@@ -44,7 +44,7 @@ From the repo at `d5ed91a` (`hermes`).
 | `/creator/players` | `PlayerList` (71) | AdminOnly | `ListPlayers` (`q`, `sort`, `page`, 50 per page) |
 | `/creator/players/{nameKey}` | `PlayerEdit` (184) | AdminOnly | `GetPlayer`, `UpdatePlayer`; `PlayerRules` hides controls |
 | `/creator/behaviors` | `Behaviors` | CreatorOrAdmin | `ListBehaviors` (read-only catalogue; see BEHAVIOR_CATALOGUE.md and WEB.md "Behaviors page") |
-| `/creator/modules` | `Modules` (108) | CreatorOrAdmin (buttons admin only) | `ListModules`; `Start/Stop/RestartModule`; `TempData["Notice"]` |
+| `/creator/modules` | `Modules` (108) | CreatorOrAdmin (buttons admin only) | `ListModules`; `GetModuleLog`; `Start/Stop/RestartModule`; `TempData["Notice"]` |
 | `/creator/terrain` | `TerrainList` (145) | CreatorOrAdmin | tabs + filters over fragments / features / phrases; Delete per row |
 | `/creator/terrain/edit?kind=&id=` | `TerrainEdit` (194) + `TerrainLibrary.cs` (56) | CreatorOrAdmin | Get / Create / Update one library entity; `TempData["Notice"]` |
 | `/creator/areas` | `AreaList` | CreatorOrAdmin | `ListAreas`, `DeleteArea`, counts; New and Edit are links; `ConfirmDialog` on delete |
@@ -730,6 +730,16 @@ keeps polling; `UpdateProgress` holds the shared phase/banner functions). `Updat
 Measured with the real `mobile.css` in headless Chromium (rendered HTML of the page for idle, running, partial and creator states): no horizontal scroll at 360px or 1280px, every button and summary at least 44px high,
 the block buttons span their container. Not run through `scripts/e2e` (that rig needs a throwaway Mongo and a Playwright build matching the cached browser; the cached Chromium here is build 1228 while the installed
 Playwright wants 1255), so the page was not driven against a real core: see DEPLOYMENT.md "Module updates / Not verified".
+
+## Appendix H. Module log on the Modules page (card t_595d243b)
+
+Each module entry of `/creator/modules` has a collapsible `Log` section (`#mod-modlog-<name>`, `mud-modlog`, arrow at the left from the shared `.mud-collapse > summary::before`), closed and unloaded until opened; the update run's log keeps its place and is
+now `Update log`. `ModuleLogView` (one per module, from `ModulesPresenter.LogOf`) holds the lines (at most 1000), `HasOlder`, a notice and `Open`; `SetOpenAsync` loads the newest 200 on the first open only, `ReloadAsync` (Refresh) and `MoreAsync`
+(Show more: the newest 200 more, replacing the list) ask from scratch, `PollAsync` asks only for `since_id` = the last id and only while open. `Modules.razor` owns one `PeriodicTimer` (3 s, `ModuleLogView.PollInterval`) that runs while any log is open,
+skips a tick while `window.mudPage.isVisible()` is false and ends when the last log closes or the component is disposed; the open state is read from the `<details>` element on `@ontoggle` (`window.mudPage.isOpen`). The box is `.mud-modlog-lines` (monospace,
+`overflow-y: auto; overflow-x: hidden`, `.mud-logline` is `pre-wrap` with `overflow-wrap: anywhere`); a line is `<span class="mud-logsrc">` + time + text, error lines add `.mud-error`. `Show more` is read-only and is listed with `Refresh` in the reconnect guard test.
+Core down: the section shows `ModuleLogView.UnavailableText` and keeps the old lines; the rest of the page is unchanged. Tests: `ModuleLogViewTests`, `ModuleLogPageMarkupTests` (presenter over `FakeModuleClient`, page rendered over `FakeCore`).
+Not verified: the section in a real browser (no scripts/e2e run), the 3 s timer and the tab-visibility pause in a real circuit, 360px with long real output, and real module output (the next deploy shows it).
 
 ## Behaviors page grouping, source file, filter re-render and the arrow rule (card t_30857e54)
 

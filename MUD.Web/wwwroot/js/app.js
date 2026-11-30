@@ -110,3 +110,9 @@ window.mudLive = {
     if (focus) el.focus();
   }
 };
+
+// The Modules page log sections: whether a <details> is open, and whether the browser tab is showing the page (the 3 s refresh stops while it is hidden).
+window.mudPage = {
+  isOpen: function (id) { var e = document.getElementById(id); return !!e && e.open; },
+  isVisible: function () { return document.visibilityState !== 'hidden'; }
+};

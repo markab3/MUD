@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject IDeploymentClient DeploymentClient
 @inject IModuleClient ModuleClient
+@inject Microsoft.JSInterop.IJSRuntime Js
 <PageTitle>Modules - Planar Realms</PageTitle>
 <h1>Modules</h1>
 @if (_presenter == null)
@@ -70,7 +71,7 @@ else
                     @if (p.LogLines.Count > 0)
                     {
                         <details class="mud-section mud-collapse" id="mod-log-sec">
-                            <summary><h2>Log</h2></summary>
+                            <summary><h2>Update log</h2></summary>
                             <div class="mud-section-body"><pre class="mud-updatelog" id="mod-log" tabindex="0" aria-label="Update log">@string.Join("\n", p.LogLines)</pre></div>
                         </details>
                     }
@@ -127,6 +128,29 @@ else
                                 <a class="mud-btn mud-btn-block" id="mod-logl-@m.Name" href="#mod-log-sec">Open the log</a>
                             }
                         }
+                        <details class="mud-section mud-collapse mud-modlog" id="mod-modlog-@m.Name" @ontoggle="e => ToggleLogAsync(m.Name)">
+                            <summary><h2>Log</h2></summary>
+                            <div class="mud-section-body">
+                                @{ var log = p.LogOf(m.Name); }
+                                @if (log.Open)
+                                {
+                                    <p class="mud-hint" id="mod-modlog-note-@m.Name">@ModuleLogView.LostOnRestartText</p>
+                                    @if (log.Notice != null) { <p role="alert" class="mud-error" id="mod-modlog-notice-@m.Name">@log.Notice</p> }
+                                    @if (log.Loaded)
+                                    {
+                                        @if (log.HasOlder) { <button type="button" class="mud-btn mud-btn-block" id="mod-modlog-more-@m.Name" @onclick="() => MoreLogAsync(m.Name)">Show more</button> }
+                                        <div class="mud-modlog-lines" id="mod-modlog-lines-@m.Name" tabindex="0" role="log" aria-label="@("Log of " + m.Name)">
+                                            @if (log.Lines.Count == 0) { <p class="mud-empty" id="mod-modlog-empty-@m.Name">@ModuleLogView.EmptyText</p> }
+                                            @foreach (var line in log.Lines)
+                                            {
+                                                <div class="mud-logline@(ModuleLogView.IsError(line) ? " mud-error" : string.Empty)" data-source="@line.Source"><span class="mud-logsrc">@line.Source</span> <span class="mud-logtime">@LogTime(line.Time)</span> @line.Text</div>
+                                            }
+                                        </div>
+                                    }
+                                    <button type="button" class="mud-btn mud-btn-block" id="mod-modlog-refresh-@m.Name" @onclick="() => RefreshLogAsync(m.Name)">Refresh</button>
+                                }
+                            </div>
+                        </details>
                         @if (_admin)
                         {
                             @if (m.UpdateNeeded)
@@ -293,11 +317,58 @@ else
         catch (ObjectDisposedException) { }
     }
 
+    // ---- module logs: opened lazily, refreshed every 3 s while a log section is open and the page is visible ----
+    private CancellationTokenSource? _logTimer;
+
+    private static string LogTime(string time) => time.Length >= 19 ? time.Substring(11, 8) : time;
+
+    private async Task ToggleLogAsync(string name)
+    {
+        if (_presenter == null) { return; }
+        var open = await Microsoft.JSInterop.JSRuntimeExtensions.InvokeAsync<bool>(Js, "mudPage.isOpen", "mod-modlog-" + name);
+        await _presenter.LogOf(name).SetOpenAsync(open);
+        EnsureLogTimer();
+    }
+
+    private Task RefreshLogAsync(string name) => _presenter == null ? Task.CompletedTask : _presenter.LogOf(name).ReloadAsync();
+
+    private Task MoreLogAsync(string name) => _presenter == null ? Task.CompletedTask : _presenter.LogOf(name).MoreAsync();
+
+    private void EnsureLogTimer()
+    {
+        if (_presenter == null || !_presenter.AnyLogOpen || _logTimer != null) { return; }
+        var source = new CancellationTokenSource();
+        _logTimer = source;
+        _ = LogLoopAsync(source.Token);
+    }
+
+    private async Task LogLoopAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(ModuleLogView.PollInterval);
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                if (_presenter == null || !_presenter.AnyLogOpen) { break; }
+                if (!await Microsoft.JSInterop.JSRuntimeExtensions.InvokeAsync<bool>(Js, "mudPage.isVisible")) { continue; }
+                await _presenter.PollLogsAsync(cancellation);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+        catch (Microsoft.JSInterop.JSException) { }
+        catch (InvalidOperationException) { }
+        finally { _logTimer = null; }
+    }
+
     public void Dispose()
     {
         _polling?.Cancel();
         _polling = null;
         _headTimer?.Cancel();
         _headTimer = null;
+        _logTimer?.Cancel();
+        _logTimer = null;
     }
 }

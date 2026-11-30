@@ -23,6 +23,9 @@ public interface IModuleClient
     Task<StartUpdateReply> StartModuleUpdateAsync(string token, string name, CancellationToken cancellation = default);
 
     Task<StartUpdateReply> StartModulesUpdateAllAsync(string token, CancellationToken cancellation = default);
+
+    // The in-memory log of one module (creator or admin, read-only). sinceId 0 = the newest maxLines lines; otherwise only lines after that id.
+    Task<ModuleLogReply> GetModuleLogAsync(string token, string name, long sinceId, int maxLines, CancellationToken cancellation = default);
 }
 
 public sealed class GrpcModuleClient : GrpcCoreClient, IModuleClient
@@ -50,4 +53,7 @@ public sealed class GrpcModuleClient : GrpcCoreClient, IModuleClient
 
     public Task<StartUpdateReply> StartModulesUpdateAllAsync(string token, CancellationToken cancellation = default) =>
         Call(() => _client.StartModulesUpdateAllAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + TimeSpan.FromSeconds(45), cancellationToken: cancellation));
+
+    public Task<ModuleLogReply> GetModuleLogAsync(string token, string name, long sinceId, int maxLines, CancellationToken cancellation = default) =>
+        Call(() => _client.GetModuleLogAsync(new ModuleLogRequest { Token = token ?? string.Empty, Name = name ?? string.Empty, SinceId = sinceId, MaxLines = maxLines }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
 }

@@ -36,11 +36,11 @@ namespace MUD.Core.Modules
             try
             {
                 int stale = StaleModuleProcesses.Terminate(executablePath, _options.TerminateGrace, _log, keepProcessId);
-                if (stale > 0) { _log("Ended " + stale + " stale process(es) of module '" + name + "' before starting it."); }
+                if (stale > 0) { _registry.Logs.Report(name, "Ended " + stale + " stale process(es) of module '" + name + "' before starting it."); }
             }
             catch (Exception ex)
             {
-                _log("The stale-process check for module '" + name + "' failed: " + ex.Message);
+                _registry.Logs.Report(name, "The stale-process check for module '" + name + "' failed: " + ex.Message);
             }
 
             string token = _registry.Tokens.Issue(name);
@@ -59,14 +59,24 @@ namespace MUD.Core.Modules
             startInfo.Environment["MUD_CORE_SOCKET"] = _modulesSocketPath;
 
             Process process = Process.Start(startInfo);
-            // Module logs: the child's standard output and error are re-logged by core with a [module:name] prefix, so they
-            // appear in core's own log (the systemd journal). Flagged for the owner in the pull request.
-            process.OutputDataReceived += (s, e) => { if (e.Data != null) { _log("[module:" + name + "] " + e.Data); if (tail != null) { tail.Add(e.Data); } } };
-            process.ErrorDataReceived += (s, e) => { if (e.Data != null) { _log("[module:" + name + "] " + e.Data); if (tail != null) { tail.Add(e.Data); } } };
+            // Module logs: the child's standard output and error are re-logged by core with a [module:name] prefix (the systemd journal) and kept in the
+            // module's ModuleLog (shown on the website Modules page). Flagged for the owner in the pull request.
+            ModuleLog moduleLog = _registry.Logs.For(name);
+            moduleLog.ProcessStarted(process.Id, description.Build);
+            process.OutputDataReceived += (s, e) => Output(name, moduleLog, ModuleLogSource.Out, e.Data, tail);
+            process.ErrorDataReceived += (s, e) => Output(name, moduleLog, ModuleLogSource.Err, e.Data, tail);
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             try { process.StandardInput.Close(); } catch (Exception) { }
             return new ModuleProcess(process);
+        }
+
+        private void Output(string name, ModuleLog moduleLog, ModuleLogSource source, string line, OutputTail tail)
+        {
+            if (line == null) { return; }
+            _log("[module:" + name + "] " + line);
+            moduleLog.Append(source, line);
+            if (tail != null) { tail.Add(line); }
         }
 
         /// <summary>Terminates the record's process (terminate signal, grace, kill) and forgets its token.</summary>
@@ -81,10 +91,10 @@ namespace MUD.Core.Modules
                 {
                     if (!ModuleProcessSupport.TerminateProcess(processId, _options.TerminateGrace))
                     {
-                        _log("WARNING: module '" + record.Name + "' (process " + processId + ") is still running after the kill signal.");
+                        _registry.Logs.Report(record.Name, "WARNING: module '" + record.Name + "' (process " + processId + ") is still running after the kill signal.");
                     }
                 }
-                catch (Exception ex) { _log("Could not end module '" + record.Name + "': " + ex.Message); }
+                catch (Exception ex) { _registry.Logs.Report(record.Name, "Could not end module '" + record.Name + "': " + ex.Message); }
                 process.Release();
             }
             lock (_table.Lock)
@@ -104,10 +114,10 @@ namespace MUD.Core.Modules
             {
                 if (!ModuleProcessSupport.TerminateProcess(processId, _options.TerminateGrace))
                 {
-                    _log("WARNING: module '" + name + "' (process " + processId + ") is still running after the kill signal.");
+                    _registry.Logs.Report(name, "WARNING: module '" + name + "' (process " + processId + ") is still running after the kill signal.");
                 }
             }
-            catch (Exception ex) { _log("Could not end module '" + name + "' (process " + processId + "): " + ex.Message); }
+            catch (Exception ex) { _registry.Logs.Report(name, "Could not end module '" + name + "' (process " + processId + "): " + ex.Message); }
             process.Release();
         }
     }

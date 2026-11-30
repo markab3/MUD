@@ -36,6 +36,9 @@ namespace MUD.Core.Administration
 
         /// <summary>True when the module is in ModuleHost:EnabledModules (core starts it by itself); a host with no list enables every module found.</summary>
         bool IsEnabled(string name) { return true; }
+
+        /// <summary>The in-memory log of a module the supervisor knows, or null for an unknown name (or a host with no module logs).</summary>
+        ModuleLog GetLog(string name) { return null; }
     }
 
     /// <summary>The real thing: the World's supervisor, looked up on each call because it is attached after the Admin service is built.</summary>
@@ -63,5 +66,7 @@ namespace MUD.Core.Administration
         public void CancelHandOver(string name) { _supervisor()?.CancelHandOver(name); }
 
         public bool IsEnabled(string name) { ModuleSupervisor s = _supervisor(); return s == null || s.IsEnabled(name); }
+
+        public ModuleLog GetLog(string name) { return _supervisor()?.GetLog(name); }
     }
 }

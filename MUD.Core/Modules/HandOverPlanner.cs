@@ -36,9 +36,10 @@ namespace MUD.Core.Modules
         private readonly GameThreadBridge _gameThread;
         private readonly Func<DateTime> _utcNow;
         private readonly Action<string> _log;
+        private readonly ModuleLogs _logs;
 
         public HandOverPlanner(ModuleTable table, ModuleSupervisorOptions options, ModuleDescriber describer, HandOverReservations reservations,
-            GameThreadBridge gameThread, Func<DateTime> utcNow, Action<string> log)
+            GameThreadBridge gameThread, Func<DateTime> utcNow, ModuleLogs logs, Action<string> log)
         {
             _table = table;
             _options = options;
@@ -47,6 +48,7 @@ namespace MUD.Core.Modules
             _gameThread = gameThread;
             _utcNow = utcNow;
             _log = log;
+            _logs = logs;
         }
 
         /// <summary>Rule (a): validate the new folder, refuse what cannot be handed over, and reserve the slot. Supervisor thread.</summary>
@@ -91,14 +93,14 @@ namespace MUD.Core.Modules
             string output, failure;
             if (!_describer.Run(name, newExecutable, newDirectory, out output, out failure))
             {
-                _log("Hand-over of module '" + name + "': the new build could not be described: " + failure + ".");
+                _logs.Report(name, "Hand-over of module '" + name + "': the new build could not be described: " + failure + ".");
                 return Info(HandOverPlanResult.Refused, DescribeFailedMessage);
             }
             string parseProblem;
             ModuleDescription description = ModuleDescription.Parse(output, out parseProblem);
             if (description == null)
             {
-                _log("Hand-over of module '" + name + "': the new build's --describe was not understood: " + parseProblem + ".");
+                _logs.Report(name, "Hand-over of module '" + name + "': the new build's --describe was not understood: " + parseProblem + ".");
                 return Info(HandOverPlanResult.Refused, DescribeFailedMessage);
             }
             if (!string.Equals(description.Name, name, StringComparison.Ordinal)) { return Info(HandOverPlanResult.Refused, NameMismatchMessage); }

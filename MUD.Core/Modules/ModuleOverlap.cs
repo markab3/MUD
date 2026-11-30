@@ -23,6 +23,7 @@ namespace MUD.Core.Modules
         private readonly SupervisorThread _thread;
         private readonly Func<DateTime> _utcNow;
         private readonly Action<string> _log;
+        private readonly ModuleLogs _logs;
 
         public ModuleOverlap(ModuleTable table, ModuleRegistry registry, ModuleSupervisorOptions options, ModuleProcessLauncher launcher,
             HandOverReservations reservations, GameThreadBridge gameThread, ModuleReadyAnnouncer announcer, SupervisorThread thread,
@@ -30,6 +31,7 @@ namespace MUD.Core.Modules
         {
             _table = table;
             _registry = registry;
+            _logs = registry.Logs;
             _options = options;
             _launcher = launcher;
             _reservations = reservations;
@@ -54,7 +56,7 @@ namespace MUD.Core.Modules
             {
                 if (record.Handover != null || record.Plan != null)
                 {
-                    _log("Module '" + name + "' is already being restarted or handed over; the second restart is ignored.");
+                    _logs.Report(name, "Module '" + name + "' is already being restarted or handed over; the second restart is ignored.");
                     return true;
                 }
                 overlap = record.State == ModuleState.Ready && record.Process != null;
@@ -63,7 +65,7 @@ namespace MUD.Core.Modules
                 {
                     string why = record.Problem ?? "its folder is gone";
                     record.Detail = "restart failed: " + why;
-                    _log("Module '" + name + "' is not restarted: " + why + ". The running instance is kept.");
+                    _logs.Report(name, "Module '" + name + "' is not restarted: " + why + ". The running instance is kept.");
                     return true;
                 }
                 record.Handover = new StandbyInstance { StartedUtc = _utcNow() };
@@ -114,10 +116,10 @@ namespace MUD.Core.Modules
             {
                 _reservations.Release(record);
                 OperationsWriter.Update(_options.DeployRoot, operation, null, "failed", refusal, null, _utcNow);
-                _log("Module '" + name + "' hand-over not started: " + refusal + ".");
+                _logs.Report(name, "Module '" + name + "' hand-over not started: " + refusal + ".");
                 return;
             }
-            _log("Module '" + name + "' hand-over: starting " + plan.NewVersion + " from " + plan.NewDirectory + " (running: " + plan.OldVersion + ").");
+            _logs.Report(name, "Module '" + name + "' hand-over: starting " + plan.NewVersion + " from " + plan.NewDirectory + " (running: " + plan.OldVersion + ").");
             Spawn(record);
         }
 
@@ -150,7 +152,7 @@ namespace MUD.Core.Modules
             bool switched;
             Func<Func<bool>, bool> run = _gameThread.Runner;
             try { switched = run != null && fresh != null && run(() => switchRouting(fresh)); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { _log("Module '" + name + "' hand-over: the switch failed (" + ex.GetType().Name + ")."); switched = false; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { _logs.Report(name, "Module '" + name + "' hand-over: the switch failed (" + ex.GetType().Name + ")."); switched = false; }
             if (!switched)
             {
                 Fail(record, "the game could not be pointed at the new instance (the game thread did not run the switch, or the new connection was gone)");
@@ -180,7 +182,7 @@ namespace MUD.Core.Modules
                 record.Handover = null;
             }
             _registry.EndHandover(name);
-            _log("Module '" + name + "' hand-over: process " + handover.ProcessId + " is Ready and now receives the module's events; the old process " + oldProcessId + " gets " + _options.HandOverDrain.TotalMilliseconds + " ms to answer what it was given, then ends.");
+            _logs.Report(name, "Module '" + name + "' hand-over: process " + handover.ProcessId + " is Ready and now receives the module's events; the old process " + oldProcessId + " gets " + _options.HandOverDrain.TotalMilliseconds + " ms to answer what it was given, then ends.");
             _announcer.Announce(name, handover.ExecutablePath, handover.Description.Build);
 
             RecordOperation(handover.OperationId, "stop-old", "running", "pointed at the new build; ending the old process " + oldProcessId);
@@ -193,7 +195,7 @@ namespace MUD.Core.Modules
             if (previous != null) { _registry.Disconnect(previous, "replaced by a hand-over"); }
             _reservations.Release(record);
             RecordOperation(handover.OperationId, "stop-old", "ok", "handed over " + (plan == null ? "" : plan.OldVersion + " -> " + plan.NewVersion), plan == null ? null : plan.NewCommit);
-            _log("Module '" + name + "' handed over" + (plan == null ? "" : " (" + plan.OldVersion + " -> " + plan.NewVersion + ")") + ".");
+            _logs.Report(name, "Module '" + name + "' handed over" + (plan == null ? "" : " (" + plan.OldVersion + " -> " + plan.NewVersion + ")") + ".");
         }
 
         // ---- both ----
@@ -219,7 +221,7 @@ namespace MUD.Core.Modules
                 if (record.Handover == null) { process.Kill(); return; }
                 record.Handover.Process = process;
             }
-            _log("Module '" + record.Name + "' " + (IsHandOverOf(record) ? "hand-over" : "restart") + ": new instance started as process " + process.Id + "; the running instance (process " + record.ProcessId + ") keeps serving until it is Ready.");
+            _logs.Report(record.Name, "Module '" + record.Name + "' " + (IsHandOverOf(record) ? "hand-over" : "restart") + ": new instance started as process " + process.Id + "; the running instance (process " + record.ProcessId + ") keeps serving until it is Ready.");
         }
 
         /// <summary>
@@ -288,10 +290,10 @@ namespace MUD.Core.Modules
                 record.Handover = null;
             }
             _registry.EndHandover(record.Name);
-            _log("Module '" + record.Name + "' restart: process " + handover.ProcessId + " is Ready and now receives the module's events; ending the old process " + oldProcessId + ".");
+            _logs.Report(record.Name, "Module '" + record.Name + "' restart: process " + handover.ProcessId + " is Ready and now receives the module's events; ending the old process " + oldProcessId + ".");
             _launcher.EndDetached(record.Name, oldProcess);
             if (previous != null) { _registry.Disconnect(previous, "replaced by a restart"); }
-            _log("Module '" + record.Name + "' restarted.");
+            _logs.Report(record.Name, "Module '" + record.Name + "' restarted.");
             return true;
         }
 
@@ -314,7 +316,7 @@ namespace MUD.Core.Modules
             if (handover.ConnectionId != null) { _registry.Disconnect(_registry.Find(handover.ConnectionId), "restart failed"); }
             if (handover.Process != null) { _launcher.EndDetached(record.Name, handover.Process); }
             string what = handover.IsHandOver ? "hand-over" : "restart";
-            _log(report
+            _logs.Report(record.Name, report
                 ? "Module '" + record.Name + "' " + what + " failed: " + reason + ". The running instance was not touched."
                 : "Module '" + record.Name + "' " + what + " cancelled.");
         }

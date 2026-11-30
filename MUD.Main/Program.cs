@@ -242,6 +242,7 @@ namespace MUD.Main
             if (int.TryParse(config["ModuleHost:OutboundQueueCapacity"], out configuredValue) && configuredValue > 0) { moduleHostOptions.OutboundQueueCapacity = configuredValue; }
             if (int.TryParse(config["ModuleHost:StateMaxDocumentBytes"], out configuredValue) && configuredValue > 0) { moduleHostOptions.StateMaxDocumentBytes = configuredValue; }
             if (int.TryParse(config["ModuleHost:TimersPerModule"], out configuredValue) && configuredValue > 0) { moduleHostOptions.TimersPerModule = configuredValue; }
+            if (int.TryParse(config["ModuleHost:LogLinesPerModule"], out configuredValue) && configuredValue > 0) { moduleHostOptions.LogLinesPerModule = configuredValue; }
             double configuredNumber;
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
             if (double.TryParse(config["ModuleHost:StateWritesPerSecond"], System.Globalization.NumberStyles.Float, invariant, out configuredNumber) && configuredNumber > 0) { moduleHostOptions.StateWritesPerSecond = configuredNumber; }
