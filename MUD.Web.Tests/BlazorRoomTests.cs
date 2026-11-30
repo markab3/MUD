@@ -951,7 +951,7 @@ public class RoomComponentGuardTests
     {
         // Drafts are plain JSON in the browser; one saved before detail was merged into long carries a "Detail" property.
         var old = "{\"Short\":\"a hall\",\"Long\":\"A hall.\",\"Features\":[{\"Short\":\"table\",\"Long\":\"Look text.\",\"RoomLine\":\"r\",\"Detail\":\"old detail\",\"Handles\":\"table\"}]}";
-        var draft = System.Text.Json.JsonSerializer.Deserialize<Components.Pages.RoomEdit.RoomEditDraft>(old);
+        var draft = System.Text.Json.JsonSerializer.Deserialize<RoomEditDraft>(old);
         Assert.NotNull(draft);
         var feature = Assert.Single(draft!.Features);
         Assert.Equal("Look text.", feature.Long);

@@ -405,7 +405,7 @@ public class BehaviorEditorPageTests
         Assert.Contains("mud-bh-row mud-bh-bad", html);
         Assert.Contains("Behavior 1: config missing required key to.", Section(html));
         Assert.Matches("<details class=\"mud-section mud-collapse\" open>\\s*<summary><h2 id=\"re-behaviors-h\"", html);
-        Assert.Equal("behaviors", RoomEdit.SectionOfField("Behaviors[0].Config"));
+        Assert.Equal("behaviors", RoomEditSections.SectionOfField("Behaviors[0].Config"));
     }
 
     [Fact]
@@ -459,13 +459,13 @@ public class BehaviorEditorPageTests
     [Fact]
     public async Task TheRoomDraft_IncludesBehaviorRows_AndAnOldDraftWithoutThemLoads()
     {
-        var draft = new RoomEdit.RoomEditDraft { Short = "s", Behaviors = new() { new BehaviorDraftRow { Hook = "heartbeat", Module = "m", Type = "T", Config = "{}", IsNew = true } } };
+        var draft = new RoomEditDraft { Short = "s", Behaviors = new() { new BehaviorDraftRow { Hook = "heartbeat", Module = "m", Type = "T", Config = "{}", IsNew = true } } };
         var json = System.Text.Json.JsonSerializer.Serialize(draft);
-        var back = System.Text.Json.JsonSerializer.Deserialize<RoomEdit.RoomEditDraft>(json)!;
+        var back = System.Text.Json.JsonSerializer.Deserialize<RoomEditDraft>(json)!;
         Assert.Equal("T", Assert.Single(back.Behaviors!).Type);
         Assert.True(back.Behaviors![0].ToRow().IsNew);
         // A draft saved before the editor existed has no "Behaviors" at all.
-        var old = System.Text.Json.JsonSerializer.Deserialize<RoomEdit.RoomEditDraft>("{\"Short\":\"s\",\"Exits\":[],\"Features\":[]}")!;
+        var old = System.Text.Json.JsonSerializer.Deserialize<RoomEditDraft>("{\"Short\":\"s\",\"Exits\":[],\"Features\":[]}")!;
         Assert.Null(old.Behaviors);
         await Task.CompletedTask;
     }

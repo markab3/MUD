@@ -7,6 +7,9 @@ namespace MUD.Web.Components.Pages;
 // Why the page shows no form: the room is gone, core cannot be reached, or the session may no longer edit rooms.
 public enum RoomEditMissing { None, NotFound, Unavailable, Forbidden }
 
+// Where the page goes after a write (Url null: stay) and the notice shown there; the page drops the draft of a finished write.
+public sealed record RoomEditNext(string? Url, string? Notice);
+
 public enum RoomEditOutcome
 {
     Ok,         // done, the form shows the stored values and Notice may be set
@@ -247,6 +250,126 @@ public sealed class RoomEditPresenter
         }
         catch (CoreUnavailableException) { return Array.Empty<AreaRecord>(); }
         catch (CoreRefusedException) { return Array.Empty<AreaRecord>(); }
+    }
+
+    // ---- what the page keeps between renders: areas, the open sections, the draft offer, the link-adjacent marks, the regen confirmation, the back link
+
+    private IReadOnlyList<AreaRecord> _areas = Array.Empty<AreaRecord>();
+    private RoomEditDraft? _stored;
+
+    public RoomEditSections Sections { get; } = new();
+
+    // The browser's saved draft, offered to the user when it differs from what core returned.
+    public RoomEditDraft? DraftOffer { get; private set; }
+
+    // Back to the world: the area and level the room is stored on (not unsaved form edits), centred on the room. No area: the bare world page.
+    public string BackUrl { get; private set; } = WebRoutes.World;
+
+    // The regen button asks first.
+    public bool ConfirmRegen { get; private set; }
+
+    public void AskRegen() => ConfirmRegen = true;
+
+    public void CancelRegen() => ConfirmRegen = false;
+
+    // "Link Adjacent Rooms": the added rows stay marked until a save succeeds or a draft replaces the rows.
+    public HashSet<ExitInput> NewExits { get; } = new(ReferenceEqualityComparer.Instance);
+    public string? LinkStatus { get; private set; }
+    public IReadOnlyList<string> LinkWarnings { get; private set; } = Array.Empty<string>();
+
+    public IReadOnlyList<AreaRecord> Areas => _areas;
+
+    public async Task LoadAreasAsync(CancellationToken cancellation = default) => _areas = await GetAreasAsync(cancellation);
+
+    // "prefix - Name": the prefix is what the key starts with, the name says which region it is.
+    public static string AreaLabel(AreaRecord a) => string.IsNullOrWhiteSpace(a.Name) ? a.Id : a.Id + " - " + a.Name;
+
+    public string AreaText(string? area) =>
+        string.IsNullOrEmpty(area) ? "(none)" : _areas.FirstOrDefault(a => a.Id == area) is { } a ? AreaLabel(a) : area;
+
+    // The form as the draft sees it; null while there is no form.
+    public RoomEditDraft? Snapshot() => IsMissing ? null : RoomEditDraft.From(this);
+
+    // What core gave us last: the draft is not worth keeping while it equals this. Also fixes the back link to the room's stored area and level.
+    public void RememberStored()
+    {
+        _stored = Snapshot();
+        var area = (Area ?? string.Empty).Trim();
+        BackUrl = area.Length == 0 ? WebRoutes.World : WebRoutes.WorldFor(area, Z ?? 0, null, null, Key);
+    }
+
+    public bool MatchesStored(RoomEditDraft snapshot) => _stored != null && snapshot.SameAs(_stored);
+
+    // Offers a draft the browser had, when it differs from the stored form. An old draft has no behavior rows: it is compared as if it carried the stored ones.
+    public bool OfferDraft(RoomEditDraft? draft)
+    {
+        if (draft != null && draft.Behaviors == null && _stored != null) { draft.Behaviors = _stored.Behaviors; }
+        if (draft == null || _stored == null || draft.SameAs(_stored)) { return false; }
+        DraftOffer = draft;
+        return true;
+    }
+
+    public void DropDraftOffer() => DraftOffer = null;
+
+    public void RestoreDraft()
+    {
+        var d = DraftOffer;
+        DraftOffer = null;
+        if (d == null) { return; }
+        Short = d.Short; Long = d.Long;
+        X = d.X; Y = d.Y; Z = d.Z;
+        ConfirmDangling = d.ConfirmDangling;
+        Exits = (d.Exits ?? new()).Where(e => e != null).Take(MaxFormExits).ToList();
+        NewExits.Clear();
+        LinkStatus = null;
+        LinkWarnings = Array.Empty<string>();
+        Features = (d.Features ?? new()).Where(f => f != null).Take(MaxFormFeatures).ToList();
+        // A draft from before the editor has no rows (null): the stored rows stay.
+        if (d.Behaviors != null) { BehaviorEdits = d.Behaviors.Where(b => b != null).Take(64).Select(b => b.ToRow()).ToList(); }
+    }
+
+    public void ClearLinkWarnings() => LinkWarnings = Array.Empty<string>();
+
+    // "Link Adjacent Rooms" over the room list the page fetched (null: it could not be read). Changes the form only, no write.
+    // True when rows were added, so the page keeps a draft.
+    public bool LinkAdjacentRooms(IReadOnlyList<RoomRecord>? rooms)
+    {
+        if (rooms == null) { LinkStatus = Messages.LinkAdjacentUnavailable; return false; }
+        var result = LinkAdjacent(rooms);
+        foreach (var e in result.Added) { NewExits.Add(e); }
+        LinkStatus = result.Status;
+        LinkWarnings = result.Warnings.ToList();
+        return result.Added.Count > 0;
+    }
+
+    // What a finished write means for the page: the marks, the sections, the stored form, and where to go (null: stay) with which notice.
+    // Saved (Ok with mapAfterOk): the map of the level the room is on now, with the saved notice. Moved: the room under its new key. Deleted: the world.
+    public RoomEditNext? Settle(RoomEditOutcome outcome, string origin, bool mapAfterOk)
+    {
+        switch (outcome)
+        {
+            case RoomEditOutcome.Problem:
+                OpenSectionsForProblems(origin);
+                return null;
+            case RoomEditOutcome.Ok:
+                NewExits.Clear();
+                RememberStored();
+                return mapAfterOk ? new RoomEditNext(BackUrl, Notice ?? Messages.RoomSaved) : new RoomEditNext(null, null);
+            case RoomEditOutcome.Moved:
+                return new RoomEditNext(WebRoutes.RoomEdit(NewKey ?? Key), Notice ?? Messages.RoomMoved);
+            case RoomEditOutcome.Deleted:
+                return new RoomEditNext(WebRoutes.World, Messages.RoomDeleted);
+            default:
+                return null;
+        }
+    }
+
+    private void OpenSectionsForProblems(string origin)
+    {
+        if (Error == null && Problems.Count == 0) { return; }
+        Sections.ForceOpen(RoomEditSections.Basics);
+        Sections.ForceOpen(origin);
+        foreach (var field in ProblemFields) { Sections.ForceOpen(RoomEditSections.SectionOfField(field)); }
     }
 
     // Gives the room a new key (area prefix and/or local key). Players inside, contents and exits that led here follow it.
