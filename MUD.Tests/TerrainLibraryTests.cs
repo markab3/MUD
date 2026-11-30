@@ -288,11 +288,11 @@ neighborPhrases:
         private static DescriptionFragment Frag(string id, string terrain) { return new DescriptionFragment { Id = id, Terrain = terrain, Slot = "short" }; }
 
         [Fact]
-        public void ReturnsEntitiesOfThatTerrainTypeOnly_AndNeverALegacyEntityWithoutOne()
+        public void ReturnsEntitiesOfThatTerrainTypeOnly_AndNeverAnEntityWithoutOne()
         {
             var store = new FakeLibraryStore { Version = 5 };
             store.FragmentTable.Items["a"] = Frag("a", "demo.grass");
-            store.FragmentTable.Items["b"] = new DescriptionFragment { Id = "b", Terrain = null, LegacyTerrains = new List<string> { "grass" }, Slot = "short" };   // not migrated
+            store.FragmentTable.Items["b"] = new DescriptionFragment { Id = "b", Terrain = null, Slot = "short" };   // no terrain
             store.FeatureTable.Items["f"] = new FeatureTemplate { Id = "f", Terrain = null };
             store.PhraseTable.Items["p"] = new NeighborPhrase { Id = "p", Terrain = null, NeighborTerrain = "demo.river", Text = "{dir}" };
             var library = new StoreLibrary(store);
@@ -397,19 +397,6 @@ neighborPhrases:
             NeighborPhrase phraseBack = LibraryDocuments.PhraseFrom(LibraryDocuments.ToDocument(phrase));
             Assert.False(phraseBack.Merge);
             Assert.Equal(("demo.grass", "demo.river"), (phraseBack.Terrain, phraseBack.NeighborTerrain));
-        }
-
-        [Fact]
-        public void ALegacyDocumentIsReadWithoutATerrain_AndKeepsItsTermsArrayWhenWrittenBack()
-        {
-            var legacy = new BsonDocument { { "_id", "x" }, { "terrains", new BsonArray { "grass", "forest" } }, { "slot", "short" }, { "text", "t" }, { "weight", 1 }, { "tags", new BsonArray() } };
-            DescriptionFragment read = LibraryDocuments.FragmentFrom(legacy);
-            Assert.Null(read.Terrain);
-            Assert.Equal(new[] { "grass", "forest" }, read.LegacyTerrains);
-            read.Terrain = "demo.grass";
-            BsonDocument written = LibraryDocuments.ToDocument(read);
-            Assert.Equal("demo.grass", written["terrain"].AsString);
-            Assert.Equal(new[] { "grass", "forest" }, written["terrains"].AsBsonArray.Select(v => v.AsString));
         }
 
         [Fact]
@@ -731,16 +718,6 @@ neighborPhrases:
             Assert.Equal(("demo.grass", "demo", "demo.river"), (phrase.Terrain, phrase.Area, phrase.NeighborTerrain));
         }
 
-        [Fact]
-        public void AnUpdateKeepsTheLegacyTermsArrayOfAMigratedDocument()
-        {
-            var f = new Fixture();
-            string token = f.Creator();
-            f.Store.FragmentTable.Items["m"] = new DescriptionFragment { Id = "m", Terrain = "demo.grass", LegacyTerrains = new List<string> { "grass", "forest" }, Slot = "ground", Text = "Old.", Weight = 1 };
-            var edit = Fragment("m", "demo.grass"); edit.Text = "New.";
-            Assert.Equal(AdminResult.Ok, f.Api.UpdateFragment(new SaveFragmentRequest { Token = token, Fragment = edit }).Result);
-            Assert.Equal(new[] { "grass", "forest" }, f.Store.FragmentTable.Items["m"].LegacyTerrains);
-        }
 
         // ---------------------------------------------------------------- feature template version
 

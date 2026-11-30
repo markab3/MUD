@@ -10,18 +10,15 @@ namespace MUD.Core.Generation.Terrains
     public interface ITerrainScoped
     {
         string Id { get; set; }
-        // The terrain type id. Null/empty only on a legacy document that the startup migration has not (or could not) move;
+        // The terrain type id. Null/empty only on a stored document that has no `terrain` field;
         // the generators never see such an entity.
         string Terrain { get; set; }
-        // The retired `terrains` array of a legacy document. Kept on migrated documents, ignored by everything else.
-        List<string> LegacyTerrains { get; set; }
     }
 
     public class DescriptionFragment : ITerrainScoped
     {
         public string Id { get; set; }
         public string Terrain { get; set; }
-        public List<string> LegacyTerrains { get; set; } = new List<string>();
         public string Slot { get; set; }
         public string Text { get; set; }
         // Weight 0 = never picked (the weighted pick excludes weight <= 0).
@@ -33,7 +30,6 @@ namespace MUD.Core.Generation.Terrains
     {
         public string Id { get; set; }
         public string Terrain { get; set; }
-        public List<string> LegacyTerrains { get; set; } = new List<string>();
         public string Short { get; set; }
         public string Long { get; set; }
         public List<string> Handles { get; set; } = new List<string>();
@@ -50,7 +46,6 @@ namespace MUD.Core.Generation.Terrains
         public string Id { get; set; }
         // The ROOM terrain (terrain type id) the phrase appears in.
         public string Terrain { get; set; }
-        public List<string> LegacyTerrains { get; set; } = new List<string>();
         // The terrain type id of the neighbouring cell that triggers the phrase. Always in the same area as Terrain.
         public string NeighborTerrain { get; set; }
         // Contains the {dir} placeholder.
