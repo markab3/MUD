@@ -2,43 +2,18 @@
 
 ## 1. Solution layout
 
-```
-MUD.sln
-├── MUD.Main/         Executable host (Program.cs, appsettings.json)
-├── MUD.Core/         Game logic: World, domain objects, commands,
-│                     repositories, output formatting, properties
-├── MUD.Data/         Generic MongoDB data access: Entity, Repository<T>,
-│                     MongoDBClassMapManager
-├── MUD.CoreApi/      The front-end-neutral surface: ICoreApi, IFrontEndSink,
-│                     SessionId, OutputChannel, LoginResult, SessionEndReason
-│                     (no references, no packages)
-├── MUD.Telnet/       The telnet front end: socket Server/Client, option
-│                     negotiation, limits, the login dialogue, markup-to-ANSI
-│                     conversion, TelnetSessionSink, TelnetFrontEnd
-│                     (references MUD.CoreApi only)
-└── MUD.PlanarRealms/ World content module (room classes), loaded at
-                      runtime by assembly name — NOT a csproj reference
-```
+The project tree, what each project and folder is for, the dependency graph (checked against the `.csproj` files) and the rules a new file is judged
+by are in [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md). The original six-project tree that stood here was replaced because the solution has since grown
+(web, contracts, gRPC client, telnet host, module SDK and modules, two test projects).
 
-Dependency graph:
+The dependency rules from the original layout that are still true (all in `PROJECT_LAYOUT.md` section 1.1):
 
-```
-MUD.Main ──► MUD.Core ──► MUD.Data
-     │          │  └─────► MUD.CoreApi
-     ├──► MUD.Telnet ─────► MUD.CoreApi
-     ├──────────────────► MUD.CoreApi
-     └──────────────────► MUD.Data
-
-MUD.PlanarRealms ──► MUD.Core   (scanned at runtime, not compile-referenced)
-```
-
-`MUD.CoreApi` and `MUD.Data` are dependency-free leaf libraries. `MUD.Core` does
-not reference `MUD.Telnet`, and `MUD.Telnet` references neither `MUD.Core` nor
-`MUD.Data`: the two sides meet only in `MUD.CoreApi`. `MUD.Core` implements
-`ICoreApi` (`World`); `MUD.Telnet` calls it. `MUD.Main` is a composition root: it
-builds the `World`, builds the telnet `Server`, and connects them with
-`new TelnetFrontEnd(world, welcomeMessage).Attach(server)`. The build is checked
-for this by `ProjectBoundaryTests`.
+- `MUD.CoreApi` and `MUD.Contracts` are leaf libraries with no project references.
+- `MUD.Core` does not reference `MUD.Telnet`, and `MUD.Telnet` references neither `MUD.Core` nor `MUD.Data`: the two sides meet only in
+  `MUD.CoreApi`. `MUD.Core` implements `ICoreApi` (`World`); a front end calls it. The build is checked for this by `ProjectBoundaryTests`.
+- `MUD.Main` is the composition root: it builds the `World` and hosts it. (It no longer builds the telnet `Server`: telnet runs as its own
+  process, `MUD.Telnet.Host`.)
+- `MUD.PlanarRealms` is not referenced by `MUD.Main`; `World` loads it by assembly name.
 
 ## 2. Boot sequence (MUD.Main/Program.cs)
 
