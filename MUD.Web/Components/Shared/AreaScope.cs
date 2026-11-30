@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Shared;
 
 // The area an area-scoped list page (items, NPC templates, terrain types, seed maps) is limited to, resolved against the area records.
 // A missing or unknown area is not an error page: the page answers 200 with an "Unknown area" notice and a link to the areas hub.

@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 public enum PlayerEditOutcome { Ok, NoChange, Invalid, Failed, Missing }
 public enum PlayerEditMissing { None, NotFound, Unavailable, Forbidden }

@@ -15,7 +15,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MUD.Contracts;
 using MUD.Web.Components.Pages;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Shared;
 using MUD.Web.Services;
 using Xunit;
 

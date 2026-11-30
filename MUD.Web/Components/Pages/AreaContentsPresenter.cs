@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 // One group of the edit-area page (Item templates, NPC templates, Terrain types, Seed maps, Rooms): the area's entries, each with a link that opens it.
 // Available is false when the group could not be loaded (core down, refused, anything else): the page then shows Unavailable for that group only.

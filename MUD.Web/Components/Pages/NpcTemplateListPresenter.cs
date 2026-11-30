@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 // One collapsible group of the NPC template list: an area with its templates.
 public sealed record NpcTemplateGroup(string AreaId, string Name, string Description, IReadOnlyList<NpcTemplateRecord> Items);

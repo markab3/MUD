@@ -2,7 +2,9 @@ using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using MUD.Contracts;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Pages;
+using MUD.Web.Components.Shared;
 using MUD.Web.Services;
 using Xunit;
 
@@ -800,7 +802,7 @@ public class TerrainPresenterTests
     [Fact]
     public void Sources_NeverReferencePassword_NeverUseRawHtml_NeverTouchTheDatabase()
     {
-        foreach (var f in new[] { "Components/Pages/TerrainList.razor", "Components/Pages/TerrainEdit.razor", "Pages/TerrainListPresenter.cs", "Pages/TerrainEditPresenter.cs" })
+        foreach (var f in new[] { "Components/Pages/TerrainList.razor", "Components/Pages/TerrainEdit.razor", "Components/Pages/TerrainListPresenter.cs", "Components/Pages/TerrainEditPresenter.cs" })
         {
             var text = Read("MUD.Web/" + f);
             Assert.DoesNotContain("Password", text, StringComparison.OrdinalIgnoreCase);
@@ -850,7 +852,7 @@ public class TerrainPresenterTests
     [Fact]
     public void TheNav_LinksToTheBlazorTerrainPage_UnderTheCreatorPolicy()
     {
-        var nav = Read("MUD.Web/Pages/NavMenu.cs");
+        var nav = Read("MUD.Web/Components/Layout/NavMenu.cs");
         var creator = nav.IndexOf("if (creatorOrAdmin)", StringComparison.Ordinal);
         Assert.True(creator >= 0);
         Assert.True(nav.IndexOf("WebRoutes.Terrain", StringComparison.Ordinal) > creator);

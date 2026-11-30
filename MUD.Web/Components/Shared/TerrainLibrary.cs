@@ -1,6 +1,6 @@
 using MUD.Contracts;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Shared;
 
 // Shared helpers of the terrain library pages (/creator/terrain and /creator/terrain/edit). Every entity is scoped to exactly one terrain type
 // (a terrain type id "<area>.<local>"); the pages offer the terrain types of every area (ListTerrainTypes) in a single dropdown.

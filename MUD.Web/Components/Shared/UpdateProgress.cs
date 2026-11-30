@@ -1,6 +1,6 @@
 using MUD.Contracts;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Shared;
 
 // What an update operation looks like to a person: the banner line, the phase list and the names. Pure functions over core's replies and a clock
 // (so tests use a fake one). Shared by the Update page and the banner under the top bar.

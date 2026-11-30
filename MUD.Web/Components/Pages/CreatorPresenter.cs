@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 public enum CreatorOutcome { Created, Failed }
 

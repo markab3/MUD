@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Pages;
+using MUD.Web.Components.Shared;
 using MUD.Web.Services;
 using Xunit;
 

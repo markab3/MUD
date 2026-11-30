@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using MUD.Contracts;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Pages;
+using MUD.Web.Components.Shared;
 using MUD.Web.Services;
 using Xunit;
 
@@ -660,7 +662,7 @@ public class PlayerModuleComponentTests
     [Fact]
     public void Sources_NeverReferencePassword_NeverUseRawHtml_NeverTouchTheDatabase()
     {
-        foreach (var f in new[] { "Components/Pages/PlayerList.razor", "Components/Pages/PlayerEdit.razor", "Components/Pages/Modules.razor", "Pages/PlayerListPresenter.cs", "Pages/PlayerEditPresenter.cs", "Pages/ModulesPresenter.cs" })
+        foreach (var f in new[] { "Components/Pages/PlayerList.razor", "Components/Pages/PlayerEdit.razor", "Components/Pages/Modules.razor", "Components/Pages/PlayerListPresenter.cs", "Components/Pages/PlayerEditPresenter.cs", "Components/Pages/ModulesPresenter.cs" })
         {
             var text = Read("MUD.Web/" + f);
             Assert.DoesNotContain("Password", text, StringComparison.OrdinalIgnoreCase);
@@ -730,7 +732,7 @@ public class PlayerModuleComponentTests
     public void TheNav_LinksToTheBlazorPlayerAndModulePages_UnderTheCreatorPolicy()
     {
         // The links are in the pull-out menu's sections (NavMenu): Modules in the creatorOrAdmin branch, Players in the admin-only branch.
-        var nav = Read("MUD.Web/Pages/NavMenu.cs");
+        var nav = Read("MUD.Web/Components/Layout/NavMenu.cs");
         var creator = nav.IndexOf("if (creatorOrAdmin)", StringComparison.Ordinal);
         Assert.True(creator >= 0);
         Assert.True(nav.IndexOf("WebRoutes.Modules", StringComparison.Ordinal) > creator);

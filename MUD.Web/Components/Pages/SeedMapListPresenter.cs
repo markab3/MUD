@@ -2,7 +2,8 @@ using System.Text.RegularExpressions;
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+using MUD.Web.Components.Shared;
+namespace MUD.Web.Components.Pages;
 
 // The seed maps of one area (/creator/seed-maps?area=<prefix>): a list of rows (name, version, source, legend terrains with colour swatches, grid size,
 // generated rooms) with Open and a New button. Read-only here; the edit page changes them. Free of the renderer.

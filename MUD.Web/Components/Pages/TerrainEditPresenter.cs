@@ -1,7 +1,8 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+using MUD.Web.Components.Shared;
+namespace MUD.Web.Components.Pages;
 
 public enum TerrainEditOutcome { Ok, NoChange, Invalid, Failed, Missing }
 public enum TerrainEditMissing { None, NotFound, Unavailable, Forbidden }

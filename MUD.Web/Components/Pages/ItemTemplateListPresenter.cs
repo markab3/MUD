@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 public enum ItemTemplateOutcome { Ok, Failed }
 

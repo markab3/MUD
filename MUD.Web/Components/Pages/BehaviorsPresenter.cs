@@ -2,7 +2,7 @@ using System.Text;
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 // One group of the Behaviors page: the behaviors of one source (core, one module, or the dormant ones).
 public sealed record BehaviorGroup(string Source, string Heading, string Note, IReadOnlyList<BehaviorEntry> Entries, bool IsModule, BehaviorSourceState State);

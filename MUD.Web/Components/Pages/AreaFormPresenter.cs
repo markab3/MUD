@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 // The new-area page (/creator/areas/new) and the edit-area page (/creator/areas/edit?id=): one form each, the logic moved out of the
 // former inline form of the hub. Free of the renderer. The prefix is typed only for a new area and can never change afterwards. An edit

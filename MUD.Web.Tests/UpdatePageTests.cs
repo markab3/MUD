@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using MUD.Contracts;
 using MUD.Web.Components.Pages;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Shared;
 using MUD.Web.Services;
 using Xunit;
 
@@ -946,7 +947,7 @@ public class UpdatePageComponentTests
     [Fact]
     public void TheWebProject_StillHasNoHostAccess_ThePageServiceAndPresenterRunNoProcessAndTouchNoFile()
     {
-        foreach (var f in new[] { "MUD.Web/Components/Pages/Update.razor", "MUD.Web/Pages/UpdatePresenter.cs", "MUD.Web/Pages/UpdateProgress.cs", "MUD.Web/Services/UpdateStatusService.cs", "MUD.Web/Components/Shared/UpdateBanner.razor" })
+        foreach (var f in new[] { "MUD.Web/Components/Pages/Update.razor", "MUD.Web/Components/Pages/UpdatePresenter.cs", "MUD.Web/Components/Shared/UpdateProgress.cs", "MUD.Web/Services/UpdateStatusService.cs", "MUD.Web/Components/Shared/UpdateBanner.razor" })
         {
             var src = Read(f);
             foreach (var banned in new[] { "System.Diagnostics", "Process.Start", "System.IO", "File.", "Directory.", "MongoDB" })

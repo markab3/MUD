@@ -2,7 +2,8 @@ using System.Text.Json;
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+using MUD.Web.Components.Shared;
+namespace MUD.Web.Components.Pages;
 
 public enum ItemTemplateEditOutcome { Ok, NoChange, Invalid, Failed, Missing }
 public enum ItemTemplateMissing { None, NotFound, Unavailable, Forbidden }

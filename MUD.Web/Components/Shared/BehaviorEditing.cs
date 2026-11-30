@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+using MUD.Web.Components.Pages;
+namespace MUD.Web.Components.Shared;
 
 // One row of the behaviors editor (BehaviorEditor.razor), shared by the room and item template pages. Config is JSON text and is the single
 // source of truth: the generated form and the Raw JSON box both read and write it, so they cannot disagree. Empty means {}.

@@ -1,7 +1,7 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Pages;
 
 // The player page: the signed-in player's OWN record. Core picks the player from the session token (GetOwnPlayer takes no name), so
 // no other player can be asked for. The reply carries no password, token or inventory; nothing from it or from an exception is

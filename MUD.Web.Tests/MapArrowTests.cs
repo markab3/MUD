@@ -1,5 +1,6 @@
 using MUD.Contracts;
-using MUD.Web.Pages;
+using MUD.Web.Components.Layout;
+using MUD.Web.Components.Pages;
 using MUD.Web.Services;
 using Xunit;
 

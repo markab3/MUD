@@ -1,7 +1,8 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+using MUD.Web.Components.Shared;
+namespace MUD.Web.Components.Pages;
 
 // The terrain types of one area (/creator/terrain-types?area=<prefix>): a list with the counts of fragments, feature templates and neighbour
 // phrases of each type. Read-only here; a row opens the terrain page (where the type's own sections are edited) and New opens that page with

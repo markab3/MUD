@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+namespace MUD.Web.Components.Layout;
 
 public sealed record NavItem(string Label, string Href, bool ExactMatch = false);
 

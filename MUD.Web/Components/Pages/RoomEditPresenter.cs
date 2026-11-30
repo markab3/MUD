@@ -1,7 +1,8 @@
 using MUD.Contracts;
 using MUD.Web.Services;
 
-namespace MUD.Web.Pages;
+using MUD.Web.Components.Shared;
+namespace MUD.Web.Components.Pages;
 
 // Why the page shows no form: the room is gone, core cannot be reached, or the session may no longer edit rooms.
 public enum RoomEditMissing { None, NotFound, Unavailable, Forbidden }
