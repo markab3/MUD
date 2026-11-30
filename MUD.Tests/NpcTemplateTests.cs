@@ -106,7 +106,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool FailInsert;
@@ -115,15 +115,6 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class Queries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-        }
 
         private class Person : Player
         {
@@ -148,7 +139,7 @@ namespace MUD.Tests
 
             public Fixture(bool withStore = true, bool withAreas = true)
             {
-                Api = new AdminApi(Host, Players, Rooms, new Queries(), Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null,
+                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null,
                     withAreas ? Areas : null, null, withStore ? Npcs : null);
             }
 

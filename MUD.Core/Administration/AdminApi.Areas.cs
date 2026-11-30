@@ -61,7 +61,7 @@ namespace MUD.Core.Administration
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             ISnapshotRepository snapshots = _rooms as ISnapshotRepository;
             HashSet<string> cached = snapshots == null ? new HashSet<string>() : new HashSet<string>(snapshots.CachedIds(), StringComparer.Ordinal);
-            foreach (BsonDocument document in _queries.ListRooms())
+            foreach (BsonDocument document in _rooms.ListDefinitions())
             {
                 string area;
                 string key = document["_id"].ToString();

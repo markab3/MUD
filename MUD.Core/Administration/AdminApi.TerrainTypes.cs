@@ -88,7 +88,7 @@ namespace MUD.Core.Administration
 
             var entry = new TerrainType { Id = id, Name = name, Description = description };
             var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, TerrainTypeDocuments.ToDocument(entry))); }
+            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
             else
             {
                 // Only the name and the description can change; the id (and so the area) is the key.
@@ -159,7 +159,7 @@ namespace MUD.Core.Administration
             if (stored == null) { return TerrainTypeReply(AdminResult.NotFound, TerrainTypeNotFoundMessage); }
             if (use.Any) { return TerrainTypeReply(AdminResult.Refused, TerrainTypeInUseMessage(use.Fragments, use.Features, use.Phrases, use.AsNeighbor), null, stored); }
 
-            List<AuditRecord> entries = BuildEntries(actor, TerrainTypeEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", TerrainTypeDocuments.ToDocument(stored), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, TerrainTypeEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return TerrainTypeReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

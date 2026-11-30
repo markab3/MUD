@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson;
-using MongoDB.Driver;
 using MUD.Core.Administration;
 using MUD.Core.Components;
 using MUD.Core.GameObjects;
@@ -18,7 +17,7 @@ namespace MUD.Core.Commands
     public abstract class GenerationCommandBase : ICommand
     {
         private readonly IRoomRepository _rooms;
-        private readonly IAuditStore _audit;
+        private readonly IAuditRepository _audit;
         private readonly WorldSettings _settings;
         private readonly Func<ILibrary> _library;
         private IMapSource _maps;
@@ -29,8 +28,8 @@ namespace MUD.Core.Commands
         protected abstract bool IsUpdate { get; }
         protected abstract string Verb { get; }
 
-        protected GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database, ISeedMapRepository seedMaps)
-            : this(rooms, settings, new MongoAuditStore(database), MongoLibrary(database))
+        protected GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IAuditRepository audit, TerrainLibraryRepositories library, ISeedMapRepository seedMaps)
+            : this(rooms, settings, audit, StoreLibraryOf(library))
         {
             // The seed_map collection first, the content directory only for a map without a record.
             _maps = new StoreMapSource(seedMaps, new FileMapSource(settings.ContentDirectory));
@@ -38,7 +37,7 @@ namespace MUD.Core.Commands
 
         // Test seam: the audit store and library source are supplied instead of built from a database.
         // Internal, so World's DI scan (which only considers public constructors) never sees it.
-        internal GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IAuditStore audit, Func<ILibrary> library)
+        internal GenerationCommandBase(IRoomRepository rooms, WorldSettings settings, IAuditRepository audit, Func<ILibrary> library)
         {
             _rooms = rooms;
             _settings = settings;
@@ -46,15 +45,15 @@ namespace MUD.Core.Commands
             _library = library;
         }
 
-        private static Func<ILibrary> MongoLibrary(IMongoDatabase database)
+        private static Func<ILibrary> StoreLibraryOf(TerrainLibraryRepositories repositories)
         {
             StoreLibrary cache = null;
             return () =>
             {
                 if (cache == null)
                 {
-                    var store = new MongoLibraryStore(database);
-                    if (!store.GetVersion().HasValue) { return null; }
+                    var store = repositories;
+                    if (!store.Meta.GetVersion().HasValue) { return null; }
                     cache = new StoreLibrary(store);
                 }
                 cache.Refresh();
@@ -159,9 +158,9 @@ namespace MUD.Core.Commands
 
     public class RegenCommand : GenerationCommandBase
     {
-        public RegenCommand(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database, ISeedMapRepository seedMaps) : base(rooms, settings, database, seedMaps) { }
+        public RegenCommand(IRoomRepository rooms, WorldSettings settings, IAuditRepository audit, TerrainLibraryRepositories library, ISeedMapRepository seedMaps) : base(rooms, settings, audit, library, seedMaps) { }
 
-        internal RegenCommand(IRoomRepository rooms, WorldSettings settings, IAuditStore audit, Func<ILibrary> library) : base(rooms, settings, audit, library) { }
+        internal RegenCommand(IRoomRepository rooms, WorldSettings settings, IAuditRepository audit, Func<ILibrary> library) : base(rooms, settings, audit, library) { }
 
         public override string[] CommandKeywords { get => new string[] { "regen" }; }
 
@@ -174,9 +173,9 @@ namespace MUD.Core.Commands
 
     public class UpdateCommand : GenerationCommandBase
     {
-        public UpdateCommand(IRoomRepository rooms, WorldSettings settings, IMongoDatabase database, ISeedMapRepository seedMaps) : base(rooms, settings, database, seedMaps) { }
+        public UpdateCommand(IRoomRepository rooms, WorldSettings settings, IAuditRepository audit, TerrainLibraryRepositories library, ISeedMapRepository seedMaps) : base(rooms, settings, audit, library, seedMaps) { }
 
-        internal UpdateCommand(IRoomRepository rooms, WorldSettings settings, IAuditStore audit, Func<ILibrary> library) : base(rooms, settings, audit, library) { }
+        internal UpdateCommand(IRoomRepository rooms, WorldSettings settings, IAuditRepository audit, Func<ILibrary> library) : base(rooms, settings, audit, library) { }
 
         public override string[] CommandKeywords { get => new string[] { "update" }; }
 

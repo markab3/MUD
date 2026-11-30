@@ -67,7 +67,7 @@ namespace MUD.Core.Administration
         // With no queries source nothing can be counted. A failing scan stops the delete: an unknown count is not "none".
         private List<ItemTemplateReference> ScanItemTemplateReferences(string id)
         {
-            try { return ItemTemplateReferences.Scan(_queries.RoomsWithTemplateReward(id), id); }
+            try { return ItemTemplateReferences.Scan(_rooms.WithTemplateReward(id), id); }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 _log("Item template reference scan failed (" + ex.GetType().Name + ").");

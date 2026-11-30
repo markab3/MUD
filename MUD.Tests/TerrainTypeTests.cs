@@ -69,7 +69,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private class Audit : IAuditStore
+        private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public bool FailInsert;
@@ -78,15 +78,6 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class NoQueries : IAdminQueries
-        {
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-        }
 
         private class Person : Player
         {
@@ -112,7 +103,7 @@ namespace MUD.Tests
             public Fixture(bool withLibrary = true, bool withAreas = true)
             {
                 Cache = new StoreLibrary(Store);
-                Api = new AdminApi(Host, Players, new SyncRoomRepo(), new NoQueries(), Audit, Sessions, new FakeClock(), Log.Add, max => 0, null,
+                Api = new AdminApi(Host, Players, new SyncRoomRepo(), Audit, Sessions, new FakeClock(), Log.Add, max => 0, null,
                     withLibrary ? Store : null, withLibrary ? Cache : null, null, withAreas ? Areas : null);
             }
 

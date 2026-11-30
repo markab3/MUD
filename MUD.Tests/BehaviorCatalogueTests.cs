@@ -1,3 +1,4 @@
+using MUD.Core.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -362,18 +363,6 @@ namespace MUD.Tests
 
         // ---- ListBehaviors ----
 
-        private sealed class Queries : IAdminQueries
-        {
-            public List<BsonDocument> Rooms = new List<BsonDocument>();
-            public bool Fail;
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
-            public BsonDocument FindPlayer(string nameKey) { return null; }
-            public int CountAdmins() { return 0; }
-            public List<BsonDocument> ListRooms() { return new List<BsonDocument>(); }
-            public List<string> RoomIdsWithExitTo(string key) { return new List<string>(); }
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-            public List<BsonDocument> ListRoomBehaviors() { if (Fail) { throw new InvalidOperationException("db down"); } return Rooms; }
-        }
 
         private sealed class FakeModules : IModuleControl
         {
@@ -393,7 +382,7 @@ namespace MUD.Tests
         private sealed class Api
         {
             public AdminApi Value;
-            public Queries Queries = new Queries();
+            public SyncRoomRepo Rooms = new SyncRoomRepo();
             public FakeModules Modules = new FakeModules();
             public FakeItemTemplateRepository Templates = new FakeItemTemplateRepository();
             public string Creator, Player, Anonymous = "no-such-token";
@@ -408,7 +397,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
-        private sealed class Audit : IAuditStore
+        private sealed class Audit : IAuditRepository
         {
             public void Insert(IReadOnlyList<AuditRecord> rows) { }
             public void SetOutcome(IReadOnlyList<string> ids, bool applied) { }
@@ -428,8 +417,7 @@ namespace MUD.Tests
         {
             var api = new Api();
             var players = new SyncPlayerRepo();
-            var rooms = new SyncRoomRepo();
-            api.Value = new AdminApi(new Host(), players, rooms, api.Queries, new Audit(), new AdminSessions(), new FakeClock(), s => { }, max => 0, api.Modules, null, null, null, null, api.Templates);
+            api.Value = new AdminApi(new Host(), players, api.Rooms, new Audit(), new AdminSessions(), new FakeClock(), s => { }, max => 0, api.Modules, null, null, null, null, api.Templates);
             string Login(string name, bool creator)
             {
                 var person = new Person(name, players);
@@ -447,8 +435,8 @@ namespace MUD.Tests
         public void ListBehaviorsListsCoreFirstWithStateAndUsage()
         {
             Api a = Build();
-            a.Queries.Rooms.Add(RoomWith("t.start", "secretexit.SecretExit", "status.Bleeding"));
-            a.Queries.Rooms.Add(RoomWith("t.hall", "secretexit.SecretExit"));
+            a.Rooms.BehaviorDocuments.Add(RoomWith("t.start", "secretexit.SecretExit", "status.Bleeding"));
+            a.Rooms.BehaviorDocuments.Add(RoomWith("t.hall", "secretexit.SecretExit"));
             a.Templates.Items["t.apple"] = new ItemTemplate { Id = "t.apple", Area = "t", Behaviors = { new BehaviorRef("command.entered", "food", "Food") } };
             ListBehaviorsReply reply = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator });
             Assert.False(reply.UsageUnavailable);
@@ -475,7 +463,7 @@ namespace MUD.Tests
         public void ListBehaviorsCapsTheKeysAtFiftyButCountsAll()
         {
             Api a = Build();
-            for (int i = 0; i < 70; i++) { a.Queries.Rooms.Add(RoomWith("t.r" + i.ToString("000"), "secretexit.SecretExit")); }
+            for (int i = 0; i < 70; i++) { a.Rooms.BehaviorDocuments.Add(RoomWith("t.r" + i.ToString("000"), "secretexit.SecretExit")); }
             for (int i = 0; i < 55; i++) { a.Templates.Items["t.i" + i.ToString("000")] = new ItemTemplate { Id = "t.i" + i.ToString("000"), Area = "t", Behaviors = { new BehaviorRef("command.entered", "secretexit", "SecretExit") } }; }
             BehaviorEntry entry = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator }).Behaviors.Single(b => b.Type == "SecretExit");
             Assert.Equal(70, entry.Usage.RoomCount);
@@ -520,8 +508,8 @@ namespace MUD.Tests
         {
             Api a = Build();
             a.Modules.Statuses.Add(new ModuleStatus { Name = "temple", State = ModuleState.Stopped, Catalogue = Parse(ModuleRunner.Describe(TempleModule.Define())).CatalogueEntries() });
-            a.Queries.Rooms.Add(RoomWith("t.a", "temple.DesertTempleTrap", "secretexit.SecrtExit", "ghost.Haunt"));
-            a.Queries.Rooms.Add(RoomWith("t.b", "ghost.Haunt"));
+            a.Rooms.BehaviorDocuments.Add(RoomWith("t.a", "temple.DesertTempleTrap", "secretexit.SecrtExit", "ghost.Haunt"));
+            a.Rooms.BehaviorDocuments.Add(RoomWith("t.b", "ghost.Haunt"));
             a.Templates.Items["t.x"] = new ItemTemplate { Id = "t.x", Area = "t", Behaviors = { new BehaviorRef("item.take", "ghost", "Haunt") } };
             ListBehaviorsReply reply = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator });
             List<BehaviorEntry> dormant = reply.Behaviors.Where(b => b.Source == "dormant").ToList();
@@ -549,7 +537,7 @@ namespace MUD.Tests
         public void ListBehaviorsSaysWhenUsageCouldNotBeRead()
         {
             Api a = Build();
-            a.Queries.Fail = true;
+            a.Rooms.FailListings = true;
             ListBehaviorsReply reply = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator });
             Assert.True(reply.UsageUnavailable);
             Assert.NotEmpty(reply.Behaviors);

@@ -4,6 +4,8 @@ using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Generation.Terrains;
+using MUD.Core.Repositories.Interfaces;
+using MUD.Data;
 
 namespace MUD.Core.Administration
 {
@@ -20,16 +22,16 @@ namespace MUD.Core.Administration
         public const string FeatureEntity = "terrain_feature";
         public const string PhraseEntity = "terrain_neighbor_phrase";
 
-        private readonly ILibraryStore _library;
+        private readonly TerrainLibraryRepositories _library;
         private readonly StoreLibrary _libraryCache;
 
         // What differs between the three entity kinds; the flow of every write is the same.
-        private sealed class LibraryKind<T> where T : class
+        private sealed class LibraryKind<T> where T : AuthoredEntity
         {
             public string Entity;
-            public Func<ILibraryStore, ILibraryCollection<T>> Collection;
+            public Func<TerrainLibraryRepositories, IAuthoredRepository<T>> Collection;
             public Func<T, string> Id;
-            public Func<T, BsonDocument> ToDocument;
+            
             public Func<T, List<LibraryError>> Validate;
             // The terrain type ids the entity names: the scope, and (phrases only) the neighbour. Checked against the terrain types on every save.
             public Func<T, string> TerrainOf;
@@ -38,17 +40,17 @@ namespace MUD.Core.Administration
 
         private static readonly LibraryKind<DescriptionFragment> Fragments = new LibraryKind<DescriptionFragment>
         {
-            Entity = FragmentEntity, Collection = s => s.Fragments, Id = e => e.Id, ToDocument = LibraryDocuments.ToDocument, Validate = LibraryValidation.Validate, TerrainOf = e => e.Terrain,
+            Entity = FragmentEntity, Collection = s => s.Fragments, Id = e => e.Id, Validate = LibraryValidation.Validate, TerrainOf = e => e.Terrain,
         };
 
         private static readonly LibraryKind<FeatureTemplate> Features = new LibraryKind<FeatureTemplate>
         {
-            Entity = FeatureEntity, Collection = s => s.Features, Id = e => e.Id, ToDocument = LibraryDocuments.ToDocument, Validate = LibraryValidation.Validate, TerrainOf = e => e.Terrain,
+            Entity = FeatureEntity, Collection = s => s.Features, Id = e => e.Id, Validate = LibraryValidation.Validate, TerrainOf = e => e.Terrain,
         };
 
         private static readonly LibraryKind<NeighborPhrase> Phrases = new LibraryKind<NeighborPhrase>
         {
-            Entity = PhraseEntity, Collection = s => s.Phrases, Id = e => e.Id, ToDocument = LibraryDocuments.ToDocument, Validate = LibraryValidation.Validate, TerrainOf = e => e.Terrain, NeighborOf = e => e.NeighborTerrain,
+            Entity = PhraseEntity, Collection = s => s.Phrases, Id = e => e.Id, Validate = LibraryValidation.Validate, TerrainOf = e => e.Terrain, NeighborOf = e => e.NeighborTerrain,
         };
 
         // ------------------------------------------------------------------ reads (creator or admin)
@@ -58,7 +60,7 @@ namespace MUD.Core.Administration
             Authorize(request.Token, AdminRole.Creator);
             var reply = new ListFragmentsReply();
             if (_library == null) { return reply; }
-            reply.LibraryVersion = ReadLibrary(() => _library.GetVersion() ?? 0);
+            reply.LibraryVersion = ReadLibrary(() => _library.Meta.GetVersion() ?? 0);
             reply.Fragments.AddRange(ReadLibrary(() => _library.Fragments.List()).Where(e => InScope(e.Terrain, request)).Select(ToRecord));
             return reply;
         }
@@ -75,7 +77,7 @@ namespace MUD.Core.Administration
             Authorize(request.Token, AdminRole.Creator);
             var reply = new ListFeatureTemplatesReply();
             if (_library == null) { return reply; }
-            reply.LibraryVersion = ReadLibrary(() => _library.GetVersion() ?? 0);
+            reply.LibraryVersion = ReadLibrary(() => _library.Meta.GetVersion() ?? 0);
             reply.Templates.AddRange(ReadLibrary(() => _library.Features.List()).Where(e => InScope(e.Terrain, request)).Select(ToRecord));
             return reply;
         }
@@ -92,7 +94,7 @@ namespace MUD.Core.Administration
             Authorize(request.Token, AdminRole.Creator);
             var reply = new ListNeighborPhrasesReply();
             if (_library == null) { return reply; }
-            reply.LibraryVersion = ReadLibrary(() => _library.GetVersion() ?? 0);
+            reply.LibraryVersion = ReadLibrary(() => _library.Meta.GetVersion() ?? 0);
             reply.Phrases.AddRange(ReadLibrary(() => _library.Phrases.List()).Where(e => InScope(e.Terrain, request)).Select(ToRecord));
             return reply;
         }
@@ -178,7 +180,7 @@ namespace MUD.Core.Administration
             entity.Version = changed ? stored.Version + 1 : stored.Version;
         }
 
-        private LibraryEditReply SaveEntity<T>(Actor actor, LibraryKind<T> kind, T entity, bool create, Action<T, T> prepare, Action<LibraryEditReply, T> reply) where T : class
+        private LibraryEditReply SaveEntity<T>(Actor actor, LibraryKind<T> kind, T entity, bool create, Action<T, T> prepare, Action<LibraryEditReply, T> reply) where T : AuthoredEntity
         {
             if (_library == null) { return LibraryReply(AdminResult.Refused, LibraryUnavailableMessage); }
             if (entity == null) { return LibraryReply(AdminResult.Invalid, null, new[] { new LibraryError("record", "The entity is missing.") }); }
@@ -186,7 +188,7 @@ namespace MUD.Core.Administration
             if (errors.Count > 0) { return LibraryReply(AdminResult.Invalid, null, errors.ToArray()); }
 
             string id = kind.Id(entity);
-            ILibraryCollection<T> collection = kind.Collection(_library);
+            IAuthoredRepository<T> collection = kind.Collection(_library);
             T stored;
             try
             {
@@ -200,12 +202,12 @@ namespace MUD.Core.Administration
             if (!create && stored == null) { return LibraryReply(AdminResult.NotFound, LibraryNotFoundMessage); }
             if (prepare != null) { prepare(entity, stored); }
 
-            BsonDocument after = kind.ToDocument(entity);
+            BsonDocument after = entity.ToDefinitionDocument();
             var rows = new List<AuditChange>();
             if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, after)); }
             else
             {
-                BsonDocument before = kind.ToDocument(stored);
+                BsonDocument before = stored.ToDefinitionDocument();
                 foreach (BsonElement element in after.Elements.Where(e => e.Name != "_id"))
                 {
                     if (!before[element.Name].Equals(element.Value)) { rows.Add(new AuditChange(element.Name, before[element.Name], element.Value)); }
@@ -221,7 +223,7 @@ namespace MUD.Core.Administration
             try
             {
                 written = create ? collection.Insert(entity, actor.Player.PlayerName) : collection.Replace(entity, actor.Player.PlayerName);
-                version = written ? _library.BumpVersion() : CurrentVersion();
+                version = written ? _library.Meta.BumpVersion() : CurrentVersion();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -235,17 +237,17 @@ namespace MUD.Core.Administration
             return LibraryReply(AdminResult.Ok, null, null, version, r => reply(r, entity));
         }
 
-        private LibraryEditReply DeleteEntity<T>(Actor actor, LibraryKind<T> kind, string id) where T : class
+        private LibraryEditReply DeleteEntity<T>(Actor actor, LibraryKind<T> kind, string id) where T : AuthoredEntity
         {
             if (_library == null) { return LibraryReply(AdminResult.Refused, LibraryUnavailableMessage); }
             id = id ?? string.Empty;
-            ILibraryCollection<T> collection = kind.Collection(_library);
+            IAuthoredRepository<T> collection = kind.Collection(_library);
             T stored;
             try { stored = string.IsNullOrWhiteSpace(id) ? null : collection.Get(id); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return LibraryFailed("read", kind, id, ex); }
             if (stored == null) { return LibraryReply(AdminResult.NotFound, LibraryNotFoundMessage); }
 
-            List<AuditRecord> entries = BuildEntries(actor, kind.Entity, id, id, new List<AuditChange> { new AuditChange("*delete*", kind.ToDocument(stored), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, kind.Entity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return LibraryReply(AdminResult.AuditFailed, null); }
 
             bool deleted;
@@ -253,7 +255,7 @@ namespace MUD.Core.Administration
             try
             {
                 deleted = collection.Delete(id);
-                version = deleted ? _library.BumpVersion() : CurrentVersion();
+                version = deleted ? _library.Meta.BumpVersion() : CurrentVersion();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -293,7 +295,7 @@ namespace MUD.Core.Administration
 
         private int CurrentVersion()
         {
-            try { return _library.GetVersion() ?? 0; }
+            try { return _library.Meta.GetVersion() ?? 0; }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return 0; }
         }
 
@@ -305,7 +307,7 @@ namespace MUD.Core.Administration
             catch (Exception ex) when (ex is not OutOfMemoryException) { _log("Library snapshot refresh failed (" + ex.GetType().Name + ")."); }
         }
 
-        private LibraryEditReply LibraryFailed<T>(string what, LibraryKind<T> kind, string id, Exception ex) where T : class
+        private LibraryEditReply LibraryFailed<T>(string what, LibraryKind<T> kind, string id, Exception ex) where T : AuthoredEntity
         {
             // Generic result: no exception text, no values.
             _log("Library " + what + " of " + kind.Entity + " failed (" + ex.GetType().Name + ").");

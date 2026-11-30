@@ -55,10 +55,10 @@ namespace MUD.Core.Generation.Terrains
         // Creates the seed's area (never overwriting an existing record; skipped when there is no area store), its terrain types (never
         // overwriting) and then the entries scoped to them. On a validation failure nothing is written. A store exception propagates
         // (the caller logs it and carries on without a library).
-        public static LibrarySeedResult SeedIfFresh(ILibraryStore store, IAreaRepository areas, string yaml)
+        public static LibrarySeedResult SeedIfFresh(TerrainLibraryRepositories store, IAreaRepository areas, string yaml)
         {
             var result = new LibrarySeedResult();
-            if (store.GetVersion().HasValue) { result.AlreadySeeded = true; return result; }
+            if (store.Meta.GetVersion().HasValue) { result.AlreadySeeded = true; return result; }
             if (yaml == null) { result.Errors.Add("The seed file is missing."); return result; }
 
             LibrarySeedData data = Parse(yaml, result.Errors, result.Warnings);
@@ -71,7 +71,7 @@ namespace MUD.Core.Generation.Terrains
             foreach (var p in data.Phrases) { store.Phrases.Insert(p, "seed"); }
             // The meta document goes last: if the process dies half way, the next start finds no meta and seeds again;
             // the duplicate-id inserts are refused (Insert returns false) so the load is idempotent.
-            store.InitMeta(data.LibraryVersion);
+            store.Meta.InitMeta(data.LibraryVersion);
             result.Seeded = true;
             result.TerrainTypes = data.TerrainTypes.Count;
             result.Fragments = data.Fragments.Count;

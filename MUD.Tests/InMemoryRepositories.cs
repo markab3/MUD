@@ -42,6 +42,32 @@ namespace MUD.Tests
             if (Cache.TryGetValue(id, out live)) { live.ApplyDefinition(MongoDB.Bson.Serialization.BsonSerializer.Deserialize<Room>(Stored[id])); }
         }
 
+        // The listings the admin api reads (stored documents). Tests make them fail or add extra documents through these members.
+        public bool FailListings;
+        public bool FailRewardScan;
+        public List<BsonDocument> BehaviorDocuments = new List<BsonDocument>();   // what ListBehaviors returns (when not empty), else the stored rooms' behaviors
+        public List<BsonDocument> RewardDocuments = new List<BsonDocument>();     // rooms ("_id", "search") the template reward scan reads
+
+        public List<BsonDocument> ListDefinitions()
+        {
+            if (FailListings) { throw new InvalidOperationException("db down"); }
+            return Stored.Select(p => { var d = p.Value.DeepClone().AsBsonDocument; d["_id"] = p.Key; return d; }).ToList();
+        }
+        public List<string> IdsWithExitTo(string key)
+        {
+            return Stored.Where(p => p.Value.Contains("Exits") && p.Value["Exits"].AsBsonArray.Any(e => e["DestinationId"].AsString == key)).Select(p => p.Key).ToList();
+        }
+        public List<BsonDocument> ListBehaviors()
+        {
+            if (FailListings) { throw new InvalidOperationException("db down"); }
+            return BehaviorDocuments;
+        }
+        public List<BsonDocument> WithTemplateReward(string templateId)
+        {
+            if (FailRewardScan) { throw new InvalidOperationException("db down"); }
+            return MUD.Core.ItemTemplates.ItemTemplateReferences.Scan(RewardDocuments, templateId).Select(r => r.RoomKey).Distinct().Select(k => RewardDocuments.First(d => d["_id"].AsString == k)).ToList();
+        }
+
         public string CollectionName { get { return "room"; } }
         public IPersistSink Sink { get; set; }
         public bool ReplaceDocument(string id, BsonDocument document) { Stored[id] = document; return true; }
@@ -76,6 +102,29 @@ namespace MUD.Tests
         public BsonDocument GetRawDocument(string id) { return Stored.ContainsKey(id) ? Stored[id].DeepClone().AsBsonDocument : null; }
         public List<string> GetIdsByField(string f, string v) { return new List<string>(); }
         public void UpsertFields(string id, BsonDocument set, BsonDocument setOnInsert) { }
+
+        public List<BsonDocument> ListSummaries(string nameFilter, bool descending, int page, int pageSize, out int total)
+        {
+            IEnumerable<BsonDocument> all = Stored.Values.Where(d => string.IsNullOrEmpty(nameFilter) || d["PlayerName"].AsString.IndexOf(nameFilter, StringComparison.OrdinalIgnoreCase) >= 0);
+            List<BsonDocument> sorted = (descending ? all.OrderByDescending(d => d["NameKey"].AsString) : all.OrderBy(d => d["NameKey"].AsString)).ToList();
+            total = sorted.Count;
+            return sorted.Skip((page - 1) * pageSize).Take(pageSize).Select(Strip).ToList();
+        }
+
+        // Like the real projection: never the password.
+        private static BsonDocument Strip(BsonDocument document)
+        {
+            BsonDocument copy = document.DeepClone().AsBsonDocument;
+            copy.Remove("Password");
+            return copy;
+        }
+
+        public BsonDocument FindSummary(string nameKey) { return Stored.Values.Where(d => d["NameKey"].AsString == nameKey).Select(Strip).FirstOrDefault(); }
+
+        public int CountAdmins()
+        {
+            return Stored.Values.Count(d => d.Contains("roles") && d["roles"].AsBsonDocument.Contains("admin") && d["roles"]["admin"].AsBoolean);
+        }
 
         public string CollectionName { get { return "player"; } }
         public IPersistSink Sink { get; set; }

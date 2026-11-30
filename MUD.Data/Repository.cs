@@ -269,7 +269,89 @@ namespace MUD.Data
             return resolved;
         }
 
-        private IMongoCollection<MongoDB.Bson.BsonDocument> RawCollection
+        // Appends several new entities in one write. Throws when the database refuses them (no partial-success reporting: audit-first callers refuse the edit).
+        protected void InsertMany(IEnumerable<TModel> models)
+        {
+            var list = models.ToList();
+            if (list.Count == 0) { return; }
+            lock (_sync)
+            {
+                _collection.InsertMany(list);
+            }
+        }
+
+        // $set/$inc update of every document matching the raw filter (append-only collections that mark outcomes on existing rows).
+        protected void UpdateMany(MongoDB.Bson.BsonDocument filter, MongoDB.Bson.BsonDocument update)
+        {
+            lock (_sync)
+            {
+                RawCollection.UpdateMany(filter, new BsonDocumentUpdateDefinition<MongoDB.Bson.BsonDocument>(update));
+            }
+        }
+
+        // Read-only listings of stored documents (never mapped to entities, never cached, so a listing does not make dead rooms or players live).
+        // Projection is an inclusion projection naming the fields to read; null reads whole documents.
+        protected List<MongoDB.Bson.BsonDocument> FindDocuments(MongoDB.Bson.BsonDocument filter, MongoDB.Bson.BsonDocument projection)
+        {
+            lock (_sync)
+            {
+                var find = RawCollection.Find(filter);
+                if (projection != null) { find = find.Project(projection); }
+                return find.ToList();
+            }
+        }
+
+        // One page of FindDocuments, sorted. total is the count of all documents matching the filter.
+        protected List<MongoDB.Bson.BsonDocument> FindDocumentsPage(MongoDB.Bson.BsonDocument filter, MongoDB.Bson.BsonDocument projection, MongoDB.Bson.BsonDocument sort, int skip, int limit, out int total)
+        {
+            lock (_sync)
+            {
+                total = (int)RawCollection.CountDocuments(filter);
+                return RawCollection.Find(filter).Project(projection).Sort(sort).Skip(skip).Limit(limit).ToList();
+            }
+        }
+
+        protected int CountDocuments(MongoDB.Bson.BsonDocument filter)
+        {
+            lock (_sync)
+            {
+                return (int)RawCollection.CountDocuments(filter);
+            }
+        }
+
+        // Non-unique ascending index on one field. Idempotent.
+        protected void CreateAscendingIndex(string fieldName)
+        {
+            lock (_sync)
+            {
+                _collection.Indexes.CreateOne(new CreateIndexModel<TModel>(new MongoDB.Bson.BsonDocument(fieldName, 1)));
+            }
+        }
+
+        // Atomic $inc of an integer field of an existing document; returns the new value. Throws when the document does not exist.
+        protected int IncrementField(string id, string fieldName)
+        {
+            lock (_sync)
+            {
+                var document = RawCollection.FindOneAndUpdate(new MongoDB.Bson.BsonDocument("_id", id),
+                    new MongoDB.Bson.BsonDocument("$inc", new MongoDB.Bson.BsonDocument(fieldName, 1)),
+                    new FindOneAndUpdateOptions<MongoDB.Bson.BsonDocument> { ReturnDocument = ReturnDocument.After });
+                if (document == null) { throw new InvalidOperationException("No document with id '" + id + "' in " + CollectionName + "."); }
+                return document[fieldName].ToInt32();
+            }
+        }
+
+        // One page of the documents matching the filter, in the given order, mapped to entities (never cached: for append-only collections).
+        protected List<TModel> FindPage(FilterDefinition<TModel> filter, SortDefinition<TModel> sort, int skip, int limit, out int total)
+        {
+            lock (_sync)
+            {
+                total = (int)_collection.CountDocuments(filter);
+                return _collection.Find(filter).Sort(sort).Skip(skip).Limit(limit).ToList();
+            }
+        }
+
+        protected IMongoCollection<MongoDB.Bson.BsonDocument> RawCollection
         {
             get { return _collection.Database.GetCollection<MongoDB.Bson.BsonDocument>(_collection.CollectionNamespace.CollectionName); }
         }

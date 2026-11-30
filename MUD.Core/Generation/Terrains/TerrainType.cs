@@ -1,21 +1,30 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
 using MUD.Data;
 
 namespace MUD.Core.Generation.Terrains
 {
     // A terrain type belongs to an AREA; fragments, feature templates and neighbour phrases belong to a terrain type
     // (specs/TERRAIN_GENERATORS.md section 6). Id = "<area>.<local>"; local equals the map legend template name.
-    // The id (and so the area) never changes.
-    public sealed class TerrainType
+    // Collection "terrain_type". The id is chosen by the author and its area part never changes, so the stored "area" field is derived from it.
+    public sealed class TerrainType : AuthoredEntity
     {
-        public string Id { get; set; }
-        public string Name { get; set; }
-        public string Description { get; set; }
+        private string _name = string.Empty;
+        private string _description = string.Empty;
 
-        public string Area { get { return TerrainTypeRules.AreaOf(Id); } }
+        [BsonElement("area", Order = 1)]
+        // Derived from the id; the setter exists only so the driver maps the element, and a stored value is ignored on read (as it always was).
+        public string Area { get { return TerrainTypeRules.AreaOf(Id); } set { } }
+
+        [BsonElement("name", Order = 2)]
+        public string Name { get { return _name; } set { _name = value ?? string.Empty; } }
+
+        [BsonElement("description", Order = 3)]
+        public string Description { get { return _description; } set { _description = value ?? string.Empty; } }
+
+        [BsonIgnore]
         public string Local { get { return TerrainTypeRules.LocalOf(Id); } }
     }
 
@@ -57,22 +66,6 @@ namespace MUD.Core.Generation.Terrains
         }
     }
 
-    public static class TerrainTypeDocuments
-    {
-        public const string Collection = "terrain_type";
-
-        public static BsonDocument ToDocument(TerrainType t)
-        {
-            return new BsonDocument { { "_id", t.Id }, { "area", t.Area }, { "name", t.Name ?? string.Empty }, { "description", t.Description ?? string.Empty } };
-        }
-
-        public static TerrainType From(BsonDocument d)
-        {
-            return new TerrainType { Id = Text(d, "_id"), Name = Text(d, "name") ?? string.Empty, Description = Text(d, "description") ?? string.Empty };
-        }
-
-        private static string Text(BsonDocument d, string name) { return d.TryGetValue(name, out var v) && v.IsString ? v.AsString : null; }
-    }
 
     // One map file's view of an area: the generator block and the legend template names (= the terrain locals the map uses).
     public sealed class MapAreaInfo

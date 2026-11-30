@@ -76,7 +76,7 @@ namespace MUD.Tests
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class FakeAudit : IAuditStore
+        private class FakeAudit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public void Insert(IReadOnlyList<AuditRecord> rows) { Rows.AddRange(rows); }
@@ -349,12 +349,11 @@ namespace MUD.Tests
         // ---------------------------------------------------------------- DI construction
 
         // Mirrors World.LoadTypes: ICommand implementations are scanned from the library assemblies as singletons, and the host
-        // registers IRoomRepository, WorldSettings and IMongoDatabase. World itself is not started (its constructor registers
-        // global Mongo class maps); MongoClient does not connect until used, so no database is needed to build the database object.
+        // registers IRoomRepository, WorldSettings, IAuditRepository and TerrainLibraryRepositories. World itself is not started (its constructor registers
+        // global Mongo class maps); no database is needed.
         [Fact]
         public void WorldsCommandScanCanConstructRegenAndUpdateWithTheHostRegistrations()
         {
-            IMongoDatabase database = new MongoClient("mongodb://localhost:1/?connectTimeoutMS=1").GetDatabase("unused");
             var services = new ServiceCollection();
             services.Scan(scan => scan
                 .FromAssemblies(typeof(RegenCommand).Assembly)
@@ -362,7 +361,8 @@ namespace MUD.Tests
                 .AsImplementedInterfaces()
                 .WithSingletonLifetime());
             services.AddSingleton<WorldSettings>(new WorldSettings { ContentDirectory = _dir });
-            services.AddSingleton<IMongoDatabase>(database);
+            services.AddSingleton<MUD.Core.Repositories.Interfaces.IAuditRepository>(new FakeAudit());
+            services.AddSingleton<MUD.Core.Generation.Terrains.TerrainLibraryRepositories>(new FakeLibraryStore());
             services.AddSingleton<IRoomRepository>(new SyncRoomRepo());
             services.AddSingleton<MUD.Core.Repositories.Interfaces.ISeedMapRepository>(new FakeSeedMapRepository());
             var provider = services.BuildServiceProvider();

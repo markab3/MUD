@@ -36,7 +36,7 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return Online.Contains(player); }
         }
 
-        private class FakeAudit : IAuditStore
+        private class FakeAudit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
             public Dictionary<string, bool> Outcomes = new Dictionary<string, bool>();
@@ -65,46 +65,6 @@ namespace MUD.Tests
             }
         }
 
-        private class FakeQueries : IAdminQueries
-        {
-            public SyncPlayerRepo Players;
-            public SyncRoomRepo Rooms;
-
-            public List<BsonDocument> ListPlayers(string nameFilter, bool descending, int page, int pageSize, out int total)
-            {
-                IEnumerable<BsonDocument> all = Players.Stored.Values.Where(d => string.IsNullOrEmpty(nameFilter) || d["PlayerName"].AsString.IndexOf(nameFilter, StringComparison.OrdinalIgnoreCase) >= 0);
-                List<BsonDocument> sorted = (descending ? all.OrderByDescending(d => d["NameKey"].AsString) : all.OrderBy(d => d["NameKey"].AsString)).ToList();
-                total = sorted.Count;
-                return sorted.Skip((page - 1) * pageSize).Take(pageSize).Select(Strip).ToList();
-            }
-
-            // Like the real projection: never the password.
-            private static BsonDocument Strip(BsonDocument document)
-            {
-                BsonDocument copy = document.DeepClone().AsBsonDocument;
-                copy.Remove("Password");
-                return copy;
-            }
-
-            public BsonDocument FindPlayer(string nameKey)
-            {
-                return Players.Stored.Values.Where(d => d["NameKey"].AsString == nameKey).Select(Strip).FirstOrDefault();
-            }
-
-            public int CountAdmins()
-            {
-                return Players.Stored.Values.Count(d => d.Contains("roles") && d["roles"].AsBsonDocument.Contains("admin") && d["roles"]["admin"].AsBoolean);
-            }
-
-            public List<BsonDocument> ListRooms() { return Rooms.Stored.Select(p => { var d = p.Value.DeepClone().AsBsonDocument; d["_id"] = p.Key; return d; }).ToList(); }
-
-            public List<BsonDocument> RoomsWithTemplateReward(string templateId) { return new List<BsonDocument>(); }
-
-            public List<string> RoomIdsWithExitTo(string key)
-            {
-                return Rooms.Stored.Where(p => p.Value.Contains("Exits") && p.Value["Exits"].AsBsonArray.Any(e => e["DestinationId"].AsString == key)).Select(p => p.Key).ToList();
-            }
-        }
 
         // Stands in for the supervisor: it records what was queued and changes nothing by itself.
         private class FakeModules : IModuleControl
@@ -171,8 +131,7 @@ namespace MUD.Tests
 
             public Fixture()
             {
-                var queries = new FakeQueries { Players = Players, Rooms = Rooms };
-                Api = new AdminApi(Host, Players, Rooms, queries, Audit, Sessions, new FakeClock(), Log.Add, max => 0, Modules);
+                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, Modules);
                 AddRoom("t.start", "t.hall");
                 AddRoom("t.hall", "t.start");
             }

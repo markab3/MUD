@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using MUD.Core.GameObjects;
 using MUD.Core.Repositories.Interfaces;
@@ -13,6 +16,31 @@ namespace MUD.Core.Repositories {
         protected override void RefreshCached(Room cached, Room fresh)
         {
             cached.ApplyDefinition(fresh);
+        }
+
+        public List<BsonDocument> ListDefinitions()
+        {
+            return FindDocuments(new BsonDocument(), new BsonDocument
+            {
+                { "ShortDescription", 1 }, { "LongDescription", 1 }, { "Area", 1 }, { "X", 1 }, { "Y", 1 }, { "Z", 1 }, { "Exits", 1 },
+            });
+        }
+
+        public List<string> IdsWithExitTo(string key)
+        {
+            var filter = new BsonDocument("Exits", new BsonDocument("$elemMatch", new BsonDocument("DestinationId", key)));
+            return FindDocuments(filter, new BsonDocument("_id", 1)).Select(d => d["_id"].ToString()).ToList();
+        }
+
+        public List<BsonDocument> ListBehaviors()
+        {
+            return FindDocuments(new BsonDocument(), new BsonDocument { { "_id", 1 }, { "behaviors", 1 } });
+        }
+
+        public List<BsonDocument> WithTemplateReward(string templateId)
+        {
+            var filter = new BsonDocument("search.entries", new BsonDocument("$elemMatch", new BsonDocument("reward.templateId", templateId)));
+            return FindDocuments(filter, new BsonDocument { { "_id", 1 }, { "search", 1 } });
         }
     }
 }
