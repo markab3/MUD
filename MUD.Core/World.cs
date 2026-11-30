@@ -516,11 +516,6 @@ namespace MUD.Core
             }
             // The terrain library (specs/TERRAIN_GENERATORS.md section 6): seeded from the embedded YAML on a fresh install only.
             // If the database or the seed fails, the Admin service still starts without a library (library calls answer REFUSED).
-            // One look text per feature: merge any stored detail into long (rooms' embedded features and terrain feature templates) BEFORE the
-            // library migration below, which copies templates through the typed entity that no longer has a detail. Idempotent. A failure is
-            // logged and does not stop the start; the next start runs it again.
-            try { MUD.Core.Generation.Terrains.FeatureDetailMigration.Run(new MUD.Core.Generation.Terrains.MongoFeatureDetailStore(database), Console.WriteLine); }
-            catch (Exception ex) when (!(ex is OutOfMemoryException)) { Console.WriteLine("The feature detail migration failed (" + ex.GetType().Name + ": " + ex.Message + "); it runs again on the next start."); }
             MUD.Core.Generation.Terrains.MongoLibraryStore libraryStore = null;
             MUD.Core.Generation.Terrains.StoreLibrary libraryCache = null;
             try
@@ -529,8 +524,6 @@ namespace MUD.Core
                 var seeded = MUD.Core.Generation.Terrains.LibrarySeed.SeedIfFresh(libraryStore, areaStore, MUD.Core.Generation.Terrains.LibrarySeed.ReadEmbedded());
                 foreach (string error in seeded.Errors) { Console.WriteLine("Terrain library seed: " + error); }
                 if (seeded.Seeded) { Console.WriteLine(string.Format("Terrain library seeded: {0} terrain types, {1} fragments, {2} features, {3} neighbour phrases.", seeded.TerrainTypes, seeded.Fragments, seeded.Features, seeded.Phrases)); }
-                // Existing databases: move legacy entries (a `terrains` list, no `terrain`) onto terrain types of the areas whose map files use them. Idempotent.
-                MUD.Core.Generation.Terrains.LibraryMigration.Run(libraryStore, areaStore, MUD.Core.Generation.Terrains.MapAreaReader.ReadSource(mapSource), Console.WriteLine);
                 libraryCache = new MUD.Core.Generation.Terrains.StoreLibrary(libraryStore);
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
@@ -923,8 +916,8 @@ namespace MUD.Core
             return LoginResult.NameTaken;
         }
 
-        // Backfills Player.NameKey for stored players and creates the unique NameKey index. Never throws:
-        // problems are logged and startup continues (without the index if it cannot be created).
+        // Creates the unique NameKey index. Never throws:
+        // a problem is logged and startup continues (without the index if it cannot be created).
         public void PreparePlayerAccounts()
         {
             GetPlayerAccounts().Initialize();
@@ -953,15 +946,14 @@ namespace MUD.Core
             }
         }
 
-        // Moves the areas sample_area and sample_land into `default` (specs/ROOM_FILES.md "The default area"). Called by the host right after the
-        // world is built: BEFORE the content import, before any room is loaded and before the start room is looked up. Idempotent. Never throws:
-        // a failure is logged and the next start runs it again.
-        public void MigrateDefaultArea()
+        // Ensures the `default` area record (specs/ROOM_FILES.md "The default area") and reports a start room that is not in the database. Called by
+        // the host right after the world is built, before the content import. Never throws: a failure is logged.
+        public void PrepareDefaultArea()
         {
             try
             {
                 var database = _serviceProvider.GetService<IMongoDatabase>();
-                MUD.Core.Areas.DefaultAreaMigration.Run(new MUD.Core.Areas.MongoMigrationStore(database), new MUD.Core.Areas.MongoAreaStore(database), Console.WriteLine);
+                MUD.Core.Areas.DefaultArea.Ensure(new MUD.Core.Areas.MongoAreaStore(database), Console.WriteLine);
                 if (!string.IsNullOrWhiteSpace(_settings.StartRoomKey))
                 {
                     var rooms = database.GetCollection<MongoDB.Bson.BsonDocument>("room");
@@ -973,7 +965,7 @@ namespace MUD.Core
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
             {
-                Console.WriteLine("The default area migration failed (" + ex.GetType().Name + ": " + ex.Message + "); it runs again on the next start.");
+                Console.WriteLine("The default area check failed (" + ex.GetType().Name + ": " + ex.Message + ").");
             }
         }
 

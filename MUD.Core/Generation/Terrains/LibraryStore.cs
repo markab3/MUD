@@ -48,45 +48,38 @@ namespace MUD.Core.Generation.Terrains
 
         public static BsonDocument ToDocument(DescriptionFragment f)
         {
-            return Legacy(new BsonDocument
+            return new BsonDocument
             {
                 { "_id", f.Id }, { "terrain", f.Terrain ?? string.Empty }, { "slot", f.Slot ?? string.Empty }, { "text", f.Text ?? string.Empty },
                 { "weight", f.Weight }, { "tags", Array(f.Tags) },
-            }, f);
+            };
         }
 
         public static BsonDocument ToDocument(FeatureTemplate f)
         {
-            return Legacy(new BsonDocument
+            return new BsonDocument
             {
                 { "_id", f.Id }, { "terrain", f.Terrain ?? string.Empty }, { "short", f.Short ?? string.Empty }, { "long", f.Long ?? string.Empty },
                 { "handles", Array(f.Handles) }, { "adjectives", Array(f.Adjectives) },
                 { "roomLine", f.RoomLine ?? string.Empty },
                 { "weight", f.Weight }, { "chance", f.Chance }, { "version", f.Version }, { "tags", Array(f.Tags) },
-            }, f);
+            };
         }
 
         public static BsonDocument ToDocument(NeighborPhrase p)
         {
-            return Legacy(new BsonDocument
+            return new BsonDocument
             {
                 { "_id", p.Id }, { "terrain", p.Terrain ?? string.Empty }, { "neighborTerrain", p.NeighborTerrain ?? string.Empty },
                 { "text", p.Text ?? string.Empty }, { "weight", p.Weight }, { "merge", p.Merge },
-            }, p);
-        }
-
-        // The retired `terrains` array is written back only when the document had one (migrated documents keep it; it is ignored from now on).
-        private static BsonDocument Legacy(BsonDocument d, ITerrainScoped entity)
-        {
-            if (entity.LegacyTerrains != null && entity.LegacyTerrains.Count > 0) { d["terrains"] = Array(entity.LegacyTerrains); }
-            return d;
+            };
         }
 
         public static DescriptionFragment FragmentFrom(BsonDocument d)
         {
             return new DescriptionFragment
             {
-                Id = Text(d, "_id"), Terrain = Empty(Text(d, "terrain")), LegacyTerrains = List(d, "terrains"), Slot = Text(d, "slot"), Text = Text(d, "text"),
+                Id = Text(d, "_id"), Terrain = Empty(Text(d, "terrain")), Slot = Text(d, "slot"), Text = Text(d, "text"),
                 Weight = Int(d, "weight", 1), Tags = List(d, "tags"),
             };
         }
@@ -95,7 +88,7 @@ namespace MUD.Core.Generation.Terrains
         {
             return new FeatureTemplate
             {
-                Id = Text(d, "_id"), Terrain = Empty(Text(d, "terrain")), LegacyTerrains = List(d, "terrains"), Short = Text(d, "short"), Long = Text(d, "long"),
+                Id = Text(d, "_id"), Terrain = Empty(Text(d, "terrain")), Short = Text(d, "short"), Long = Text(d, "long"),
                 Handles = List(d, "handles"), Adjectives = List(d, "adjectives"),
                 RoomLine = Empty(Text(d, "roomLine")),
                 Weight = Int(d, "weight", 1), Chance = d.TryGetValue("chance", out var c) && c.IsNumeric ? c.ToDouble() : 1.0,
@@ -107,7 +100,7 @@ namespace MUD.Core.Generation.Terrains
         {
             return new NeighborPhrase
             {
-                Id = Text(d, "_id"), Terrain = Empty(Text(d, "terrain")), LegacyTerrains = List(d, "terrains"), NeighborTerrain = Text(d, "neighborTerrain"), Text = Text(d, "text"),
+                Id = Text(d, "_id"), Terrain = Empty(Text(d, "terrain")), NeighborTerrain = Text(d, "neighborTerrain"), Text = Text(d, "text"),
                 Weight = Int(d, "weight", 1), Merge = !d.TryGetValue("merge", out var m) || !m.IsBoolean || m.AsBoolean,
             };
         }
@@ -236,7 +229,7 @@ namespace MUD.Core.Generation.Terrains
         public ILibrary Refresh()
         {
             var fresh = new InMemoryLibrary { Version = _store.GetVersion() ?? 0 };
-            // A legacy document without a terrain (not migrated) is never returned: the InMemoryLibrary queries match on Terrain.
+            // A document without a terrain is never returned: the InMemoryLibrary queries match on Terrain.
             fresh.FragmentList.AddRange(_store.Fragments.List());
             fresh.FeatureList.AddRange(_store.Features.List());
             fresh.PhraseList.AddRange(_store.Phrases.List());

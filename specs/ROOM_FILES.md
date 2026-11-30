@@ -152,13 +152,8 @@ header like this:
   library page and a new terrain entry), `default` is preselected. The shipped sample file `MUD.Main/Content/default.yaml` (prefix `default`,
   rooms `default.hall`, ...) and the sample map `maps/sample_land.map.yaml` (generator prefix `default`; the map keeps its file name, a map name
   is independent of its area) belong to it. `maps/sample_city.map.yaml` (prefix `sample_city`) is not part of it.
-- **Consolidation of the earlier sample areas.** `sample_area` and `sample_land` were folded into `default` by a startup migration
-  (`DefaultAreaMigration`, specs/DEPLOYMENT.md "First start after the default area change"): it replaces the key prefix `sample_area.` /
-  `sample_land.` with `default.` and sets `Area` to `default` on rooms, item templates and terrain types, rewrites every stored reference
-  (exit destinations of all rooms, `CurrentLocationId` of players, `templateId` of copied rewards, string values inside room behavior `config`
-  documents) and the `terrain` / `neighborTerrain` of library entries, then removes the two old area records. Entry ids and search entry ids
-  are not keys and are left alone; audit rows are history and are left alone. A target that already exists blocks that kind of document for
-  that source area (logged as an error with both keys; the owner resolves it by hand).
+- **Consolidation of the earlier sample areas.** `sample_area` and `sample_land` were folded into `default` by a one-off startup migration, removed
+  after completion on 2026-11-29.
 - Renaming an area's prefix is not an operation: it means moving the rooms (`MoveRoom`), and the old record is then deleted by hand once
   it has no rooms.
 - **Export writes the header from the area record.** `AreaExporter` (the creator command `export area` and the website's Export YAML
@@ -291,13 +286,8 @@ is ignored. The exporter and the creator `export` command write only `long`.
 The alias will be removed in a later release (the key then becomes an unknown
 key error like any other).
 
-**Stored data.** At server start an idempotent migration (`FeatureDetailMigration`,
-logged) merges any stored `DetailDescription` of a room's embedded features into
-`LongDescription` and removes the element; where it was empty the element is
-just removed. The same step does this for terrain feature templates
-(`terrain_features.detail`) and bumps a template's `version` only when its
-`long` actually changed. The old `long` of a feature that had a `detail` is
-discarded (it was never shown to players).
+**Stored data.** The one-off merge of a stored `DetailDescription` into `LongDescription` (rooms and terrain feature templates) was removed after
+completion on 2026-11-29; a stored `DetailDescription` element is ignored on read.
 
 Features have no key, so identity within a room is the `short` string
 (case-insensitive, unique within the room; duplicates are a validation

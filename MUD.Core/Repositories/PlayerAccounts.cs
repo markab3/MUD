@@ -125,18 +125,9 @@ namespace MUD.Core.Repositories
             }
         }
 
-        // Startup: backfill NameKey, then create the unique index. Never throws and never deletes or renames a player.
+        // Startup: create the unique NameKey index. Never throws and never deletes or renames a player.
         public void Initialize()
         {
-            try
-            {
-                BackfillNameKeys();
-            }
-            catch (Exception ex)
-            {
-                _log("Player NameKey backfill failed: " + ex.Message);
-            }
-
             try
             {
                 _repository.CreateNameKeyIndex();
@@ -144,40 +135,6 @@ namespace MUD.Core.Repositories
             catch (Exception ex)
             {
                 _log("Could not create the unique index on Player.NameKey; continuing without it: " + ex.Message);
-            }
-        }
-
-        // Sets NameKey on stored players lacking it. Records whose key would collide with another record
-        // are logged and left untouched (no key, no rename, no delete) for an operator to resolve.
-        public void BackfillNameKeys()
-        {
-            var players = _repository.GetAll().ToList();
-
-            var groups = players
-                .Where(p => !string.IsNullOrWhiteSpace(string.IsNullOrEmpty(p.NameKey) ? p.PlayerName : p.NameKey))
-                .GroupBy(p => string.IsNullOrEmpty(p.NameKey) ? Normalize(p.PlayerName) : p.NameKey);
-
-            foreach (var group in groups)
-            {
-                var members = group.ToList();
-                if (members.Count > 1)
-                {
-                    _log(string.Format("Player name collision on '{0}', NameKey not set for: {1}", group.Key,
-                        string.Join(", ", members.Select(p => string.Format("{0} (id {1})", p.PlayerName, p.Id)))));
-                    continue;
-                }
-
-                var player = members[0];
-                if (!string.IsNullOrEmpty(player.NameKey)) { continue; }
-
-                if (_repository.UpdateFields(player.Id, new BsonDocument("NameKey", group.Key)))
-                {
-                    player.NameKey = group.Key;
-                }
-                else
-                {
-                    _log(string.Format("Could not set NameKey for player {0} (id {1}).", player.PlayerName, player.Id));
-                }
             }
         }
     }

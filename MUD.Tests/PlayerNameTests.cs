@@ -160,57 +160,6 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void BackfillSetsMissingKeysAndLeavesExistingOnesAlone()
-        {
-            var repo = new NameKeyPlayerRepo();
-            var a = Stored(repo, "p1", "Holen", null);
-            var b = Stored(repo, "p2", "Zed", "zed");
-
-            Accounts(repo).BackfillNameKeys();
-
-            Assert.Equal("holen", a.NameKey);
-            Assert.Equal("zed", b.NameKey);
-        }
-
-        [Fact]
-        public void BackfillSkipsCollidingRecordsLogsBothAndDeletesOrRenamesNothing()
-        {
-            var repo = new NameKeyPlayerRepo();
-            var one = Stored(repo, "p1", "Holen", null);
-            var two = Stored(repo, "p2", "HOLEN", null);
-            var other = Stored(repo, "p3", "Zed", null);
-            var log = new List<string>();
-
-            Accounts(repo, log).BackfillNameKeys();
-
-            Assert.Null(one.NameKey);
-            Assert.Null(two.NameKey);
-            Assert.Equal("zed", other.NameKey);
-            Assert.Equal(3, repo.Stored.Count);
-            Assert.Equal(0, repo.Deletes);
-            Assert.Equal("Holen", one.PlayerName);
-            Assert.Equal("HOLEN", two.PlayerName);
-            var line = Assert.Single(log);
-            Assert.Contains("p1", line);
-            Assert.Contains("p2", line);
-            Assert.Contains("Holen", line);
-            Assert.Contains("HOLEN", line);
-        }
-
-        [Fact]
-        public void BackfillCollisionWithAnAlreadyKeyedRecordIsAlsoSkipped()
-        {
-            var repo = new NameKeyPlayerRepo();
-            var keyed = Stored(repo, "p1", "Holen", "holen");
-            var legacy = Stored(repo, "p2", "HOLEN", null);
-
-            Accounts(repo).BackfillNameKeys();
-
-            Assert.Equal("holen", keyed.NameKey);
-            Assert.Null(legacy.NameKey);
-        }
-
-        [Fact]
         public void InitializeCreatesTheIndexAndIsRepeatable()
         {
             var repo = new NameKeyPlayerRepo();
@@ -223,12 +172,11 @@ namespace MUD.Tests
         public void InitializeSurvivesIndexFailureAndLogsIt()
         {
             var repo = new NameKeyPlayerRepo { FailIndex = true };
-            var legacy = Stored(repo, "p1", "Holen", null);
+            Stored(repo, "p1", "Holen", "holen");
             var log = new List<string>();
 
             Accounts(repo, log).Initialize(); // must not throw
 
-            Assert.Equal("holen", legacy.NameKey);
             Assert.Contains(log, l => l.Contains("unique index"));
         }
 

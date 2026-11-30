@@ -143,7 +143,7 @@ namespace MUD.Core.Generation
     }
 
     // Where map texts come from. Everything that reads a map (genmap, regen and update of generated rooms, the legend colours of the World page,
-    // the terrain library migration) goes through this, so the website, the commands and regen all see the same text.
+    // the map-area reader) goes through this, so the website, the commands and regen all see the same text.
     public interface IMapSource
     {
         // Every known map name, ordered (ordinal).
