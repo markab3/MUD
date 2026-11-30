@@ -154,6 +154,59 @@ public sealed class UpdatePresenter
         return ShouldPoll;
     }
 
+    // ---- what the page keeps between renders: the open confirmation and the branch text being typed
+
+    // "core", "web" or "branch": the confirmation dialog that is open.
+    public string? Confirm { get; private set; }
+
+    public string BranchText { get; set; } = string.Empty;
+
+    public string? BranchProblemText { get; private set; }
+
+    // The branch box shows the configured branch (at load, and again after a change).
+    public void ShowConfiguredBranch() => BranchText = ConfiguredRef;
+
+    public void Ask(string component) { if (CanStart) { Confirm = component; } }
+
+    public void AskBranch()
+    {
+        if (!CanChangeBranch) { return; }
+        BranchProblemText = BranchProblem(BranchText);
+        if (BranchProblemText == null) { Confirm = "branch"; }
+    }
+
+    public void CancelConfirm() => Confirm = null;
+
+    // Choosing a branch from the list fills the box; the empty choice leaves it alone.
+    public void PickBranch(string? value)
+    {
+        if (!string.IsNullOrEmpty(value)) { BranchText = value; }
+    }
+
+    // The confirmed start: closes the dialog and starts the component it was open for.
+    public async Task StartConfirmedAsync(CancellationToken cancellation = default)
+    {
+        var which = Confirm;
+        Confirm = null;
+        if (which == null) { return; }
+        await StartAsync(which, cancellation);
+    }
+
+    // The confirmed branch change: closes the dialog, changes the branch and shows the configured one afterwards.
+    public async Task ChangeBranchConfirmedAsync(CancellationToken cancellation = default)
+    {
+        Confirm = null;
+        await ChangeBranchAsync(BranchText, cancellation);
+        ShowConfiguredBranch();
+    }
+
+    // Aborts the running update and reads the state again.
+    public async Task AbortAndReloadAsync(CancellationToken cancellation = default)
+    {
+        await AbortAsync(cancellation);
+        await LoadAsync(cancellation);
+    }
+
     // Asks core to start an update of one component. 'Check now' is its first step (the check phase fetches the branch), so there is no second button.
     public async Task<UpdateOutcome> StartAsync(string component, CancellationToken cancellation = default)
     {
