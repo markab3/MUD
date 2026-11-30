@@ -94,6 +94,12 @@ public interface IAdminClient
     // Every module, required ones included, can be started, stopped and restarted.
     Task<ModuleActionReply> RestartModuleAsync(string token, string name, CancellationToken cancellation = default);
 
+    // Module updates (admin only; specs/ADMIN_API.md "Module updates"). StartModuleUpdate carries a module name and nothing else; StartModulesUpdateAll
+    // carries nothing: core works out the targets itself. Same replies and exceptions as StartUpdateAsync.
+    Task<StartUpdateReply> StartModuleUpdateAsync(string token, string name, CancellationToken cancellation = default);
+
+    Task<StartUpdateReply> StartModulesUpdateAllAsync(string token, CancellationToken cancellation = default);
+
     // Update page (admin only; specs/DEPLOYMENT.md "Updating from the website"). Nothing here names a path, command or ref: core takes them from its
     // own configuration. Both answer Refused with a fixed message when updating is not configured on the host. Same exceptions as the room calls;
     // while core restarts during an update these throw CoreUnavailableException.
@@ -425,6 +431,13 @@ public sealed class GrpcAdminClient : IAdminClient
 
     public Task<ModuleActionReply> RestartModuleAsync(string token, string name, CancellationToken cancellation = default) =>
         Call(() => _client.RestartModuleAsync(new ModuleRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));
+
+    // A module update may wait for a fresh fetch of the repository (up to 30 s) before it answers.
+    public Task<StartUpdateReply> StartModuleUpdateAsync(string token, string name, CancellationToken cancellation = default) =>
+        Call(() => _client.StartModuleUpdateAsync(new ModuleRequest { Token = token ?? string.Empty, Name = name ?? string.Empty }, deadline: DateTime.UtcNow + TimeSpan.FromSeconds(45), cancellationToken: cancellation));
+
+    public Task<StartUpdateReply> StartModulesUpdateAllAsync(string token, CancellationToken cancellation = default) =>
+        Call(() => _client.StartModulesUpdateAllAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + TimeSpan.FromSeconds(45), cancellationToken: cancellation));
 
     public Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default) =>
         Call(() => _client.GetDeploymentStatusAsync(new TokenRequest { Token = token ?? string.Empty }, deadline: DateTime.UtcNow + CallDeadline, cancellationToken: cancellation));

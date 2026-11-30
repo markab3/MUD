@@ -396,7 +396,42 @@ public class FakeAdminClient : IAdminClient
     public List<(string Token, string Branch)> SetBranchCalls { get; } = new();
 
     public DeploymentStatusReply DeploymentStatus { get; set; } = new DeploymentStatusReply { Result = AdminResult.Ok };
-    public Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default) => Task.FromResult(DeploymentStatus);
+    public Queue<object> DeploymentScript { get; } = new();   // DeploymentStatusReply, or an Exception to throw (one per call, then the last repeats)
+    public int DeploymentCalls { get; private set; }
+    public Task<DeploymentStatusReply> GetDeploymentStatusAsync(string token, CancellationToken cancellation = default)
+    {
+        DeploymentCalls++;
+        if (DeploymentScript.Count > 0)
+        {
+            var next = DeploymentScript.Count > 1 ? DeploymentScript.Dequeue() : DeploymentScript.Peek();
+            if (next is Exception ex) { throw ex; }
+            return Task.FromResult((DeploymentStatusReply)next);
+        }
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(DeploymentStatus);
+    }
+
+    // Module updates: the reply a test sets, and the calls the page made.
+    public StartUpdateReply StartModuleUpdateResult { get; set; } = new StartUpdateReply { Result = AdminResult.Ok, Message = "The module update has started." };
+    public List<(string Token, string Name)> StartModuleUpdateCalls { get; } = new();
+    public List<string> StartModulesUpdateAllCalls { get; } = new();
+
+    public Task<StartUpdateReply> StartModuleUpdateAsync(string token, string name, CancellationToken cancellation = default)
+    {
+        StartModuleUpdateCalls.Add((token, name));
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(StartModuleUpdateResult);
+    }
+
+    public Task<StartUpdateReply> StartModulesUpdateAllAsync(string token, CancellationToken cancellation = default)
+    {
+        StartModulesUpdateAllCalls.Add(token);
+        if (Unavailable) { throw new CoreUnavailableException(); }
+        if (RefuseModuleCalls) { throw new CoreRefusedException(RefuseBecauseSessionEnded); }
+        return Task.FromResult(StartModuleUpdateResult);
+    }
 
     public Task<UpdateStatusReply> GetUpdateStatusAsync(string token, CancellationToken cancellation = default)
     {

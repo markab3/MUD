@@ -81,6 +81,12 @@ namespace MUD.Core.Administration
                 reply.CountdownSeconds = report.Last.CountdownSeconds;
                 reply.ResultMessage = report.Last.ResultMessage;
                 reply.CanAbort = updates.CanAbort();
+                foreach (ModuleUpdateEntry m in report.Modules.Entries)
+                {
+                    reply.ModuleResults.Add(new ModuleUpdateResult { Name = m.Name, State = m.State, Step = m.Step, Message = m.Message });
+                }
+                reply.CurrentModule = report.Modules.CurrentModule;
+                reply.CurrentStep = report.Modules.CurrentStep;
             }
             reply.LogTail.AddRange(report.LogTail);
             return reply;

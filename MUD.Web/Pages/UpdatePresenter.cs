@@ -144,7 +144,7 @@ public sealed class UpdatePresenter
         return UpdateOutcome.Ok;
     }
 
-    private static bool IsFinal(string state) => state is "ok" or "failed" or "up_to_date" or "cancelled";
+    private static bool IsFinal(string state) => state is "ok" or "failed" or "up_to_date" or "cancelled" or "partial";
 
     // One poll step for the timer: asks core again and reports whether polling should go on.
     public async Task<bool> PollAsync(CancellationToken cancellation = default)
@@ -314,6 +314,7 @@ public sealed class UpdatePresenter
                 "failed" => "Failed" + who + WhenText(),
                 "up_to_date" => (string.IsNullOrEmpty(Status?.ResultMessage) ? "Already up to date" : Status!.ResultMessage) + who + WhenText(),
                 "cancelled" => "Cancelled" + who + WhenText(),
+                "partial" => "Partly done" + who + WhenText(),
                 _ => "No update has been run from this page yet",
             };
         }

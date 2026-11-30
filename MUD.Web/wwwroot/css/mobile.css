@@ -349,6 +349,14 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-label-hook { border-color: var(--mud-cyan-ink); color: var(--mud-cyan-ink); }
 .mud-badge-ok { border-color: var(--mud-ok); color: var(--mud-ok); }
 .mud-badge-warn { border-color: var(--mud-warn-border); background: var(--mud-warn-bg); }
+.mud-badge-bad { border-color: var(--mud-red); color: var(--mud-red); }
+/* Modules page: one collapsible entry per module; arrow left (the shared .mud-collapse rule), then the name and the state badge on the same line. */
+.mud-modlist { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.mud-modlist > li { min-width: 0; }
+.mud-module > summary { flex-wrap: wrap; }
+.mud-module-name { font-weight: 600; font-size: 1.15rem; min-width: 0; overflow-wrap: anywhere; color: inherit; }
+.mud-module .mud-facts { margin-bottom: 8px; }
+.mud-module .mud-actions { margin-top: 8px; }
 .mud-bh .mud-section-body { padding: 0 12px 12px; min-width: 0; overflow-wrap: anywhere; }
 /* The example is select-all on one click (no script): a monospace block that scrolls inside itself. */
 .mud-example { margin: 4px 0 8px; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; white-space: pre; font-size: 0.875rem; user-select: all; }

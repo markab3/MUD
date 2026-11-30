@@ -285,7 +285,14 @@ namespace MUD.Main
             string checkoutPath = string.IsNullOrWhiteSpace(config["WorldSettings:Update:RepoPath"]) ? (Environment.GetEnvironmentVariable("HOME") ?? string.Empty) + "/Repos/MUD" : config["WorldSettings:Update:RepoPath"].Trim();
             string inspectedBranch = branchStore.Effective().Branch;
             var repoInspector = new MUD.Core.Deployment.RepoInspector(new MUD.Core.Deployment.SystemGitRunner(), deployRoot, config["WorldSettings:Update:Repo"], checkoutPath, inspectedBranch);
-            adminApi.WithDeploymentStatus(new MUD.Core.Deployment.DeploymentStatusService(repoInspector, deployRoot).WithBranchSource(() => branchStore.Effective().Source));
+            // The Modules page's list: the branch's modules merged with what the supervisor knows (it is attached below, so it is looked up on each call).
+            var moduleControl = new MUD.Core.Administration.SupervisorModuleControl(() => _moduleSupervisor);
+            adminApi.WithDeploymentStatus(new MUD.Core.Deployment.DeploymentStatusService(repoInspector, deployRoot).WithBranchSource(() => branchStore.Effective().Source)
+                .WithModules(() => moduleControl.GetStatuses(), name => moduleControl.IsEnabled(name)));
+            // A module update's hand-over phase: the wrapper builds and places the release, then waits; this hands the running modules over (card C), one at a time.
+            var moduleUpdateDriver = new MUD.Core.Deployment.ModuleUpdateDriver(() => updateManager.ReadStatus(), moduleControl, deployRoot, Console.WriteLine);
+            var moduleUpdateTimer = new System.Threading.Timer(_ => { if (updateEnabled) { moduleUpdateDriver.Tick(); } }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            GC.KeepAlive(moduleUpdateTimer);
             adminApi.WithBranchInspector(repoInspector);
             // The Session service (card P7-1) is served on frontends.sock for a telnet front end in its own process (D66). The token file is
             // created with mode 600 on first start; the front end reads it at its own start. The in-process telnet server below keeps working.

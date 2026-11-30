@@ -400,12 +400,38 @@ Logic: `MUD.Core/Administration/AdminApi.Update.cs` over `UpdateManager` (`Updat
 - During a core restart the web's calls throw `CoreUnavailableException` for a while and the session table is lost (the web user signs in again).
 - Tests: `MUD.Tests/UpdateTests.cs`, `MUD.Tests/UpdateComponentTests.cs`. Not verified: `SystemUpdateRunner` (real `systemd-run`, `systemctl`) and the real `git ls-remote` of a live remote were not run by the tests.
 
+## Module updates (`StartModuleUpdate`, `StartModulesUpdateAll`; card D of the deploy series)
+
+Backend of the Modules page's **Update module** and **Update all modules**. How an update runs: `specs/DEPLOYMENT.md` "Module updates". Logic: `MUD.Core/Administration/AdminApi.ModuleUpdate.cs` over `UpdateManager`
+(`LaunchModules`), `DeploymentStatusService.GetFresh`, `ModuleDeployment` / `ModuleUpdateFiles` / `ModuleUpdateDriver` (`MUD.Core/Deployment`). Touch points: `admin.proto`, `AdminService.cs`, `IAdminClient`.
+
+- **Roles.** Both calls: **admin only**, checked before anything else on the calling thread and again on the game thread (`Mutate`); a creator or player gets `PermissionDenied`, a bad token `Unauthenticated`. A non-admin cannot make core fetch.
+- **`StartModuleUpdate(ModuleRequest{token, name}) -> StartUpdateReply`**: the request carries ONLY a module name. It must match `^[a-z0-9_]{1,60}$` (`INVALID`, "That is not a module name.", before anything else) and be in the module list of the
+  branch's head AFTER a fresh fetch (`NOT_FOUND`, "That module is not in the branch."; a deployed orphan is not in the list). `NO_CHANGE` ("That module does not need updating.") when its status is not Out of date, Not deployed or
+  Deployed-not-running.
+- **`StartModulesUpdateAll(TokenRequest) -> StartUpdateReply`**: no arguments. Core fetches the branch itself (the inspector's `Refresh`, up to 30 s, off the game thread) and takes the modules whose status needs an update, in alphabetical order.
+  `NO_CHANGE` ("All modules are up to date.") when there are none. The targets never come from the request.
+- **Common.** `REFUSED` with a fixed sentence: not configured ("Updating from the website is not configured on this host."), an operation is running ("An update is already running."; the lock is the Update page's lock, so a core or website
+  update refuses a module update and the other way round), started less than two minutes ago, or the repository could not be fetched ("The repository could not be fetched, so nothing was started."). `AUDIT_FAILED` (nothing started, the
+  reservation is given back). `FAILED` ("The update could not be started."; the audit row is marked rejected). Audit first, on the game thread, before anything launches: entity `deployment`, `entity_id` `update`, field `update`, old null, new
+  `module:<name> at <head sha10> on <branch> by <admin>` or `modules:<a>,<b>,<c> at <head sha10> on <branch> by <admin>` (ONE row for an update of several modules), marked applied after the unit started.
+- **What starts.** `systemd-run --user --collect --quiet --unit=planar-realms-update-<stamp> --property=RuntimeMaxSec=3600 --setenv=MUD_DEPLOY_ROOT=<root> <RepoPath>/scripts/update-run.sh <branch> <stamp> <module:n | modules:a,b> <countdown> <hand-over-only list or ->`.
+  An argv, never a shell string; the names pass the pattern again in `UpdateManager.ModulesComponent` (sorted, no duplicates, at most 20). The last argument names the targets whose deployed build already is the head's (status Deployed-not-running): the
+  wrapper does not build those.
+- **`GetUpdateStatus` additions.** `state` may be `partial` (a module update where some hand-overs failed); `component` is `module:<name>` or `modules:<a>,<b>`; `module_results[]` (`ModuleUpdateResult {name, state, step, message}`, alphabetical;
+  `state` is `pending|built|running|ok|placed|failed|skipped`, `step` one of `check|build|verify|start-new|switch|stop-old|health`, `message` one filtered line of at most 200 characters), `current_module` and `current_step` (while core hands a module over).
+  `phase` for a module operation is `check|build|verify|place|handover|health`. The module files (`module-update.json`, `module-handover.json`) must name the unit of the status file's operation, else they are ignored. The log tail is admin only (this call is).
+- **`GetDeploymentStatus` additions** (modules only; empty or false for core, web and telnet): `repo_path` (`MUD.Modules.<X>`, empty for an orphan), `enabled`, `module` (`ModuleInfo` from the supervisor; not present when core has no record),
+  `module_status` (`up_to_date|out_of_date|not_deployed|wrong_place|deployed_not_running|orphan|unknown`) and `update_needed`. `components[]` now also lists every module the supervisor knows.
+- Tests: `MUD.Tests/ModuleUpdateTests.cs` (classification, the list, the files, the argv, both calls: target selection, audit first, lock, roles, name checks; the hand-over driver), `scripts/tests/update-module-test.sh` (the wrapper).
+  Not verified: a real update on the live host.
+
 ## Deployment status (`GetDeploymentStatus`)
 
 Read-only status of what runs, what is deployed and what the configured branch holds. Records and rules: `specs/DEPLOYMENT.md` "Deploy records and component deploys".
 Logic: `MUD.Core/Administration/AdminApi.Deployment.cs` over `DeploymentStatusService` (`MUD.Core/Deployment/`). Touch points: `admin.proto`, `AdminApi.Deployment.cs`,
 `AdminService.cs`, `AdminApi.WithDeploymentStatus` (called from `MUD.Main/Program.cs`), and the web client (`IAdminClient.GetDeploymentStatusAsync`, `GrpcAdminClient`, `FakeAdminClient`).
-No page uses it yet (cards B and D).
+The Update page (card B) and the Modules page (card D) use it.
 
 - **Role.** Creator or admin (like `ListModules`); a player gets `PermissionDenied`, a bad token `Unauthenticated`. The request is the token only. Nothing is audited or written (the first
   call may fetch into `repo-cache.git`, which is core's own cache).

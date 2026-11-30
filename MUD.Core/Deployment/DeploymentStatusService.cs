@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MUD.Core.Modules;
 
 namespace MUD.Core.Deployment
 {
@@ -29,6 +30,13 @@ namespace MUD.Core.Deployment
         public List<string> ChangedAreas = new List<string>();
         /// <summary>Informational: some commit behind changed a path this component is built from (even when its source tree is equal, which cannot happen).</summary>
         public bool TouchesOwnPaths;
+
+        // ---- modules only (the Modules page) ----
+        public string RepoPath = string.Empty;          // MUD.Modules.<X>; empty for a module that is not in the branch
+        public bool Enabled;                            // in ModuleHost:EnabledModules
+        public ModuleStatus Supervisor;                 // what core's supervisor knows; null when it has no record
+        public string ModuleStatusCode = string.Empty;  // see ModuleStatusCode
+        public bool UpdateNeeded;                       // the Update module button applies
     }
 
     public sealed class DeploymentStatus
@@ -57,6 +65,9 @@ namespace MUD.Core.Deployment
         private readonly string _deployRoot;
         private readonly Func<int, bool> _pidAlive;
         private Func<string> _branchSource;
+        private Func<IReadOnlyList<ModuleStatus>> _supervisor;
+        private Func<string, bool> _enabled;
+        private Func<string, string, ModuleFolderFacts> _folderFacts;
 
         public DeploymentStatusService(IRepoInspector inspector, string deployRoot, Func<int, bool> pidAlive = null)
         {
@@ -67,6 +78,25 @@ namespace MUD.Core.Deployment
 
         /// <summary>Where the effective branch comes from ("config default" / "set on the website"), shown with the branch.</summary>
         public DeploymentStatusService WithBranchSource(Func<string> branchSource) { _branchSource = branchSource; return this; }
+
+        /// <summary>
+        /// Lets module entries carry what core knows about them (the supervisor's states) and whether they are enabled, and lets the status look at the
+        /// folders of the current release. Without it a module entry has no run state and no folder check.
+        /// </summary>
+        public DeploymentStatusService WithModules(Func<IReadOnlyList<ModuleStatus>> supervisor, Func<string, bool> enabled)
+        {
+            _supervisor = supervisor;
+            _enabled = enabled;
+            _folderFacts = (name, projectDir) => ModuleDeployment.Inspect(ReleaseManifest.CurrentReleaseFolder(_deployRoot), name, projectDir);
+            return this;
+        }
+
+        /// <summary>A status whose repository answer is fetched now (up to 30 s; never call it on the game thread). The page's 60-second reads use <see cref="Get"/>.</summary>
+        public DeploymentStatus GetFresh()
+        {
+            RepoSnapshot head = _inspector.Refresh();
+            return Build(head, ReleaseManifest.ReadCurrent(_deployRoot), RunningRecords.ReadAll(_deployRoot, _pidAlive), OperationsRecord.Read(_deployRoot));
+        }
 
         public DeploymentStatus Get()
         {
@@ -103,6 +133,9 @@ namespace MUD.Core.Deployment
             foreach (RepoModule m in head.Modules) { names.Add(m.Name); }
             if (deployed != null) { foreach (string n in deployed.Modules.Keys) { names.Add(n); } }
             foreach (string key in running.Keys) { if (key.StartsWith("modules/", StringComparison.Ordinal)) { names.Add(key.Substring("modules/".Length)); } }
+            IReadOnlyList<ModuleStatus> known = null;
+            if (_supervisor != null) { try { known = _supervisor(); } catch (Exception ex) when (ex is not OutOfMemoryException) { known = null; } }
+            if (known != null) { foreach (ModuleStatus k in known) { if (!string.IsNullOrEmpty(k.Name) && ModuleDeployment.Name.IsMatch(k.Name)) { names.Add(k.Name); } } }
             foreach (string name in names)
             {
                 RepoModule repoModule = head.Modules.FirstOrDefault(m => m.Name == name);
@@ -111,10 +144,25 @@ namespace MUD.Core.Deployment
                 running.TryGetValue("modules/" + name, out RunningEntry run);
                 // The orphan test needs the repo's answer; with no data at all the state is unknown, not orphan.
                 bool inRepo = repoModule != null || !head.HasData;
-                status.Components.Add(Make(name, "module", entry, deployed, run, head, repoModule == null ? string.Empty : repoModule.SourceTree, inRepo, compareByTree: true,
-                    spec: repoModule == null ? null : "module:" + repoModule.ProjectDir));
+                ComponentStatus module = Make(name, "module", entry, deployed, run, head, repoModule == null ? string.Empty : repoModule.SourceTree, inRepo, compareByTree: true,
+                    spec: repoModule == null ? null : "module:" + repoModule.ProjectDir);
+                Enrich(module, repoModule, known == null ? null : known.FirstOrDefault(k => k.Name == name));
+                status.Components.Add(module);
             }
             return status;
+        }
+
+        private void Enrich(ComponentStatus c, RepoModule repoModule, ModuleStatus supervisor)
+        {
+            c.RepoPath = repoModule == null ? string.Empty : repoModule.ProjectDir;
+            c.Supervisor = supervisor;
+            c.Enabled = _enabled != null && _enabled(c.Name);
+            // With no folder look (the pure Build in tests) the folder is taken to be fine.
+            ModuleFolderFacts facts = _folderFacts == null
+                ? new ModuleFolderFacts { ExecutableOk = true, FolderExists = true }
+                : _folderFacts(c.Name, c.RepoPath);
+            c.ModuleStatusCode = ModuleDeployment.Classify(c, facts);
+            c.UpdateNeeded = ModuleDeployment.UpdateNeeded(c.ModuleStatusCode);
         }
 
         private ComponentStatus Make(string name, string kind, ManifestEntry entry, ReleaseManifest manifest, RunningEntry run, RepoSnapshot head, string headTree, bool inRepo, bool compareByTree, string spec)

@@ -127,6 +127,30 @@ check "alpha was rebuilt (not linked)" test "$(stat -c %i "$ROOT/releases/$PREV/
 check "the old release's manifest was not rewritten through the link" bash -c "[ \"\$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[\"built\"])' '$ROOT/releases/$PREV/manifest.json')\" = all ]"
 check "the old release's RELEASE was not rewritten through the link" bash -c "! grep -q '$(head_sha | cut -c1-10)' '$ROOT/releases/$PREV/RELEASE'"
 
+echo "== component deploy: several modules in ONE pass (modules:a,b), one release, no restart"
+: > "$FAKE_STATE/systemctl.log"; : > "$FAKE_STATE/publish.log"
+PREV="$(curname)"; sleep 1.1
+"$DEPLOY" hermes --component modules:alpha,beta --build-only >"$T/out" 2>&1; eq "multi-module build-only succeeds" "$?" 0
+MBUILT="$(grep '^BUILT_RELEASE ' "$T/out" | awk '{print $2}')"
+eq "current untouched by build-only" "$(curname)" "$PREV"
+eq "both module projects were published, nothing else" "$(awk '{print $1}' "$FAKE_STATE/publish.log" | sort | tr '\n' ' ')" "MUD.Modules.Alpha.csproj MUD.Modules.Beta.csproj "
+eq "ONE release folder was made" "$(ls "$ROOT/releases" | grep -c "$MBUILT")" 1
+eq "manifest records the list as built" "$(jget "$ROOT/releases/$MBUILT/manifest.json" built)" "modules:alpha,beta"
+eq "alpha entry is the head" "$(jget "$ROOT/releases/$MBUILT/manifest.json" modules.alpha.commit)" "$(head_sha)"
+eq "beta entry is the head" "$(jget "$ROOT/releases/$MBUILT/manifest.json" modules.beta.commit)" "$(head_sha)"
+"$DEPLOY" --cutover "$MBUILT" >"$T/out" 2>&1; eq "cutover of the multi-module release succeeds" "$?" 0
+eq "ONE switch" "$(curname)" "$MBUILT"
+eq "a multi-module build restarts no unit" "$(restarts)" ""
+for bad in "modules:" "modules:a," "modules:A,b" "modules:a;ls,b" "modules:a,b,\$(id)" "modules:a b"; do
+    eval "\"$DEPLOY\" hermes --component '$bad' --build-only" >"$T/out" 2>&1; eq "refused: $bad" "$?" 1
+done
+"$DEPLOY" hermes --component modules:alpha,nosuch --build-only >"$T/out" 2>&1; eq "a list with a module that is not in the repo fails" "$?" 1
+check "no partial release was left" bash -c "! ls '$ROOT/releases' | grep -q partial"
+sleep 1.1; echo beta > "$FAKE_STATE/bad-module"
+"$DEPLOY" hermes --component modules:alpha,beta --build-only >"$T/out" 2>&1; eq "one module that does not describe fails the whole pass" "$?" 1
+check "and no release was made for it" bash -c "! ls '$ROOT/releases' | grep -q partial"
+rm -f "$FAKE_STATE/bad-module"
+
 echo "== component deploy: web restarts only web; core restarts core and telnet"
 : > "$FAKE_STATE/systemctl.log"; : > "$FAKE_STATE/publish.log"; sleep 1.1
 "$DEPLOY" hermes --component web >"$T/out" 2>&1; eq "web deploy succeeds" "$?" 0

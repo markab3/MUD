@@ -57,6 +57,11 @@ namespace MUD.Core.Administration
                 {
                     item.Deployed = new DeployedInfo { Present = true, Branch = c.DeployedBranch, Commit = c.Deployed.Commit, SourceTree = c.Deployed.SourceTree, Release = c.DeployedRelease, Legacy = c.Deployed.Legacy };
                 }
+                if (c.Kind == "module")
+                {
+                    item.RepoPath = c.RepoPath; item.Enabled = c.Enabled; item.ModuleStatus = c.ModuleStatusCode; item.UpdateNeeded = c.UpdateNeeded;
+                    if (c.Supervisor != null) { item.Module = ModuleInfoFrom(c.Supervisor); }
+                }
                 item.ChangedAreas.AddRange(c.ChangedAreas);
                 reply.Components.Add(item);
             }

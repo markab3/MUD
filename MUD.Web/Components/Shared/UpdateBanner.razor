@@ -8,7 +8,14 @@
         {
             <div class="mud-updatebanner" id="mud-update-banner" role="status" aria-live="polite">
                 <span class="mud-updatebanner-text">@text</span>
-                <a class="mud-updatebanner-link" href="@WebRoutes.Update">Open the Update page</a>
+                @if (UpdateProgress.IsModuleOperation(Updates.Status?.Component))
+                {
+                    <a class="mud-updatebanner-link" href="@WebRoutes.Modules">Open the Modules page</a>
+                }
+                else
+                {
+                    <a class="mud-updatebanner-link" href="@WebRoutes.Update">Open the Update page</a>
+                }
             </div>
         }
     </Authorized>

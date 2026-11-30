@@ -230,6 +230,12 @@ namespace MUD.Core.Modules
             }
         }
 
+        /// <summary>True when the module is in ModuleHost:EnabledModules; with no list every module found is enabled.</summary>
+        public bool IsEnabled(string name)
+        {
+            return _options.EnabledModules == null || _options.EnabledModules.Contains(name, StringComparer.Ordinal);
+        }
+
         private static bool IsExecutableFile(string path)
         {
             try

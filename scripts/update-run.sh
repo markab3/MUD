@@ -39,8 +39,22 @@ fi
 if ! [[ "$STAMP" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
     echo "update-run: bad stamp" >&2; exit 64
 fi
+HANDOVER_ONLY="${5:--}"   # module updates: names whose deployed build is already the head's (only the hand-over is missing), or -
+MODULE_NAMES=()
 case "$COMPONENT" in
     ""|core|web) ;;
+    module:*|modules:*)
+        # module:<name> or modules:<a>,<b> (sorted; core built the text from names it checked itself). Checked again here.
+        if [[ "$COMPONENT" == module:* ]]; then
+            [[ "${COMPONENT#module:}" =~ ^[a-z0-9_]{1,60}$ ]] || { echo "update-run: bad component" >&2; exit 64; }
+            MODULE_NAMES=("${COMPONENT#module:}")
+        else
+            [[ "${COMPONENT#modules:}" =~ ^[a-z0-9_]{1,60}(,[a-z0-9_]{1,60}){1,19}$ ]] || { echo "update-run: bad component" >&2; exit 64; }
+            IFS=',' read -r -a MODULE_NAMES <<< "${COMPONENT#modules:}"
+        fi
+        if [ "$HANDOVER_ONLY" != "-" ]; then
+            [[ "$HANDOVER_ONLY" =~ ^[a-z0-9_]{1,60}(,[a-z0-9_]{1,60}){0,19}$ ]] || { echo "update-run: bad hand-over list" >&2; exit 64; }
+        fi ;;
     *) echo "update-run: bad component" >&2; exit 64 ;;
 esac
 if ! [[ "$COUNTDOWN" =~ ^[0-9]{1,3}$ ]] || [ "$((10#$COUNTDOWN))" -lt 1 ] || [ "$((10#$COUNTDOWN))" -gt 300 ]; then
@@ -292,6 +306,241 @@ fail_now() { # <problem> <exit code>
     finish failed "${2:-1}" "$1"
     exit 1
 }
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# The module flow (card D): module:<name> or modules:<a>,<b>. ONE fetch, ONE build pass, ONE release folder, ONE switch of `current` (no unit is
+# restarted), then CORE hands each running enabled module over, one at a time, alphabetical (core's ModuleUpdateDriver sees phase "handover" in the
+# status file, writes module-handover.json, and sets done). Failure rule: a failed build/verify/place changes nothing; a failed hand-over leaves that
+# module on its old build and the others go on; the end state is then "partial" (some failed) or "failed" (all failed).
+# Phases in the status file: check, build, verify, place, handover, health. Per-module results: <deploy root>/module-update.json (this script) and
+# module-handover.json (core), both naming this unit.
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+if [ "${#MODULE_NAMES[@]}" -gt 0 ]; then
+    MOD_FILE="$DEPLOY_ROOT/module-update.json"
+    HAND_FILE="$DEPLOY_ROOT/module-handover.json"
+    HANDOVER_TIMEOUT="${MUD_UPDATE_HANDOVER_TIMEOUT:-$(( 200 * ${#MODULE_NAMES[@]} + 60 ))}"
+    declare -A M_STATE M_STEP M_MSG M_HEALTH_MSG
+    for n in "${MODULE_NAMES[@]}"; do M_STATE[$n]=pending; M_STEP[$n]=""; M_MSG[$n]=""; done
+    rm -f "$HAND_FILE" "$MOD_FILE"
+
+    write_modules() { # the per-module list for the page; only this unit's operation
+        local args=() n
+        for n in "${MODULE_NAMES[@]}"; do args+=("$n|${M_STATE[$n]}|${M_STEP[$n]}|${M_MSG[$n]}"); done
+        python3 -I - "$MOD_FILE" "$UNIT" "${args[@]}" <<'PY' 2>/dev/null || true
+import json, os, sys
+path, unit, rows = sys.argv[1], sys.argv[2], sys.argv[3:]
+mods = []
+for r in rows:
+    name, state, step, msg = (r.split('|', 3) + ['', '', '', ''])[:4]
+    mods.append({'name': name, 'state': state, 'step': step, 'message': msg[:200]})
+tmp = path + '.tmp'
+fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, 'w') as f:
+    json.dump({'unit': unit, 'modules': mods}, f)
+os.replace(tmp, path)
+PY
+    }
+    mod_all() { local n; for n in "${MODULE_NAMES[@]}"; do M_STATE[$n]="$1"; M_STEP[$n]="$2"; M_MSG[$n]="$3"; done; write_modules; }
+
+    # <manifest dir> <module> -> the commit the manifest records for it (else empty)
+    module_commit() {
+        python3 -I -c '
+import json, os, sys
+try:
+    with open(os.path.join(sys.argv[1], "manifest.json")) as f:
+        print(json.load(f).get("modules", {}).get(sys.argv[2], {}).get("commit", ""))
+except Exception:
+    pass' "$1" "$2" 2>/dev/null || true
+    }
+
+    # the last interesting line of the log, shortened (the page filters it again)
+    log_hint() { grep -v '^update:' "$LOG" 2>/dev/null | grep -Ei 'error|fail|did not|does not|no executable' | tail -n 1 | cut -c1-180; }
+
+    module_fail() { # <step> <problem> : a failure that stops everything before anything changed
+        local step="$1" problem="$2" n
+        for n in "${MODULE_NAMES[@]}"; do
+            if [ "${M_STATE[$n]}" != failed ]; then M_STATE[$n]=skipped; M_STEP[$n]="$step"; M_MSG[$n]="Not updated: nothing was changed."; fi
+        done
+        write_modules
+        fail_now "$problem" 1
+    }
+
+    COMPONENT_WORD="$COMPONENT"
+    BUILD_NAMES=()
+    for n in "${MODULE_NAMES[@]}"; do
+        case ",$HANDOVER_ONLY," in *",$n,"*) ;; *) BUILD_NAMES+=("$n") ;; esac
+    done
+    write_modules
+
+    # ---- 1. check ----
+    op_begin check
+    HEAD_COMMIT=""
+    if [ -n "$REPO_URL" ]; then
+        HEAD_COMMIT="$(timeout 60 git ls-remote -- "$REPO_URL" "refs/heads/$REF" 2>>"$LOG" | awk 'NR==1{print $1}' || true)"
+    fi
+    if ! [[ "$HEAD_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+        op_end failed "the branch could not be read"
+        mod_all failed check "The branch could not be read."
+        fail_now "The branch $REF could not be read from the remote. Nothing was changed." 1
+    fi
+    TARGET_COMMIT="$HEAD_COMMIT"; SHORT="${HEAD_COMMIT:0:10}"
+    op_end ok "head $SHORT" "$HEAD_COMMIT"
+    echo "update: modules ${MODULE_NAMES[*]}; build ${BUILD_NAMES[*]:-none}; hand-over only ${HANDOVER_ONLY}" >> "$LOG"
+
+    RELEASE_ID=""
+    if [ "${#BUILD_NAMES[@]}" -gt 0 ]; then
+        # ---- 2. build (one pass; the game keeps running) ----
+        if [ "${#BUILD_NAMES[@]}" -eq 1 ]; then BUILD_COMPONENT="module:${BUILD_NAMES[0]}"; else BUILD_COMPONENT="modules:$(IFS=,; echo "${BUILD_NAMES[*]}")"; fi
+        set_phase build "building ${BUILD_NAMES[*]} at $SHORT..."
+        for n in "${BUILD_NAMES[@]}"; do M_STATE[$n]=running; M_STEP[$n]=build; done; write_modules
+        "$DEPLOY_SCRIPT" "$REF" --component "$BUILD_COMPONENT" --build-only >> "$LOG" 2>&1 8>&-
+        BUILD_RC=$?
+        echo "update: deploy.sh --build-only exited $BUILD_RC" >> "$LOG"
+        if [ "$BUILD_RC" -eq 75 ]; then
+            module_fail build "Another deploy is running. Nothing was changed."
+        elif [ "$BUILD_RC" -ne 0 ]; then
+            # Name the module that broke the build when the log says so; all-or-nothing: nothing was switched.
+            named=0
+            for n in "${BUILD_NAMES[@]}"; do
+                hint="$(grep -Ei "module '$n'|MUD\.Modules\.$n\b|modules/$n/" "$LOG" 2>/dev/null | grep -Ei 'error|fail|did not|does not|no executable' | tail -n 1 | cut -c1-180 || true)"
+                if [ -n "$hint" ]; then M_STATE[$n]=failed; M_STEP[$n]=build; M_MSG[$n]="$hint"; named=$((named + 1)); fi
+            done
+            if [ "$named" -eq 0 ]; then
+                for n in "${BUILD_NAMES[@]}"; do M_STATE[$n]=failed; M_STEP[$n]=build; M_MSG[$n]="$(log_hint)"; done
+            fi
+            module_fail build "The build failed (exit $BUILD_RC). Nothing was changed; the old modules keep serving. See the log."
+        fi
+        RELEASE_ID="$(grep '^BUILT_RELEASE ' "$LOG" | tail -n 1 | awk '{print $2}')"
+        if ! [[ "$RELEASE_ID" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{10}$ ]] || [ ! -d "$RELEASES/$RELEASE_ID" ]; then
+            module_fail build "The build did not report a release. Nothing was changed."
+        fi
+        for n in "${BUILD_NAMES[@]}"; do M_STATE[$n]=built; M_STEP[$n]=build; M_MSG[$n]=""; done; write_modules
+
+        # ---- 3. verify: each built module must run and describe itself (deploy.sh checked once; this is the page's own phase) ----
+        set_phase verify "checking that ${BUILD_NAMES[*]} describe themselves..."
+        VERIFY_ROOT="${DOTNET_ROOT:-/usr/share/dotnet}"
+        for n in "${BUILD_NAMES[@]}"; do
+            exe="$RELEASES/$RELEASE_ID/modules/$n/$n"
+            if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
+                M_STATE[$n]=failed; M_STEP[$n]=verify; M_MSG[$n]="The build has no executable modules/$n/$n."
+                module_fail verify "Module $n has no executable in the new release. Nothing was changed."
+            fi
+            desc="$(DOTNET_ROOT="$VERIFY_ROOT" timeout 30 "$exe" --describe 2>&1)" || desc=""
+            if ! printf '%s' "$desc" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d,dict) and d.get("name")==sys.argv[1]' "$n" 2>/dev/null; then
+                M_STATE[$n]=failed; M_STEP[$n]=verify; M_MSG[$n]="--describe did not print valid JSON naming the module."
+                module_fail verify "Module $n did not describe itself. Nothing was changed."
+            fi
+        done
+        TO_RELEASE="$RELEASE_ID"
+
+        # ---- 4. place: switch `current` to the new release. No unit is restarted (built = module:... restarts nothing). ----
+        set_phase place "putting the new release in place..."
+        "$DEPLOY_SCRIPT" --cutover "$RELEASE_ID" >> "$LOG" 2>&1 8>&-
+        CUT_RC=$?
+        echo "update: deploy.sh --cutover exited $CUT_RC" >> "$LOG"
+        TO_RELEASE="$(release_name)"
+        if [ "$CUT_RC" -eq 75 ]; then
+            for n in "${BUILD_NAMES[@]}"; do M_STATE[$n]=failed; M_STEP[$n]=verify; M_MSG[$n]="Another deploy is running."; done
+            module_fail place "Another deploy is running. The new release is built but was not switched."
+        elif [ "$CUT_RC" -ne 0 ]; then
+            for n in "${BUILD_NAMES[@]}"; do M_STATE[$n]=failed; M_STEP[$n]=verify; M_MSG[$n]="$(log_hint)"; done
+            module_fail place "The release could not be put in place (exit $CUT_RC). The old modules keep serving; see the log."
+        fi
+        for n in "${BUILD_NAMES[@]}"; do M_STATE[$n]=pending; M_STEP[$n]=""; M_MSG[$n]=""; done
+        write_modules
+    fi
+
+    # ---- 5. hand-over: core's driver does it, one module at a time. We wait for module-handover.json (this unit, done:true). ----
+    set_phase handover "handing the running modules over..."
+    HAND_END=$(( $(date +%s) + HANDOVER_TIMEOUT ))
+    HAND_DONE=0
+    while :; do
+        got="$(python3 -I - "$HAND_FILE" "$UNIT" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    with open(sys.argv[1]) as f:
+        d = json.load(f)
+    if d.get('unit') == sys.argv[2] and d.get('done') is True:
+        for r in d.get('results', []):
+            n, s, st, m = (str(r.get(k, '')).replace('|', '/').replace('\n', ' ') for k in ('name', 'state', 'step', 'message'))
+            print('%s|%s|%s|%s' % (n, s, st, m))
+        print('DONE')
+except Exception:
+    pass
+PY
+)"
+        case "$got" in *DONE*) HAND_DONE=1; break ;; esac
+        [ "$(date +%s)" -ge "$HAND_END" ] && break
+        sleep "$POLL"
+    done
+    if [ "$HAND_DONE" -eq 0 ]; then
+        for n in "${MODULE_NAMES[@]}"; do
+            if [ "${M_STATE[$n]}" = pending ] || [ "${M_STATE[$n]}" = running ]; then M_STATE[$n]=failed; M_STEP[$n]=start-new; M_MSG[$n]="Core did not hand the module over in time. The new release is in place."; fi
+        done
+        write_modules
+    else
+        while IFS='|' read -r n s st m; do
+            [ "$n" = DONE ] && continue
+            [[ "$n" =~ ^[a-z0-9_]{1,60}$ ]] || continue
+            [ -n "${M_STATE[$n]+x}" ] || continue
+            case "$s" in ok|placed|failed|skipped|pending|running) ;; *) continue ;; esac
+            M_STATE[$n]="$s"; M_STEP[$n]="$st"; M_MSG[$n]="$m"
+        done <<< "$got"
+        write_modules
+    fi
+
+    # ---- 6. health: every module handed over (ok) is Ready on the new build: running/modules/<name>.json holds the commit `current` has for it ----
+    set_phase health "checking the modules..."
+    op_begin health "" "$TARGET_COMMIT"
+    HEALTH_END=$(( $(date +%s) + HEALTH_TIMEOUT ))
+    while :; do
+        pending_health=0
+        for n in "${MODULE_NAMES[@]}"; do
+            [ "${M_STATE[$n]}" = ok ] || continue
+            want="$(module_commit "$CURRENT" "$n")"
+            have="$(running_commit "modules/$n")"
+            if [ -n "$want" ] && same_commit "$want" "$have"; then continue; fi
+            pending_health=$((pending_health + 1))
+            M_HEALTH_MSG[$n]="running/modules/$n.json does not hold ${want:0:10} (it says ${have:0:10})"
+        done 2>/dev/null
+        [ "$pending_health" -eq 0 ] && break
+        [ "$(date +%s)" -ge "$HEALTH_END" ] && break
+        sleep "$POLL"
+    done
+    for n in "${MODULE_NAMES[@]}"; do
+        if [ "${M_STATE[$n]}" = ok ]; then
+            want="$(module_commit "$CURRENT" "$n")"; have="$(running_commit "modules/$n")"
+            if ! { [ -n "$want" ] && same_commit "$want" "$have"; }; then
+                M_STATE[$n]=failed; M_STEP[$n]=health; M_MSG[$n]="Handed over, but running/modules/$n.json does not hold the new commit (${want:0:10})."
+            fi
+        fi
+    done
+    write_modules
+
+    # ---- the end state ----
+    FAILED=0; OKN=0; failed_names=""
+    for n in "${MODULE_NAMES[@]}"; do
+        case "${M_STATE[$n]}" in
+            failed) FAILED=$((FAILED + 1)); failed_names="${failed_names:+$failed_names, }$n"; PROBLEMS+=("$n: ${M_STEP[$n]:-?}: ${M_MSG[$n]}") ;;
+            ok|placed) OKN=$((OKN + 1)) ;;
+        esac
+    done
+    echo "update: modules ok/placed $OKN, failed $FAILED" >> "$LOG"
+    if [ "$FAILED" -eq 0 ]; then
+        op_end ok "modules updated to $SHORT"
+        finish ok 0 "${#MODULE_NAMES[@]} module(s) updated to $SHORT" "done"
+        exit 0
+    fi
+    PROBLEMS+=("Roll back with: $SCRIPT_DIR/deploy.sh --rollback")
+    if [ "$OKN" -eq 0 ]; then
+        op_end failed "all module hand-overs failed: $failed_names"
+        finish failed 1 "No module could be updated: $failed_names. The old builds keep serving where the hand-over did not happen." "done"
+        exit 1
+    fi
+    op_end failed "partial: failed for $failed_names"
+    finish partial 1 "$OKN of ${#MODULE_NAMES[@]} module(s) updated; failed: $failed_names. Those modules keep their old build." "done"
+    exit 1
+fi
 
 # ---- 1. check ----
 op_begin check

@@ -53,6 +53,13 @@ service Admin {
   // running build is already that version; NOT_FOUND = no such module; REFUSED = the module is not running (build only), the new build is not usable,
   // another hand-over runs, or hand-over is not available; AUDIT_FAILED.
   rpc StartModuleHandOver(ModuleRequest) returns (ModuleActionReply);
+  // Card D of the deploy series (specs/ADMIN_API.md "Module updates"). Admin only, audited first, one operation at a time (the Update page's lock).
+  // StartModuleUpdate takes ONLY a module name (checked against ^[a-z0-9_]+$ and the repository's module list after a fresh fetch);
+  // StartModulesUpdateAll takes nothing: core works out the targets itself from a fresh fetch. Both start update-run.sh in its own transient unit:
+  // fetch, build, verify, put the release in place, hand the running modules over (card C), health check. Same answers as StartUpdate, plus
+  // NO_CHANGE (nothing needs updating) and NOT_FOUND (the module is not in the branch). Progress is read with GetUpdateStatus.
+  rpc StartModuleUpdate(ModuleRequest) returns (StartUpdateReply);
+  rpc StartModulesUpdateAll(TokenRequest) returns (StartUpdateReply);
 
   // Update page (specs/DEPLOYMENT.md "Updating from the website"). Admin only. Nothing in a request names a path, command or ref: core takes
   // them from its own configuration (WorldSettings:Update). Both answer REFUSED with a fixed message when updating is not configured on the host.
@@ -545,6 +552,22 @@ message UpdateStatusReply {
   string result_message = 29;
   // The configured countdown length in seconds (10..300).
   int32 configured_countdown_seconds = 30;
+  // Module updates (card D). state may also be "partial" (some modules were handed over, some failed). component is then module:<name> or
+  // modules:<a>,<b>. One entry per module of the operation, alphabetical, with what has happened to it so far.
+  repeated ModuleUpdateResult module_results = 31;
+  // The module being handed over now and the step it is in (start-new, switch, stop-old); empty when none.
+  string current_module = 32;
+  string current_step = 33;
+}
+
+// state: pending | built | running | ok | placed (built and put in place, not started: not enabled or not running) | failed | skipped.
+// step: the phase that failed (check, build, verify, start-new, switch, stop-old, health) or the last one reached.
+// message: one short line, filtered like the log.
+message ModuleUpdateResult {
+  string name = 1;
+  string state = 2;
+  string step = 3;
+  string message = 4;
 }
 
 // ---- GetDeploymentStatus (specs/ADMIN_API.md "Deployment status") ----
@@ -588,6 +611,17 @@ message ComponentDeployment {
   repeated string changed_areas = 8;
   // Informational: those commits touch this component's own source folders.
   bool touches_own_paths = 9;
+  // ---- modules only (card D); empty or false for core, web and telnet ----
+  // The project folder in the repository (MUD.Modules.<X>); empty for a module that is not in the branch.
+  string repo_path = 10;
+  // The module is in ModuleHost:EnabledModules (core starts it by itself).
+  bool enabled = 11;
+  // What core's supervisor knows about it (state, version, last failure, required); not present when core has no record of the module.
+  ModuleInfo module = 12;
+  // up_to_date | out_of_date | not_deployed | wrong_place | deployed_not_running | orphan | unknown (specs/MODULES.md "Deployment status").
+  string module_status = 13;
+  // The Update module button applies: out_of_date, not_deployed or deployed_not_running.
+  bool update_needed = 14;
 }
 
 message OperationInfo {

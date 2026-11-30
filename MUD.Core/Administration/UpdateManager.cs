@@ -52,9 +52,9 @@ namespace MUD.Core.Administration
     /// <summary>The state file the wrapper writes (update-status.json), as read back. Never trusted: every field is length-capped and cleaned.</summary>
     public sealed class UpdateStatusFile
     {
-        public string State = string.Empty;       // running | ok | failed | up_to_date | cancelled
-        public string Component = string.Empty;   // core | web | all (the older whole-release wrapper call)
-        public string Phase = string.Empty;       // check | build | countdown | cutover | health
+        public string State = string.Empty;       // running | ok | failed | up_to_date | cancelled | partial (module updates: some hand-overs failed)
+        public string Component = string.Empty;   // core | web | all (the older whole-release wrapper call) | module:<name> | modules:<a>,<b>
+        public string Phase = string.Empty;       // check | build | countdown | cutover | health; module updates: check | build | verify | place | handover | health
         public string PhaseMessage = string.Empty;
         public string TargetCommit = string.Empty;
         public string CountdownEndsAt = string.Empty;
@@ -86,6 +86,8 @@ namespace MUD.Core.Administration
         public string Branch = string.Empty;
         public string BranchSource = string.Empty;
         public int CountdownSeconds;
+        /// <summary>Module updates: what happened to each module so far (empty for any other operation).</summary>
+        public ModuleUpdateProgress Modules = new ModuleUpdateProgress();
     }
 
     /// <summary>What the page may update. A fixed set: the request carries this and nothing else.</summary>
@@ -223,15 +225,47 @@ namespace MUD.Core.Administration
         /// <summary>The argv for the transient unit. Pure: configuration, the stamp and the fixed component only. No shell string, nothing from a request.</summary>
         public IReadOnlyList<string> BuildArgv(string stamp, UpdateTarget target)
         {
+            return Argv(stamp, ComponentName(target), CountdownSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), null);
+        }
+
+        private IReadOnlyList<string> Argv(string stamp, string component, string countdown, string handOverOnly)
+        {
             string unit = UnitPrefix + stamp;
-            return new List<string>
+            var argv = new List<string>
             {
                 "systemd-run", "--user", "--collect", "--quiet",
                 "--unit=" + unit,
                 "--property=RuntimeMaxSec=3600",
                 "--setenv=MUD_DEPLOY_ROOT=" + DeployRoot,
-                WrapperScript, Ref, stamp, ComponentName(target), CountdownSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                WrapperScript, Ref, stamp, component, countdown
             };
+            if (handOverOnly != null) { argv.Add(handOverOnly); }
+            return argv;
+        }
+
+        /// <summary>The most modules one operation takes (deploy.sh accepts the same number).</summary>
+        public const int MaxModulesPerOperation = 20;
+
+        /// <summary>
+        /// The component text of a module operation: <c>module:&lt;name&gt;</c> for one, <c>modules:&lt;a&gt;,&lt;b&gt;</c> for several (sorted, no duplicates). Null when the
+        /// list is empty, too long or a name does not pass ^[a-z0-9_]{1,60}$: nothing from a request reaches a command line without passing here.
+        /// </summary>
+        public static string ModulesComponent(IEnumerable<string> names)
+        {
+            if (names == null) { return null; }
+            List<string> sorted = names.Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
+            if (sorted.Count == 0 || sorted.Count > MaxModulesPerOperation || sorted.Any(n => n == null || !ModuleDeployment.Name.IsMatch(n))) { return null; }
+            return sorted.Count == 1 ? "module:" + sorted[0] : "modules:" + string.Join(",", sorted);
+        }
+
+        /// <summary>The argv of a module update. <paramref name="handOverOnly"/> names the modules whose deployed build is already the head's (only the hand-over is missing); "-" when none.</summary>
+        public IReadOnlyList<string> BuildModulesArgv(string stamp, IEnumerable<string> names, IEnumerable<string> handOverOnly)
+        {
+            string component = ModulesComponent(names);
+            if (component == null) { throw new ArgumentException("module names", nameof(names)); }
+            List<string> skip = (handOverOnly ?? Enumerable.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
+            if (skip.Any(n => !ModuleDeployment.Name.IsMatch(n))) { throw new ArgumentException("module names", nameof(handOverOnly)); }
+            return Argv(stamp, component, CountdownSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), skip.Count == 0 ? "-" : string.Join(",", skip));
         }
 
         public static string StampOf(DateTime utc) { return utc.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture); }
@@ -297,7 +331,7 @@ namespace MUD.Core.Administration
                 LogPath = Text(root, "logPath"),
                 Unit = Text(root, "unit")
             };
-            if (s.State != "running" && s.State != "ok" && s.State != "failed" && s.State != "up_to_date" && s.State != "cancelled") { return null; }
+            if (s.State != "running" && s.State != "ok" && s.State != "failed" && s.State != "up_to_date" && s.State != "cancelled" && s.State != "partial") { return null; }
             s.Component = Text(root, "component");
             s.Phase = Text(root, "phase");
             s.PhaseMessage = Text(root, "phaseMessage");
@@ -417,6 +451,10 @@ namespace MUD.Core.Administration
             report.Last = ReadStatus();
             report.Running = report.Last != null && report.Last.State == "running";
             report.LogTail = ReadLogTail(report.Last);
+            if (report.Last != null && DeployRoot != null && report.Last.Unit.StartsWith(UnitPrefix, StringComparison.Ordinal) && ModuleUpdateDriver.NamesOf(report.Last.Component).Count > 0)
+            {
+                report.Modules = ModuleUpdateFiles.Read(DeployRoot, report.Last.Unit);
+            }
             if (withRemote)
             {
                 try
@@ -461,6 +499,19 @@ namespace MUD.Core.Administration
         /// <summary>Step 2 (after the audit row is written): records "running", then starts the unit. False when it could not be started (the status then says failed).</summary>
         public bool Launch(UpdateTarget target)
         {
+            return LaunchComponent(ComponentName(target), stamp => BuildArgv(stamp, target));
+        }
+
+        /// <summary>Step 2 for a module update (after the audit row): starts update-run.sh for the named modules. Same reservation, status file and unit as <see cref="Launch(UpdateTarget)"/>.</summary>
+        public bool LaunchModules(IReadOnlyList<string> names, IReadOnlyList<string> handOverOnly)
+        {
+            string component = ModulesComponent(names);
+            if (component == null) { Release(); return false; }
+            return LaunchComponent(component, stamp => BuildModulesArgv(stamp, names, handOverOnly));
+        }
+
+        private bool LaunchComponent(string component, Func<string, IReadOnlyList<string>> argvFor)
+        {
             lock (_gate)
             {
                 try
@@ -468,10 +519,10 @@ namespace MUD.Core.Administration
                     DateTime now = _now();
                     string stamp = StampOf(now);
                     string unit = UnitPrefix + stamp;
-                    WriteStatus(new UpdateStatusFile { State = "running", Ref = Ref, StartedAt = now.ToString("o"), Unit = unit, LogPath = LogDirectory + "/" + stamp + ".log", Component = ComponentName(target), Phase = "check", PhaseMessage = "checking the branch..." });
+                    WriteStatus(new UpdateStatusFile { State = "running", Ref = Ref, StartedAt = now.ToString("o"), Unit = unit, LogPath = LogDirectory + "/" + stamp + ".log", Component = component, Phase = "check", PhaseMessage = "checking the branch..." });
                     _reservedAt = now;
-                    if (_runner.Launch(BuildArgv(stamp, target))) { return true; }
-                    WriteStatus(new UpdateStatusFile { State = "failed", Ref = Ref, StartedAt = now.ToString("o"), FinishedAt = _now().ToString("o"), Unit = unit, Component = ComponentName(target), Problems = new List<string> { LaunchFailedMessage } });
+                    if (_runner.Launch(argvFor(stamp))) { return true; }
+                    WriteStatus(new UpdateStatusFile { State = "failed", Ref = Ref, StartedAt = now.ToString("o"), FinishedAt = _now().ToString("o"), Unit = unit, Component = component, Problems = new List<string> { LaunchFailedMessage } });
                     _log("Update: the transient unit could not be started.");
                     return false;
                 }

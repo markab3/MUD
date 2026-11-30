@@ -681,8 +681,12 @@ public class PlayerModuleComponentTests
     public void ModuleButtons_AreAdminOnly_AndStopAndRestartAskFirst()
     {
         var src = Read("MUD.Web/Components/Pages/Modules.razor");
-        // The buttons are rendered only in the admin branch and the handler re-checks the role.
-        Assert.Equal(2, Regex.Matches(src, @"@if \(_admin\) \{ <(td|div)").Count);
+        // The buttons are rendered only in the admin branch and the handler re-checks the role. (Card D: one collapsible entry per module, so the action
+        // row sits inside the entry's `@if (_admin)` block instead of a table cell.)
+        var admin = src.IndexOf("@if (_admin)\n                        {", StringComparison.Ordinal);
+        if (admin < 0) { admin = src.IndexOf("@if (_admin)\r\n                        {", StringComparison.Ordinal); }
+        Assert.True(admin > 0);
+        Assert.True(src.IndexOf("<div class=\"mud-actions\">@ActionButtons(m)</div>", StringComparison.Ordinal) > admin);
         Assert.Contains("|| !_admin", src);
         // Stop and Restart open the confirm dialog; only Start goes straight through.
         Assert.Contains("Ask(ModuleAction.Stop", src);
@@ -692,7 +696,7 @@ public class PlayerModuleComponentTests
         Assert.DoesNotContain("RunAsync(ModuleAction.Restart", src);
         Assert.Contains("<ConfirmDialog", src);
         // The running indicator is words, and the required flag stays visible to everyone.
-        Assert.Contains("RunningText(m)", src);
+        Assert.Contains("m.RunText", src);          // the presenter builds it with RunningText(): "Running" / "Not running" / "Not started by core"
         Assert.Contains("m.Required", src);
     }
 
@@ -710,12 +714,13 @@ public class PlayerModuleComponentTests
     [Fact]
     public void ListsAreTablesWideAndStackedCardsNarrow()
     {
-        foreach (var f in new[] { "PlayerList.razor", "Modules.razor" })
-        {
-            var src = Read("MUD.Web/Components/Pages/" + f);
-            Assert.Contains("mud-table-wrap", src);
-            Assert.Contains("mud-cards", src);
-        }
+        var players = Read("MUD.Web/Components/Pages/PlayerList.razor");
+        Assert.Contains("mud-table-wrap", players);
+        Assert.Contains("mud-cards", players);
+        // Card D: the Modules page is a list of collapsible entries that stack at every width (no table), so it has no horizontal scroll at 360px.
+        var modules = Read("MUD.Web/Components/Pages/Modules.razor");
+        Assert.Contains("mud-modlist", modules);
+        Assert.DoesNotContain("<table", modules);
         var css = Read("MUD.Web/wwwroot/css/mobile.css");
         Assert.Matches(@"@media \(min-width: 600px\)\s*\{\s*\.mud-table-wrap \{ display: block; \}\s*\.mud-cards \{ display: none; \}", css);
         Assert.Contains(".mud-table-wrap { display: none;", css);

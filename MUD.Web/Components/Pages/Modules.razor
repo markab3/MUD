@@ -1,5 +1,6 @@
 @page "/creator/modules"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@implements IDisposable
 @inject IAdminClient Core
 <PageTitle>Modules - Planar Realms</PageTitle>
 <h1>Modules</h1>
@@ -10,11 +11,19 @@
 else
 {
     var p = _presenter;
-    @if (p.Notice != null) { <p role="status" class="mud-ok">@p.Notice</p> }
-    @if (p.Error != null) { <p role="alert" class="mud-error">@p.Error</p> }
-    <p>Requests are queued on the game; the state may take a moment to change.
-        <button type="button" class="mud-btn" disabled="@_busy" @onclick="RefreshAsync">Refresh</button> to see it.</p>
-    @if (_admin) { <p>@Messages.ModuleRestartHint</p> }
+    @if (p.Notice != null) { <p role="status" class="mud-ok" id="mod-notice">@p.Notice</p> }
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="mod-error">@p.Error</p> }
+    @if (p.Loaded)
+    {
+        <dl class="mud-facts" id="mod-head">
+            <dt>Branch</dt><dd id="mod-branch">@p.Branch@(p.BranchSource.Length > 0 ? " (" + p.BranchSource + ")" : string.Empty)</dd>
+            <dt>Head</dt><dd id="mod-headcommit">@(p.HasHead ? p.HeadShort + (p.HeadSubject.Length > 0 ? " - " + p.HeadSubject : string.Empty) : "unknown")</dd>
+            <dt>Fetched</dt><dd id="mod-fetched">@p.FetchedText</dd>
+        </dl>
+        @if (p.Stale) { <p role="alert" class="mud-error" id="mod-repoerror">@p.RepoError @ModulesPresenter.StaleText</p> }
+    }
+    <p class="mud-hint">Start, Stop and Restart are queued on the game; the state may take a moment to change.
+        <button type="button" class="mud-btn" disabled="@_busy" @onclick="RefreshAsync">Refresh</button> to see it. @(_admin ? Messages.ModuleRestartHint : string.Empty)</p>
     @if (_confirm != null)
     {
         <ConfirmDialog Label="@(_confirm.Value.Action == ModuleAction.Stop ? "Confirm stop" : "Confirm restart")"
@@ -22,78 +31,146 @@ else
                        ConfirmText="@(_confirm.Value.Action == ModuleAction.Stop ? "Stop" : "Restart")"
                        Busy="_busy" OnConfirm="ConfirmAsync" OnCancel="CancelConfirm" />
     }
+    @if (_confirmUpdate != null)
+    {
+        <ConfirmDialog Label="Confirm module update" Text="@UpdateConfirmText(_confirmUpdate)" ConfirmText="@(_confirmUpdate == AllKey ? "Update all modules" : "Update module")"
+                       Busy="p.Busy" OnConfirm="ConfirmUpdateAsync" OnCancel="CancelUpdate" />
+    }
 
-    @* Wide screens: a table. Under 600px the same rows are stacked cards (CSS). *@
-    <div class="mud-table-wrap">
-        <table class="mud-table">
-            <thead>
-                <tr>
-                    <th>Name</th><th>Version</th><th>Status</th><th>Running</th><th>Required</th><th>Last failure</th>
-                    @if (_admin) { <th>Actions</th> }
-                </tr>
-            </thead>
-            <tbody>
-            @foreach (var m in p.Items)
-            {
-                <tr>
-                    <td>@ModulesPresenter.NameText(m)</td>
-                    <td>@ModulesPresenter.VersionText(m)</td>
-                    <td>@ModulesPresenter.StateText(m)</td>
-                    <td><strong>@(m.Running ? "[+] " : "[-] ")@ModulesPresenter.RunningText(m)</strong></td>
-                    <td>@(m.Required ? "Required" : "Optional")</td>
-                    <td>@m.LastFailure</td>
-                    @if (_admin) { <td><div class="mud-actions">@ActionButtons(m)</div></td> }
-                </tr>
-            }
-            @if (p.Items.Count == 0)
-            {
-                <tr><td colspan="@(_admin ? 7 : 6)">No modules found.</td></tr>
-            }
-            </tbody>
-        </table>
-    </div>
-    <ul class="mud-cardlist mud-cards">
-        @foreach (var m in p.Items)
+    @if (_admin && p.Loaded)
+    {
+        @if (p.HasModuleOperation)
+        {
+            <details class="mud-section mud-collapse" id="mod-operation" open>
+                <summary><h2>Update</h2></summary>
+                <div class="mud-section-body">
+                    <p id="mod-opline" role="status" aria-live="polite"><strong>@(p.OperationRunning ? "[+] " : "[-] ")@p.OperationLine</strong>@(p.ElapsedText.Length > 0 ? " - " + p.ElapsedText : string.Empty)</p>
+                    @if (p.ResultMessage.Length > 0 && !p.OperationRunning) { <p id="mod-opresult">@p.ResultMessage</p> }
+                    @if (p.OperationPhases.Count > 0)
+                    {
+                        <ol class="mud-phases" id="mod-opphases" aria-label="Phases of the update">
+                            @foreach (var phase in p.OperationPhases)
+                            {
+                                <li class="mud-phase mud-phase-@phase.Mark.ToString().ToLowerInvariant()" aria-current="@(phase.Mark == PhaseMark.Current ? "step" : null)" data-phase="@phase.Name">
+                                    <span class="mud-phase-label">@phase.Label</span> <span class="mud-phase-mark">@UpdateProgress.MarkText(phase.Mark)</span>
+                                </li>
+                            }
+                        </ol>
+                    }
+                    @if (p.Results.Count > 0)
+                    {
+                        <ul class="mud-keylist" id="mod-results">
+                            @foreach (var r in p.Results)
+                            {
+                                <li data-module="@r.Name"><strong>@r.Name</strong>: @r.State@(r.Step.Length > 0 ? " (" + r.Step + ")" : string.Empty)@(r.Message.Length > 0 ? " - " + r.Message : string.Empty)</li>
+                            }
+                        </ul>
+                    }
+                    @if (p.LogLines.Count > 0)
+                    {
+                        <details class="mud-section mud-collapse" id="mod-log-sec">
+                            <summary><h2>Log</h2></summary>
+                            <div class="mud-section-body"><pre class="mud-updatelog" id="mod-log" tabindex="0" aria-label="Update log">@string.Join("\n", p.LogLines)</pre></div>
+                        </details>
+                    }
+                </div>
+            </details>
+        }
+        @if (p.UpdatesNotConfigured)
+        {
+            <p class="mud-empty" id="mod-notconfigured">@UpdatePresenter.NotConfiguredText</p>
+        }
+        else
+        {
+            <button type="button" id="mod-update-all" class="mud-btn mud-btn-danger mud-btn-block" data-mutating disabled="@(!p.UpdateAllEnabled || _confirmUpdate != null)" @onclick="AskAll">@p.UpdateAllText</button>
+        }
+    }
+
+    <ul class="mud-modlist" id="mod-list">
+        @foreach (var m in p.Entries)
         {
             <li>
-                <strong class="mud-card-title">@ModulesPresenter.NameText(m)</strong>
-                <dl class="mud-facts">
-                    <dt>Version</dt><dd>@ModulesPresenter.VersionText(m)</dd>
-                    <dt>Status</dt><dd>@ModulesPresenter.StateText(m)</dd>
-                    <dt>Running</dt><dd><strong>@(m.Running ? "[+] " : "[-] ")@ModulesPresenter.RunningText(m)</strong></dd>
-                    <dt>Required</dt><dd>@(m.Required ? "Required" : "Optional")</dd>
-                    <dt>Last failure</dt><dd>@m.LastFailure</dd>
-                </dl>
-                @if (_admin) { <div class="mud-actions mud-card-actions">@ActionButtons(m)</div> }
+                <details class="mud-section mud-collapse mud-module" id="mod-@m.Name" data-status="@m.StatusCode" open="@(m.Updating || m.UpdateNeeded)">
+                    <summary>
+                        <span class="mud-module-name">@m.Name</span>
+                        <span class="mud-badge mud-badge-@m.BadgeKind" id="mod-badge-@m.Name">@m.Badge</span>
+                    </summary>
+                    <div class="mud-section-body">
+                        <dl class="mud-facts">
+                            <dt>Repo path</dt><dd>@m.RepoPath</dd>
+                            <dt>Enabled</dt><dd>@(m.Enabled ? "Enabled" : "Not enabled") (ModuleHost:EnabledModules)</dd>
+                            <dt>State</dt><dd><strong>@(m.Running ? "[+] " : "[-] ")@m.RunText</strong></dd>
+                            <dt>Version</dt><dd>@m.Version</dd>
+                            <dt>Required</dt><dd>@(m.Required ? "Required" : "Optional")</dd>
+                            @if (m.LastFailure.Length > 0) { <dt>Last failure</dt><dd>@m.LastFailure</dd> }
+                            <dt>Deployment</dt><dd id="mod-status-@m.Name"><strong>@m.StatusText</strong></dd>
+                            @if (m.StatusDetail.Length > 0) { <dt>Detail</dt><dd id="mod-detail-@m.Name">@m.StatusDetail</dd> }
+                        </dl>
+                        @if (m.Phases.Count > 0)
+                        {
+                            <ol class="mud-phases" id="mod-phases-@m.Name" aria-label="@("Phases of the update of " + m.Name)">
+                                @foreach (var phase in m.Phases)
+                                {
+                                    <li class="mud-phase mud-phase-@phase.Mark.ToString().ToLowerInvariant()" aria-current="@(phase.Mark == PhaseMark.Current ? "step" : null)" data-phase="@phase.Name">
+                                        <span class="mud-phase-label">@phase.Label</span> <span class="mud-phase-mark">@UpdateProgress.MarkText(phase.Mark)</span>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                        @if (m.ResultLine.Length > 0) { <p id="mod-result-@m.Name" class="@(m.ResultState == "failed" ? "mud-error" : "mud-hint")">@m.ResultLine</p> }
+                        @if (m.Updating)
+                        {
+                            <p class="mud-hint" id="mod-elapsed-@m.Name">Updating for @p.ElapsedText.</p>
+                            @if (_admin)
+                            {
+                                <a class="mud-btn mud-btn-block" id="mod-logl-@m.Name" href="#mod-log-sec">Open the log</a>
+                            }
+                        }
+                        @if (_admin)
+                        {
+                            @if (m.UpdateNeeded)
+                            {
+                                <button type="button" id="mod-update-@m.Name" class="mud-btn mud-btn-danger mud-btn-block" data-mutating disabled="@(!p.CanUpdate(m) || _confirmUpdate != null)" @onclick="() => AskOne(m.Name)">Update module</button>
+                            }
+                            <div class="mud-actions">@ActionButtons(m)</div>
+                        }
+                    </div>
+                </details>
             </li>
         }
-        @if (p.Items.Count == 0)
+        @if (p.Entries.Count == 0)
         {
-            <li>No modules found.</li>
+            <li class="mud-empty" id="mod-none">@(p.Loaded ? "No modules found in the branch." : "No module list is available.")</li>
         }
     </ul>
 }
 
 @code {
+    private const string AllKey = "*";
+
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private ModulesPresenter? _presenter;
     private bool _admin;
     private bool _busy;
     private (ModuleAction Action, string Name)? _confirm;
+    private string? _confirmUpdate;
+    private CancellationTokenSource? _polling;
+    private CancellationTokenSource? _headTimer;
 
-    // Start and Restart/Stop buttons, for admins only. Core re-checks the role on every call.
-    private RenderFragment ActionButtons(MUD.Contracts.ModuleInfo m) => __builder =>
+    // Start and Restart/Stop buttons, for admins only. Core re-checks the role on every call. Disabled while that module is being updated.
+    private RenderFragment ActionButtons(ModuleEntry m) => __builder =>
     {
+        var off = _busy || !_presenter!.CanAct(m);
         if (m.Running)
         {
-            <button type="button" class="mud-btn" data-mutating disabled="@_busy" @onclick="() => Ask(ModuleAction.Stop, m.Name)">Stop</button>
+            <button type="button" class="mud-btn" id="mod-stop-@m.Name" data-mutating disabled="@off" @onclick="() => Ask(ModuleAction.Stop, m.Name)">Stop</button>
         }
         else
         {
-            <button type="button" class="mud-btn" data-mutating disabled="@_busy" @onclick="() => RunAsync(ModuleAction.Start, m.Name)">Start</button>
+            <button type="button" class="mud-btn" id="mod-start-@m.Name" data-mutating disabled="@off" @onclick="() => RunAsync(ModuleAction.Start, m.Name)">Start</button>
         }
-        <button type="button" class="mud-btn" data-mutating disabled="@_busy" @onclick="() => Ask(ModuleAction.Restart, m.Name)">Restart</button>
+        <button type="button" class="mud-btn" id="mod-restart-@m.Name" data-mutating disabled="@off" @onclick="() => Ask(ModuleAction.Restart, m.Name)">Restart</button>
     };
 
     protected override async Task OnInitializedAsync()
@@ -101,15 +178,17 @@ else
         var user = (await AuthState).User;
         _admin = user.IsInRole(nameof(AccountRole.Admin));
         var token = user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
-        _presenter = new ModulesPresenter(Core, token);
-        await _presenter.LoadAsync();
+        _presenter = new ModulesPresenter(Core, token, _admin);
+        await _presenter.LoadListAsync();
+        EnsurePolling();
+        StartHeadRefresh();
     }
 
     private async Task RefreshAsync()
     {
         if (_busy || _presenter == null) { return; }
         _busy = true;
-        try { await _presenter.LoadAsync(); }
+        try { await _presenter.LoadListAsync(); EnsurePolling(); }
         finally { _busy = false; }
     }
 
@@ -133,9 +212,91 @@ else
         {
             if (await _presenter.ActAsync(action, name) == ModulesOutcome.Ok)
             {
-                await _presenter.LoadAsync();   // keeps the notice; only the action clears it
+                await _presenter.LoadListAsync();   // keeps the notice; only the action clears it
             }
         }
         finally { _busy = false; }
+    }
+
+    // ---- Update module / Update all modules (admin only; each asks first, core audits first) ----
+
+    private void AskOne(string name) { if (_admin && _presenter?.CanStartUpdate == true) { _confirmUpdate = name; } }
+
+    private void AskAll() { if (_admin && _presenter?.UpdateAllEnabled == true) { _confirmUpdate = AllKey; } }
+
+    private void CancelUpdate() => _confirmUpdate = null;
+
+    private string UpdateConfirmText(string? which) => which == AllKey
+        ? "Update the " + _presenter!.UpdateAllCount + " module(s) that need it? They are built once, one new release is put in place and the running ones are handed over one at a time. The game keeps running."
+        : "Update the module " + which + "? It is built, the new release is put in place and, if it is running, it is handed over to the new build. The game keeps running.";
+
+    private async Task ConfirmUpdateAsync()
+    {
+        var which = _confirmUpdate;
+        _confirmUpdate = null;
+        if (_presenter == null || !_admin || which == null) { return; }
+        if (which == AllKey) { await _presenter.UpdateAllAsync(); } else { await _presenter.UpdateModuleAsync(which); }
+        await _presenter.LoadListAsync();
+        EnsurePolling();
+    }
+
+    // ---- polling: about every 3 seconds while an operation runs (or core is away in the middle of one); the head every 60 seconds while the page is open ----
+    // The loops do not depend on the circuit surviving: if it goes, they end with the component and the reloaded page starts again from what core reads out of its files.
+    private void EnsurePolling()
+    {
+        if (_presenter == null || !_presenter.ShouldPoll || _polling != null) { return; }
+        var source = new CancellationTokenSource();
+        _polling = source;
+        _ = PollLoopAsync(source.Token);
+    }
+
+    private async Task PollLoopAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(ModulesPresenter.PollInterval);
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                var more = await _presenter!.PollAsync(cancellation);
+                await InvokeAsync(StateHasChanged);
+                if (!more) { break; }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+        finally { _polling = null; }
+    }
+
+    private void StartHeadRefresh()
+    {
+        if (_headTimer != null) { return; }
+        var source = new CancellationTokenSource();
+        _headTimer = source;
+        _ = HeadLoopAsync(source.Token);
+    }
+
+    private async Task HeadLoopAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(ModulesPresenter.HeadRefreshInterval);
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                if (_presenter == null || _presenter.ShouldPoll) { continue; }
+                await _presenter.LoadListAsync(cancellation);
+                await InvokeAsync(StateHasChanged);
+                EnsurePolling();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    public void Dispose()
+    {
+        _polling?.Cancel();
+        _polling = null;
+        _headTimer?.Cancel();
+        _headTimer = null;
     }
 }

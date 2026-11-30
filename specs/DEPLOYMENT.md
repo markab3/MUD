@@ -469,6 +469,50 @@ mentions token, secret, password, api key, authorization, bearer, credential or 
 `scripts/tests/update-scripts-test.sh` (the older wrapper call and the `deploy.sh` lock) and `scripts/tests/update-component-test.sh` (the component flow: up to date, deployed but not running, build failure,
 countdown, abort, health failures, lock, kill; fake `deploy.sh`, `systemctl`, `curl`, a temp git remote and a fake core socket).
 
+## Module updates (Modules page; card D of the deploy series)
+
+`/creator/modules` lists the modules of the configured branch and lets an admin update one (**Update module**) or every module that needs it (**Update all modules**). Same lock, same wrapper (`scripts/update-run.sh`),
+same audit rule and the same Update-page progress pieces as the core and website updates (card B); the hand-over itself is card C (MODULES 5.3b). API: ADMIN_API "Module updates".
+
+**Status of a module** (core's `ModuleDeployment.Classify`, over the manifest of `current`, `running/modules/<name>.json`, the head's source tree for the module and the folder on disk):
+
+| Status | Meaning | Update button |
+|---|---|---|
+| In place and up to date | the deployed source tree is the head's; the process runs the deployed commit | no |
+| Out of date | the deployed source tree differs from the head's (the page shows both short shas, commits behind, changed paths) | yes |
+| Not deployed | in the branch, no folder at `<current>/modules/<name>/<name>` and not in the manifest | yes |
+| Wrong place | a folder exists but not that path (another spelling, `MUD.Modules.<X>` as the folder), or the file is not executable | no (a deploy fixes it) |
+| Deployed, not running the deployed build | up to date on disk, but the process runs another commit (it was never handed over) | yes (hand-over only, no build) |
+| Not in the repo (orphan) | deployed or known to core, but the branch has no such module | no |
+| Unknown | the repository was never read (unreachable): no module is called an orphan then | no |
+
+**The flow** (`update-run.sh <branch> <stamp> module:<n> | modules:<a>,<b> <countdown> <hand-over-only list or ->`; names checked against `^[a-z0-9_]+$` again in the wrapper; phases `check, build, verify, place, handover, health`;
+the progress file is `<deploy root>/module-update.json`, mode 600, one result per module):
+
+1. **check**: one fetch of the branch; the head must be readable. A module that is not in the head fails here.
+2. **build**: `deploy.sh --component modules:<a>,<b> --build-only`: ONE pass for all targets, ONE new release folder (everything else hard-linked from `current`), the manifest records each module's commit and source tree.
+3. **verify**: every built module must have an executable at `modules/<n>/<n>` that answers `--describe` with its own name and the current contract version. Any failure here, in the build, or in the place step stops the operation with state
+   `failed` and NOTHING changed: `current` stays, no process is touched (all-or-nothing for the build).
+4. **place**: `deploy.sh --cutover <release>` switches `current` ONCE. No unit is restarted: core, web and telnet keep running their old files.
+5. **handover**: the wrapper sets phase `handover` and waits for core. Core's `ModuleUpdateDriver` (a 1 s timer in `MUD.Main`, only when updates are enabled) sees an operation of ours in this phase (its unit name must match the status
+   file's and the component text must pass the name checks), and for each target in alphabetical order, one at a time, each finished before the next: a module that is not enabled, or not running, is **placed only**
+   ("Deployed; not enabled, not started." / "Deployed; not running. ..."); a running enabled one goes through card C's hand-over (start new, verify Ready, switch, stop old; core records it in `operations.json`).
+   Core writes `<deploy root>/module-handover.json` (mode 600, rename) with the per-module results and `done`. A failed hand-over leaves THAT module on its old build; the others are still handed over.
+   If core does not answer within `MUD_UPDATE_HANDOVER_TIMEOUT` (default 200 s per module + 60) the modules are failed at `start-new`; the new release stays in place.
+6. **health**: each module that was handed over must have a running record with the new commit; otherwise it is failed at `health`.
+
+End states: `ok`; `partial` (some modules failed after the switch; the others are updated; exit 1); `failed` (nothing was updated, or every hand-over failed). The wrapper never rolls back by itself: a failed module keeps serving its old build because
+the hand-over never switched it, and the new release being `current` is harmless (a later core restart would start the new build; see "Rolling back"). "Hand-over only" targets (status Deployed-not-running) skip build and place and just hand over.
+A SIGTERM during the wait ends the operation as failed, not running.
+
+**Security**: the request is a module name (or nothing); targets are recomputed by core from a fresh fetch; argv only; audit before launch; one operation at a time (`update.lock` and the status file); admin on both layers; every line read from the
+files, the build output or a process is run through `UpdateManager.FilterLine` (secrets, tokens, connection strings); files are mode 600 and written by rename.
+
+**Not verified:** a real module update on the live host (a real `dotnet publish` of a module through the wrapper, a real `systemd-run` unit, a hand-over of Desert or Temple with players, `module-handover.json` between the real
+core and the wrapper). The wrapper was run against a fake `deploy.sh`, a fake core and a temp git remote (`scripts/tests/update-module-test.sh`), core against fakes (`MUD.Tests/ModuleUpdateTests.cs`), the page against a fake
+core (`MUD.Web.Tests/ModulesPageTests.cs`) and its HTML in headless Chromium with the real CSS. The live `current` has no `modules/` folder until a deploy by the new script produces one, so every module reads "Not deployed" there
+and the first update would build, place and start nothing for modules that are not running.
+
 ## Triggering deploys after merges to `hermes`
 
 Deploys are never automatic on merge; something has to run the script.
