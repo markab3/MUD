@@ -35,3 +35,22 @@ default maximum of 1000; experience is a `long`; the six ability scores are byte
 - A stored document that lacks the fields loads with the defaults above (not zero, which would mean everyone is dead): each
   property carries `[BsonDefaultValue]`. Extra elements are still ignored (`BsonIgnoreExtraElements`, unchanged).
 - The Admin API and the website do not carry these fields yet; showing them on the Character page and in the player editor is follow-up work.
+
+## Equipment: dominant hand, held, worn and carried items, and the weight limit
+
+A `Living` (player or NPC) has three lists: `Inventory` (carried), `WornItems` and `HeldItems`. Item properties (`weight`, `hands`,
+`wearable`, `slots`) are in specs/ITEM_TEMPLATES.md.
+
+- **Dominant hand**: `Living.DominantHand`, `Right` or `Left`, stored as the string. A document without it loads as `Right`. No command or page changes it yet.
+- **Held items**: `HeldItems` is a list of `HeldItem { Grip, Item }`, `Grip` being `Right`, `Left` or `Both`. A two-handed item is ONE entry with `Both`.
+  Old documents had an empty list, which still loads.
+- **Rules** (on `Living`; each returns an `EquipResult` with the outcome, item, blocking item and slot, never text):
+  - `Wear(item)`: item must be carried and `wearable`; refused when any worn item has any of its slots (exact name; the first conflicting worn item and the slot are reported). A wearable item with no slots always fits.
+  - `Remove(item)`: worn back to carried.
+  - `Wield(item, side)`: item must be carried and `hands` 1 or 2. Two-handed needs both hands free (side ignored). One-handed goes to the named side, else the dominant hand if free, else the other; a busy hand refuses and names its item.
+  - `Lower(item)`: held back to carried.
+- **Weight**: carried weight is the sum over carried, held and worn items (no weight = 0). `Living.MaxCarriedWeight` = 6400 (40 lb, units of 0.1 oz). Only `get` enforces it, in the commit step after the item.take Before chain: an item that would take the total over 6400 stays ("You can't carry any more: a x is too heavy."); several items are taken in order, those that fit. Search rewards and the creator `clone` command bypass it.
+- **On the living**: `MatchObjects` (look, get/drop matching), item verbs (eat, zap) and the command.entered snapshot cover carried, held and worn items. `drop` takes carried items only and tells the player to `lower` or `remove` a held or worn one.
+- **Commands**: `wear <item>`, `remove|unwear <item>`, `wield|hold <item> [left|right]`, `lower|unwield|unhold <item>`. Each saves a player; the room is told in the third person. No new hooks or events.
+- **Display** (`Living.DescribeBelongings()`, used by `inventory` and by looking at a living, which shows it after the description): lines `Holding:`, `Wearing:`, `Carrying:` in that order, each omitted when empty, using the existing list formatter (`a, b and c`, no serial comma). Holding entries end `(right hand)`, `(left hand)` or `(both hands)`. Nothing at all: `You have nothing.` for inventory, no extra lines when looking.
+- Messages: `You wear <a x>.`, `You can't wear <a x>: <a y> already covers <slot>.`, `That can't be worn.`, `You remove <a x>.`, `You hold <a x> in your right|left hand.` / `in both hands.`, `That can't be wielded.`, `Your hands are full: you are holding <a y>.`, `You lower <a x>.`, `You aren't wearing that.`, `You aren't holding that.`

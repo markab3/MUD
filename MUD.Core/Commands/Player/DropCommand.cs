@@ -33,7 +33,12 @@ namespace MUD.Core.Commands
             {
                 // The items go through the item.drop hook (a Before chain only when something is hooked, D3, D54); the
                 // commit below is the move as it always was.
-                var candidates = matchedObjects.OfType<InventoryItem>().ToList();
+                var candidates = matchedObjects.OfType<InventoryItem>().Where(item => commandIssuer.Inventory.Contains(item)).ToList();
+                foreach (InventoryItem notCarried in matchedObjects.OfType<InventoryItem>().Except(candidates))
+                {
+                    commandIssuer.ReceiveMessage(string.Format("You are {0} {1} {2}: {3} it first.", commandIssuer.WornItems.Contains(notCarried) ? "wearing" : "holding", notCarried.ShortDescription.GetArticle(), notCarried.ShortDescription, commandIssuer.WornItems.Contains(notCarried) ? "remove" : "lower"));
+                }
+                if (candidates.Count == 0) { return; }
                 string requested = (string)commandArgs[0];
                 commandIssuer.MoveItemsThrough(BehaviorHooks.ItemDrop, "drop", candidates, allowed =>
                 {
