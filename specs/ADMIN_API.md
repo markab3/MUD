@@ -165,7 +165,7 @@ Backend of the website Modules page. All logic stays in `ModuleSupervisor` (D67,
 ## Terrain library (`List/Get/Create/Update/Delete` of fragments, feature templates and neighbour phrases)
 
 Backend of the terrain library editor (specs/TERRAIN_GENERATORS.md section 6). Logic: `MUD.Core/Administration/AdminApi.Library.cs`; repository
-`ILibraryStore` (`MongoLibraryStore` in production, an in-memory fake in tests); the seed file and loader are in `MUD.Core/Generation/Terrains/LibrarySeed.cs`.
+`TerrainLibraryRepositories` (the fragment, feature, phrase, terrain type and library-meta repositories; in-memory fakes in tests); the seed file and loader are in `MUD.Core/Generation/Terrains/LibrarySeed.cs`.
 
 **Deviation from TERRAIN_GENERATORS.md section 10.** That section sketched one `ListTerrainLibrary` plus `Save*` (with a `create` flag) and a single
 `DeleteLibraryEntity`. This card exposes the explicit set the card asked for instead: for each of `Fragment`, `FeatureTemplate` and `NeighborPhrase` the
@@ -252,7 +252,7 @@ Backend of the website Areas page and of every area dropdown. Logic: `MUD.Core/A
 ## Terrain types (`ListTerrainTypes`, `GetTerrainType`, `CreateTerrainType`, `UpdateTerrainType`, `DeleteTerrainType`)
 
 Backend of the terrain type editor (specs/TERRAIN_GENERATORS.md section 18). A terrain type belongs to an area and owns fragments, feature templates and
-neighbour phrases. Logic: `MUD.Core/Administration/AdminApi.TerrainTypes.cs`; repository `ILibraryStore.TerrainTypes` (`MongoLibraryStore` in
+neighbour phrases. Logic: `MUD.Core/Administration/AdminApi.TerrainTypes.cs`; repository `ITerrainTypeRepository` (`TerrainTypeRepository` in
 production, an in-memory fake in tests); entity and id rules `MUD.Core/Generation/Terrains/TerrainType.cs`. Built by copying the Areas pattern (the five
 touch points: `admin.proto`, `AdminApi.*.cs`, `AdminService.cs`, the `AdminApi` constructor / `World.CreateAdminApi`, and the web client `IAdminClient` /
 `GrpcAdminClient` / `FakeAdminClient`).
@@ -329,7 +329,7 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
   references[] { room_key, entry_id, template_version, stale } }`, creator or admin, read-only, ordered by room key then entry id; `stale` =
   `template_version < current_version` (a missing or non-numeric version is 0). An unknown or blank id, or no store, answers an empty list and
   `current_version` 0. If the template library or the rooms cannot be read the call answers gRPC `Unavailable`. The delete refusal above uses the
-  same scan (`IAdminQueries.RoomsWithTemplateReward(templateId)`: the rooms whose `search.entries` has an element with `reward.templateId` equal
+  same scan (`IRoomRepository.WithTemplateReward(templateId)`: the rooms whose `search.entries` has an element with `reward.templateId` equal
   to the id; `_id` and `search` only); a failing scan makes the delete `FAILED` with the template kept. The count is of rewards, not rooms.
   Not refused (nothing is stored for them): an item taken from a reward, or made by `clone`, never carries a reference.
 - **Web.** `IAdminClient` has `ListItemTemplatesAsync(token, area?)`, `GetItemTemplateAsync` (null for an unknown id), `CreateItemTemplateAsync`,
@@ -512,7 +512,7 @@ Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; repository `ISeedMapRepos
 Card t_76412a51; the model, sources and rules are in `specs/BEHAVIOR_CATALOGUE.md`. Logic: `MUD.Core/Administration/AdminApi.Behaviors.cs`. Five touch points:
 `admin.proto` (`ListBehaviors`, `BehaviorEntry`, `BehaviorHookInfo`, `BehaviorConfigField`, `BehaviorUsage`, `BehaviorSourceInfo`, `BehaviorSourceState`), `AdminApi.Behaviors.cs`,
 `AdminService.cs`, the `AdminApi` constructor (no new dependency: it uses the module control, the queries and the item template store it already has) and the web client
-`IAdminClient.ListBehaviorsAsync`. `IAdminQueries` gains `ListRoomBehaviors()` (default: empty, so existing fakes compile; Mongo reads only `_id` and `behaviors`).
+`IAdminClient.ListBehaviorsAsync`. `IRoomRepository.ListBehaviors()` (Mongo reads only `_id` and `behaviors`).
 
 - **`ListBehaviors(TokenRequest) -> ListBehaviorsReply`**: creator or admin, read-only, no audit. `behaviors[]` are the entries (core first, then modules by name,
   then dormant), each with the authored metadata, `source` (`core`, `module:<name>`, `dormant`), `state` and `usage` (`room_count`, `item_template_count`, and at
@@ -522,7 +522,7 @@ Card t_76412a51; the model, sources and rules are in `specs/BEHAVIOR_CATALOGUE.m
 - All strings are length-capped (the limits in `BehaviorLimits`) and free of `<` and `>`. The catalogue is small (a few dozen entries), so there is no paging and
   no message cap beyond those limits.
 - A module that is stopped keeps its last successful `--describe`: its behaviors show with the state `Stopped` or `Not started`, never as dormant.
-- Tests: `MUD.Tests/BehaviorCatalogueTests.cs`, `ModuleSupervisorTests.cs`. Not verified here: `MongoAdminQueries.ListRoomBehaviors` (no MongoDB in the sandbox).
+- Tests: `MUD.Tests/BehaviorCatalogueTests.cs`, `ModuleSupervisorTests.cs`. Not verified here: `RoomRepository.ListBehaviors` (no MongoDB in the sandbox).
 
 ## Not verified here
 
@@ -536,12 +536,12 @@ and the area filter scans (the collection is small).
 Areas: `AreaRepository` (the collection, duplicate-key handling on insert) and the real backfill on start in `World.CreateAdminApi` were not run
 against a database; the tests use an in-memory `IAreaRepository`.
 
-Terrain library: `MongoLibraryStore` (collections, the multikey indexes, `$inc` of the version, duplicate-key handling) and the real seed-on-start path in `World.CreateAdminApi` were not run against a database; the library tests use an in-memory `ILibraryStore`.
+Terrain library: the terrain library repositories (collections, the multikey indexes, `$inc` of the version, duplicate-key handling) and the real seed-on-start path in `World.CreateAdminApi` were not run against a database; the library tests use in-memory repositories (`FakeLibraryStore`).
 
 Room features: the Mongo write of the `Features` field through the persistence worker was not run against a database; the in-memory fake
 stores the same `$set` document.
 
-MongoDB is not available in the sandbox. The Mongo-backed `MongoAdminQueries` and `MongoAuditStore` were not run against a database, and neither
+MongoDB is not available in the sandbox. The Mongo-backed `RoomRepository` and `PlayerRepository` listings and `AuditRepository` were not run against a database, and neither
 was the persistence-worker path of a real room edit. Everything else is tested over in-memory fakes and over the real Kestrel host on a Unix
 socket (`MUD.Tests/AdminApiTests.cs`, `AdminServiceHostTests.cs`).
 

@@ -56,14 +56,7 @@ namespace MUD.Core.Modules
                 _cache[id] = stored;
             }
 
-            var whole = new BsonDocument
-            {
-                { "_id", id },
-                { "Module", module },
-                { "Key", key },
-                { "Document", stored },
-                { "UpdatedUtc", DateTime.UtcNow }
-            };
+            var entity = new ModuleStateDocument { Id = id, Module = module, Key = key, Document = stored, UpdatedUtc = DateTime.UtcNow };
             try
             {
                 var snapshots = _repository as ISnapshotRepository;
@@ -74,17 +67,16 @@ namespace MUD.Core.Modules
                         Collection = snapshots.CollectionName,
                         Id = id,
                         Kind = PersistKind.Replace,
-                        Doc = whole,
+                        Doc = entity.ToBsonDocument(typeof(ModuleStateDocument)),
                         Reason = "module state"
                     });
                 }
                 else if (snapshots != null)
                 {
-                    if (!snapshots.ReplaceDocument(id, whole)) { return "The database did not accept the state document."; }
+                    if (!snapshots.ReplaceDocument(id, entity.ToBsonDocument(typeof(ModuleStateDocument)))) { return "The database did not accept the state document."; }
                 }
                 else
                 {
-                    var entity = new ModuleStateDocument { Id = id, Module = module, Key = key, Document = stored, UpdatedUtc = DateTime.UtcNow };
                     if (!_repository.Update(entity)) { return "The database did not accept the state document."; }
                 }
             }
