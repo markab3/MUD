@@ -27,7 +27,7 @@ Owner decisions (fixed; they supersede earlier WASM / JSON API / DTO-project tex
 
 From the repo at `d5ed91a` (`hermes`).
 
-### 1.1 Pages (`MUD.Web/Pages`)
+### 1.1 Pages (the Razor Pages before the port; now `MUD.Web/Components/Pages`)
 
 | Route | Page model (lines) | Auth | Handlers / purpose |
 |---|---|---|---|
@@ -184,7 +184,7 @@ unencrypted, so the localhost bind stays; the password page runs over the Signal
 ### 4.1 Pattern: logic classes plus thin components
 
 To keep the existing tests useful, each PageModel's logic moves into a plain scoped class with no `HttpContext`, `ModelState`, `TempData` or `IActionResult`, and the component only binds and renders.
-Naming: `<Page>Presenter` in `MUD.Web/Pages/`. Each takes `IAdminClient` and `CircuitSession`, exposes the same state the page model had (form fields, `Error`, `Notice`, `Rows`, flags), and returns an `Outcome` enum
+Naming: `<Page>Presenter`, in the same folder as its page (see 4.1a). Each takes `IAdminClient` and `CircuitSession`, exposes the same state the page model had (form fields, `Error`, `Notice`, `Rows`, flags), and returns an `Outcome` enum
 (`Ok`, `NoChange`, `Invalid`, `NotFound`, `Denied`, `Unavailable`, `SignedOut`, ...) instead of an `IActionResult`. Message sentences move **verbatim** into `Messages.cs` constants (`LoginModel.GenericError`, `RetiredError`, `UnavailableError`, `RoomEditModel.RegenWarning`, ...).
 
 | PageModel | New components | Notes |
@@ -204,6 +204,20 @@ Naming: `<Page>Presenter` in `MUD.Web/Pages/`. Each takes `IAdminClient` and `Ci
 | `_Layout` | `MainLayout.razor`, `NavShell.razor`, `ReconnectBanner.razor`, `NoticeHost.razor` | section 6 |
 
 Shared UI: `ResponsiveList<T>` (grid >= 600px, card list below), `StickyActionBar`, `PageState` (loading / error / not found wrapper), `ConfirmDialog` (replaces the browser `confirm(...)` of Regen with the same text), `NoticeService` (scoped, lives with the circuit, shows once; lost on a full reload, unlike `TempData`, which is acceptable).
+
+### 4.1a Project layout (one convention)
+
+The `MUD.Web/Pages/` folder is gone; namespaces follow folders. Everything lives under `MUD.Web/Components/`:
+
+- **A page and its presenter sit side by side**: `Components/Pages/<Page>.razor` and `Components/Pages/<Page>Presenter.cs` (namespace `MUD.Web.Components.Pages`). The same folder holds the types only that page uses: its outcome enum, `<Page>Next` result records, its draft type (`RoomEditDraft`, `TerrainDraft`, `PlayerEditDraft`) and `RoomEditSections`. There is no folder per page.
+- **A concept used by several pages or by the layout lives in a folder named for the concept**: `Components/Layout` (`NavMenu`, used by `NavShell`) and `Components/Shared` (`AreaScope`, `BehaviorEditing`, `TerrainLibrary`, `UpdateProgress`, beside the shared `.razor` parts).
+- **Tests mirror the folders**: `MUD.Web.Tests/Components/Pages`, `Components/Shared`, `Components/Layout`. Tests of services, routes and the host stay at the root of `MUD.Web.Tests`.
+
+What the presenter owns and what the page keeps (applies to every page, and was done for RoomEdit, TerrainEdit, PlayerEdit, Update, SeedMapEdit and TerrainList):
+
+- The presenter owns state, validation, the save/redirect decision, the draft and its comparison with the stored form, the open confirmations, and view-model building (labels, texts, row lists). A write method that decides where the page goes returns a small record (`RoomEditNext`, `TerrainEditNext`, `PlayerEditNext`, `SeedMapNext`: Url, Notice) and the page only calls `Notices.Set` and `NavigateTo` on it.
+- The page's `@code` keeps rendering glue: parameters and the circuit token, lifecycle calls, event handlers that call the presenter, `Drafts` (browser storage through JS interop), `Notices`, `Navigation`, the busy flag, timers and `StateHasChanged` plumbing.
+- Not extracted: the draft handling (`Edit`, `SaveDraftAsync`, the `OnAfterRenderAsync` offer) and the one-write-at-a-time busy flag are kept by each page that has them (RoomEdit, TerrainEdit, PlayerEdit have the draft code; the busy flag is also in TerrainList, SeedMapEdit, each with its own). The repetition suggests a concept ("a page with a draft in the browser and a pinned Save bar") but the pages differ in what a draft is compared with, when it is offered and what a finished write means, so no shared base class was made; a later card can name it once those three have settled.
 
 ### 4.2 Rules that must not regress
 
@@ -473,7 +487,7 @@ Not verified here: layout at 360px, touch targets, reconnect behaviour and a sig
 ## Appendix E. Cutover and verification (card t_2375c78f)
 
 Cutover: `Pages/*.cshtml`, their `.cshtml.cs` page models and `Pages/Shared/_Layout.cshtml` are deleted; `AddRazorPages`/`MapRazorPages` are gone; `@page`
-routes lost the `/next` prefix and `WebRoutes.Prefix` is `""` (`WebRoutes.Home` is `/`). The presenters stay in `MUD.Web/Pages/` (namespace `MUD.Web.Pages`);
+routes lost the `/next` prefix and `WebRoutes.Prefix` is `""` (`WebRoutes.Home` is `/`). The presenters sit beside their pages (4.1a; the old `MUD.Web/Pages/` folder is gone);
 `FeatureInput` moved from the deleted `RoomEdit.cshtml.cs` into `RoomEditPresenter.cs` unchanged. Same URLs as before: /login, /character, /creator, /creator/map,
 /creator/rooms/{key}, /creator/players[/{nameKey}], /creator/modules, /creator/terrain[/edit], /account/password, /access-denied; `POST /logout` is the minimal endpoint
 (GET redirects). `scripts/deploy.sh` and the unit are unchanged (publish output contains the Fluent static assets under `wwwroot/_content`). CI needed no change (no workload).
@@ -490,7 +504,7 @@ core-down banner, a role lowered mid-circuit, throttled networks.
 
 ## Appendix F. Site chrome, player page and palette (card t_2e8bcd61)
 
-**Chrome**: see 5.1 and 5.2. Files: `Components/Layout/NavShell.razor` (bar + menu), `MainLayout.razor` (no `FluentLayout`/`FluentHeader` any more), `Pages/NavMenu.cs`, `wwwroot/css/mobile.css`, `wwwroot/js/app.js` (`mudMenu`).
+**Chrome**: see 5.1 and 5.2. Files: `Components/Layout/NavShell.razor` (bar + menu), `MainLayout.razor` (no `FluentLayout`/`FluentHeader` any more), `Components/Layout/NavMenu.cs`, `wwwroot/css/mobile.css`, `wwwroot/js/app.js` (`mudMenu`).
 
 **Player page** (`/character`, `Character.razor` + `CharacterPresenter`): the signed-in player's OWN record. It calls a new read-only Admin rpc, `GetOwnPlayer(TokenRequest) returns (OwnPlayerReply)` (`GetPlayer` is creator-only and takes a name; see ADMIN_API.md). Core picks the player from the token and the request has no name field, so no other player can be asked for. Shown, in a `FluentCard` around a definition list (one column on a phone; label/value columns from 600px): name, role, race, gender, class, current location (room key), short description, long description. Chosen from the real model: these are the fields the player edit page shows plus role and location, and all are safe for the owner. Never in the reply: password, hash, session token, inventory, retired flag (a retired player cannot be signed in), other players. Core down shows `Messages.Unavailable` (the existing core-down sentence); a refused token shows `Messages.CharacterRefused`.
 
