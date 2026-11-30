@@ -1700,10 +1700,10 @@ namespace MUD.Tests
         public void HandOverRefusalsAndNoChangeAreAnsweredWithTheFixedMessageAndWriteNoAuditRow(HandOverPlanResult plan, AdminResult expected)
         {
             Fixture f = ModuleFixture(out _, out _, out _, out string admin);
-            f.Modules.Plan = new HandOverPlanInfo { Result = plan, Message = ModuleSupervisor.HandOverBuildOnlyMessage };
+            f.Modules.Plan = new HandOverPlanInfo { Result = plan, Message = HandOverPlanner.BuildOnlyMessage };
             ModuleActionReply reply = f.Api.StartModuleHandOver(new ModuleRequest { Token = admin, Name = "alpha" });
             Assert.Equal(expected, reply.Result);
-            if (plan != HandOverPlanResult.NotFound) { Assert.Equal(ModuleSupervisor.HandOverBuildOnlyMessage, reply.Message); }
+            if (plan != HandOverPlanResult.NotFound) { Assert.Equal(HandOverPlanner.BuildOnlyMessage, reply.Message); }
             Assert.Empty(f.Audit.Rows);
             Assert.Empty(f.Modules.Begun);
         }

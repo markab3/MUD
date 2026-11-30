@@ -108,6 +108,26 @@ Supervisor: a small hand-written loop inside core, one state machine per module:
 - Core checks for stale module processes at start (D20); the mechanism is G27.
 - Connection watch also feeds dormancy: while a module is not READY, its behaviors on entities are dormant (D10, section 5.2).
 
+### 3a. Code structure of the supervisor (`MUD.Core/Modules`)
+
+`ModuleSupervisor` is the coordinator: it builds the parts below, owns their lifetime, and is the one public door (admin requests, `GetStatuses`, the required gate, hand-over, `Start`/`Stop`). Each part has one reason to change. All state lives in `ModuleTable` under one lock (`ModuleTable.Lock`); all process work runs on the one supervisor thread.
+
+| Type | Concept (one reason to change) | Created by / called by |
+|---|---|---|
+| `ModuleTable`, `ModuleRecord` | the registry of module state; `Statuses()` is what `modules list` and the admin API read (`ModuleStatus`, `ModuleState`) | supervisor / everyone |
+| `ModuleScanner`, `ModuleDescriber` | discovering module folders (D67) and running `--describe` with its timeout and output limit | supervisor / supervisor thread; the describer is also used by `HandOverPlanner` |
+| `ModuleLifecycle` | start, stop, restart request and the watch of ONE module's process (refused, exited, connection lost, start-up timeout, hung) | supervisor / supervisor thread |
+| `RestartPolicy`, `CrashHistory` | the start limit: backoff steps and the crash-loop window that ends in Failed (`ModuleSupervisorOptions` holds the numbers) | lifecycle |
+| `ModuleProcessLauncher`, `ModuleProcess` | building a module process (clean environment, token, output re-logging), the stale-process check (D68, `StaleModuleProcesses`), and ending a process | lifecycle, overlap |
+| `ModuleOverlap`, `StandbyInstance` | the orderly replacement of a running process by a second one: the overlapping restart (5.3a) and the hand-over phases start-new, switch, stop-old (5.3b), and their failure handling | lifecycle (restart, stop, core stop), supervisor (begin hand-over), watch each tick |
+| `HandOverPlanner`, `HandOverPlan`, `HandOverPlanInfo` | the pre-check (rule a): refusals with fixed messages, same-build test, reservation | supervisor (`PrepareHandOver`) |
+| `HandOverReservations` | the one hand-over slot and the expiry of an unbegun reservation | planner, overlap, supervisor |
+| `ModuleConnectionTracker` | turns the registry's Connected/Ready/Disconnected/Refused events into record changes (main instance or standby instance) | supervisor subscribes it |
+| `RequiredModuleGate` | the D21/D70 start-up gate | supervisor |
+| `SupervisorThread`, `GameThreadBridge`, `ModuleReadyAnnouncer`, `OutputTail` | the thread and its request queue; the way back to the game thread; the host's Ready hook; the last lines a candidate printed | supervisor |
+
+The split is structure only: the hand-over ordering (reserve, audit row, spawn standby, standby Ready, switch on the game thread, record update, drain, end old, release), every log line, the admin replies and the `running/modules` records are unchanged. The tests (`ModuleSupervisorTests`, `ModuleHandOverTests`, `HelloModuleTests`) go through `ModuleSupervisor`, so none of the parts needs an interface for a fake; the fixed hand-over messages moved from `ModuleSupervisor` to `HandOverPlanner`. Repeated process-ending code in the launcher (`End` and `EndDetached` differ in whether the record is touched) and the repeated Hand-over/Restart branches in the overlap were left as they are: no single concept spans them.
+
 ## 4. Development workflow (run a module by hand against a core)
 
 1. Run a scratch core with its own run directory and scratch database (the run-directory override variable is a detail for the phase 4 cards).

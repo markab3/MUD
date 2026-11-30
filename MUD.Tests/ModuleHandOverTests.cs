@@ -490,7 +490,7 @@ namespace MUD.Tests
             var t = await RunningOld("ref");
 
             // not configured, no game thread
-            Assert.Equal(ModuleSupervisor.HandOverNotConfiguredMessage, Prepare(Options(R1, deployRoot: false), "ref").Message);
+            Assert.Equal(HandOverPlanner.NotConfiguredMessage, Prepare(Options(R1, deployRoot: false), "ref").Message);
 
             // unknown / malformed names
             Assert.Equal(HandOverPlanResult.NotFound, t.Supervisor.PrepareHandOver("nope").Result);
@@ -501,7 +501,7 @@ namespace MUD.Tests
             SetCurrent(R1);
             HandOverPlanInfo same = t.Supervisor.PrepareHandOver("ref");
             Assert.Equal(HandOverPlanResult.NoChange, same.Result);
-            Assert.Equal(ModuleSupervisor.HandOverSameVersionMessage, same.Message);
+            Assert.Equal(HandOverPlanner.SameVersionMessage, same.Message);
             SetCurrent(R2);
 
             // a different release with an equal source tree is the same build too
@@ -512,15 +512,15 @@ namespace MUD.Tests
             // no executable bit, no build, a wrong name, a wrong contract, a --describe that fails
             string path = Path.Combine(ModulesOf(R2), "ref", "ref");
             File.SetUnixFileMode(path, (UnixFileMode)0x1A4);
-            Assert.Equal(ModuleSupervisor.HandOverNotExecutableMessage, t.Supervisor.PrepareHandOver("ref").Message);
+            Assert.Equal(HandOverPlanner.NotExecutableMessage, t.Supervisor.PrepareHandOver("ref").Message);
             WriteModule(R2, "ref", Describe("ref", "2.0", display: "other"));
-            Assert.Equal(ModuleSupervisor.HandOverNameMismatchMessage, t.Supervisor.PrepareHandOver("ref").Message);
+            Assert.Equal(HandOverPlanner.NameMismatchMessage, t.Supervisor.PrepareHandOver("ref").Message);
             WriteModule(R2, "ref", Describe("ref", "2.0", contract: 99));
-            Assert.Equal(ModuleSupervisor.HandOverContractMessage, t.Supervisor.PrepareHandOver("ref").Message);
+            Assert.Equal(HandOverPlanner.ContractMessage, t.Supervisor.PrepareHandOver("ref").Message);
             WriteModule(R2, "ref", "not json at all");
-            Assert.Equal(ModuleSupervisor.HandOverDescribeFailedMessage, t.Supervisor.PrepareHandOver("ref").Message);
+            Assert.Equal(HandOverPlanner.DescribeFailedMessage, t.Supervisor.PrepareHandOver("ref").Message);
             Directory.Delete(Path.Combine(ModulesOf(R2), "ref"), true);
-            Assert.Equal(ModuleSupervisor.HandOverNoFolderMessage, t.Supervisor.PrepareHandOver("ref").Message);
+            Assert.Equal(HandOverPlanner.NoFolderMessage, t.Supervisor.PrepareHandOver("ref").Message);
 
             // none of these started a process or touched the running module
             Assert.Empty(OperationsRecord.Read(_deploy).Where(o => o.Kind == "handover"));
@@ -548,7 +548,7 @@ namespace MUD.Tests
             supervisor.Start();
             await ConnectReadyAsync(registry, run, R1, "nogt", 1);
             Assert.True(WaitFor(() => StatusOf(supervisor, "nogt").State == ModuleState.Ready));
-            Assert.Equal(ModuleSupervisor.HandOverNoGameThreadMessage, supervisor.PrepareHandOver("nogt").Message);
+            Assert.Equal(HandOverPlanner.NoGameThreadMessage, supervisor.PrepareHandOver("nogt").Message);
         }
 
         [Fact]
@@ -564,7 +564,7 @@ namespace MUD.Tests
             Assert.True(WaitFor(() => StatusOf(supervisor, "idle") != null && StatusOf(supervisor, "idle").Description_IsKnown()));
             HandOverPlanInfo plan = supervisor.PrepareHandOver("idle");
             Assert.Equal(HandOverPlanResult.Refused, plan.Result);
-            Assert.Equal(ModuleSupervisor.HandOverBuildOnlyMessage, plan.Message);
+            Assert.Equal(HandOverPlanner.BuildOnlyMessage, plan.Message);
             Assert.Equal(0, Lines(R2, "idle", ".pids").Length);
             Assert.Empty(OperationsRecord.Read(_deploy));
         }
@@ -576,10 +576,10 @@ namespace MUD.Tests
             Assert.Equal(HandOverPlanResult.Ready, t.Supervisor.PrepareHandOver("rapid").Result);
             HandOverPlanInfo second = t.Supervisor.PrepareHandOver("rapid");           // reserved but not begun yet
             Assert.Equal(HandOverPlanResult.Refused, second.Result);
-            Assert.Equal(ModuleSupervisor.HandOverBusyMessage, second.Message);
+            Assert.Equal(HandOverPlanner.BusyMessage, second.Message);
             Assert.NotNull(t.Supervisor.BeginHandOver("rapid"));
             Assert.Null(t.Supervisor.BeginHandOver("rapid"));                          // a reservation begins once
-            Assert.Equal(ModuleSupervisor.HandOverBusyMessage, t.Supervisor.PrepareHandOver("rapid").Message);   // running now
+            Assert.Equal(HandOverPlanner.BusyMessage, t.Supervisor.PrepareHandOver("rapid").Message);   // running now
             t.Supervisor.RequestRestart("rapid");                                       // an overlapping restart is ignored while it runs
             Assert.True(WaitFor(() => Lines(R2, "rapid", ".pids").Length == 1));
             Thread.Sleep(300);
