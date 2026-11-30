@@ -69,7 +69,7 @@ namespace MUD.Tests
         public void Capture_NamesTheFileItIsCalledFrom_ExistingInTheRepository()
         {
             string captured = SourcePaths.Capture();
-            Assert.Equal("MUD.Tests/BehaviorSourceFileTests.cs", captured);
+            Assert.Equal("MUD.Tests/Behaviors/BehaviorSourceFileTests.cs", captured);
             Assert.True(File.Exists(Path.Combine(Root(), captured.Replace('/', Path.DirectorySeparatorChar))));
         }
 
@@ -99,18 +99,19 @@ namespace MUD.Tests
         [Fact]
         public void ModulesPrintTheirDeclaringFile_InDescribe_AndCoreReadsIt()
         {
-            foreach (var (definition, file, expectedTypes) in new[]
+            // source_file names the file of each behavior class (one file per behavior, in the module's Behaviors folder)
+            foreach (var (definition, files) in new[]
             {
-                (DesertModule.Define(), "MUD.Modules.Desert/DesertModule.cs", 2),
-                (TempleModule.Define(), "MUD.Modules.Temple/TempleModule.cs", 2),
-                (HelloModule.Define(), "MUD.Modules.Hello/HelloModule.cs", 1),
+                (DesertModule.Define(), new[] { "MUD.Modules.Desert/Behaviors/DesertStormExposureBehavior.cs", "MUD.Modules.Desert/Behaviors/DesertStormRoomBehavior.cs" }),
+                (TempleModule.Define(), new[] { "MUD.Modules.Temple/Behaviors/TempleLeverBehavior.cs", "MUD.Modules.Temple/Behaviors/TempleTrapBehavior.cs" }),
+                (HelloModule.Define(), new[] { "MUD.Modules.Hello/Behaviors/HelloGreeterBehavior.cs" }),
             })
             {
                 string json = ModuleRunner.Describe(definition);
                 ModuleDescription description = ModuleDescription.Parse(json, out _);
-                Assert.Equal(expectedTypes, description.Behaviors.Count);
-                Assert.All(description.Behaviors, b => Assert.Equal(file, b.SourceFile));
-                Assert.True(File.Exists(Path.Combine(Root(), file.Replace('/', Path.DirectorySeparatorChar))), file);
+                Assert.Equal(files.Length, description.Behaviors.Count);
+                Assert.Equal(files, description.Behaviors.Select(b => b.SourceFile).OrderBy(f => f, StringComparer.Ordinal).ToArray());
+                foreach (string file in files) { Assert.True(File.Exists(Path.Combine(Root(), file.Replace('/', Path.DirectorySeparatorChar))), file); }
             }
         }
 

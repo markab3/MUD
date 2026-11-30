@@ -82,6 +82,16 @@ namespace MUD.Modules.Sdk
             return this;
         }
 
+        /// <summary>Provides one behavior type implemented as a ModuleBehavior (one class, one file, per behavior type). Same rules as the lambda overload.</summary>
+        public ModuleDefinition Behavior(ModuleBehavior behavior)
+        {
+            if (behavior == null) { throw new ArgumentNullException(nameof(behavior)); }
+            if (string.IsNullOrWhiteSpace(behavior.Type)) { throw new ArgumentException("A behavior needs a type name.", nameof(behavior)); }
+            if (_behaviors.ContainsKey(behavior.Type)) { throw new InvalidOperationException("The behavior type '" + behavior.Type + "' is already registered."); }
+            _behaviors[behavior.Type] = new BehaviorRegistration(behavior.Type, behavior.Hooks ?? new string[0], behavior.HandleAsync, behavior.Metadata, behavior.SourceFile);
+            return this;
+        }
+
         public ModuleDefinition Start(Func<ModuleContext, Task> onStart)
         {
             OnStart = onStart;

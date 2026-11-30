@@ -336,13 +336,17 @@ namespace MUD.Tests
 
         // The module schemas were checked against the keys the modules read: the literal names in `call.Config, "x"` reads, from the source.
         [Theory]
-        [InlineData("MUD.Modules.Hello/HelloModule.cs", "hello")]
-        [InlineData("MUD.Modules.Desert/DesertModule.cs", "desert")]
-        [InlineData("MUD.Modules.Temple/TempleModule.cs", "temple")]
-        public void ModuleSchemaFieldNamesEqualTheConfigKeysTheModuleCodeReads(string file, string module)
+        [InlineData("MUD.Modules.Hello/Behaviors", "hello")]
+        [InlineData("MUD.Modules.Desert/Behaviors", "desert")]
+        [InlineData("MUD.Modules.Temple/Behaviors", "temple")]
+        public void ModuleSchemaFieldNamesEqualTheConfigKeysTheModuleCodeReads(string behaviorsFolder, string module)
         {
             var read = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (Match m in Regex.Matches(Source(file), "call\\.Config, \"(\\w+)\"")) { read.Add(m.Groups[1].Value); }
+            // one file per behavior: the keys are read in the module project's Behaviors folder
+            foreach (string behaviorFile in Directory.GetFiles(Path.Combine(Root(), behaviorsFolder), "*.cs"))
+            {
+                foreach (Match m in Regex.Matches(File.ReadAllText(behaviorFile), "call\\.Config, \"(\\w+)\"")) { read.Add(m.Groups[1].Value); }
+            }
             Assert.NotEmpty(read);
             ModuleDescription d = Parse(ModuleRunner.Describe(Define(module)));
             var documented = new SortedSet<string>(d.Behaviors.SelectMany(b => b.Config.Select(f => f.Name)), StringComparer.Ordinal);
