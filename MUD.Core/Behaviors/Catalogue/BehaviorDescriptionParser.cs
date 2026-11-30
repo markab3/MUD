@@ -10,7 +10,7 @@ namespace MUD.Core.Behaviors.Catalogue
     /// Never throws for bad input.
     ///
     ///   { "type": "DesertStormRoom", "title": "...", "summary": "...", "description": "...", "since": "1.0.0",
-    ///     "source_file": "MUD.Modules.Desert/DesertModule.cs",
+    ///     "source_file": "MUD.Modules.Desert/Behaviors/DesertStormRoomBehavior.cs",
     ///     "hooks": [ { "hook": "heartbeat", "required": true, "note": "..." } ],
     ///     "applies_to": [ "room" ],
     ///     "config": [ { "name": "step_s", "type": "integer", "required": false, "default": 10, "min": 1, "max": 600, "values": [], "description": "..." } ],
