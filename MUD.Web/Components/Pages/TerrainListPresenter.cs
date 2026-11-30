@@ -152,6 +152,72 @@ public sealed class TerrainListPresenter
 
     public string CurrentKey => StateKey(Area, Terrain, Tab, TextFilter, TagFilter);
 
+    // ---- what the page keeps between renders: the open delete confirmations, and the write-then-reload decisions ----
+
+    // The entry row whose delete confirmation is open.
+    public Row? ConfirmEntry { get; private set; }
+
+    // The terrain type id whose delete confirmation is open.
+    public string? ConfirmType { get; private set; }
+
+    public void AskEntry(Row row) => ConfirmEntry = row;
+
+    public void CancelEntry() => ConfirmEntry = null;
+
+    public void AskType() => ConfirmType = Terrain;
+
+    public void CancelType() => ConfirmType = null;
+
+    // "id - Name" unless the name says nothing more than the id.
+    public static string TypeLabel(TerrainTypeRecord t) =>
+        string.IsNullOrWhiteSpace(t.Name) || t.Name == t.Id ? t.Id : t.Id + " - " + t.Name;
+
+    public string EmptyText(string plural) =>
+        "No " + plural + " for this terrain type." + (FilterActive ? " Nothing matches the filters." : string.Empty);
+
+    // After a successful write the lists are read again and the notice of the write is kept. The methods below that return a bool say true
+    // when the page's address no longer names what is shown (the chosen terrain type changed), so the page rewrites it.
+    private async Task ReloadKeepingNoticeAsync(string? terrain, CancellationToken cancellation)
+    {
+        var notice = Notice;
+        await LoadAsync(Area, terrain, Tab, TextFilter, TagFilter, cancellation);
+        Notice = notice;
+    }
+
+    // Saving the current terrain type reloads the page's data (the selects show its new name).
+    public async Task SaveCurrentTypeAndReloadAsync(CancellationToken cancellation = default)
+    {
+        if (await SaveCurrentTypeAsync(cancellation) == TerrainListOutcome.Ok) { await ReloadKeepingNoticeAsync(Terrain, cancellation); }
+    }
+
+    // The new terrain type becomes the chosen one.
+    public async Task<bool> SaveNewTypeAndReloadAsync(CancellationToken cancellation = default)
+    {
+        if (await SaveTypeAsync(cancellation) != TerrainListOutcome.Ok) { return false; }
+        await ReloadKeepingNoticeAsync(CreatedId ?? Terrain, cancellation);
+        return true;
+    }
+
+    // The confirmed delete of the open terrain type: the page then has no terrain type chosen.
+    public async Task<bool> DeleteConfirmedTypeAndReloadAsync(CancellationToken cancellation = default)
+    {
+        var id = ConfirmType;
+        ConfirmType = null;
+        if (id == null) { return false; }
+        if (await DeleteTypeAsync(id, cancellation) != TerrainListOutcome.Ok) { return false; }
+        await ReloadKeepingNoticeAsync(null, cancellation);
+        return true;
+    }
+
+    // The confirmed delete of the open entry; the kind and id come from the row the user tapped.
+    public async Task DeleteConfirmedEntryAndReloadAsync(CancellationToken cancellation = default)
+    {
+        var row = ConfirmEntry;
+        ConfirmEntry = null;
+        if (row == null) { return; }
+        if (await DeleteAsync(row.Kind, row.Id, cancellation) == TerrainListOutcome.Ok) { await ReloadKeepingNoticeAsync(Terrain, cancellation); }
+    }
+
     // ---- entries ----
 
     // Deletes one entry. Sets Notice (fixed sentence or core's message) on any reply, Error when core cannot be reached or refuses the

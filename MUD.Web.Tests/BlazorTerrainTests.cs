@@ -823,7 +823,10 @@ public class TerrainPresenterTests
         // No button deletes directly: the only DeleteAsync call is the confirm handler's.
         Assert.DoesNotContain("@onclick=\"() => ConfirmDeleteAsync", src);
         Assert.DoesNotContain("@onclick=\"() => p.DeleteAsync", src);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(src, @"\.DeleteAsync\("));
+        // The page holds no delete call of its own; the confirm handler asks the presenter, whose confirm method holds the one DeleteAsync call.
+        Assert.DoesNotContain(".DeleteAsync(", src);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(src, @"DeleteConfirmedEntryAndReloadAsync\("));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Read("MUD.Web/Components/Pages/TerrainListPresenter.cs"), @"\bDeleteAsync\(row\.Kind"));
         Assert.Contains("mud-table-wrap", src);
         Assert.Contains("mud-cards", src);
         // The tabs are gone: collapsible sections instead.

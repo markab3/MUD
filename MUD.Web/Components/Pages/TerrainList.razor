@@ -31,7 +31,7 @@ else
                 <select id="tl-terrain" value="@p.Terrain" @onchange="e => ChooseTerrain(e.Value?.ToString())">
                     @foreach (var t in p.Types)
                     {
-                        <option value="@t.Id" selected="@(p.Terrain == t.Id)">@TypeLabel(t)</option>
+                        <option value="@t.Id" selected="@(p.Terrain == t.Id)">@TerrainListPresenter.TypeLabel(t)</option>
                     }
                 </select></div>
         }
@@ -53,9 +53,9 @@ else
                         ResultText="@LiveFilterRunner.Count(p.Rows.Count, "entry", "entries")" />
         </div>
     }
-    @if (_confirm != null)
+    @if (p.ConfirmEntry != null)
     {
-        <ConfirmDialog Label="Confirm delete" Text="@(Messages.TerrainDeleteConfirm + " (" + _confirm.Id + ")")" ConfirmText="Delete"
+        <ConfirmDialog Label="Confirm delete" Text="@(Messages.TerrainDeleteConfirm + " (" + p.ConfirmEntry.Id + ")")" ConfirmText="Delete"
                        Busy="_busy" OnConfirm="ConfirmDeleteAsync" OnCancel="CancelDelete" />
     }
 
@@ -87,9 +87,9 @@ else
                             <span class="mud-hint">(optional)</span></div>
                     </form>
                     <button type="button" class="mud-btn mud-btn-danger mud-btn-block" id="tl-deltype" data-mutating disabled="@_busy" @onclick="AskType">Delete @p.CurrentType.Id</button>
-                    @if (_confirmType != null)
+                    @if (p.ConfirmType != null)
                     {
-                        <ConfirmDialog Label="Confirm delete" Text="@("Delete this terrain type? (" + _confirmType + ")")" ConfirmText="Delete"
+                        <ConfirmDialog Label="Confirm delete" Text="@("Delete this terrain type? (" + p.ConfirmType + ")")" ConfirmText="Delete"
                                        Busy="_busy" OnConfirm="ConfirmDeleteTypeAsync" OnCancel="CancelDeleteType" />
                     }
                 </section>
@@ -152,8 +152,6 @@ else
     [SupplyParameterFromQuery(Name = "tag")] public string? TagFilter { get; set; }
 
     private TerrainListPresenter? _presenter;
-    private TerrainListPresenter.Row? _confirm;
-    private string? _confirmType;
     private readonly LiveUrlEchoes _echoes = new();
     private string? _currentKey;
     private string _token = string.Empty;
@@ -187,7 +185,7 @@ else
                     }
                     @if (rows.Count == 0)
                     {
-                        <tr><td colspan="4">@EmptyText(plural)</td></tr>
+                        <tr><td colspan="4">@_presenter.EmptyText(plural)</td></tr>
                     }
                     </tbody>
                 </table>
@@ -209,7 +207,7 @@ else
                 }
                 @if (rows.Count == 0)
                 {
-                    <li>@EmptyText(plural)</li>
+                    <li>@_presenter.EmptyText(plural)</li>
                 }
             </ul>
         </section>
@@ -229,15 +227,7 @@ else
         presenter.Notice = Notices.Take();
         _presenter = presenter;
         _currentKey = key;
-        _confirm = null;
-        _confirmType = null;
     }
-
-    private static string TypeLabel(Contracts.TerrainTypeRecord t) =>
-        string.IsNullOrWhiteSpace(t.Name) || t.Name == t.Id ? t.Id : t.Id + " - " + t.Name;
-
-    private string EmptyText(string plural) =>
-        "No " + plural + " for this terrain type." + (_presenter?.FilterActive == true ? " Nothing matches the filters." : string.Empty);
 
     // Choosing an area drops the terrain: the page then picks the first terrain type of that area (or none).
     private void ChooseArea(string? area) =>
@@ -257,101 +247,47 @@ else
     {
         if (_presenter == null) { return; }
         _presenter.ApplyFilters(text, tag);
-        var key = _presenter.CurrentKey;
+        RewriteAddress();
+    }
+
+    // Keeps the address in step (replace): the page shows what the address names, so the echo of this change is not reloaded.
+    private void RewriteAddress()
+    {
+        var p = _presenter!;
+        var key = p.CurrentKey;
         if (key != _currentKey) { _echoes.Expect(key); }
         _currentKey = key;
-        Navigation.NavigateTo(TerrainListPresenter.ListUrl(_presenter.Area, _presenter.Terrain, _presenter.Tab, _presenter.TextFilter, _presenter.TagFilter), new NavigationOptions { ReplaceHistoryEntry = true });
+        Navigation.NavigateTo(TerrainListPresenter.ListUrl(p.Area, p.Terrain, p.Tab, p.TextFilter, p.TagFilter), new NavigationOptions { ReplaceHistoryEntry = true });
     }
 
-    private void Ask(TerrainListPresenter.Row row) => _confirm = row;
+    private void Ask(TerrainListPresenter.Row row) => _presenter?.AskEntry(row);
 
-    private void CancelDelete() => _confirm = null;
+    private void CancelDelete() => _presenter?.CancelEntry();
 
-    private void AskType() => _confirmType = _presenter?.Terrain;
+    private void AskType() => _presenter?.AskType();
 
-    private void CancelDeleteType() => _confirmType = null;
+    private void CancelDeleteType() => _presenter?.CancelType();
 
-    // One write at a time: a double tap cannot send two requests. Saving the current terrain type reloads the page's data (the selects show its new name).
-    private async Task SaveCurrentTypeAsync()
+    // One write at a time: a double tap cannot send two requests.
+    private async Task RunAsync(Func<Task> action)
     {
         if (_busy || _presenter == null) { return; }
         _busy = true;
-        try
-        {
-            var p = _presenter;
-            if (await p.SaveCurrentTypeAsync() == TerrainListOutcome.Ok)
-            {
-                var notice = p.Notice;
-                await p.LoadAsync(p.Area, p.Terrain, p.Tab, p.TextFilter, p.TagFilter);
-                p.Notice = notice;
-            }
-        }
+        try { await action(); }
         finally { _busy = false; }
     }
 
-    private async Task SaveNewTypeAsync()
-    {
-        if (_busy || _presenter == null) { return; }
-        _busy = true;
-        try
-        {
-            var p = _presenter;
-            if (await p.SaveTypeAsync() == TerrainListOutcome.Ok)
-            {
-                var notice = p.Notice;
-                var created = p.CreatedId;
-                await p.LoadAsync(p.Area, created ?? p.Terrain, p.Tab, p.TextFilter, p.TagFilter);
-                p.Notice = notice;
-                // Keep the address in step (replace): the new terrain type is the chosen one.
-                var key = p.CurrentKey;
-                if (key != _currentKey) { _echoes.Expect(key); }
-                _currentKey = key;
-                Navigation.NavigateTo(TerrainListPresenter.ListUrl(p.Area, p.Terrain, p.Tab, p.TextFilter, p.TagFilter), new NavigationOptions { ReplaceHistoryEntry = true });
-            }
-        }
-        finally { _busy = false; }
-    }
+    private Task SaveCurrentTypeAsync() => RunAsync(() => _presenter!.SaveCurrentTypeAndReloadAsync());
 
-    private async Task ConfirmDeleteTypeAsync()
+    private Task SaveNewTypeAsync() => RunAsync(async () =>
     {
-        var id = _confirmType;
-        if (_busy || id == null || _presenter == null) { return; }
-        _busy = true;
-        _confirmType = null;
-        try
-        {
-            var p = _presenter;
-            if (await p.DeleteTypeAsync(id) == TerrainListOutcome.Ok)
-            {
-                var notice = p.Notice;
-                await p.LoadAsync(p.Area, null, p.Tab, p.TextFilter, p.TagFilter);
-                p.Notice = notice;
-                var key = p.CurrentKey;
-                if (key != _currentKey) { _echoes.Expect(key); }
-                _currentKey = key;
-                Navigation.NavigateTo(TerrainListPresenter.ListUrl(p.Area, p.Terrain, p.Tab, p.TextFilter, p.TagFilter), new NavigationOptions { ReplaceHistoryEntry = true });
-            }
-        }
-        finally { _busy = false; }
-    }
+        if (await _presenter!.SaveNewTypeAndReloadAsync()) { RewriteAddress(); }
+    });
 
-    // One write at a time: a double tap cannot send two deletes. The kind and id come from the row the user tapped.
-    private async Task ConfirmDeleteAsync()
+    private Task ConfirmDeleteTypeAsync() => RunAsync(async () =>
     {
-        var row = _confirm;
-        if (_busy || row == null || _presenter == null) { return; }
-        _busy = true;
-        _confirm = null;
-        try
-        {
-            var p = _presenter;
-            if (await p.DeleteAsync(row.Kind, row.Id) == TerrainListOutcome.Ok)
-            {
-                var notice = p.Notice;
-                await p.LoadAsync(p.Area, p.Terrain, p.Tab, p.TextFilter, p.TagFilter);
-                p.Notice = notice;
-            }
-        }
-        finally { _busy = false; }
-    }
+        if (await _presenter!.DeleteConfirmedTypeAndReloadAsync()) { RewriteAddress(); }
+    });
+
+    private Task ConfirmDeleteAsync() => RunAsync(() => _presenter!.DeleteConfirmedEntryAndReloadAsync());
 }
