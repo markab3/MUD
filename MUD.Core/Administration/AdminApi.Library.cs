@@ -198,8 +198,6 @@ namespace MUD.Core.Administration
             catch (Exception ex) when (ex is not OutOfMemoryException) { return LibraryFailed("read", kind, id, ex); }
             if (create && stored != null) { return LibraryReply(AdminResult.AlreadyExists, LibraryAlreadyExistsMessage); }
             if (!create && stored == null) { return LibraryReply(AdminResult.NotFound, LibraryNotFoundMessage); }
-            // The retired `terrains` array of a migrated document is kept as it is (the record does not carry it).
-            if (stored is ITerrainScoped storedScope && entity is ITerrainScoped newScope) { newScope.LegacyTerrains = storedScope.LegacyTerrains; }
             if (prepare != null) { prepare(entity, stored); }
 
             BsonDocument after = kind.ToDocument(entity);

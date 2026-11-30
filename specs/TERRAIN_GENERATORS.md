@@ -273,7 +273,7 @@ All in the world database; accessed only by core.
 | `terrain_neighbor_phrases` | entity `id` | `{_id, terrain, neighborTerrain, text, weight, merge, updatedAt, updatedBy}` |
 | `terrain_meta` | `"library"` | `{_id: "library", version: int, seededAt}` |
 
-Index: `terrain` on each entity collection (a migrated document also keeps its retired `terrains` array, ignored). Terrain type deletion is refused while any entity is scoped to it or names it as neighbour (section 18). Entity deletion removes the document (no tombstone); update's "template deleted" case
+Index: `terrain` on each entity collection. Terrain type deletion is refused while any entity is scoped to it or names it as neighbour (section 18). Entity deletion removes the document (no tombstone); update's "template deleted" case
 is therefore "no document with that `_id`" (section 9.3). Edits go through the audit store like web room edits (D34, per-field rows); the
 collection name in the audit row is the entity collection.
 
@@ -756,18 +756,7 @@ neighbour phrases.**
   creates area `default` (name `Default`), 4 terrain types (grass, forest, river, ocean), 13 fragments, 4 feature templates and 12 neighbour phrases. Shared
   entries are split: the first terrain keeps the original id, every other terrain gets a copy with id `<id>-<terrain local>` (`boulder-grey` on grass,
   `boulder-grey-forest` on forest; `river-near` / `river-near-forest`; `ocean-near`, `ocean-near-forest`, `ocean-near-river`; ...).
-- **Migration** (`LibraryMigration`, run at core start after the seed, logs what it did; MUD.Main content directory `maps/*.map.yaml`): for every
-  fragment, feature template or phrase WITHOUT a `terrain` field, for each name in its legacy `terrains` list find the maps whose legend uses that
-  name; create the area (if missing, from the map's generator block) and the terrain type `<area>.<name>` (if missing), and write the scoped entry
-  (the first terrain keeps the id, every other gets a copy `<id>-<local>`; if that id is taken by another entry, `<id>-<area>-<local>`). A phrase's
-  `neighborTerrain` is resolved in the same area (a map that does not use the neighbour name gets no copy). **A name used by no map file, and any
-  entry whose legacy list is empty, is NOT migrated: its id is logged and the document is left untouched.** The legacy `terrains` array stays on
-  migrated documents (ignored from now on; a later cleanup can drop it). The library version is bumped once when anything was migrated, so regen and
-  update see a change. Idempotent: a document that has a `terrain` is never read again, every other write is an insert that refuses an existing id,
-  and the original is replaced last, so a run that died half way is finished by the next one.
-  Against the live data (db `testmud`: 13 fragments, 3 features, 6 phrases, no `sample_land` area record): area `sample_land` with 4 terrain types,
-  13 fragments, 4 feature templates (3 originals + `boulder-grey-forest`) and 12 phrases (6 originals + 6 copies), 22 documents moved, 7 copies,
-  version 1 -> 2. These numbers come from `LibraryMigrationTests`, which uses the live-shaped data; the Mongo path was not run here.
+- **Migration (removed).** The startup conversion of legacy library documents (a `terrains` list, no `terrain`) onto terrain types, `LibraryMigration`, was removed after completion on 2026-11-29. The seeding above stays (`LibrarySeed`). A stored legacy `terrains` array is ignored on read and not written back.
 - **Not part of this card:** the website pages (the next card reworks them; for now the terrains multi-select is a single terrain-type dropdown
   across all areas, and the "Unassigned" tab is gone), NPC templates.
 
@@ -789,7 +778,7 @@ A **seed map** is a generator ASCII map (`generator`, `grid`, `legend`, `templat
 - **One source.** `IMapSource` (`Names()`, `ReadText(name)`, `AreaOf(name)`): `StoreMapSource` (the collection first, the file directory for a name without a record; a database
   failure throws, it is not hidden by the fallback) and `FileMapSource`. Everything that reads a map goes through it: `MapFileService` (`genmap`, dry run included),
   `GenerationService` (regen and update of generated rooms, `regen`/`update` commands), `AdminApi.ListTerrainColors` (World colours; each colour carries the map's `area`),
-  `MapAreaReader.ReadSource` (the library migration), and the terrain page's legend-name suggestions (they use the colour list, matched by the map's area).
+  `MapAreaReader.ReadSource`, and the terrain page's legend-name suggestions (they use the colour list, matched by the map's area).
   A map made on the website therefore colours the World and feeds the suggestions with no deploy. Regen of an existing generated room gives byte-identical output through
   either source when the texts are equal (`MapSourceRegenDeterminismTests`).
 - **`genmap`** still writes `<content>/<prefix>.yaml` (and `import` loads it) and keeps its `dry` option; only where the map text is read from changed.
