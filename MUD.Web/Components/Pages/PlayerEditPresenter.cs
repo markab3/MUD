@@ -6,6 +6,9 @@ namespace MUD.Web.Components.Pages;
 public enum PlayerEditOutcome { Ok, NoChange, Invalid, Failed, Missing }
 public enum PlayerEditMissing { None, NotFound, Unavailable, Forbidden }
 
+// What the page does after a save: Done (the form is the stored one now, so drop the draft), then go to Url with Notice when there is a Url.
+public sealed record PlayerEditNext(bool Done, string? Url, string? Notice);
+
 // The player edit logic (moved from PlayerEditModel), free of HttpContext, ModelState and IActionResult (WEB_BLAZOR.md 4.1).
 // Core applies the rules, audits every changed field and updates the live player; edits are last write wins (D30). The name key comes
 // from the route only and has no setter. There is no name, inventory, equipment, location or credential member. All messages are fixed
@@ -66,6 +69,63 @@ public sealed class PlayerEditPresenter
         }
         catch (CoreUnavailableException) { return Gone(PlayerEditMissing.Unavailable, Messages.Unavailable); }
         catch (CoreRefusedException) { return Gone(PlayerEditMissing.Forbidden, Messages.PlayerForbidden); }
+    }
+
+    // ---- what the page keeps between renders: the form as core gave it, the draft the browser offers, the retire confirmation
+
+    private PlayerEditDraft? _stored;
+
+    // The browser's saved draft, offered to the user when it differs from what core returned.
+    public PlayerEditDraft? DraftOffer { get; private set; }
+
+    // Newly retiring a character asks first (touch-sized confirmation); every other save goes straight through.
+    public bool ConfirmRetire { get; private set; }
+
+    public void CancelRetire() => ConfirmRetire = false;
+
+    // True when the save should go ahead now; false when the page must first show the retire confirmation.
+    public bool Submit()
+    {
+        if (WouldRetire) { ConfirmRetire = true; return false; }
+        return true;
+    }
+
+    // The form as the draft sees it; null while there is no form.
+    public PlayerEditDraft? Snapshot() => IsMissing ? null : PlayerEditDraft.From(this);
+
+    // What core gave us last: the draft is not worth keeping while it equals this.
+    public void RememberStored() => _stored = Snapshot();
+
+    public bool MatchesStored(PlayerEditDraft snapshot) => _stored != null && snapshot.SameAs(_stored);
+
+    public bool OfferDraft(PlayerEditDraft? draft)
+    {
+        if (draft == null || _stored == null || draft.SameAs(_stored)) { return false; }
+        DraftOffer = draft;
+        return true;
+    }
+
+    public void DropDraftOffer() => DraftOffer = null;
+
+    public void RestoreDraft()
+    {
+        var d = DraftOffer;
+        DraftOffer = null;
+        if (d == null) { return; }
+        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class;
+        // A role or retired flag the editor may not set is not taken from a draft; core would refuse it anyway.
+        if (CanSetRetired) { Retired = d.Retired; }
+        if (CanSetRole) { Role = d.Role == AccountRole.Admin ? Role : d.Role; }
+    }
+
+    // Saves and says what the page does next: Done (Ok or no change: the form is the stored one now, so drop the draft) and, after Ok, the
+    // parent list (the players) with the notice.
+    public async Task<PlayerEditNext> SaveAndSettleAsync(CancellationToken cancellation = default)
+    {
+        var outcome = await SaveAsync(cancellation);
+        var done = outcome is PlayerEditOutcome.Ok or PlayerEditOutcome.NoChange;
+        if (done) { RememberStored(); }
+        return new PlayerEditNext(done, outcome == PlayerEditOutcome.Ok ? WebRoutes.Players : null, outcome == PlayerEditOutcome.Ok ? Notice ?? Messages.PlayerSaved : null);
     }
 
     public async Task<PlayerEditOutcome> SaveAsync(CancellationToken cancellation = default)

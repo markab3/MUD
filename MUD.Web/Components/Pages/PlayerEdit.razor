@@ -34,7 +34,7 @@ else
     }
     else
     {
-        @if (_draftOffer != null)
+        @if (_presenter.DraftOffer != null)
         {
             <div class="mud-draft" role="status">
                 <p>@Messages.PlayerDraftFound</p>
@@ -68,7 +68,7 @@ else
             {
                 <div class="mud-check"><label><input type="checkbox" checked="@p.Retired" @onchange="e => Edit(() => p.Retired = (bool)(e.Value ?? false))" /> Retired (the character can no longer log in)</label></div>
             }
-            @if (_confirmRetire)
+            @if (_presenter.ConfirmRetire)
             {
                 <ConfirmDialog Label="Confirm retire" Text="@Messages.RetirePlayerConfirm" ConfirmText="Retire and save"
                                Busy="_busy" OnConfirm="ConfirmRetireAsync" OnCancel="CancelRetire" />
@@ -87,61 +87,30 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private PlayerEditPresenter? _presenter;
-    private PlayerEditDraft? _draftOffer;
-    private PlayerEditDraft? _stored;
     private string? _loadedKey;
     private string _draftKey = string.Empty;
     private bool _busy;
-    private bool _confirmRetire;
-
-    // The editable fields kept in the browser while editing (WEB_BLAZOR.md 6.4). No secret is in here: the player edit form has none.
-    public sealed class PlayerEditDraft
-    {
-        public string? Short { get; set; }
-        public string? Long { get; set; }
-        public string? Race { get; set; }
-        public string? Gender { get; set; }
-        public string? Class { get; set; }
-        public bool Retired { get; set; }
-        public AccountRole Role { get; set; }
-
-        public bool SameAs(PlayerEditDraft other) =>
-            System.Text.Json.JsonSerializer.Serialize(this) == System.Text.Json.JsonSerializer.Serialize(other);
-    }
 
     protected override async Task OnParametersSetAsync()
     {
         if (_loadedKey == NameKey) { return; }
         _loadedKey = NameKey;
-        _draftOffer = null;
-        _confirmRetire = false;
         var user = (await AuthState).User;
         var token = user.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         var editor = Enum.TryParse<AccountRole>(user.FindFirstValue(ClaimTypes.Role), out var role) ? role : AccountRole.Player;
         _draftKey = DraftStore.KeyFor(user.FindFirstValue(ClaimTypes.Name) ?? string.Empty, WebRoutes.PlayerEdit(NameKey));
         var presenter = new PlayerEditPresenter(Core, token, editor, NameKey);
         await presenter.LoadAsync();
+        presenter.RememberStored();
         _presenter = presenter;
-        _stored = Snapshot();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // JS interop is only available after the first render; the offer is made once, when the player loaded.
         if (!firstRender || _presenter == null || _presenter.IsMissing || !_presenter.CanEdit) { return; }
-        var draft = await Drafts.LoadAsync<PlayerEditDraft>(_draftKey);
-        if (draft != null && _stored != null && !draft.SameAs(_stored))
-        {
-            _draftOffer = draft;
-            StateHasChanged();
-        }
+        if (_presenter.OfferDraft(await Drafts.LoadAsync<PlayerEditDraft>(_draftKey))) { StateHasChanged(); }
     }
-
-    private PlayerEditDraft? Snapshot() => _presenter == null || _presenter.IsMissing ? null : new PlayerEditDraft
-    {
-        Short = _presenter.Short, Long = _presenter.Long, Race = _presenter.Race, Gender = _presenter.Gender, Class = _presenter.Class,
-        Retired = _presenter.Retired, Role = _presenter.Role,
-    };
 
     private static AccountRole ParseRole(object? value) =>
         Enum.TryParse<AccountRole>(value?.ToString(), out var r) && r != AccountRole.Admin ? r : AccountRole.Player;
@@ -154,43 +123,32 @@ else
 
     private async Task SaveDraftAsync()
     {
-        var snapshot = Snapshot();
+        var snapshot = _presenter?.Snapshot();
         if (snapshot == null) { return; }
         // Not stored while it equals what core gave us.
-        if (_stored != null && snapshot.SameAs(_stored)) { await Drafts.RemoveAsync(_draftKey); }
+        if (_presenter!.MatchesStored(snapshot)) { await Drafts.RemoveAsync(_draftKey); }
         else { await Drafts.SaveAsync(_draftKey, snapshot); }
     }
 
-    private void RestoreDraft()
-    {
-        var d = _draftOffer;
-        _draftOffer = null;
-        if (d == null || _presenter == null) { return; }
-        _presenter.Short = d.Short; _presenter.Long = d.Long; _presenter.Race = d.Race; _presenter.Gender = d.Gender; _presenter.Class = d.Class;
-        // A role or retired flag the editor may not set is not taken from a draft; core would refuse it anyway.
-        if (_presenter.CanSetRetired) { _presenter.Retired = d.Retired; }
-        if (_presenter.CanSetRole) { _presenter.Role = d.Role == AccountRole.Admin ? _presenter.Role : d.Role; }
-    }
+    private void RestoreDraft() => _presenter?.RestoreDraft();
 
     private async Task DiscardDraft()
     {
-        _draftOffer = null;
+        _presenter?.DropDraftOffer();
         await Drafts.RemoveAsync(_draftKey);
     }
 
-    // Newly retiring a character asks first (touch-sized confirmation); every other save goes straight through.
     private async Task SubmitAsync()
     {
         if (_busy || _presenter == null) { return; }
-        if (_presenter.WouldRetire) { _confirmRetire = true; return; }
-        await SaveAsync();
+        if (_presenter.Submit()) { await SaveAsync(); }
     }
 
-    private void CancelRetire() => _confirmRetire = false;
+    private void CancelRetire() => _presenter?.CancelRetire();
 
     private async Task ConfirmRetireAsync()
     {
-        _confirmRetire = false;
+        _presenter?.CancelRetire();
         await SaveAsync();
     }
 
@@ -201,17 +159,12 @@ else
         _busy = true;
         try
         {
-            var outcome = await _presenter.SaveAsync();
-            if (outcome is PlayerEditOutcome.Ok or PlayerEditOutcome.NoChange)
+            var next = await _presenter.SaveAndSettleAsync();
+            if (next.Done) { await Drafts.RemoveAsync(_draftKey); }
+            if (next.Url != null)
             {
-                _stored = Snapshot();
-                await Drafts.RemoveAsync(_draftKey);
-            }
-            if (outcome == PlayerEditOutcome.Ok)
-            {
-                // Saving returns to the parent list (the players), with the notice.
-                Notices.Set(_presenter.Notice ?? Messages.PlayerSaved);
-                Navigation.NavigateTo(WebRoutes.Players);
+                Notices.Set(next.Notice!);
+                Navigation.NavigateTo(next.Url);
             }
         }
         finally { _busy = false; }

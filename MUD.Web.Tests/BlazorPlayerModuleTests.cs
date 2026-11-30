@@ -708,7 +708,7 @@ public class PlayerModuleComponentTests
         var src = Read("MUD.Web/Components/Pages/PlayerEdit.razor");
         Assert.Contains("p.CanSetRole", src);
         Assert.Contains("p.CanSetRetired", src);
-        Assert.Contains("WouldRetire", src);
+        Assert.Contains("WouldRetire", Read("MUD.Web/Components/Pages/PlayerEditPresenter.cs"));   // the retire decision moved from the page into the presenter
         Assert.Contains("<ConfirmDialog", src);
         Assert.Contains("Messages.PlayerCannotEdit", src);
     }
