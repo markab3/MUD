@@ -489,9 +489,21 @@ async function worldNavPhase(browser, vp) {
     await open(page, '/creator/items/edit?area=default', '#it-form');
     await setv(page, '#it-local', 'e2e_loaf' + (vp === 'desktop' ? 'd' : 'p'));
     await setv(page, '#it-short', 'a loaf of bread'); await setv(page, '#it-long', 'A crusty loaf.');
+    // Equipment section: closed at first, then weight hint, hands, wearable and slots.
+    if (await page.$eval('#it-equipment', d => d.open)) { throw new Error('the Equipment section should start closed'); }
+    await page.click('#it-equipment > summary');
+    await setv(page, '#it-weight', '350');
+    await expectText(page, '= 2 lb 3 oz');
+    await page.selectOption('#it-hands', '1');
+    await page.check('#it-wearable');
+    await page.waitForSelector('#it-slots');
+    await setv(page, '#it-slots', 'torso armor\narms');
+    await shotTo('item-equipment-open');
     await page.click('#it-save');
     await page.waitForURL('**/creator/items?area=default', { timeout: 15000 });
     await expectText(page, 'Item template created.');
+    await page.click('details[data-area="default"] > summary');
+    await expectText(page, 'Weight 2 lb 3 oz; one-handed; worn on torso armor, arms');
     await shotTo('item-saved-returns-to-list');
     return 'on the list: ' + page.url().replace(BASE, '');
   });

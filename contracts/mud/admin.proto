@@ -907,6 +907,13 @@ message ItemTemplateRecord {
   string components_json = 8;
   repeated RoomBehavior behaviors = 9;
   int32 version = 10;
+  // Item properties (specs/ITEM_TEMPLATES.md). weight is in units of 0.1 oz, 0..32767; hands is 0 (not wieldable), 1 or 2 (both hands);
+  // slots only matter when wearable (slots of a template that is not wearable are not stored). Added after the first release: a client
+  // that does not send them leaves 0 / 0 / false / none.
+  int32 weight = 11;
+  int32 hands = 12;
+  bool wearable = 13;
+  repeated string slots = 14;
 }
 
 // area empty = every area.

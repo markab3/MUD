@@ -5,6 +5,7 @@ using System.Linq;
 using MongoDB.Bson;
 using MUD.Contracts;
 using MUD.Core.Behaviors;
+using MUD.Core.GameObjects;
 using MUD.Core.ItemTemplates;
 using MUD.Data;
 using MUD.Core.Behaviors.Catalogue;
@@ -149,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -205,6 +206,16 @@ namespace MUD.Core.Administration
 
             Add(errors, "ComponentsJson", ItemTemplateRules.ParseComponents(record.ComponentsJson, out BsonDocument components));
             entry.Components = components;
+
+            // Item properties (ItemProperties.Check, the rules of card 1). Each field is judged alone so the message names its field.
+            var slots = (record.Slots ?? new Google.Protobuf.Collections.RepeatedField<string>()).Select(s => (s ?? string.Empty).Trim()).ToList();
+            Add(errors, "Weight", ItemTemplateRules.CheckProperties(new ItemProperties { Weight = record.Weight }));
+            Add(errors, "Hands", ItemTemplateRules.CheckProperties(new ItemProperties { Hands = record.Hands }));
+            Add(errors, "Slots", ItemTemplateRules.CheckProperties(new ItemProperties { Slots = slots }));
+            if (errors.All(e => e.Field != "Weight" && e.Field != "Hands"))
+            {
+                entry.Properties = new ItemProperties { Weight = record.Weight, Hands = record.Hands, Wearable = record.Wearable, Slots = slots }.Normalised();
+            }
 
             if (record.Behaviors != null && record.Behaviors.Count > ItemTemplateRules.MaxBehaviors)
             {
@@ -296,6 +307,8 @@ namespace MUD.Core.Administration
                 Id = e.Id ?? string.Empty, Area = e.Area ?? string.Empty, Short = e.Short ?? string.Empty, Long = e.Long ?? string.Empty,
                 ComponentsJson = e.Components == null ? string.Empty : CompactJson(e.Components), Version = e.Version,
             };
+            record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
+            record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Handles.AddRange(e.Handles ?? new List<string>());
             record.Adjectives.AddRange(e.Adjectives ?? new List<string>());
             record.Plurals.AddRange(e.Plurals ?? new List<string>());

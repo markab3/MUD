@@ -41,7 +41,10 @@ website fields card 3. The decisions are the concierge's reading; the owner can 
   8 slots, no duplicates. Slot names are free text, not a fixed list ('torso' and 'torso armor' are different slots); comparison is exact.
 - Defaults are not stored, so existing documents load as 0 / 0 / false / none and the stored shape of an item with defaults is unchanged.
 - `ToItem()` (the importer's reward copy and `clone`) copies the four fields; a later change to the template does not change the copy.
-  `templateVersion` comparison is unchanged. The Admin API and website do not carry the fields yet (card 3).
+  `templateVersion` comparison is unchanged.
+- **Admin API and website (card 3).** `ItemTemplateRecord` carries `weight`, `hands`, `wearable` and `slots` (`specs/ADMIN_API.md` "Item
+  templates"); the item template edit page has a collapsible Equipment section and the list shows a muted line for a template that has any
+  of them (`specs/WEB_BLAZOR.md` Appendix G).
 
 ## Relation to areas
 

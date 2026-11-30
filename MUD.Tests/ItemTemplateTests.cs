@@ -266,6 +266,113 @@ namespace MUD.Tests
             Assert.False(f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.none" }).Found);
         }
 
+        // ---------------------------------------------------------------- item properties (weight, hands, wearable, slots)
+
+        [Fact]
+        public void ItemProperties_CreateStoresThem_GetAndListReturnThem_AndTheCreateRowCarriesThem()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record();
+            record.Weight = 350; record.Hands = 2; record.Wearable = true;
+            record.Slots.AddRange(new[] { " torso armor ", "arms" });
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            ItemTemplate stored = f.Items.Items["t.sword"];
+            Assert.Equal((350, 2, true), (stored.Weight, stored.Hands, stored.Wearable));
+            Assert.Equal(new[] { "torso armor", "arms" }, stored.Slots);
+            ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
+            Assert.Equal((350, 2, true), (got.Weight, got.Hands, got.Wearable));
+            Assert.Equal(new[] { "torso armor", "arms" }, got.Slots);
+            Assert.Equal(350, f.Api.ListItemTemplates(new ListItemTemplatesRequest { Token = token }).Templates.Single().Weight);
+            Assert.Equal(350, Assert.Single(f.Audit.Rows).New.AsBsonDocument["weight"].AsInt32);
+        }
+
+        [Fact]
+        public void ItemProperties_AnOldClientRecordWithoutThem_StoresDefaults_AndTheWireRecordParsesWithoutThem()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            // Bytes of a record written before the fields existed: id and area only (field numbers 1 and 2).
+            var old = ItemTemplateRecord.Parser.ParseFrom(new byte[] { 0x0A, 0x07, (byte)'t', (byte)'.', (byte)'s', (byte)'w', (byte)'o', (byte)'r', (byte)'d', 0x12, 0x01, (byte)'t' });
+            Assert.Equal((0, 0, false), (old.Weight, old.Hands, old.Wearable));
+            Assert.Empty(old.Slots);
+            old.Short = "a sword"; old.Long = "Sharp.";
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, old)).Result);
+            Assert.Equal((0, 0, false), (f.Items.Items["t.sword"].Weight, f.Items.Items["t.sword"].Hands, f.Items.Items["t.sword"].Wearable));
+        }
+
+        [Fact]
+        public void ItemProperties_UpdateAuditsOneRowPerChangedProperty_OldToNew_AndBumpsTheVersion()
+        {
+            var f = WithSword(out string token);
+            var edit = Record();
+            edit.Weight = 40; edit.Hands = 1; edit.Wearable = true; edit.Slots.Add("hands armor");
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, edit)).Result);
+            Assert.Equal(new[] { "weight", "hands", "wearable", "slots", "version" }, f.Audit.Rows.Select(r => r.Field));
+            AuditRecord weight = f.Audit.Rows.First(r => r.Field == "weight");
+            Assert.True(weight.Old.IsBsonNull);   // a default is not stored, so the old value is absent
+            Assert.Equal(40, weight.New.AsInt32);
+            f.Audit.Rows.Clear();
+            var again = Record();
+            again.Weight = 41; again.Hands = 1; again.Wearable = true; again.Slots.Add("hands armor");
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, again)).Result);
+            AuditRecord changed = f.Audit.Rows.First(r => r.Field == "weight");
+            Assert.Equal((40, 41), (changed.Old.AsInt32, changed.New.AsInt32));
+            Assert.Equal(new[] { "weight", "version" }, f.Audit.Rows.Select(r => r.Field));
+        }
+
+        [Fact]
+        public void ItemProperties_UpdateWithTheSameValues_IsNoChange()
+        {
+            var f = WithSword(out string token);
+            var edit = Record(); edit.Weight = 5;
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, edit)).Result);
+            var same = Record(); same.Weight = 5;
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdateItemTemplate(Save(token, same)).Result);
+        }
+
+        [Fact]
+        public void ItemProperties_SlotsOfANonWearableTemplate_AreNotStored()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record(); record.Slots.Add("feet");
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            Assert.Empty(f.Items.Items["t.sword"].Slots);
+        }
+
+        [Theory]
+        [InlineData(-1, 0, "Weight")]
+        [InlineData(32768, 0, "Weight")]
+        [InlineData(0, 3, "Hands")]
+        [InlineData(0, -1, "Hands")]
+        public void ItemProperties_OutOfRangeWeightOrHands_IsInvalid_NamingTheField_AndNothingIsWritten(int weight, int hands, string field)
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record(); record.Weight = weight; record.Hands = hands;
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(token, record));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal(field, Assert.Single(reply.Errors).Field);
+            Assert.Empty(f.Items.Items);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void ItemProperties_BadSlots_AreInvalid_NamingSlots()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            foreach (string[] slots in new[] { new[] { "Torso" }, new[] { "torso  armor" }, new[] { "" }, new[] { "a", "a" }, new[] { new string('x', 31) }, Enumerable.Range(0, 9).Select(i => "s" + new string((char)('a' + i), 1)).ToArray() })
+            {
+                var record = Record(); record.Wearable = true; record.Slots.AddRange(slots);
+                ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(token, record));
+                Assert.Equal(AdminResult.Invalid, reply.Result);
+                Assert.Equal("Slots", Assert.Single(reply.Errors).Field);
+            }
+            Assert.Empty(f.Items.Items);
+        }
+
         // ---------------------------------------------------------------- create
 
         [Fact]
