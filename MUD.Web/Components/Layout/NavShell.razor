@@ -25,7 +25,6 @@
         <div class="mud-drawer-wrap@(_menu.IsOpen ? " mud-open" : "")" @onkeydown="OnKeyDown">
             <div class="mud-backdrop" @onclick="CloseAndReturnFocus"></div>
             <div id="mud-menu" class="mud-drawer" role="dialog" aria-modal="true" aria-label="Main menu">
-                <button type="button" class="mud-btn mud-drawer-close" @onclick="CloseAndReturnFocus">Close menu</button>
                 <nav aria-label="Main">
                     @foreach (var sec in NavMenu.SectionsFor(_creator, _admin))
                     {

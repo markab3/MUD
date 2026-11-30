@@ -321,6 +321,26 @@ public class SideMenuRenderTests
         Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
     }
 
+    [Fact]
+    public async Task TheDrawer_ClosesByTheMenuButtonBackdropEscapeAndALink_AndHasNoCloseMenuButton()
+    {
+        await using var page = await Shell(Core());
+        Assert.DoesNotContain("Close menu", await page.Html());
+        await page.Invoke("Toggle");
+        Assert.Contains("mud-drawer-wrap mud-open", await page.Html());
+        await page.Invoke("Toggle");                       // the top-bar menu button
+        Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
+        await page.Invoke("Toggle");
+        await page.Invoke("CloseAndReturnFocus");          // the backdrop
+        Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
+        await page.Invoke("Toggle");
+        await page.Invoke("OnKeyDown", new KeyboardEventArgs { Key = "Escape" });
+        Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
+        await page.Invoke("Toggle");
+        await page.Invoke("CloseForNavigation");           // a link
+        Assert.DoesNotContain("mud-drawer-wrap mud-open", await page.Html());
+    }
+
     [Theory]
     [InlineData("/creator/areas/edit?id=alpha", "alpha")]
     [InlineData("/creator/terrain-types?area=alpha", "alpha")]
