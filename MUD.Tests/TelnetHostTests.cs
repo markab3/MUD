@@ -271,7 +271,7 @@ namespace MUD.Tests
                 File.SetUnixFileMode(grants, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
             var moduleGrants = new ModuleGrants(grants, _log.Add);
-            Assert.True(moduleGrants.Reload());
+            Assert.True(moduleGrants.Reload().Succeeded);
             var registry = new ModuleRegistry(new ModuleTokenRegistry(), moduleGrants, ContractVersion.Current, new ModuleHostOptions(), _log.Add);
             var tokenFile = FrontEndTokenFile.LoadOrCreate(tokenPath, _log.Add);
             var frontEnds = new FrontEndRegistry(core, tokenFile, ContractVersion.Current, FrontEndRegistry.DefaultOutboundQueueCapacity, _log.Add);

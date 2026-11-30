@@ -148,6 +148,36 @@ namespace MUD.Core.Modules
             return "Restart of '" + name + "' requested.";
         }
 
+        /// <summary>
+        /// After a grants reload: asks for an orderly restart (the same as `modules restart`, not a hand-over: the build is the same, the module must
+        /// reconnect to get its new grants) of every running module whose grants changed. A module that is not running is left alone, and one that is
+        /// mid hand-over, mid update or mid restart is skipped. Answers what was done for each changed module, in the order given.
+        /// </summary>
+        public IReadOnlyList<GrantRestart> RestartForGrantChanges(IReadOnlyList<ModuleGrantChange> changes)
+        {
+            var updating = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MUD.Core.Deployment.OperationEntry operation in MUD.Core.Deployment.OperationsRecord.Read(_options.DeployRoot))
+            {
+                if (operation.State != "running") { continue; }
+                foreach (string name in MUD.Core.Deployment.ModuleUpdateDriver.NamesOf(operation.Component)) { updating.Add(name); }
+            }
+            var result = new List<GrantRestart>();
+            foreach (ModuleGrantChange change in changes)
+            {
+                GrantRestartAction action;
+                ModuleRecord record;
+                lock (_table.Lock)
+                {
+                    if (!_table.TryGet(change.Module, out record) || (record.State != ModuleState.Connected && record.State != ModuleState.Ready)) { action = GrantRestartAction.NotRunning; }
+                    else if (record.Handover != null || record.Plan != null || updating.Contains(change.Module)) { action = GrantRestartAction.Busy; }
+                    else { action = GrantRestartAction.Restarting; }
+                }
+                if (action == GrantRestartAction.Restarting) { RequestRestart(change.Module); }
+                result.Add(new GrantRestart(change, action));
+            }
+            return result;
+        }
+
         private string CheckName(string name)
         {
             if (_table.Contains(name)) { return null; }

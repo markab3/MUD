@@ -111,7 +111,7 @@ namespace MUD.Tests
             File.WriteAllText(grants, "modules: {}\n");
             File.SetUnixFileMode(grants, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             var moduleGrants = new ModuleGrants(grants, _log.Add);
-            Assert.True(moduleGrants.Reload());
+            Assert.True(moduleGrants.Reload().Succeeded);
             var registry = new ModuleRegistry(new ModuleTokenRegistry(), moduleGrants, ContractVersion.Current, new ModuleHostOptions(), _log.Add);
 
             string tokenPath = Path.Combine(_directory, "token");
@@ -595,7 +595,7 @@ namespace MUD.Tests
             File.WriteAllText(grants, "modules: {}\n");
             File.SetUnixFileMode(grants, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             var moduleGrants = new ModuleGrants(grants, _log.Add);
-            Assert.True(moduleGrants.Reload());
+            Assert.True(moduleGrants.Reload().Succeeded);
             var registry = new ModuleRegistry(new ModuleTokenRegistry(), moduleGrants, ContractVersion.Current, new ModuleHostOptions(), _log.Add);
             using (RunDirectory directory = RunDirectory.Acquire(Path.Combine(_directory, "r"), _log.Add))
             using (var runner = new ModuleHostRunner(directory, registry, action => false, _log.Add))

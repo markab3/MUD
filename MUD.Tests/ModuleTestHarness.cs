@@ -111,7 +111,7 @@ namespace MUD.Tests
             Clock.Advance(DateTime.Now - Clock.Now);
             Tokens = new ModuleTokenRegistry();
             var grants = new ModuleGrants(grantsPath, Log);
-            Assert.True(grants.Reload(), "The grants file was not read: " + string.Join("; ", LogLines()));
+            Assert.True(grants.Reload().Succeeded, "The grants file was not read: " + string.Join("; ", LogLines()));
             Registry = new ModuleRegistry(Tokens, grants, ContractVersion.Current, _options, Log);
 
             World = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), Clock);

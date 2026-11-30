@@ -78,8 +78,17 @@ development module is a module with no launch entry that presents a dev token (s
 that is not granted makes core refuse the start (logged, state `REFUSED`).
 
 **Update flow (D18):** build the module, `modules reload <name>`; core diffs requested against granted and logs the difference; the owner edits the
-grants file; `modules reload` again (or the grants reload command). Optional helpers: `modules diff`, `modules grant`. What exactly `reload`
+grants, then runs `modules grants reload`: core re-reads the file and the affected modules restart (below). Optional helpers: `modules diff`, `modules grant`. What exactly `reload`
 does to a running process (restart, or only re-read config) is G28.
+
+**Grants reload restarts the affected modules.** A module keeps the grants it got at its handshake, so `modules grants reload` compares each
+module's new granted set with the previous one (a module appearing in or leaving the file counts as changed; a missing file removes every grant)
+and restarts exactly the running modules (Connected or Ready) whose set changed, with the same orderly restart as `modules restart` (not the
+hand-over to a new build: the build is the same and the module must reconnect to get its new grants). The reply lists, per module, what changed
+and what was done (`desert: +state +timer.schedule, restarting`). A module that is not running is left alone (its next start uses the new
+grants). A module with a hand-over or module update running for it (an operations record in state running) is not restarted; the reply says so,
+and the owner runs `modules restart <name>` once it has finished. A file that cannot be parsed keeps the earlier grants and restarts nothing; no
+change says `No module grants changed.` The start-up load of the file is not a reload and restarts nothing.
 
 ## 3. Start-up, health and supervision
 

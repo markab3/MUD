@@ -47,7 +47,7 @@ namespace MUD.Tests
         {
             tokens = new ModuleTokenRegistry();
             var grants = new ModuleGrants(GrantsFile(grantsYaml), _log.Add);
-            Assert.True(grants.Reload());
+            Assert.True(grants.Reload().Succeeded);
             return new ModuleRegistry(tokens, grants, version, new ModuleHostOptions(), _log.Add);
         }
 
@@ -123,14 +123,14 @@ namespace MUD.Tests
         {
             string path = GrantsFile("modules:\n  desert:\n    - emit:entity.move\n    - timer.schedule\n");
             var grants = new ModuleGrants(path, _log.Add);
-            Assert.True(grants.Reload());
+            Assert.True(grants.Reload().Succeeded);
             Assert.True(grants.IsGranted("desert", "emit:entity.move"));
             Assert.True(grants.IsGranted("desert", "timer.schedule"));
             Assert.False(grants.IsGranted("desert", "state"));
             Assert.False(grants.IsGranted("temple", "timer.schedule"));
 
             File.WriteAllText(path, "modules:\n  desert:\n    - state\n");
-            Assert.True(grants.Reload());
+            Assert.True(grants.Reload().Succeeded);
             Assert.True(grants.IsGranted("desert", "state"));
             Assert.False(grants.IsGranted("desert", "timer.schedule"));
         }
@@ -139,14 +139,14 @@ namespace MUD.Tests
         public void AMissingGrantsFileGrantsNothingAndABrokenOneKeepsTheEarlierGrants()
         {
             var missing = new ModuleGrants(Path.Combine(_directory, "none.yaml"), _log.Add);
-            Assert.True(missing.Reload());
+            Assert.True(missing.Reload().Succeeded);
             Assert.False(missing.IsGranted("desert", "state"));
 
             string path = GrantsFile("modules:\n  desert:\n    - state\n");
             var grants = new ModuleGrants(path, _log.Add);
             grants.Reload();
             File.WriteAllText(path, "modules: [this is: not valid");
-            Assert.False(grants.Reload());
+            Assert.False(grants.Reload().Succeeded);
             Assert.True(grants.IsGranted("desert", "state"));
         }
 

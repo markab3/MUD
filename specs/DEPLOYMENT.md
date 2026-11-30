@@ -66,6 +66,7 @@ Modules are separate programs that core starts and supervises. They need no unit
   starts every module found (the earlier behaviour). MODULES.md had no such setting (every launch entry always runs).
 - **Grants.** Modules get capabilities only from `~/.config/mud/module-grants.yaml` (see MODULE_DESERT.md and MODULE_TEMPLE.md
   for the lists). With no file or no entry a module starts, logs why and does nothing. The deploy does not create this file.
+  After editing it, `modules grants reload` re-reads it and restarts the running modules whose grants changed (see MODULES.md section 2).
 - **A module that fails to start does not stop the game.** Only a module whose `--describe` says `required: true` holds the
   front-end gate and can make core exit. desert, temple and hello are not required, so a crash, a hang or a refused start is
   logged and retried with backoff (then Failed) while the game starts normally (tests: ANonRequiredModuleThatNeverConnectsDoesNotHoldTheGate,
@@ -83,7 +84,7 @@ Modules are separate programs that core starts and supervises. They need no unit
   (terminate signal, `TerminateGraceSeconds` (5) of grace, then kill). A module started by hand from the same path is therefore
   killed the next time core starts that module. Two cores sharing one modules directory are not supported.
 - **Logs.** Each module's standard output and error appear in core's log with a `[module:name]` prefix: `journalctl --user -u planar-realms -f | grep '\[module:'`.
-- **Admin command** (Admin role only): `modules list`, `modules rescan`, `modules start|stop|restart <name>`, `modules grants reload`.
+- **Admin command** (Admin role only): `modules list`, `modules rescan`, `modules start|stop|restart <name>`, `modules grants reload` (restarts the running modules whose grants changed).
   There is no development token and no `modules token` or `modules reload` (D69, D67).
 - **Not verified:** none of this has run against a real module under systemd on a host; the tests use shell-script modules.
 
