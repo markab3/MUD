@@ -15,7 +15,7 @@ const USER = process.env.E2E_USER, PW = process.env.E2E_PW;
 const USER2 = process.env.E2E_USER2, PW2 = process.env.E2E_PW2;
 const WEB_PORT = +process.env.E2E_WEB_PORT, PROXY_PORT = +process.env.E2E_PROXY_PORT;
 const PHASES = (process.env.E2E_PHASES || 'main,disconnect,roles,coredown').split(',');
-const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone360: { width: 360, height: 640 } };
+const VIEWPORTS = { desktop: { width: +(process.env.E2E_DESKTOP_W || 1280), height: +(process.env.E2E_DESKTOP_H || 800) }, phone360: { width: 360, height: 640 } };
 
 fs.mkdirSync(OUT, { recursive: true });
 const results = [];

@@ -562,6 +562,34 @@ core-down banner, a role lowered mid-circuit, throttled networks.
 | `#28464B` on white (focus ring) | 10.16 | 3 |
 | `#6F878C` on `#F4F7F8` / white (control border) | 3.53 / 3.80 | 3 |
 
+### Theme foundation (restyle card 1 of 4; style guide in `specs/STYLE_GUIDE.md`)
+
+The original palette variables above are kept with their names and values (page rules may use the new ones). Added in `:root`, once, in `mobile.css` (still one file): `--mud-parchment-light #F6F8F8`, `--mud-parchment-mid #E8ECEC`, `--mud-parchment-dark #E0E5E6` (cool gray-beige; `--mud-surface` and `--mud-page` and `--mud-hover` now point at them; the old `#FFFFFF` / `#F4F7F8` / `#E6EEF0`), `--mud-stone #2A3238`, `--mud-stone-light #46535B`, `--mud-stone-deep #1D2328`, `--mud-silver #B9C3C8`, `--mud-steel #6E7D86`, `--mud-gold #8A6E2F`, `--mud-gold-light #B79B5A`, `--mud-link #1A3D8F`, `--mud-link-visited #40308A`, `--mud-link-hover #10286A`, the bevel colours, `--mud-rule`, `--mud-serif`, and the two texture assets `--mud-grain` and `--mud-gem` (inline SVG data URIs). `--mud-text-soft` went from `#4A5A5E` to `#415156` so hints keep 6.5:1 on the darkest parchment. A comment block in `:root` maps them to the guide's six palette entries. Links are deep blue and underlined (`:where(a):link/:visited/:hover`, specificity of a pseudo-class, so buttons, drawer and bar keep their own light colours). Primary buttons are a deep teal gradient with a silver edge; secondary buttons stay parchment. Ornament classes `.mud-orn-*` are defined once and unused by pages until cards 2 and 3. `prefers-contrast: more` removes the grain and the page gradient; the textures are static, so reduced motion needs nothing extra. `ThemeContrastTests` reads the variables from the CSS and fails under 4.5:1 (text) or 3:1 (UI), including text on the darkest grain pixel.
+
+| Pair (text on surface) | On `#F6F8F8` / `#E8ECEC` / `#E0E5E6` | Needs |
+|---|---|---|
+| `#1B2B2E` body | 13.76 / 12.32 / 11.54 | 4.5 |
+| `#415156` hints | 7.77 / 6.96 / 6.51 | 4.5 |
+| `#1A3D8F` link | 9.35 / 8.37 / 7.84 | 4.5 |
+| `#40308A` visited | 9.81 / 8.79 / 8.23 | 4.5 |
+| `#10286A` hover | 12.85 / 11.50 / 10.77 | 4.5 |
+| `#216E79` cyan-ink (summaries, labels) | 5.52 / 4.94 / 4.63 | 4.5 |
+| `#931621` error | 8.29 / 7.42 / 6.95 | 4.5 |
+| `#0E700E` ok | 5.89 / 5.28 / 4.94 | 4.5 |
+| `#28464B` teal-dark | 9.53 / 8.53 / 7.99 | 4.5 (3 as focus ring) |
+| `#8A6E2F` gold trim | 4.53 / 4.05 / - | 3 (UI) |
+| `#6F878C` control border | 3.57 / 3.20 / - | 3 (UI) |
+
+| Pair (light on dark) | Ratio | Needs |
+|---|---|---|
+| white on `#2A3238` / `#46535B` stone | 13.03 / 7.93 | 4.5 |
+| white on `#326771` / `#28464B` (primary button ends) | 6.34 / 10.16 | 4.5 |
+| `#B9C3C8` silver on `#2A3238` / `#28464B` | 7.26 / 5.66 | 4.5 |
+| `#B79B5A` gold-light on `#2A3238` | 4.87 | 4.5 |
+| `#42D9C8` focus ring on `#28464B` / `#2A3238` | 5.80 / 7.44 | 3 |
+
+Not part of the series' rules but noted: the warning band keeps its original yellow (`--mud-warn-bg`, a status colour, not a page colour).
+
 **Verified** with headless Chromium (Playwright) at 360x640, 768x1024 and 1280x800 against a stand-in core (canned data, no Mongo): anonymous bar (title only), player and creator menus (links as above), 44x44 button, aria-expanded, focus into the menu and back to the button on Escape and backdrop, Tab and Shift+Tab trapped, link click closes and navigates, log-out form is a POST with a token, no horizontal scroll, a 48-character name truncates with an ellipsis. **Not verified**: a real phone and touch, a screen reader, a real core and Mongo, the visual result of every other page under the new palette beyond the character page and the menu, and the Fluent components' own colours (the pages still use the plain `mud-*` controls; only `FluentCard` is new).
 
 ## Static assets: versioned URLs, revalidation, CSS-free map (card t_80e9aaed)
