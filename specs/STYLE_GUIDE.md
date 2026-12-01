@@ -170,3 +170,58 @@ The first restyle was colour only (its cards were told CSS only, no markup, smal
 
 ### Not verified
 A real phone and a real screen reader; Windows forced-colors mode; Safari / Firefox (checked in Chromium 1228 only; `border-image` with an SVG and `inset` shorthand are standard); the drawer with a very long area list over the frame; the Update banner while an update really runs (the stand-in core has no update status, so the banner was not on screen).
+
+## Restyle correction 2: gem-cornered bars, pointed Save bar, chamfered buttons, inset fields (owner feedback 2026-12-01)
+
+Correction 1 built the page (frame, header, background). This one builds the shapes the mockup puts on every page: the section bars, the Save bar, the buttons and the fields. They are applied through the shared classes, so every page picks them up; no markup, id, text, behaviour or order changed.
+
+### How a shape is built
+Each edge is ONE SVG used as a nine-slice `border-image` (`--mud-edge-*` tokens in `:root`, next to the fills). The corner (gem, bracket, chamfer) is drawn once in the file and mirrored there (`<use>` with a flipped transform, four times), the straight sides stretch, so any width or height of bar, button or field reuses it. NO `clip-path` is used on any control: the focus ring (dark outline plus turquoise halo) is drawn on the element's own rectangular box and is never clipped (checked in screenshots for every button type, the bars, inputs, selects, textareas and the Save bar; `ShapesTests` fails on any `clip-path`).
+
+| Token / file | What | Used by |
+|---|---|---|
+| `--mud-edge-bar` `img/bar.svg` (red: `bar-red.svg`) | THREE border layers (very dark outer 1.5, silver-gray metal bevel 3 as a light-to-dark gradient, dark teal inner 1.5) and a metal bracket with a rotated-diamond teal gem at each of the four corners; the corner pieces stand 8px out of the box | `.mud-collapse > summary` (loud bars), `.mud-collapse.mud-danger` |
+| `--mud-edge-bar-sm` `bar-sm.svg` (`-red`) | the same three layers, bracket studs without gems, 4px | `.mud-btn-primary`, `.mud-btn-danger` |
+| `--mud-edge-quiet` `bar-quiet.svg` | ONE steel layer and small corner brackets, no gems | quiet bars: `.mud-module`, `.mud-bh`, nested `.mud-collapse` / `.mud-config` |
+| `--mud-edge-btn` `btn.svg` (`btn-off.svg` for disabled) | CHAMFERED corners (45 degrees, 8px), dark outer line, light highlight along the top, darker shadow along the bottom | `.mud-btn` (secondary) |
+| `--mud-edge-field` `field.svg` | chamfered 6px, fine dark-steel line, white top highlight fading to a light bottom shadow | `input`, `select`, `textarea` |
+| `--mud-edge-save` `save.svg` | the bar with POINTED FINIALS (an arrowhead-like taper to a point at the middle of each end, a small gem in each); 32px ends, the middle stretches; its fill is in the image | `.mud-pinbar .mud-btn-primary` |
+| `--mud-holder` `holder.svg` | the diamond metal holder of the bar's chevron | `.mud-collapse > summary::before` |
+| `--mud-select-chevron` `chevron.svg` | the themed chevron of a select (dark ink on the field) | `select` |
+| `--mud-marble` `marble.svg` | pale and dark veins over the teal (16% opacity, written in the file; the contrast test reads it) | bars, primary and danger buttons |
+
+New variables: `--mud-metal` (+ `-light`, `-dark`: the count plate and the chevron holder's metal), `--mud-btn-fill` (+ `--mud-btn-light`, `--mud-btn-dark`, `--mud-btn-hover-light`, `--mud-btn-hover-dark`: the warm-gray gradient of a secondary button), `--mud-field-fill` (cream parchment of an input), `--mud-pressed`. Removed: `--mud-gem`, `--mud-gems`, `--mud-gem-at` (the gem is part of `bar.svg` now; one inline texture, the grain, is left).
+
+### Component catalogue changes
+| Class | Now |
+|---|---|
+| `details.mud-collapse` (+ `.mud-section`) | The summary is a bar 56px high (touch target well over 44px): marbled teal fill from lighter teal at the top to deeper teal at the bottom, three border layers, four gem brackets, small-caps light serif. The chevron sits in the diamond metal holder at the LEFT (pointing right when closed, turned down when open; arrows stay left per the site rule). The count at the right is a small metal plate with dark ink. Open: the body is a parchment panel under the bar, side edges steel. The bar's gems stand 8px out of the box, so adjacent bars (`.mud-itemgroup`) sit 20px apart (the rhythm of every other section). |
+| `.mud-danger` | The same bar in red (`bar-red.svg`, white on red 8.6:1). |
+| Quiet variant | Nested entries (module and behavior lists, nested sections, config blocks): ONE steel layer, small corner brackets, no gems, no marble, parchment-dark fill, the small drawn chevron, 44px. Same corner language, so a page with 30 entries is not a wall of ornament. |
+| `.mud-btn` (secondary) | Warm-gray parchment gradient (light top, darker bottom) with the grain, chamfered corners, dark outer / light top / darker bottom edge, dark serif text. Hover: darker gradient. Pressed (and `aria-pressed`): the gradient reversed, an inset shadow, the label one pixel lower. Disabled: flat parchment-dark, dashed chamfered edge, soft text. 44px. |
+| `.mud-btn-primary` / `-danger` | The small bar: marbled teal (red), three layers, bracket studs without gems, light text. Disabled: stone, silver text. |
+| `.mud-pinbar` Save | The bar with pointed finials (52px high) on the carved stone strip. Hover brighter, pressed darker, disabled grayscale. The strip is still the stone of the header. `--mud-pinbar-h` is 70px (8 + 52 + 8 + 2). |
+| `input`, `select`, `textarea` | Light cream with the chamfered inset edge, serif text, 18px left padding. Selects lose the native arrow and carry the themed chevron. Focus: the turquoise halo on top of the inset. Placeholder and the italic `.mud-hint` caption unchanged. |
+| Everything else | Links in an open section are deep blue and underlined on parchment (unchanged from correction 1); `.mud-table td .mud-btn` never wraps letter by letter; h1's gold rule unchanged. |
+
+### Fallbacks
+`prefers-contrast: more` sets every `--mud-edge-*`, `--mud-holder` and `--mud-marble` to `none`: plain 2-3px solid borders on buttons and fields, flat teal bars with a double plain edge, the drawn chevron instead of the holder, a flat stone Save bar with a silver edge. The textures and images are static, so reduced motion needs nothing (the chevron's 0.15s turn is already stopped by the existing reduced-motion rule).
+
+### Contrast (`ShapesTests`, extending `SweepContrastTests`)
+Ink and soft ink on the button, hover, field and count-plate fills at the worst grain pixel; white on the marbled teal and red at the lightest vein and at both gradient ends; the select chevron colour equals `--mud-text`. The e2e sweep (normal and forced modes, both viewports) re-ran with 0 findings; its gem-overlap check now measures the 16px gems that stand 8px out of the bar.
+
+### Where this deliberately differs from the mockup
+| Mockup | As built | Why |
+|---|---|---|
+| Bars, brackets and gems are painted, with scrollwork and cracked-stone detail | Vector corner ornament (bracket, rotated diamond with a teal centre, three flat-gradient layers) drawn in SVG and mirrored; marble from feTurbulence | A raster crop cannot be stretched to any bar width without distortion; the SVG is 1.3 KB per bar and reused everywhere |
+| The Save bar's finials are ornate carved arrowheads | A smooth concave taper to a point with a small gem | Same reason; the shape (pointed, arrowhead-like, with the layered edge) is kept |
+| Buttons are textured stone-beige | Warm-gray gradient with the fine grain | The card asks for a gradient; AA contrast of the dark text was measured on it |
+| The mockup's count is plain light text | A small metal plate with dark ink | The card asks for the same metallic style as the holder |
+| Chevron holder sits flat in the bar | Diamond holder 28px | Same; it turns 90 degrees when the section opens |
+| Page cards (rows, notices, the key autocomplete list, badges) | Keep their 6-8px rounded corners | The mockup shows none of them; changing them was not asked for. Backlog: give them the chamfer language |
+| Pinned strip behind Save is the header's stone | Same stone gradient and texture | -- |
+| Bar height about 56px | 56px loud, 44px quiet and buttons, 52px Save | -- |
+| A real phone and Safari / Firefox | Not verified | Chromium 1228 (Playwright) only; `border-image` with SVG, `@media not (...)` and `appearance: none` are standard |
+
+### Measured size
+`mobile.css`: 70.4 KB raw, 18.0 KB gzipped (was 58.3 KB / hermes). New images (12 SVG files): about 16.0 KB. Images in `img/` in total (both corrections): about 71 KB of the 250 KB budget.

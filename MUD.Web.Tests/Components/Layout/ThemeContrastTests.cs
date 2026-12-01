@@ -99,7 +99,7 @@ public class ThemeContrastTests
     public void TheTextures_AreTwoSmallInlineSvgs_AndAreSwitchedOffForPrefersContrastMore()
     {
         var uris = Regex.Matches(Css, @"url\(""data:image/svg\+xml,[^""]+""\)");
-        Assert.Equal(2, uris.Count);
+        Assert.Single(uris);   // the grain; the gem is part of img/bar.svg since restyle correction 2
         Assert.All(uris.Select(u => u.Length), len => Assert.True(len < 2048));
         Assert.Matches(@"@media \(prefers-contrast: more\) \{[^@]*--mud-grain: none;[^@]*body \{ background-image: none; \}", Css);
         Assert.DoesNotContain("@import", Css);

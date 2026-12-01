@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="60" height="60" viewBox="0 0 60 60">
+<defs><linearGradient id="v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="60"><stop offset="0" stop-color="#EBDDDF"/><stop offset="1" stop-color="#9A878B"/></linearGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F6F8"/><stop offset="1" stop-color="#7C888F"/></linearGradient>
+<g id="k" transform="scale(1.1)">
+<path d="M0 0H16L14 3H3V14L0 16Z" fill="url(#m)" stroke="#0A1013" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M8 1 15 8 8 15 1 8Z" fill="url(#m)" stroke="#0A1013" stroke-width="1.1"/>
+<path d="M8 4.2 11.8 8 8 11.8 4.2 8Z" fill="#C8444F" stroke="#3A0A0F" stroke-width=".7"/>
+<path d="M8 4.2 11.8 8H8Z" fill="#FFB3B8" fill-opacity=".6"/>
+<path d="M8 8H11.8L8 11.8Z" fill="#3A0A0F" fill-opacity=".4"/>
+</g></defs>
+<path fill-rule="evenodd" fill="#0A1013" d="M8 8H52V52H8ZM9.5 9.5V50.5H50.5V9.5Z"/><path fill-rule="evenodd" fill="url(#v)" d="M9.5 9.5H50.5V50.5H9.5ZM12.5 12.5V47.5H47.5V12.5Z"/><path fill-rule="evenodd" fill="#4A0A10" d="M12.5 12.5H47.5V47.5H12.5ZM14 14V46H46V14Z"/>
+<use xlink:href="#k"/><use xlink:href="#k" transform="translate(60 0) scale(-1 1)"/><use xlink:href="#k" transform="translate(0 60) scale(1 -1)"/><use xlink:href="#k" transform="translate(60 60) scale(-1 -1)"/>
+</svg>

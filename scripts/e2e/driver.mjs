@@ -731,10 +731,10 @@ async function sweepChecks(page) {
       const r = s.getBoundingClientRect(); if (r.width === 0) continue;
       if (!quiet && r.height > 60) out.push(`bar ${label(s.parentElement)} is ${Math.round(r.height)}px tall`);
       if (!quiet) {
-        const gems = [[r.left + 1, r.top + 1], [r.right - 15, r.top + 1], [r.left + 1, r.bottom - 15], [r.right - 15, r.bottom - 15]];
+        const gems = [[r.left - 8, r.top - 8], [r.right - 8, r.top - 8], [r.left - 8, r.bottom - 8], [r.right - 8, r.bottom - 8]];   // the gems stand 8px out of the bar (img/bar.svg), 16px square
         for (const k of s.querySelectorAll('*')) {
           const kr = k.getBoundingClientRect(); if (kr.width === 0 || !k.textContent.trim()) continue;
-          for (const [gx, gy] of gems) { if (kr.left < gx + 14 && kr.right > gx && kr.top < gy + 14 && kr.bottom > gy) { out.push(`gem overlaps ${label(k)} in ${label(s.parentElement)}`); break; } }
+          for (const [gx, gy] of gems) { if (kr.left < gx + 16 && kr.right > gx && kr.top < gy + 16 && kr.bottom > gy) { out.push(`gem overlaps ${label(k)} in ${label(s.parentElement)}`); break; } }
         }
       }
     }

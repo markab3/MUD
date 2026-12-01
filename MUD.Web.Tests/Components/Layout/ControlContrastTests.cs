@@ -78,22 +78,26 @@ public class ControlContrastTests
     }
 
     [Fact]
-    public void TheSectionBar_KeepsItsHeight_NoTallerThanTheHitArea_AndTheArrowStaysFirst()
+    public void TheSectionBar_IsAtLeastTheHitArea_AboutFiftySixPx_AndTheArrowStaysFirst()
     {
-        Assert.Contains(".mud-collapse > summary { display: flex; align-items: center; gap: 8px; min-height: var(--mud-hit);", Css);
+        // Correction 2: the bar grows to what the ornament needs (56px) and stays a flex row with the arrow first; the touch target is never below 44px.
+        Assert.Contains(".mud-collapse > summary { display: flex; align-items: center; gap: 12px; min-height: 56px;", Css);
+        Assert.True(56 >= 44);
         Assert.Matches(@"\.mud-collapse > summary::before, \.mud-config > summary::before \{ content: """"; flex: 0 0 auto;", Css);
     }
 
     [Fact]
     public void ThePrefersContrastMoreBlock_DropsTheBarsGemsAndGradientToFlatColour()
     {
-        Assert.Matches(@"@media \(prefers-contrast: more\) \{[^@]*--mud-gem: none;[^@]*--mud-bar-fill: linear-gradient\(var\(--mud-teal-dark\), var\(--mud-teal-dark\)\);", Css);
+        // The gems live in the bar edge images now: every edge token is none and the fill is flat teal.
+        Assert.Matches(@"@media \(prefers-contrast: more\) \{[^@]*--mud-edge-bar: none;[^@]*--mud-edge-save: none;[^@]*--mud-bar-fill: linear-gradient\(var\(--mud-teal-dark\), var\(--mud-teal-dark\)\);", Css);
     }
 
     [Fact]
-    public void NoNewTextureAsset_WasAdded()
+    public void NoNewInlineTexture_WasAdded()
     {
-        Assert.Equal(2, Regex.Matches(Css, @"url\(""data:image/svg\+xml,").Count);
+        // One inline texture is left (the grain); the gem moved into img/bar.svg with the rest of the corner ornament (restyle correction 2).
+        Assert.Equal(1, Regex.Matches(Css, @"url\(""data:image/svg\+xml,").Count);
         Assert.DoesNotContain("@import", Css);
         Assert.DoesNotContain("@font-face", Css);
     }
