@@ -47,7 +47,7 @@ The file is ordered: `:root` (palette and theme tokens), base (page, type, links
 
 | Guide | CSS |
 |---|---|
-| Dark charcoal slate / blue-gray | `--mud-stone`, `--mud-stone-light`, `--mud-stone-deep` (new; used by the header in restyle card 2) |
+| Dark charcoal slate / blue-gray | `--mud-stone`, `--mud-stone-light`, `--mud-stone-deep` (new; the header and the drawer use them via `.mud-orn-stone`, card 2) |
 | Pale cool gray-beige parchment | `--mud-parchment-light` (cards, inputs: `--mud-surface`), `--mud-parchment-mid` (page: `--mud-page`), `--mud-parchment-dark` (hover: `--mud-hover`). Cool by test: blue >= red, low saturation |
 | Deep teal / blue-green | the original `--mud-teal-dark`, `--mud-teal`, `--mud-cyan-ink`, `--mud-cyan-deep`; primary button = teal gradient |
 | Silver / cool steel | `--mud-silver` (on dark), `--mud-steel` (on light) |
@@ -59,3 +59,15 @@ The file is ordered: `:root` (palette and theme tokens), base (page, type, links
 | Buttons | `.mud-btn` parchment with dark text and a bevel; `.mud-btn-primary` deep teal, silver edge, light text |
 
 Rules kept: texture assets total about 1 KB; no external fonts, CDN or script; textures are static (nothing to stop under `prefers-reduced-motion`); map terrain and legend colours are data colours and are not themed. Proposal for the owner (not done): a self-hosted serif webfont (about 100 KB per weight) would make the type identical on every device; the system stack is used until then.
+
+## Site chrome (restyle card 2)
+
+| Guide | CSS |
+|---|---|
+| Carved stone header, cracks, bevel, silver detailing | `.mud-orn-stone` (gradient, grain, three gradient hairline cracks) + `.mud-orn-bevel` on `.mud-topbar`; silver `border-bottom` as the trim line |
+| Logo | the owner's PNG unedited; `filter: drop-shadow` dark under-shadow plus silver glow (`--mud-glow`) |
+| Pull-out menu | same stone; silver headings; `.mud-orn-divider` between sections; gold-light bar for the current page; plus button teal with silver edge |
+| Teal ornamental strip | `.mud-updatebanner`: teal gradient, gold-light bottom edge, silver top line |
+
+Proposal for the owner (not built): the guide's metallic silver logo (PLANAR above REALMS, equal size, a horizontal sword between, teal accents) needs new artwork. Best supplied as an SVG (scalable, small, crisp at 40px height and on high-density phones; fills can stay as gradients) with a transparent background and light lettering, or a transparent PNG at 3x (about 350x120 px). The current image is cracked-stone lettering with a sword underneath, one line, light on transparent; it reads acceptably on the dark stone (checked in screenshots) but is small at 40px and its thin letter strokes lose definition against the grain.
+
