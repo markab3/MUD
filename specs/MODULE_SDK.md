@@ -68,6 +68,7 @@ State and timer helpers throw `ModuleCallException` with core's own message (whi
 list of refusals instead of throwing, because core applies the valid events and skips only the refused ones (D61); each refusal is also logged.
 `context.IsGranted("state")` tells a module what the grants file allowed, so a module can run with a partial grant (D18).
 `ModuleEvents` builds the same records without sending them, for use in a verdict: `BehaviorResult.Deny("...").WithEmitted(ModuleEvents.Message(...))`.
+For a `command.entered` line, `BehaviorResult.AllowAndHandled("text")` takes the line and core shows the actor that text, with no `emit:message.send` grant.
 Channel names are say, tell, room, combat, system, chat (D44). Payload numbers arrive as floating point (D52).
 
 ## The Hello module

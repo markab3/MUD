@@ -626,5 +626,5 @@ fails its own fields) is dropped per entry with one log line and never stops the
 
 Every module project has the same shape: `<Name>Module.cs` (wiring: name, capabilities, registration of its behaviors, its own start and timers), settings in a module-level file if it has any,
 and a `Behaviors/` folder with one `ModuleBehavior` file per behavior type; `State/` holds a state type only when several behaviors share it. The sections 7 and 8 above describe what the
-desert and temple modules do; the files are listed in MODULE_DESERT.md and MODULE_TEMPLE.md. The abstraction and the rules for subfolders are in MODULE_SDK.md ("ModuleBehavior and the
+desert and temple modules do; the files are listed in MODULE_DESERT.md and MODULE_TEMPLE.md; the thieves guild module (one command, hide, for members) is in MODULE_THIEVESGUILD.md. The abstraction and the rules for subfolders are in MODULE_SDK.md ("ModuleBehavior and the
 module project layout"). The wire contract (manifest, `--describe`, deliveries) does not depend on the layout.
