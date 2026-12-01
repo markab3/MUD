@@ -116,7 +116,19 @@ h1[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 .mud-field { max-width: 100%; }
 @media (min-width: 600px) { .mud-field { max-width: 560px; } }
 .mud-hint { font-size: 0.875rem; color: var(--mud-text-soft); margin: 4px 0 12px; }
+/* Vertical rhythm (WEB_BLAZOR.md "Website UI guidelines"): the space between top-level blocks of a page is 20px. A section keeps 20px below it, and
+   whatever sits above a section (a block button, a notice, a hint, a filter, a list, a definition list) gets 20px too, so the first section does
+   not touch it. A heading keeps its own margin. Both are margins of block siblings, which collapse: section above section stays 20px, a hint's
+   12px margin above a section becomes 20px, never 40px. The page container (.mud-main, a form) is a block container; do not make it flex or grid. */
 .mud-section { margin: 0 0 20px; }
+:not(.mud-section):not(h1) + .mud-section, :not(h1) + form > .mud-section:first-child { margin-top: 20px; }
+/* A button alone on its line (or a row of buttons) at the top level of a page has 20px below it as well, whatever comes next (list, filter,
+   hint). The space is below the button, not above the next block: a list may be preceded by a hidden twin (table and cards), whose margin
+   would not count. The button just above the pinned Save bar's spacer keeps the end of the page as it was. */
+.mud-main > :is(.mud-btn-block, .mud-actions):not(:has(+ .mud-pinbar-space)) { margin-bottom: 20px; }
+/* The area / terrain type dropdowns and a filter are blocks of the page too: 20px below them at the top level, the 16px field spacing inside a form. */
+.mud-main > :is(.mud-scope, .mud-filter) { margin-bottom: 20px; }
+form > .mud-scope { margin-bottom: 16px; }
 .mud-section h2 { font-size: 1.15rem; margin: 12px 0 8px; }
 .mud-fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .mud-fieldset legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
@@ -290,6 +302,8 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-section-body > .mud-btn-block { margin-top: 8px; }
 /* Item templates: one collapsible group per area; the count sits at the end of the summary row. */
 .mud-itemgroup { margin-bottom: 8px; }
+/* The groups of one list sit 8px apart (rhythm exception, like the cards of a list); the block after the list is 20px away, as after any section. */
+.mud-itemgroup + :not(.mud-itemgroup) { margin-top: 20px; }
 .mud-itemgroup > summary { justify-content: space-between; }
 .mud-itemgroup-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .mud-itemgroup-count { flex: 0 0 auto; min-width: 2ch; text-align: right; color: var(--mud-text-soft); }
