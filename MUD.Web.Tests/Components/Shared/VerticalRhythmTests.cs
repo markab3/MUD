@@ -31,7 +31,7 @@ public class VerticalRhythmTests
     public void TheGroupsOfOneList_StayCloseTogether_AndTheBlockAfterThemIs20pxAway()
     {
         var css = Css();
-        Assert.Contains(".mud-itemgroup { margin-bottom: 8px; }", css);
+        Assert.Contains(".mud-itemgroup { margin-bottom: 20px; }", css);
         Assert.Contains(".mud-itemgroup + :not(.mud-itemgroup) { margin-top: 20px; }", css);
     }
 

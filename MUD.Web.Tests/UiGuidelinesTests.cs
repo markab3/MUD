@@ -80,8 +80,9 @@ public class UiGuidelinesTests
     {
         var css = Read("MUD.Web/wwwroot/css/mobile.css");
         var bar = Regex.Match(css, @"^\.mud-pinbar \{[^}]*\}", RegexOptions.Multiline).Value;
-        // 8px + 44px button + 8px + 2px top border: the bar is 62px (the spacer was 1px short while this said 61px).
-        Assert.Contains("--mud-pinbar-h: 62px;", css);
+        // 8px + 52px Save button (the pointed-finial bar, correction 2) + 8px + 2px top border: the bar is 70px (the spacer was 1px short once while this said 61px for 62).
+        Assert.Contains("--mud-pinbar-h: 70px;", css);
+        Assert.Contains("min-height: 52px;", Regex.Match(css, @"^\.mud-pinbar \.mud-btn-primary \{[^}]*\}", RegexOptions.Multiline).Value);
         Assert.Contains("padding: 8px 12px calc(8px + env(safe-area-inset-bottom))", bar);
         Assert.Contains("border-top: 2px solid", bar);
         // No transform on the fixed bar (centred with left/right 0 and auto margins), so the bottom edge is the visible bottom.

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+<defs><path id="k" d="M0 0H8V1.8H1.8V8H0Z" fill="#3F5259"/></defs>
+<path fill-rule="evenodd" fill="#6E7D86" d="M0 0H24V24H0ZM1 1V23H23V1Z"/>
+<use xlink:href="#k"/><use xlink:href="#k" transform="translate(24 0) scale(-1 1)"/><use xlink:href="#k" transform="translate(0 24) scale(1 -1)"/><use xlink:href="#k" transform="translate(24 24) scale(-1 -1)"/>
+</svg>
