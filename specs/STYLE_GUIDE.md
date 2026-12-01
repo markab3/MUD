@@ -97,3 +97,36 @@ New variables of this card (all in `:root`, next to the others): `--mud-red-deep
 | `.mud-map` | The canvas keeps its colours; the frame gets a gold-light inner line and the sheet a gold top edge. | The room map page. |
 
 Readability is measured: `ControlContrastTests` reads every pair above from the variables (4.5:1 text, 3:1 UI) and fails when a colour change breaks one.
+
+## Final state and sweep (restyle card 4 of 4)
+
+Every page, the drawer and the banners were walked at 360x640 and 1024x768, normal and with `prefers-contrast: more` + `prefers-reduced-motion: reduce` forced (`E2E_PHASES=sweep`, see WEB_BLAZOR.md "Restyle sweep"). Fixes made by the sweep, all in `mobile.css`:
+- Sortable table head link (Players, "Name (A-Z)"): it was deep blue on the teal head (1.0:1); `.mud-table th a` is now light (white on teal 6.3:1).
+- Bare `p` and `h1`-`h6` were sans-serif: Fluent's `reboot.css` sets `font-family: var(--body-font)` on them and loads first. One rule, `p, h1, h2, h3, h4, h5, h6 { font-family: inherit; }`, hands them back to the serif stack.
+- The drawer's "Areas" heading link rendered larger than "Player" and "Creator" (an `a` inside an `h2` took the link size); it now inherits the heading size.
+- `--mud-border` `#6F878C` -> `#6A8287` (3.2:1 on the darkest parchment, 3.8:1 on the lightest; it was 2.99:1 on `--mud-parchment-dark`). The grain alpha went from 7% to 5% so ok-green and cyan-ink text keep 4.5:1 at the worst grain pixel on the mid and dark parchments.
+- Removed as unused by any page: `.mud-orn-hairline`, `.mud-orn-hairline-dark`, `.mud-orn-bevel-in`, `.mud-orn-gems` (the bars, buttons and cards draw their own edges from the shared shadow stacks and `--mud-gems`), and `.mud-card-actions .mud-btn`. Kept: `.mud-orn-bevel`, `.mud-orn-divider`, `.mud-orn-stone` (the chrome uses them).
+- Palette variables no longer used by any rule: `--mud-cyan` only (kept: the spec, the original-palette test and the Fluent mapping comment reference it). The `--accent-*`, `--focus-stroke-*`, `--foreground-on-accent-*` and `--error` names are Fluent's own tokens, read by the Fluent components, not by this file.
+
+### One contrast test for the whole stylesheet (`SweepContrastTests`)
+1. Every rule that sets a text `color` and a background (colour or both ends of a gradient) is parsed out of `mobile.css`, resolved through the variables and measured, states included (hover, active, disabled, pressed, danger, quiet bar): 4.5:1.
+2. Every ink colour on every light surface, every light colour on every dark surface (the whole matrix, not the pairs somebody remembered).
+3. Text on the grain at the worst pixel, on the carved stone at the lightest pixel (stone plus the chisel highlight), on the teal fill at both gradient ends.
+4. Focus rings (3:1) on every surface they can sit on, and the meaningful edges and fills (3:1).
+It reads the variables, so a colour edit in `:root` re-runs all of it. The older `ThemeContrastTests`, `ChromeContrastTests` and `ControlContrastTests` stay (they name the pairs by purpose). The e2e sweep additionally measures the computed colour of every visible text node against its first opaque background (gradients are skipped there, they are the test's job).
+
+### Known deviations from the owner's guide (and why)
+| Guide | As built | Why |
+|---|---|---|
+| Logo: metallic silver serif lettering, PLANAR above REALMS, equal size, a sword between, teal accents | The owner's existing PNG, unedited, with a dark under-shadow and a soft silver glow | New artwork is needed; the current image is one line, cracked-stone lettering. A proposal is in the open questions |
+| Header: subtle cracks, bevelled edges, silver detailing | Three gradient hairline cracks, a bevel and a silver trim line, drawn in CSS | Stays CSS only (no bespoke image); cracks are deliberately faint so light text keeps 10:1 |
+| Panels: silver AND gold ornamental borders | Silver edge plus a gold-light inner line, gem at each corner (one small SVG asset) | The mockup's exact filigree would need per-panel artwork; the gem is defined once and reused |
+| The mockup's exact ornaments, sword divider, icons | Not reproduced (the owner said the mockup is a guide) | Scope; the divider rule and the gems carry the character |
+| Classical serif | System stack (Georgia, Palatino Linotype, Book Antiqua, Palatino, Times New Roman) | No webfont (weight, privacy); looks slightly different per device |
+| Textures | Two inline SVGs (grain, gem), 351 and 146 characters | Under the "two assets" limit; both switched off under `prefers-contrast: more` |
+
+### Open questions for the owner
+1. A self-hosted serif webfont (about 100 KB per weight) would make the type identical on every device. Worth it?
+2. New logo artwork per the guide (SVG, light lettering on transparent, PLANAR over REALMS with the sword)?
+3. A light/dark option? Today there is one parchment-and-stone theme; a dark variant would need its own surface and text tokens and a re-run of the contrast matrix.
+4. Is the bar's chevron-at-left plus count-at-right enough ornament, or should the gold rule and gems also mark the quiet entries (modules, behaviors)?

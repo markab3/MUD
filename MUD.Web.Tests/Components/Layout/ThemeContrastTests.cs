@@ -119,7 +119,7 @@ public class ThemeContrastTests
     [Fact]
     public void TheOrnamentPrimitives_AreDefinedOnce_AndOnlyTheChromeUsesThemSoFar()
     {
-        foreach (var cls in new[] { ".mud-orn-hairline", ".mud-orn-hairline-dark", ".mud-orn-bevel", ".mud-orn-bevel-in", ".mud-orn-gems", ".mud-orn-divider" })
+        foreach (var cls in new[] { ".mud-orn-bevel", ".mud-orn-divider" })
         {
             Assert.Single(Regex.Matches(Css, Regex.Escape(cls) + @" \{"));
         }

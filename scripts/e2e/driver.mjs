@@ -697,6 +697,165 @@ async function shotsPhase(browser, vp) {
   }
 }
 
+// ---- sweep (restyle series, card 4) ----------------------------------------------------------------------------------------------
+// Walks every page, the drawer, the banners and the error pages at the viewport given, in two modes: 'normal' and 'forced' (prefers-contrast: more and
+// prefers-reduced-motion: reduce emulated). Per page: screenshots (OUT/sweep/<mode>-<vp>-<name>[-closed].png), then checks: no horizontal scroll, nothing
+// leaving its panel, loud section bars no taller than 60px, gems never over the label or count, the last control not under the pinned bar, 44px controls,
+// a visible focus indicator on one control of each type. Findings are thrown as the step note, so the report lists them (FAIL).
+// E2E_SWEEP_ONLY = comma list of page names, E2E_SWEEP_MODES = comma list (default normal,forced). E2E_DESKTOP_W/H set the desktop viewport (1024x768 for the series).
+const SWEEP_PAGES = [
+  ['character', '/character'], ['password', '/account/password'], ['players', '/creator/players'], ['player-edit', '/creator/players/eetolowered'],
+  ['areas', '/creator/areas'], ['area-new', '/creator/areas/new'], ['area-edit', '/creator/areas/edit?id=default'], ['items', '/creator/items'], ['item-edit', '/creator/items/edit?area=default'],
+  ['npcs', '/creator/npcs'], ['terrain-types', '/creator/terrain-types'], ['terrain', '/creator/terrain'], ['terrain-edit', '/creator/terrain/edit?kind=fragment'],
+  ['seed-maps', '/creator/seed-maps'], ['seed-map-edit', '/creator/seed-maps/edit'], ['world', '/creator/world?area=default&z=0'], ['create-room', '/creator'],
+  ['room-edit', '@room'], ['modules', '/creator/modules'], ['behaviors', '/creator/behaviors'], ['update', '/admin/update'], ['usage', '/admin/usage'],
+  ['not-found', '/no/such/page'], ['access-denied', '/access-denied'],
+];
+async function sweepChecks(page) {
+  return await page.evaluate(() => {
+    const out = [];
+    const label = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
+    const W = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > W + 1) out.push(`horizontal scroll ${document.documentElement.scrollWidth - W}px`);
+    for (const panel of document.querySelectorAll('main .mud-collapse, main .mud-row-card, main .mud-character, main li.mud-phase, main .mud-cardlist li, main .mud-refs li')) {
+      const pr = panel.getBoundingClientRect(); if (pr.width === 0) continue;
+      for (const c of panel.querySelectorAll('*')) {
+        if (c.closest('svg, pre, .mud-example, .mud-updatelog, .mud-modlog-lines, .mud-gridpreview, .mud-mapyaml, .mud-map, .mud-table-wrap')) continue;
+        if (c.closest('details:not([open]) > :not(summary)')) continue;
+        const r = c.getBoundingClientRect(); if (r.width === 0 || r.height === 0) continue;
+        if (r.right > pr.right + 1 || r.left < pr.left - 1) { out.push(`${label(c)} leaves ${label(panel)}`); break; }
+      }
+    }
+    for (const s of document.querySelectorAll('main details.mud-collapse > summary')) {
+      const quiet = s.matches('.mud-collapse .mud-collapse > summary, .mud-module > summary, .mud-bh > summary, .mud-config > summary');
+      const r = s.getBoundingClientRect(); if (r.width === 0) continue;
+      if (!quiet && r.height > 60) out.push(`bar ${label(s.parentElement)} is ${Math.round(r.height)}px tall`);
+      if (!quiet) {
+        const gems = [[r.left + 1, r.top + 1], [r.right - 15, r.top + 1], [r.left + 1, r.bottom - 15], [r.right - 15, r.bottom - 15]];
+        for (const k of s.querySelectorAll('*')) {
+          const kr = k.getBoundingClientRect(); if (kr.width === 0 || !k.textContent.trim()) continue;
+          for (const [gx, gy] of gems) { if (kr.left < gx + 14 && kr.right > gx && kr.top < gy + 14 && kr.bottom > gy) { out.push(`gem overlaps ${label(k)} in ${label(s.parentElement)}`); break; } }
+        }
+      }
+    }
+    for (const e of document.querySelectorAll('main *')) {
+      const cs = getComputedStyle(e);
+      if (cs.textOverflow === 'ellipsis' || e.closest('svg, .mud-map, .mud-usage-bar, .mud-table-wrap')) continue;
+      if (cs.overflowX === 'hidden' && e.scrollWidth > e.clientWidth + 1) out.push(`clipped text in ${label(e)}`);
+    }
+    const bar = document.querySelector('.mud-pinbar');
+    if (bar) {
+      // At the end of the page the bar covers the last bar-height pixels of the document: the last control must end above them (document coordinates, no scrolling needed).
+      const covered = document.documentElement.scrollHeight - bar.getBoundingClientRect().height;
+      const vis = [...document.querySelectorAll('main :is(a,button,input,select,textarea,summary)')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.mud-pinbar'));
+      const last = vis[vis.length - 1];
+      const lastBottom = last ? last.getBoundingClientRect().bottom + scrollY : 0;
+      if (last && lastBottom > covered + 1) out.push(`pinned bar hides ${label(last)} (bottom ${Math.round(lastBottom)} bar covers from ${Math.round(covered)})`);
+    }
+    for (const e of document.querySelectorAll('main :is(.mud-btn, input:not([type=checkbox]):not([type=radio]), select, summary)')) {
+      const r = e.getBoundingClientRect(); if (r.width === 0 || e.closest('details:not([open]) > :not(summary)')) continue;
+      if (r.height < 43.5) out.push(`${label(e)} is ${Math.round(r.height)}px tall`);
+    }
+    // Computed contrast of every visible text node against the first opaque background colour up its ancestors (a gradient or texture sits over a
+    // background-color that is its darkest / fallback colour, so the textured cases are measured by the stylesheet test at both extremes). 4.5:1, 3:1 from 24px (or 18.66px bold).
+    const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const parse = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+    const L = c => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    // An element (or an ancestor up to the first opaque colour) painted by a gradient image has no single background to measure: those pairs (bars, primary
+    // buttons, the stone) are measured at both ends of the gradient by the stylesheet test (SweepContrastTests), so they are skipped here (null).
+    // A gradient over a transparent background-color has no single colour: null (skipped). Over an opaque background-color the colour is used (the dark end of a bar).
+    const bgOf = e => { for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n); const c = parse(s.backgroundColor); if (/gradient/.test(s.backgroundImage) && !(c && c.a > 0.9)) return null; if (c && c.a > 0.9) return c; } return { r: 255, g: 255, b: 255, a: 1 }; };
+    const seen = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      const e = t.parentElement; if (!e || !t.textContent.trim() || seen.has(e) || e.closest('svg, script, style, [hidden], .mud-sr, .mud-skip')) continue;
+      seen.add(e);
+      const r = e.getBoundingClientRect(); if (r.width === 0 || r.height === 0) continue;
+      const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.opacity === '0' || e.closest('[disabled]')) continue;
+      const fg = parse(cs.color), bg = bgOf(e); if (!fg || !bg) continue;
+      const a = L(fg), b = L(bg); const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const px = parseFloat(cs.fontSize), large = px >= 24 || (px >= 18.66 && parseInt(cs.fontWeight) >= 700);
+      if (ratio < (large ? 3 : 4.5)) out.push(`contrast ${ratio.toFixed(2)} (${cs.color} on rgb(${bg.r} ${bg.g} ${bg.b})) in ${label(e)} "${t.textContent.trim().slice(0, 20)}"`);
+    }
+    return [...new Set(out)];
+  });
+}
+// One control of each type, focused by keyboard (Tab into it, so :focus-visible applies): the outline or the box-shadow must change.
+async function focusChecks(page) {
+  const res = [];
+  const kinds = { link: 'main a[href]:not(.mud-btn)', button: 'main .mud-btn:not([disabled]), main button:not([disabled])', input: 'main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([disabled])', select: 'main select:not([disabled])', textarea: 'main textarea:not([disabled])', summary: 'main summary', checkbox: 'main input[type=checkbox]:not([disabled])' };
+  for (const [kind, sel] of Object.entries(kinds)) {
+    const h = await page.$(sel); if (!h || !(await h.isVisible())) continue;
+    const before = await h.evaluate(e => { const c = getComputedStyle(e); return c.outlineStyle + c.outlineWidth + c.boxShadow; });
+    await h.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+    const after = await h.evaluate(e => { const c = getComputedStyle(e); return { s: c.outlineStyle + c.outlineWidth + c.boxShadow, ring: (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || /rgb/.test(c.boxShadow), focused: document.activeElement === e, vis: e.matches(':focus-visible') }; });
+    if (after.focused && after.vis && (!after.ring || after.s === before)) res.push(`no focus ring on ${kind}`);
+  }
+  return res;
+}
+async function sweepPhase(browser, vp) {
+  const dir = path.join(OUT, 'sweep'); fs.mkdirSync(dir, { recursive: true });
+  const only = process.env.E2E_SWEEP_ONLY ? process.env.E2E_SWEEP_ONLY.split(',') : null;
+  const modes = (process.env.E2E_SWEEP_MODES || 'normal,forced').split(',');
+  for (const mode of modes) {
+    const ctx = await browser.newContext({ viewport: VIEWPORTS[vp], ...(mode === 'forced' ? { reducedMotion: 'reduce', contrast: 'more' } : {}) });
+    const page = await ctx.newPage();
+    if (process.env.E2E_CSS_FILE) { const css = fs.readFileSync(process.env.E2E_CSS_FILE, 'utf8'); await page.route('**/css/mobile.css*', r => r.fulfill({ status: 200, contentType: 'text/css', body: css })); }
+    const shotName = n => path.join(dir, `${mode}-${vp}-${n}.png`);
+    await step(vp, `sweep ${mode}: login (signed out)`, page, async () => {
+      await page.goto(BASE + '/login'); await page.waitForSelector('#login-name');
+      await page.screenshot({ path: shotName('login'), fullPage: true });
+      const f = [...await sweepChecks(page), ...await focusChecks(page)]; if (f.length) throw new Error(f.join('; ')); return 'ok';
+    });
+    await step(vp, `sweep ${mode}: sign in`, page, async () => {
+      await page.fill('#login-name', USER); await page.fill('#login-password', PW);
+      await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
+    });
+    let roomUrl = null;
+    for (const [name, url0] of SWEEP_PAGES) {
+      if (only && !only.includes(name)) continue;
+      await step(vp, `sweep ${mode}: ${name}`, page, async () => {
+        let url = url0;
+        if (url === '@room') {
+          if (!roomUrl) { await page.goto(BASE + '/creator/world?area=default&z=0'); await page.waitForSelector('svg a.mud-room', { timeout: 15000 }); roomUrl = await page.$eval('svg a.mud-room', a => a.getAttribute('href')); }
+          url = roomUrl.replace('/creator/map', '/creator/rooms');
+        }
+        await page.goto(BASE + url);
+        await page.waitForSelector('main h1, main p, main svg', { timeout: 15000 }).catch(() => { });
+        await page.waitForFunction(() => !document.querySelector('main .mud-loading'), null, { timeout: 15000 }).catch(() => { });
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: shotName(name + '-closed'), fullPage: true });
+        await page.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; }));
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: shotName(name), fullPage: true });
+        const f = [...await sweepChecks(page), ...await focusChecks(page)];
+        if (f.length) throw new Error(f.join('; '));
+        return 'ok';
+      });
+    }
+    await step(vp, `sweep ${mode}: drawer`, page, async () => {
+      await page.goto(BASE + '/creator/areas'); await page.waitForSelector('main h1'); await page.waitForTimeout(800);
+      await page.locator('.mud-menu-button').click(); await page.waitForTimeout(500);
+      await page.screenshot({ path: shotName('drawer'), fullPage: false });
+      const f = await page.evaluate(() => { const d = document.querySelector('.mud-drawer'); const r = d.getBoundingClientRect(); const o = []; if (d.scrollWidth > d.clientWidth + 1) o.push('drawer scrolls sideways'); for (const a of d.querySelectorAll('a,button')) { const b = a.getBoundingClientRect(); if (b.width && b.right > r.right + 1) o.push('drawer item sticks out: ' + a.textContent.trim().slice(0, 30)); } return o; });
+      await page.locator('.mud-menu-button').click();
+      if (f.length) throw new Error(f.join('; ')); return 'ok';
+    });
+    await step(vp, `sweep ${mode}: banners`, page, async () => {
+      await page.goto(BASE + '/creator/areas'); await page.waitForSelector('main h1'); await page.waitForTimeout(800);
+      await page.evaluate(() => {
+        const b = document.createElement('div'); b.className = 'mud-updatebanner'; b.innerHTML = '<span class="mud-updatebanner-text">Updating: building the website with a rather long phase name Ünïcödé</span><a class="mud-updatebanner-link" href="/admin/update">Details</a>';
+        document.querySelector('.mud-page').insertBefore(b, document.querySelector('main'));
+        const r = document.createElement('div'); r.className = 'mud-reconnect components-reconnect-show'; r.innerHTML = '<p class="mud-reconnect-show">Reconnecting to the server…</p>'; document.body.appendChild(r);
+      });
+      await page.screenshot({ path: shotName('banners'), fullPage: false });
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (over > 1) throw new Error('banner causes horizontal scroll ' + over + 'px'); return 'ok';
+    });
+    await ctx.close();
+  }
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
@@ -706,6 +865,7 @@ try {
   if (PHASES.includes('filters')) for (const vp of Object.keys(VIEWPORTS)) await filtersPhase(browser, vp);
   if (PHASES.includes('spacing')) for (const vp of Object.keys(VIEWPORTS)) await spacingPhase(browser, vp);
   if (PHASES.includes('shots')) for (const vp of Object.keys(VIEWPORTS)) await shotsPhase(browser, vp);
+  if (PHASES.includes('sweep')) for (const vp of Object.keys(VIEWPORTS)) await sweepPhase(browser, vp);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');

@@ -13,6 +13,7 @@
 #   E2E_OUT            screenshots and report directory   (default scripts/e2e/out, git-ignored)
 #   E2E_MONGO_PORT     default 27391    E2E_WEB_PORT default 5391    E2E_PROXY_PORT default 5392    E2E_TELNET_PORT default 7691
 #   E2E_SKIP_BUILD=1   reuse the publish output from a previous run with E2E_KEEP=1
+#   E2E_SKIP_GEN=1     skip the generated-land step (phases that only need the imported sample rooms)
 #   E2E_KEEP=1         keep the work directory (published binaries, logs, db); mongod and the others are always stopped
 #   E2E_PHASES         comma list of driver phases (main,roles,disconnect,coredown); default all
 set -euo pipefail
@@ -113,11 +114,13 @@ curl -fs -o /dev/null "http://127.0.0.1:$WEB_PORT/login" || { tail -20 "$WORK/we
 TELNET_PID=$!
 PIDS+=($TELNET_PID)
 for _ in $(seq 1 40); do (exec 3<>"/dev/tcp/127.0.0.1/$TELNET_PORT") 2>/dev/null && break; sleep 0.5; done
-python3 -I "$HERE/gen_rooms.py" "$TELNET_PORT" >"$WORK/gen.log" 2>&1 || { tail -20 "$WORK/gen.log"; die "could not generate rooms"; }
+if [ -z "${E2E_SKIP_GEN:-}" ]; then   # E2E_SKIP_GEN=1: only the imported sample rooms (phases that need no generated land, such as sweep)
+    python3 -I "$HERE/gen_rooms.py" "$TELNET_PORT" >"$WORK/gen.log" 2>&1 || { tail -20 "$WORK/gen.log"; die "could not generate rooms"; }
+fi
 kill "$TELNET_PID" 2>/dev/null || true
 GENERATED="$("$SHELLBIN" --port "$MONGO_PORT" --quiet "$DBNAME" --eval 'db.room.count({gen:{$exists:true}})')"
 echo "e2e: generated rooms: $GENERATED"
-[ "${GENERATED:-0}" -gt 0 ] || die "no generated rooms were created"
+[ -n "${E2E_SKIP_GEN:-}" ] || [ "${GENERATED:-0}" -gt 0 ] || die "no generated rooms were created"
 
 # 7. Driver.
 if [ -z "${E2E_NODE_MODULES:-}" ]; then
