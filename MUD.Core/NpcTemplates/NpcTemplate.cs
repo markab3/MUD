@@ -1,10 +1,12 @@
+using System.Collections.Generic;
 using MongoDB.Bson.Serialization.Attributes;
+using MUD.Core.GameObjects;
 using MUD.Data;
 
 namespace MUD.Core.NpcTemplates
 {
-    // An NPC template (specs/NPC_TEMPLATES.md, collection "npc_template"): a reusable NPC definition kept in the library, organised by area. A data
-    // library only: nothing in the game reads it yet. The id is "<area>.<local>" like a room key. A stat that is null is "not set": the default
+    // An NPC template (specs/NPC_TEMPLATES.md, collection "npc_template"): a reusable NPC definition kept in the library, organised by area. The only
+    // reader is the creator command 'clone npc' (ToNpc). The id is "<area>.<local>" like a room key. A stat that is null is "not set": the default
     // applies (NpcTemplateRules.Default*), and nothing is stored for it. Field rules are NpcTemplateRules.
     public sealed class NpcTemplate : TemplateEntity
     {
@@ -18,5 +20,36 @@ namespace MUD.Core.NpcTemplates
         [BsonElement("wisdom", Order = 14)] [BsonIgnoreIfNull] public int? Wisdom { get; set; }
         [BsonElement("constitution", Order = 15)] [BsonIgnoreIfNull] public int? Constitution { get; set; }
         [BsonElement("charisma", Order = 16)] [BsonIgnoreIfNull] public int? Charisma { get; set; }
+
+        // A new NPC (new id) holding a copy of what the template defines (specs/NPC_TEMPLATES.md "Spawning"). A stat that is not set gets
+        // the Living default; the current vitals start at their maxima. No inventory, behaviors or components. The NPC is not placed
+        // anywhere and not stored. Used by the clone command.
+        public NPC ToNpc(World world)
+        {
+            var npc = new NPC(world)
+            {
+                ShortDescription = Short,
+                LongDescription = Long,
+                Handles = new List<string>(Handles),
+                Adjectives = new List<string>(Adjectives),
+                Plurals = new List<string>(Plurals),
+                MaxHealth = (short)(MaxHealth ?? NpcTemplateRules.DefaultVital),
+                MaxStamina = (short)(MaxStamina ?? NpcTemplateRules.DefaultVital),
+                MaxAlacrity = (short)(MaxAlacrity ?? NpcTemplateRules.DefaultVital),
+                Experience = Experience ?? NpcTemplateRules.DefaultExperience,
+                Strength = (byte)(Strength ?? NpcTemplateRules.DefaultAbility),
+                Dexterity = (byte)(Dexterity ?? NpcTemplateRules.DefaultAbility),
+                Intelligence = (byte)(Intelligence ?? NpcTemplateRules.DefaultAbility),
+                Wisdom = (byte)(Wisdom ?? NpcTemplateRules.DefaultAbility),
+                Constitution = (byte)(Constitution ?? NpcTemplateRules.DefaultAbility),
+                Charisma = (byte)(Charisma ?? NpcTemplateRules.DefaultAbility),
+                TemplateId = Id,
+                TemplateVersion = Version,
+            };
+            npc.Health = npc.MaxHealth;
+            npc.Stamina = npc.MaxStamina;
+            npc.Alacrity = npc.MaxAlacrity;
+            return npc;
+        }
     }
 }

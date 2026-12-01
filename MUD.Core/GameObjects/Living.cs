@@ -248,6 +248,10 @@ namespace MUD.Core.GameObjects
             set { _currentLocation = value; } // Maybe make this private so we have to load via ID?
         }
 
+        // The world this living belongs to (the clone command makes an NPC for the creator's world).
+        [BsonIgnore]
+        public World World { get { return _world; } }
+
         public Living(World world)
         {
             _world = world;
