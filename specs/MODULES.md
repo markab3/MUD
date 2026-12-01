@@ -39,6 +39,7 @@ capabilities:                     # REQUESTED; core grants a subset from module-
   - { name: "emit:component.set:ns=temple" }
   - { name: "emit:entity.move:kind=player",  required: true }     # core refuses to start the module if this is not granted
   - { name: "emit:message.send:scope=room" }
+  - { name: "emit:living.conceal" }                              # hide a player or NPC from the others in its room (STEALTH.md)
   - { name: "timer.schedule" }
   - { name: "state" }
 ```

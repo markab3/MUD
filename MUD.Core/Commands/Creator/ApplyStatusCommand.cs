@@ -37,7 +37,7 @@ namespace MUD.Core.Commands
 
             Living target = targetText.ToLowerInvariant() == "me"
                 ? commandIssuer
-                : commandIssuer.MatchObjects(targetText, false, false, true, false).OfType<Living>().FirstOrDefault();
+                : commandIssuer.MatchObjects(targetText, false, false, true, false, true).OfType<Living>().FirstOrDefault();
             if (target == null)
             {
                 commandIssuer.ReceiveMessage("You cannot find '" + targetText + "'.");

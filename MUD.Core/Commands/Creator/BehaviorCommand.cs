@@ -81,7 +81,7 @@ namespace MUD.Core.Commands
             if (issuer.CurrentLocation == null) { problem = "You are not in a room."; return null; }
             if (targetText == "here") { return issuer.CurrentLocation; }
 
-            var matches = issuer.MatchObjects(targetText, true, true, true, false);
+            var matches = issuer.MatchObjects(targetText, true, true, true, false, true);
             if (matches.Length == 0) { problem = "You cannot find '" + targetText + "'. Features cannot carry behaviors."; return null; }
             if (matches.Length > 1) { problem = "'" + targetText + "' matches more than one thing; be more specific."; return null; }
             if (!(matches[0] is IBehaviorHolder)) { problem = "That cannot carry behaviors."; return null; }

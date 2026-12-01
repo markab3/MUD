@@ -312,6 +312,7 @@ namespace MUD.Core.GameObjects
 
             ReceiveMessage("Thanks for playing!");
             ConnectionStatus = PlayerConnectionStatuses.Offline;
+            Reveal(false); // hiding does not outlast the session
             if (_world != null) { _world.RemovePlayer(this); }
             SavePlayer(true, true, false);
             if (_world != null) { _world.RetireConnection(_sessionId); }

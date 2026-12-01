@@ -26,6 +26,7 @@ namespace MUD.Core.Modules
     ///   feature.remove    target: a room. payload: short (the Feature is identified by its short text, any module may remove any Feature). D72.
     ///   behavior.add      target: a room, item, player or NPC. payload: hook, module, type, priority, config, schemaVersion. No capability beyond emit:behavior.add (D55).
     ///   behavior.remove   target: as above. payload: hook, module, type.
+    ///   living.conceal    target: one living (player or NPC). no payload. Puts it in the hidden state (specs/STEALTH.md); hiding it again changes nothing. Core, not the module, ends hiding.
     /// </summary>
     public static class ModuleEmitActions
     {
@@ -36,6 +37,7 @@ namespace MUD.Core.Modules
         public const string FeatureRemove = "feature.remove";
         public const string BehaviorAdd = "behavior.add";
         public const string BehaviorRemove = "behavior.remove";
+        public const string LivingConceal = "living.conceal";
 
         /// <summary>Registers the actions with the event dispatcher (entity.move is registered by the world itself). Safe to call once per dispatcher.</summary>
         public static void Register(EventDispatcher events)
@@ -47,6 +49,7 @@ namespace MUD.Core.Modules
             events.RegisterAction(FeatureRemove, request => RunFeatureRemove(request));
             events.RegisterAction(BehaviorAdd, request => RunBehaviorAdd(request));
             events.RegisterAction(BehaviorRemove, request => RunBehaviorRemove(request));
+            events.RegisterAction(LivingConceal, request => RunLivingConceal(request));
         }
 
         /// <summary>Null when the emitted event is acceptable from this module, otherwise the reason it is refused (D61).</summary>
@@ -87,6 +90,9 @@ namespace MUD.Core.Modules
                 case BehaviorRemove:
                     if (parties.Count != 1 || !(parties[0].Entity is IBehaviorHolder)) { return name + " needs exactly one target that can carry behaviors (room, item, player or NPC)"; }
                     if (string.IsNullOrEmpty(Text(payload, "hook")) || string.IsNullOrEmpty(Text(payload, "module")) || string.IsNullOrEmpty(Text(payload, "type"))) { return name + " needs hook, module and type"; }
+                    return null;
+                case LivingConceal:
+                    if (parties.Count != 1 || !(parties[0].Entity is Living)) { return "living.conceal needs exactly one target, a living (player or NPC)"; }
                     return null;
                 default:
                     return null;
@@ -170,6 +176,13 @@ namespace MUD.Core.Modules
         {
             var holder = (IBehaviorHolder)request.Parties[0].Entity;
             if (holder.RemoveBehavior(Text(request.Payload, "hook"), Text(request.Payload, "module"), Text(request.Payload, "type"))) { Persist((GameObject)holder); }
+            return true;
+        }
+
+        private static bool RunLivingConceal(EmittedEvent request)
+        {
+            // Hidden is runtime only (specs/STEALTH.md): nothing to save. Hiding a hidden living changes nothing.
+            ((Living)request.Parties[0].Entity).Hide();
             return true;
         }
 

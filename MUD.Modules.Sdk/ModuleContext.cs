@@ -91,6 +91,12 @@ namespace MUD.Modules.Sdk
             return EmitAsync(ModuleEvents.RemoveComponent(entityId, component));
         }
 
+        /// <summary>living.conceal: hides a player or NPC from the others in its room until it moves or talks (specs/STEALTH.md).</summary>
+        public Task<IReadOnlyList<EmitRefusal>> ConcealLivingAsync(string livingId)
+        {
+            return EmitAsync(ModuleEvents.ConcealLiving(livingId));
+        }
+
         /// <summary>feature.add: shows a temporary condition in `look` by adding a Feature to a room (D71, D72).</summary>
         public Task<IReadOnlyList<EmitRefusal>> AddFeatureAsync(string roomId, string shortText, string longText = null, string roomLine = null, IEnumerable<string> handles = null)
         {
