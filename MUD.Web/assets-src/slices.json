@@ -29,12 +29,26 @@
     "side_box": [40, 880, 140, 1000],
     "bottom_box": [150, 1205, 400, 1240]
   },
+  "header": {
+    "note": "Header band (rows 0..h of the mockup): left end cap px cut (stops before the menu icon), right end mirrored, middle = the two rails averaged; the stone between them is painted by CSS.",
+    "h": 188, "cap": 56, "mid": 8, "top": 19, "bot": 21, "rail_bot": 5, "feather": 14, "mid_x": [200, 330]
+  },
+  "lobe": { "note": "Pointed lobe under the logo, parchment removed (flood from the bottom only).", "box": [372, 178, 654, 232], "rail_rows": 8 },
+  "frame": {
+    "note": "Frame rail: the mockup's left strip (x 0-11), enlarged to `edge` px, parchment keyed out, mitred round a square.",
+    "edge": 24, "mid": 8, "light": 118, "soft": 40, "left_x": [0, 12], "left_y": [300, 700]
+  },
+  "frame_corner": {
+    "note": "Frame corner: the mockup's own bottom-left corner (stud and scrollwork), native size; CSS mirrors it.",
+    "box": [0, 1456, 56, 1536], "light": 118, "soft": 40
+  },
+  "holder": { "note": "Diamond holder for the chevron: the bar's own rail profile wrapped round a diamond, around a dark veil over the bar teal.", "size": 64, "rail": 7, "veil": 0.55 },
   "chevron-closed": { "box": [95, 1262, 135, 1312], "lum": 150 },
   "chevron-open": { "box": [95, 722, 140, 772], "lum": 150 },
   "textures": {
-    "tex-teal": { "box": [492, 722, 880, 790], "blur": 0, "lowpass": 10, "sigma": 2.0, "white": 0.17, "black": 0.30, "tint": [190, 240, 240] },
-    "tex-parchment": { "box": [680, 840, 900, 990], "blur": 0, "lowpass": 12, "sigma": 2.0, "white": 0.34, "black": 0.09, "tint": [255, 255, 255] },
-    "tex-stone": { "box": [130, 42, 300, 158], "blur": 0, "lowpass": 10, "sigma": 2.0, "white": 0.18, "black": 0.40, "tint": [200, 222, 232] }
+    "tex-teal": { "box": [492, 722, 880, 790], "blur": 0, "lowpass": 10, "sigma": 1.5, "white": 0.17, "black": 0.34, "tint": [190, 240, 240] },
+    "tex-parchment": { "box": [680, 840, 900, 990], "blur": 0, "lowpass": 12, "sigma": 1.5, "white": 0.34, "black": 0.12, "tint": [255, 255, 255] },
+    "tex-stone": { "box": [130, 42, 300, 158], "blur": 0, "lowpass": 10, "sigma": 1.5, "white": 0.18, "black": 0.45, "tint": [200, 222, 232] }
   },
   "fill_stats": {
     "bar-fill": [492, 722, 880, 790],

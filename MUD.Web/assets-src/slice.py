@@ -405,6 +405,111 @@ def make_texture(name):
     MEASURED.setdefault("textures", {})[name] = {"w": out.shape[1], "h": out.shape[0], "white_max": round(float(white.max()), 3), "black_max": round(float(black.max()), 3), "white_mean": round(float(white.mean()), 3)}
 
 
+# ------------------------------------------------------------------ header band, lobe, page frame and the chevron holder (restyle correction 3, round 2)
+def smooth(x, lo, hi):
+    """0 at or below lo, 1 at or above hi, linear between (used for alpha ramps)."""
+    return np.clip((x - lo) / float(hi - lo), 0, 1)
+
+
+def make_header():
+    """The header band as a nine-slice (slice 50 / 48 / 50 / 48 source px). The mockup's own left end is cut `cap` px wide (the carved corner chunks and the rim of the
+    oval that holds the menu button; it stops before the menu icon), the right end is its MIRROR (the mockup's right end carries the user name), and the stretchable middle is
+    the average of a clean stretch of band. Only the top and bottom rails of the middle are kept; the stone between the rails is transparent so CSS paints it (theme stone
+    colour + stone texture), and the cap's own stone fades out over its last `feather` columns to melt into it."""
+    d = R["header"]
+    h, cap, mid, top, bot = d["h"], d["cap"], d["mid"], d["top"], d["bot"]
+    rgb = A[0:h, :, :].astype(float)
+    cols = np.arange(cap)
+    rows = np.arange(h)
+    between = ((rows >= top) & (rows < h - bot))[:, None]
+    fade = smooth(cap - 1 - cols, 0, d["feather"])[None, :]
+    left_alpha = np.where(between, fade, 1.0) * 255
+    left = np.dstack([rgb[:, :cap], left_alpha])
+    x0, x1 = d["mid_x"]
+    strip = rgb[:, x0:x1].mean(axis=1)                                   # rows are uniform along the rails
+    alpha = np.where(rows < top, 1.0, np.where(rows >= h - bot, smooth(rows, h - bot, h - bot + d["rail_bot"]), 0.0))
+    mid_img = np.repeat(np.dstack([strip[:, None, :], (alpha * 255)[:, None, None]]), mid, axis=1)
+    out = np.concatenate([left, mid_img, mirror(left)], axis=1)
+    save("header", out, "cap %d, rails %d / %d" % (cap, top, bot))
+    MEASURED["header"] = {"w": out.shape[1], "h": out.shape[0], "cap": cap, "top": top, "bot": bot, "mid": mid}
+
+
+def make_lobe():
+    """The pointed lobe under the logo: the mockup's own pixels from inside the header's bottom rail down to the tip. Parchment around the V is removed (the same outline
+    flood as the bars, seeded from the bottom of the crop only: the rail is sealed by its own dark outline)."""
+    d = R["lobe"]
+    full = cut(d["box"], ("bottom",))
+    ys, xs = np.where(full[..., 3] > 0)
+    out = full[:int(ys.max()) + 1, :]
+    save("lobe", out, "pointed lobe")
+    MEASURED["lobe"] = {"w": out.shape[1], "h": out.shape[0], "rail_rows": d["rail_rows"]}
+
+
+def make_frame():
+    """The page frame under the header: ONE mitred rail cut from the mockup's own left strip (x 0-11: the dark carved edge with its light chisel line), enlarged `grow` x
+    (Lanczos; the mockup's strip is only 9-12 px), keyed so the parchment next to it is transparent. The same profile runs along all four edges (the mockup's right and
+    bottom strips are the same stone). Nine-slice image (2e + m) square; border-image-slice e. The scrollwork corners are a separate overlay: frame-corner.webp."""
+    d = R["frame"]
+    e, m = d["edge"], d["mid"]
+    x0, x1 = d["left_x"]
+    y0, y1 = d["left_y"]
+    strip = A[y0:y1, x0:x1].astype(float).mean(axis=0)                    # (src_w, 3)
+    lum = strip.sum(axis=1) / 3.0
+    alpha = smooth(d["light"] - lum, 0, d["soft"])
+    prof = np.dstack([strip[None], (alpha * 255)[None, :, None]])[0]      # (src_w, 4)
+    im = Image.fromarray(prof[None].astype(np.uint8), "RGBA").resize((e, 1), Image.LANCZOS)
+    prof = np.array(im)[0].astype(np.uint8)                               # (e, 4), outer edge first
+    size = 2 * e + m
+    out = np.zeros((size, size, 4), np.uint8)
+    for y in range(size):
+        for x in range(size):
+            k = min(x, y, size - 1 - x, size - 1 - y)
+            if k < e:
+                out[y, x] = prof[k]
+    save("frame", out, "rail %d px (source %d px, grown %.1fx)" % (e, x1 - x0, e / float(x1 - x0)))
+    MEASURED["frame"] = {"w": size, "h": size, "edge": e, "mid": m}
+
+
+def make_frame_corner():
+    """The page frame's corner: the mockup's own bottom-left corner (carved stone, the stud, the first curl of scrollwork) at native size, keyed like the strip so the parchment
+    is transparent. CSS mirrors it to the other three corners (the mockup's four differ in noise only)."""
+    d = R["frame_corner"]
+    x0, y0, x1, y1 = d["box"]
+    rgb = A[y0:y1, x0:x1].astype(float)
+    lum = rgb.sum(axis=2) / 3.0
+    alpha = smooth(d["light"] - lum, 0, d["soft"])
+    out = np.dstack([rgb, alpha * 255]).astype(np.uint8)
+    save("frame-corner", out, "bottom-left corner %dx%d" % (out.shape[1], out.shape[0]))
+    MEASURED["frame-corner"] = {"w": out.shape[1], "h": out.shape[0]}
+
+
+def make_holder(bar):
+    """The chevron holder: a diamond whose rim is the bar's own rail (the mockup's top-rail rows: outer dark line, metal with the highlight, inner dark line) wrapped round
+    the diamond, around a recess that is the bar's teal seen through a dark veil (so the texture still shows). The mockup shows the chevron loose on the teal, it has no holder,
+    so this one is built from the mockup's rail pixels; the cream chevron stays live in CSS on top of it."""
+    d = R["holder"]
+    r0, r1 = R["quiet"]["rows"]
+    prof = bar[r0:r1, bar.shape[1] // 2].astype(float)
+    n = len(prof)
+    size, ss = d["size"], 4
+    big = size * ss
+    yy, xx = np.mgrid[0:big, 0:big]
+    c = (big - 1) / 2.0
+    dist = (big / 2.0 - 1) - (np.abs(xx - c) + np.abs(yy - c))           # L1 distance to the diamond's edge (supersampled px)
+    depth = dist / np.sqrt(2) / ss                                       # px along the normal, from the edge in
+    inside = dist >= 0
+    idx = np.clip((depth / d["rail"] * n).astype(int), 0, n - 1)
+    rim = prof[idx][..., :3]
+    in_rim = (depth < d["rail"])[..., None]
+    veil = np.array([4.0, 18.0, 22.0])
+    rgb = np.where(in_rim, rim, veil[None, None, :])
+    alpha = np.where(inside, np.where(in_rim[..., 0], 255.0, d["veil"] * 255), 0.0)
+    big_img = Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
+    out = np.array(big_img.resize((size, size), Image.LANCZOS))
+    save("holder", out, "diamond %d, rail %d px" % (size, d["rail"]))
+    MEASURED["holder"] = {"w": size, "h": size}
+
+
 def fill_stats():
     """Lightest-point numbers for the contrast tests: the mean and the 99.9th percentile luminance colour of the mockup's own fills."""
     out = {}
@@ -428,6 +533,11 @@ def main():
     make_panel()
     make_chevron("chevron-closed")
     make_chevron("chevron-open")
+    make_header()
+    make_lobe()
+    make_frame()
+    make_frame_corner()
+    make_holder(bar)
     for n in R["textures"]:
         make_texture(n)
     fill_stats()

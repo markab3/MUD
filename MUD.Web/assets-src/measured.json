@@ -49,20 +49,45 @@
    "h": 24,
    "kb": 0.5
   },
+  "header.webp": {
+   "w": 120,
+   "h": 188,
+   "kb": 6.5
+  },
+  "lobe.webp": {
+   "w": 282,
+   "h": 49,
+   "kb": 3.1
+  },
+  "frame.webp": {
+   "w": 56,
+   "h": 56,
+   "kb": 0.4
+  },
+  "frame-corner.webp": {
+   "w": 56,
+   "h": 80,
+   "kb": 2.8
+  },
+  "holder.webp": {
+   "w": 64,
+   "h": 64,
+   "kb": 1.1
+  },
   "tex-teal.webp": {
    "w": 388,
    "h": 68,
-   "kb": 38.0
+   "kb": 39.0
   },
   "tex-parchment.webp": {
    "w": 220,
    "h": 150,
-   "kb": 47.1
+   "kb": 47.7
   },
   "tex-stone.webp": {
    "w": 170,
    "h": 116,
-   "kb": 28.5
+   "kb": 29.4
   }
  },
  "bar": {
@@ -105,27 +130,54 @@
   "top": 8,
   "mid": 8
  },
+ "header": {
+  "w": 120,
+  "h": 188,
+  "cap": 56,
+  "top": 19,
+  "bot": 21,
+  "mid": 8
+ },
+ "lobe": {
+  "w": 282,
+  "h": 49,
+  "rail_rows": 8
+ },
+ "frame": {
+  "w": 56,
+  "h": 56,
+  "edge": 24,
+  "mid": 8
+ },
+ "frame-corner": {
+  "w": 56,
+  "h": 80
+ },
+ "holder": {
+  "w": 64,
+  "h": 64
+ },
  "textures": {
   "tex-teal": {
    "w": 388,
    "h": 68,
    "white_max": 0.17,
-   "black_max": 0.3,
-   "white_mean": 0.028
+   "black_max": 0.34,
+   "white_mean": 0.034
   },
   "tex-parchment": {
    "w": 220,
    "h": 150,
    "white_max": 0.34,
-   "black_max": 0.09,
-   "white_mean": 0.066
+   "black_max": 0.12,
+   "white_mean": 0.085
   },
   "tex-stone": {
    "w": 170,
    "h": 116,
    "white_max": 0.18,
-   "black_max": 0.4,
-   "white_mean": 0.025
+   "black_max": 0.45,
+   "white_mean": 0.032
   }
  },
  "fills": {

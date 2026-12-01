@@ -52,7 +52,8 @@ public class FrameAndHeaderTests
         var frame = Regex.Match(Css, @"^\.mud-frame \{[^}]*\}", RegexOptions.Multiline).Value;
         Assert.Contains("position: fixed; inset: 0;", frame);
         Assert.Contains("pointer-events: none", frame);
-        Assert.Contains("border-image: url(../img/frame.svg)", frame);
+        Assert.Contains("border-image: var(--mud-edge-frame)", frame);
+        Assert.Contains("--mud-edge-frame: url(../img/frame.webp) 24 / var(--mud-frame) / 0 stretch;", Css);
         Assert.DoesNotMatch(@"#[0-9a-fA-F]{3,6}\b", frame);
         // Below the pull-out menu (40) and the header (30 sits under the frame so the frame's edge is never covered), above the pinned bar (20) and the confirm dialogs (25).
         int Z(string rule) => int.Parse(Regex.Match(Regex.Match(Css, @"^" + Regex.Escape(rule) + @" \{[^}]*\}", RegexOptions.Multiline).Value, @"z-index: (\d+)").Groups[1].Value);
@@ -64,8 +65,8 @@ public class FrameAndHeaderTests
     [Fact]
     public void TheFrame_IsThin_OnAPhone_AndThick_FromTabletWidth()
     {
-        Assert.Equal("8px", Var("--mud-frame"));
-        Assert.Matches(@"@media \(min-width: 600px\) \{\s*:root \{[^}]*--mud-frame: 20px;", Css);
+        Assert.Equal("14px", Var("--mud-frame"));   // 14-18px on a phone (24px source rail, shown at 0.58), 360px keeps 332px for the content column
+        Assert.Matches(@"@media \(min-width: 600px\) \{\s*:root \{[^}]*--mud-frame: 24px;", Css);
     }
 
     [Fact]
@@ -73,10 +74,13 @@ public class FrameAndHeaderTests
     {
         var phone = int.Parse(Regex.Match(Var("--mud-bar-h"), @"^(\d+)px$").Groups[1].Value);
         Assert.InRange(phone, 60, 84);
-        Assert.Matches(@"--mud-bar-h: 88px;", Css);
+        Assert.Matches(@"--mud-bar-h: 96px;", Css);
         var nav = Read("MUD.Web", "Components", "Layout", "NavShell.razor");
         Assert.Contains("<span class=\"mud-lobe\" aria-hidden=\"true\"></span>", nav);
-        Assert.Matches(@"\.mud-lobe \{[^}]*header-lobe\.svg", Css);
+        Assert.Matches(@"\.mud-lobe \{[^}]*var\(--mud-lobe\)", Css);
+        Assert.Contains("--mud-lobe: url(../img/lobe.webp);", Css);
+        Assert.Contains("--mud-edge-header: url(../img/header.webp) 19 56 21 56 /", Css);
+        Assert.Matches(@"\.mud-topbar \{[^}]*border-image: var\(--mud-edge-header\)", Css);
         Assert.Matches(@"\.mud-title \{[^}]*left: 50%", Css);   // the logo is centred
     }
 
@@ -103,13 +107,14 @@ public class FrameAndHeaderTests
         Assert.Contains("--mud-stone-tex: none", block);
         Assert.Contains(".mud-frame { border-image: none;", block);
         Assert.Contains(".mud-frame-corner { display: none; }", block);
+        foreach (var t in new[] { "--mud-edge-header: none", "--mud-edge-frame: none", "--mud-lobe: none", "--mud-frame-corner: none", "--mud-holder: none" }) { Assert.Contains(t, block); }
     }
 
     [Fact]
     public void TheNewAssets_AreWithinTheBudget_AndTheLogoCropHasAnAlphaChannel()
     {
         var dir = Path.Combine(Root, "MUD.Web", "wwwroot", "img");
-        var added = new[] { "planar-realms-sword.webp", "frame.svg", "frame-corner.svg", "header-lobe.svg", "tex-stone.webp", "tex-parchment.webp" };
+        var added = new[] { "planar-realms-sword.webp", "frame.webp", "frame-corner.webp", "header.webp", "lobe.webp", "holder.webp", "tex-stone.webp", "tex-parchment.webp" };
         long total = 0;
         foreach (var f in added) { var info = new FileInfo(Path.Combine(dir, f)); Assert.True(info.Exists, f); total += info.Length; }
         Assert.True(total < 200 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");

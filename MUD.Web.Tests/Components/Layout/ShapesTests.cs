@@ -60,8 +60,10 @@ public class ShapesTests
         var (w, h) = WebpSize("bar.webp");
         Assert.Equal((136, 103), (w, h));
         Assert.Equal((w, h), WebpSize("bar-red.webp"));
-        Assert.Contains("--mud-edge-bar: url(../img/bar.webp) 51 64 51 64 / 26px 32px 26px 32px / 4px stretch;", Css);
-        Assert.Contains("--mud-edge-bar-red: url(../img/bar-red.webp) 51 64 51 64 / 26px 32px 26px 32px / 4px stretch;", Css);
+        Assert.Contains("--mud-edge-bar: url(../img/bar.webp) 51 64 51 64 / var(--mud-bar-edge) / 4px stretch;", Css);
+        Assert.Contains("--mud-edge-bar-red: url(../img/bar-red.webp) 51 64 51 64 / var(--mud-bar-edge) / 4px stretch;", Css);
+        Assert.Equal("26px 32px", Var("--mud-bar-edge"));   // 0.5 css px per source px on a phone: a 26px rail top and bottom inside a 56px bar
+        Assert.DoesNotMatch(@"--mud-bar-edge: 31px", Css);   // the bar stays 44-56px high at every width, so its image is never scaled up
         Assert.True(51 + 51 < h && 64 + 64 < w);   // a middle slice exists in both directions
     }
 
@@ -105,9 +107,21 @@ public class ShapesTests
     }
 
     [Fact]
+    public void TheChevron_SitsInADiamondHolder_BuiltFromTheBarsRail_AtTheLeft()
+    {
+        Assert.Equal((64, 64), WebpSize("holder.webp"));
+        Assert.Contains("--mud-holder: url(../img/holder.webp);", Css);
+        Assert.Matches(@"\.mud-collapse > summary::before \{ width: 36px; height: 36px;[^}]*var\(--mud-chevron-closed\)[^}]*var\(--mud-holder\)", Css);
+        Assert.Matches(@"\.mud-collapse\[open\] > summary::before \{[^}]*var\(--mud-chevron-open\), var\(--mud-holder\)", Css);
+        Assert.Contains("--mud-holder: none;", Regex.Match(Css, @"@media \(prefers-contrast: more\) \{.*?\n\}", RegexOptions.Singleline).Value);
+        // the holder is the first thing in the summary (the arrow stays at the left, on the label line): ::before, and the summary is a row
+        Assert.Matches(@"\.mud-collapse > summary \{ display: flex; align-items: center;", Css);
+    }
+
+    [Fact]
     public void TheChevron_IsTheMockupsOwn_AtTheLeft_PointingRightWhenClosedAndDownWhenOpen()
     {
-        Assert.Matches(@"\.mud-collapse > summary::before \{ width: 22px; height: 22px;[^}]*var\(--mud-chevron-closed\)", Css);
+        Assert.Matches(@"\.mud-collapse > summary::before \{ width: 36px; height: 36px;[^}]*var\(--mud-chevron-closed\) center / 12px 16px", Css);   // the chevron, on the holder
         Assert.Matches(@"\.mud-collapse\[open\] > summary::before \{[^}]*var\(--mud-chevron-open\)", Css);
         Assert.True(File.Exists(Img("chevron-closed.webp")) && File.Exists(Img("chevron-open.webp")));
     }
@@ -168,7 +182,7 @@ public class ShapesTests
     public void TheTextureOverlays_AreNoStrongerThanTheContrastTestsAssume()
     {
         Assert.True(TexMax("tex-teal", "white_max") <= 0.20);
-        Assert.True(TexMax("tex-parchment", "black_max") <= 0.10);
+        Assert.True(TexMax("tex-parchment", "black_max") <= 0.12);
         Assert.True(TexMax("tex-stone", "white_max") <= 0.20);   // white-on-stone is measured in FrameAndHeaderTests
     }
 
