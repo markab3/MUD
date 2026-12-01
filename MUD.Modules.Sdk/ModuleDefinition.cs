@@ -220,6 +220,9 @@ namespace MUD.Modules.Sdk
         /// <summary>For command.entered: this behavior took the line, stop looking (D63).</summary>
         public static BehaviorResult AllowAndHandled() { return new BehaviorResult(Decision.Allow, null, true); }
 
+        /// <summary>For command.entered: this behavior took the line, and core shows the actor this message (no emit:message.send grant needed).</summary>
+        public static BehaviorResult AllowAndHandled(string message) { return new BehaviorResult(Decision.Allow, message, true); }
+
         /// <summary>Adds events built with ModuleEvents. Core applies the valid ones and reports the refused ones (D61).</summary>
         public BehaviorResult WithEmitted(params EventRecord[] events)
         {

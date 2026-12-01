@@ -30,7 +30,8 @@ The repository has 16 project folders. `MUD.sln` lists 15 of them: **`MUD.Data` 
 | `MUD.Modules.Hello` | Sample module, one behavior | `MUD.Modules.Sdk` |
 | `MUD.Modules.Desert` | Module: desert storm (two behaviors, state) | `MUD.Modules.Sdk` |
 | `MUD.Modules.Temple` | Module: temple lever and trap (two behaviors, state) | `MUD.Modules.Sdk` |
-| `MUD.Tests` | xunit tests for everything except the website | `MUD.Core`, `MUD.Data`, `MUD.CoreApi`, `MUD.PlanarRealms`, `MUD.Telnet`, `MUD.Main`, `MUD.Contracts`, `MUD.CoreApi.Client`, `MUD.Telnet.Host`, `MUD.Modules.Sdk`, `.Hello`, `.Desert`, `.Temple` |
+| `MUD.Modules.ThievesGuild` | Module: thieves guild, the hide command (one behavior, no state; MODULE_THIEVESGUILD.md) | `MUD.Modules.Sdk` |
+| `MUD.Tests` | xunit tests for everything except the website | `MUD.Core`, `MUD.Data`, `MUD.CoreApi`, `MUD.PlanarRealms`, `MUD.Telnet`, `MUD.Main`, `MUD.Contracts`, `MUD.CoreApi.Client`, `MUD.Telnet.Host`, `MUD.Modules.Sdk`, `.Hello`, `.Desert`, `.Temple`, `.ThievesGuild` |
 | `MUD.Web.Tests` | xunit tests for the website (components, presenters, services) | `MUD.Web`, `MUD.Core` |
 
 ### 1.1 Dependency graph (arrows are `ProjectReference`; checked against the `.csproj` files)
@@ -49,7 +50,7 @@ MUD.Main (Contracts, Core, Data, CoreApi, Telnet)
 
 MUD.Web (Data, Contracts)
 
-MUD.Modules.Sdk (Contracts) <---- MUD.Modules.Hello | .Desert | .Temple
+MUD.Modules.Sdk (Contracts) <---- MUD.Modules.Hello | .Desert | .Temple | .ThievesGuild
 
 MUD.Tests      -> every project above except MUD.Web
 MUD.Web.Tests  -> MUD.Web, MUD.Core
@@ -133,7 +134,7 @@ UI rules for any page: see the owner's rules in WEB_BLAZOR.md (Website UI guidel
 
 No subfolders. Belongs: the types a module author uses (`ModuleDefinition`, `ModuleBehavior` with one subclass per behavior type, `BehaviorMetadata`, `ModuleContext`, `ModuleEvents`, `Payloads`) and `ModuleRunner`, the module's process entry (connects to core over gRPC, serves `--describe`). Does NOT belong: anything a particular module needs, or anything from `MUD.Core`. A new SDK type must be useful to every module; if only one module uses it, it lives in that module. Key types: `ModuleDefinition`, `ModuleBehavior`, `ModuleRunner` (MODULE_SDK.md).
 
-### 5.2 MUD.Modules.\<Name\> (Hello, Desert, Temple)
+### 5.2 MUD.Modules.\<Name\> (Hello, Desert, Temple, ThievesGuild)
 
 | Path | Belongs | Does NOT belong | Key types |
 |---|---|---|---|

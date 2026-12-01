@@ -23,5 +23,6 @@
     <ProjectReference Include="..\MUD.Modules.Hello\MUD.Modules.Hello.csproj" />
     <ProjectReference Include="..\MUD.Modules.Desert\MUD.Modules.Desert.csproj" />
     <ProjectReference Include="..\MUD.Modules.Temple\MUD.Modules.Temple.csproj" />
+    <ProjectReference Include="..\MUD.Modules.ThievesGuild\MUD.Modules.ThievesGuild.csproj" />
   </ItemGroup>
 </Project>
