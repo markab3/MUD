@@ -31,6 +31,7 @@ namespace MUD.Tests
         private World _world;
         private Room _hall, _cellar;
         private readonly AttackCommand _attack;
+        private readonly YieldCommand _yield;
 
         public CombatTests()
         {
@@ -38,6 +39,7 @@ namespace MUD.Tests
             _hall = new Room(new FakeRoomRepo()) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A hall." };
             _cellar = new Room(new FakeRoomRepo()) { Id = "t.cellar", ShortDescription = "a cellar", LongDescription = "A cellar." };
             _attack = new AttackCommand(_world);
+            _yield = new YieldCommand(_world);
         }
 
         private T Place<T>(T living, Room room) where T : Living
@@ -57,6 +59,8 @@ namespace MUD.Tests
         }
 
         private void Run(Living who, string line) { _attack.DoCommand(who, _attack.ParseCommand(who, line)); }
+
+        private void Yield(Living who, string line) { _yield.DoCommand(who, _yield.ParseCommand(who, line)); }
 
         private static void Clear(params Person[] people) { foreach (Person p in people) { p.Messages.Clear(); } }
 
@@ -232,6 +236,180 @@ namespace MUD.Tests
             Person ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Assert.Empty(new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), new FakeClock()).Combat.Fights);
+        }
+
+        // ---- attacking reveals a hidden attacker ----
+
+        [Fact]
+        public void AttackingWhileHiddenRevealsFirstThenTheAttackMessages()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            ann.Hide(); Clear(ann, bob, cy);
+            Run(ann, "attack bob");
+            Assert.False(ann.IsHidden);
+            Assert.Equal(new[] { "You are no longer hidden.", "You attack bob." }, ann.Messages);
+            Assert.Equal(new[] { "Ann attacks you!" }, bob.Messages);
+            Assert.Equal(new[] { "Ann attacks bob." }, cy.Messages);
+        }
+
+        [Fact]
+        public void TheRevealIsToldOnceAcrossTwoAttacks()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            ann.Hide(); Clear(ann, bob, cy);
+            Run(ann, "attack bob"); Run(ann, "attack cy");
+            Assert.Single(ann.Messages, m => m == "You are no longer hidden.");
+        }
+
+        [Fact]
+        public void RefusalsDoNotReveal()
+        {
+            Person ann = Human("ann"), bob = Human("bob");
+            Run(ann, "attack bob");
+            ann.Hide();
+            Clear(ann);
+            Run(ann, "attack"); Run(ann, "attack nobody"); Run(ann, "attack ann"); Run(ann, "attack bob");
+            Assert.True(ann.IsHidden);
+            Assert.DoesNotContain("You are no longer hidden.", ann.Messages);
+        }
+
+        [Fact]
+        public void AttackingAHiddenTargetStillFailsAndDoesNotRevealTheAttacker()
+        {
+            Person ann = Human("ann"), bob = Human("bob");
+            ann.Hide(); bob.Hide(); Clear(ann, bob);
+            Run(ann, "attack bob");
+            Assert.Equal(new[] { "There is no bob here to attack." }, ann.Messages);
+            Assert.True(ann.IsHidden);
+        }
+
+        // ---- yield ----
+
+        [Fact]
+        public void YieldWithNoFightSaysSo()
+        {
+            Person ann = Human("ann");
+            Yield(ann, "yield");
+            Assert.Equal(new[] { "You are not fighting anyone." }, ann.Messages);
+            Yield(ann, "yield bob");
+            Assert.Equal("You are not fighting anyone.", ann.Messages.Last());
+        }
+
+        [Fact]
+        public void YieldWithNoArgumentEndsTheFightAndTellsActorPartnerAndRoom()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            Run(ann, "attack bob");
+            Clear(ann, bob, cy);
+            Yield(ann, "yield");
+            Assert.Equal(new[] { "You yield to bob." }, ann.Messages);
+            Assert.Equal(new[] { "Ann yields." }, bob.Messages);
+            Assert.Equal(new[] { "Ann yields to bob." }, cy.Messages);
+            Assert.Empty(_world.Combat.Fights);
+        }
+
+        [Fact]
+        public void EitherSideCanYield()
+        {
+            Person ann = Human("ann"), bob = Human("bob");
+            Run(ann, "attack bob");
+            Yield(bob, "yield");
+            Assert.Empty(_world.Combat.Fights);
+            Assert.Contains("You yield to ann.", bob.Messages);
+            Assert.Contains("Bob yields.", ann.Messages);
+        }
+
+        [Fact]
+        public void YieldWithATargetEndsOnlyThatFight()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            Run(ann, "attack bob"); Run(ann, "attack cy");
+            Yield(ann, "yield bob");
+            Assert.False(_world.Combat.IsFighting(ann, bob));
+            Assert.True(_world.Combat.IsFighting(ann, cy));
+        }
+
+        [Fact]
+        public void YieldWithAWrongTargetChangesNothing()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            Run(ann, "attack bob");
+            Clear(ann, bob, cy);
+            Yield(ann, "yield cy");
+            Assert.Equal(new[] { "You are not fighting cy." }, ann.Messages);
+            Assert.Empty(bob.Messages); Assert.Empty(cy.Messages);
+            Assert.True(_world.Combat.IsFighting(ann, bob));
+        }
+
+        [Fact]
+        public void YieldWithNoArgumentEndsEveryFightOneLineEach()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            Run(ann, "attack bob"); Run(ann, "attack cy");
+            Clear(ann);
+            Yield(ann, "yield");
+            Assert.Equal(new[] { "You yield to bob.", "You yield to cy." }, ann.Messages);
+            Assert.Empty(_world.Combat.Fights);
+        }
+
+        [Fact]
+        public void YieldWorksWhileApartAndTheRoomOfTheActorHearsIt()
+        {
+            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            Run(ann, "attack bob");
+            Place(bob, _cellar); _hall.Occupants.Remove(bob);
+            Clear(ann, bob, cy);
+            Yield(ann, "yield bob");
+            Assert.Empty(_world.Combat.Fights);
+            Assert.Equal(new[] { "Ann yields." }, bob.Messages);
+            Assert.Equal(new[] { "Ann yields to bob." }, cy.Messages);
+        }
+
+        [Fact]
+        public void AfterYieldingTheContinuesFightingLinesStop()
+        {
+            Person ann = Human("ann"), bob = Human("bob");
+            Run(ann, "attack bob");
+            Yield(bob, "yield");
+            Clear(ann, bob);
+            Beats(Combat.HeartbeatsPerRound * 2);
+            Assert.Empty(ann.Messages); Assert.Empty(bob.Messages);
+        }
+
+        [Fact]
+        public void ANewAttackAfterYieldingBeginsANewFight()
+        {
+            Person ann = Human("ann"), bob = Human("bob");
+            Run(ann, "attack bob");
+            Yield(ann, "yield");
+            Clear(ann);
+            Run(ann, "attack bob");
+            Assert.Equal(new[] { "You attack bob." }, ann.Messages);
+            Assert.True(_world.Combat.IsFighting(ann, bob));
+        }
+
+        [Fact]
+        public void YieldingDoesNotRevealAHiddenLiving()
+        {
+            Person ann = Human("ann"), bob = Human("bob");
+            Run(ann, "attack bob");
+            ann.Hide();
+            Clear(ann);
+            Yield(ann, "yield");
+            Assert.True(ann.IsHidden);
+            Assert.DoesNotContain("You are no longer hidden.", ann.Messages);
+        }
+
+        [Fact]
+        public void YieldingToAnNpcWorks()
+        {
+            Person ann = Human("ann");
+            Mob rat = Place(new Mob(_world, "giant rat"), _hall);
+            Run(ann, "attack rat");
+            Yield(ann, "yield rat");
+            Assert.Equal("You yield to giant rat.", ann.Messages.Last());
+            Assert.Contains("Ann yields.", rat.Messages);
+            Assert.Empty(_world.Combat.Fights);
         }
     }
 }
