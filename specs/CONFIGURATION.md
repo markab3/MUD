@@ -143,3 +143,20 @@ below). The owner enables it in a systemd drop-in on the live host (`~/.config/s
 | `WorldSettings:Update:Branch` | `hermes` | The DEFAULT branch every comparison and update uses (a branch an admin set on the Update page, stored in `<deploy root>/update-settings.json`, wins). Must match `^[A-Za-z0-9._/-]+$`, no leading dash, no `..`, at most 100 characters; else `hermes`. |
 
 An invalid ref or path, or a missing script, counts as "not configured". See specs/DEPLOYMENT.md "Updating from the website".
+
+## 8. Claude usage page (`WorldSettings:Usage`)
+
+The Admin > Usage page shows the Claude plan usage history from a log file that a cron job outside this repository appends to (one JSON line per sample: `{"ts": <epoch seconds>, "pct": {"session": 3.0, "weekly_all": 67.0}}`). Core only **reads** the file; it never calls Claude and never holds the Claude login. The path comes from configuration and is never baked into the repository.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `WorldSettings:Usage:LogPath` | empty | Absolute path of the usage log. Empty = not configured: the page says "Claude usage is not configured on this host." A path whose file does not exist yet shows "No usage samples yet." |
+
+The owner sets it on the host in a unit drop-in, the same way as the Update settings (`~/.config/systemd/user/planar-realms.service.d/usage.conf`, never in the repository), then `systemctl --user daemon-reload` and a restart of `planar-realms`:
+
+```
+[Service]
+Environment=MUD_WorldSettings__Usage__LogPath=/home/mark/.hermes/kanban/usage_log.jsonl
+```
+
+Core runs as the same user as the cron job, so it can read the file. See ADMIN_API.md "Claude usage".

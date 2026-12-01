@@ -44,7 +44,7 @@ public sealed class NavMenu
         }
         if (admin)
         {
-            sections.Add(new("admin", "Admin", new[] { new NavItem("Players", WebRoutes.Players), new NavItem("Update", WebRoutes.Update) }));
+            sections.Add(new("admin", "Admin", new[] { new NavItem("Players", WebRoutes.Players), new NavItem("Update", WebRoutes.Update), new NavItem("Usage", WebRoutes.Usage) }));
         }
         return Sorted(sections);
     }

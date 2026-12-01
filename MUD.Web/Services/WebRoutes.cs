@@ -65,6 +65,7 @@ public static class WebRoutes
     // The catalogue entry of one behavior (the room and item template pages link here). The id is built by BehaviorsPresenter.AnchorId.
     public static string BehaviorEntry(string module, string type) => Behaviors + "#" + MUD.Web.Components.Pages.BehaviorsPresenter.AnchorId(module, type);
     public const string Update = Prefix + "/admin/update";
+    public const string Usage = Prefix + "/admin/usage";
     public const string Areas = Prefix + "/creator/areas";
     public const string AreaNew = Areas + "/new";
     public const string AreaEditPage = Areas + "/edit";
