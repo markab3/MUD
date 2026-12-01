@@ -225,3 +225,51 @@ Ink and soft ink on the button, hover, field and count-plate fills at the worst 
 
 ### Measured size
 `mobile.css`: 70.4 KB raw, 18.0 KB gzipped (was 58.3 KB / hermes). New images (12 SVG files): about 16.0 KB. Images in `img/` in total (both corrections): about 71 KB of the 250 KB budget.
+
+## Restyle correction 3: bars, buttons, fields and textures built from the mockup's own pixels (owner feedback 2026-12-01)
+
+Corrections 1 and 2 redrew the mockup as small vector SVGs; they read as hairline gradients, not carved. This correction REPLACES the section-bar, Save-bar, button, field and open-panel edges and the three textures with RASTER SLICES cut from the mockup itself. The page frame, header band, lobe and logo of correction 1 stay (see "Where it differs").
+
+### Source and recipe (regenerate, do not hand-edit the images)
+`MUD.Web/assets-src/` holds `style-mockup-area-editor.png` (the owner's artwork, 1024x1536), `slices.json` (every crop rectangle in mockup pixels, cap widths, matte settings, texture strengths) and `slice.py` (`python3 MUD.Web/assets-src/slice.py [--preview]`; needs Pillow with WebP and numpy). The folder is excluded from the publish output (`MUD.Web.csproj`). The script writes `MUD.Web/wwwroot/img/*.webp` and `assets-src/measured.json` (real sizes and the texture alpha maxima the contrast tests read). `--preview` writes 3x sheets on magenta and grey to `assets-src/preview/` (git-ignored by not being added) to check every slice at 100/200/300%.
+Method: (1) crop the rectangle; the shape's near-black outline is closed and the background outside it is flood-filled to transparent (a 2 px halo of light pixels beside the outline goes too, so no grey fringe); (2) the INTERIOR fill is knocked out where CSS paints it (theme colour plus texture), the carved border, brackets, gems and finials stay as the mockup's pixels; (3) the left cap is cut and the right cap is its MIRROR (the mockup's two ends differ only in noise; mirroring makes the corners symmetrical), the stretchable middle is the rail rows averaged along the mockup's straight stretch; buttons and fields keep all four real corners (light comes from the top left); (4) textures are luminance overlays: a patch's deviation from its own low-pass becomes white or black pixels at an alpha (so the same texture rides on any theme colour), made seamless by blending the tile with itself shifted by half; the patches are text-free (the first try showed ghost lettering from the mockup's own text and was replaced).
+All slices are at the mockup's native resolution and are shown at 0.5 css px per source px: that IS the 2x asset (a 360 px phone shows a bar about 330 css px wide = 660 device px at 2x, the mockup has 940 px of bar). No upscaling anywhere; 1x screens downsample.
+
+### Asset catalogue (`MUD.Web/wwwroot/img`, 133 KB of slices + the 28 KB logo crop + 3 small SVG of correction 1; budget about 700 KB)
+| File | Size | What | Used by |
+|---|---|---|---|
+| `bar.webp` / `bar-red.webp` | 136x103 | Collapsed 'NPC templates' bar: thick carved metal rails, bracket and gem at each corner. Nine-slice `51 64 51 64`, interior transparent. Red = the same with the teal hue-rotated to the palette red | `.mud-collapse > summary`, `.mud-danger`, and at 12/16 px as the small bar of primary and danger buttons |
+| `quiet.webp` | 40x40 | ONE rail of the same metal (the bar's top rail, cut into a mitred frame): the quiet variant | `.mud-module`, `.mud-bh`, nested sections |
+| `save.webp` | 268x140 | The Save bar: two pointed finials with the gem (130 px each, one mirrored), rails in the middle | `.mud-pinbar .mud-btn-primary` |
+| `btn.webp` | 32x32 | The beige button's chamfered corners and edges (outline, light top bevel, shadow), interior transparent | `.mud-btn` |
+| `field.webp` | 32x32 | The inset input's chamfered edge | `input`, `select`, `textarea` |
+| `panel.webp` | 88x64 | Side rails and the two bottom bracket corners of an open section | `.mud-collapse > .mud-section-body` |
+| `chevron-closed.webp`, `chevron-open.webp` | 27x36, 43x24 | The mockup's own cream chevrons | the bar's `::before` |
+| `tex-teal.webp` | 388x68 | Marbled teal overlay (white at most 17%, black at most 30%) | bars, Save, primary and danger buttons |
+| `tex-parchment.webp` | 220x150 | Parchment grain overlay (white 34%, black 9%) | page background, buttons, fields, section bodies |
+| `tex-stone.webp` | 170x116 | Dark header stone overlay (white 18%, black 40%) | `.mud-orn-stone` (header, drawer, banner, pinned strip) |
+The three textures are tiles whose seams were checked at 2x. Colour still comes from the variables underneath, so the theme and the contrast tests keep working. The old `bar*.svg`, `btn*.svg`, `field.svg`, `save.svg`, `holder.svg`, `marble.svg`, `stone.svg`, `parchment.svg` were removed (no longer referenced). `chevron.svg` (the select's arrow) and the frame SVGs stay.
+
+### How it is wired (`mobile.css`)
+`--mud-edge-bar`, `-bar-red`, `-bar-sm`, `-quiet`, `-btn`, `-field`, `-save`, `-panel` are `url() slice / width / outset stretch` border-images; `--mud-tex-teal|parchment|stone` the overlays; `--mud-bar-raster` (+ `-red`) the fill under a bar. Background stacking is always overlay texture, grain, theme-colour gradient, `background-clip: padding-box`. `prefers-contrast: more` sets every edge and texture token to `none` (plain borders, flat teal, drawn chevron); forced colours and print use the same plain rules through the existing system colour handling. No `clip-path` (focus rings stay visible).
+
+### Quiet variant
+How it was made: take the bar's top rail (outer dark line, metal with the highlight, inner dark line: 16 source px), mitre it at four corners (no brackets, no gems), no marble, parchment fill with the parchment texture. A 30 entry list reads as a list; only the page's own sections are loud.
+
+### How to add a component in the same material
+1. Add its rectangle (the whole shape, outline included) to `slices.json`; 2. add a `make_*` function to `slice.py` in the same four steps (cut, knock out the interior, mirror one cap, average the rails); 3. run `slice.py --preview` and look at the sheets at 100/200/300% on magenta and grey; 4. add an `--mud-edge-*` token with slice / width / outset, and an entry in the prefers-contrast block; 5. let the texture overlay and the theme colour paint the interior; 6. add the lightest-point contrast to `ShapesTests`.
+
+### Contrast (extending `ShapesTests`)
+White text on the teal bar is measured at the texture's lightest pixel (tint (190,240,240) at 17% over the lighter fill end) and at both gradient ends, red likewise; dark ink on every parchment surface at the darkest crack (black 9%) plus the grain. `SweepContrastTests`, `FrameAndHeaderTests` (stone: white 18%) and the older suites still run. The e2e sweep (both viewports, normal and forced) and the pinbar phase re-ran.
+
+### Where it deliberately differs from the mockup
+| Mockup | As built | Why |
+|---|---|---|
+| Chevron sits inside a metal diamond holder | The mockup's cream chevron alone; no holder | The mockup's holder is a faint dark recess, not a separable shape; slicing it would carry teal and text fragments |
+| Page frame, header carved edge, lobe (painted stone) | Correction 1's SVG frame, CSS stone with the new stone texture overlay | The mockup's frame is a full-height painted rail with scrollwork baked into the page and cannot be cut free of the parchment and header cracks without a hand redraw; kept per the card ("may stay where they look right") and listed as follow-up |
+| Count shown as plain light text | A small metal plate (kept from correction 2) | Contrast and the card's earlier request |
+| Button gradient, field fill | The theme colour and texture under the mockup's edge | Theme variables and AA must keep working |
+| Open panel corners | Bracket cut from the mockup, bottom only | The mockup's panel has no top brackets (the bar is its top) |
+
+### Not verified
+A real phone; high-density displays other than 2x (Chromium device scale factor 2 only); Safari / Firefox; Windows forced-colors mode; print preview.
