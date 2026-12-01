@@ -63,8 +63,8 @@ public class UiGuidelinesTests
     {
         var css = Read("MUD.Web/wwwroot/css/mobile.css");
         var bar = Regex.Match(css, @"^\.mud-pinbar \{[^}]*\}", RegexOptions.Multiline).Value;
-        Assert.Contains("position: fixed; bottom: 0;", bar);
-        Assert.Contains("width: min(100%, 1100px)", bar);     // the .mud-main max-width
+        Assert.Contains("position: fixed; bottom: var(--mud-frame);", bar);
+        Assert.Contains("width: min(100% - 2 * var(--mud-frame), 1100px)", bar);     // the .mud-main max-width inside the frame
         Assert.Contains("env(safe-area-inset-bottom)", bar);
         Assert.Contains("max-width: 1100px", Regex.Match(css, @"^\.mud-main \{[^}]*\}", RegexOptions.Multiline).Value);
         Assert.Contains("scroll-padding-bottom", css);

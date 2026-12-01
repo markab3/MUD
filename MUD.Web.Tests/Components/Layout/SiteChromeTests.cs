@@ -190,7 +190,7 @@ public class SiteChromeMarkupTests
         Assert.True(authorized < button && button < title && title < user && user < notAuthorized);
         var anonymous = nav.Substring(notAuthorized, nav.IndexOf("</NotAuthorized>", StringComparison.Ordinal) - notAuthorized);
         Assert.Contains("alt=\"Planar Realms\"", anonymous);
-        Assert.Contains("img/planar-realms-logo.png", anonymous);
+        Assert.Contains("img/planar-realms-sword.webp", anonymous);
         Assert.DoesNotContain("mud-menu-button", anonymous);
         Assert.DoesNotContain("mud-username", anonymous);
     }
@@ -200,10 +200,10 @@ public class SiteChromeMarkupTests
     {
         var nav = Nav();
         // The source is checked, so the src is the versioned-URL expression (AssetVersions), not a bare path.
-        var logo = "<img src=\"@Assets.Url(\"img/planar-realms-logo.png\")\" width=\"116\" height=\"40\" alt=\"Planar Realms\" />";
+        var logo = "<img src=\"@Assets.Url(\"img/planar-realms-sword.webp\")\" width=\"144\" height=\"54\" alt=\"Planar Realms\" />";
         Assert.Equal(2, Regex.Matches(nav, Regex.Escape("<a class=\"mud-title\" href=\"/\">" + logo + "</a>")).Count);
         Assert.DoesNotContain("<span class=\"mud-title\"", nav);
-        var png = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "MUD.Web", "wwwroot", "img", "planar-realms-logo.png");
+        var png = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "MUD.Web", "wwwroot", "img", "planar-realms-sword.webp");
         Assert.True(new FileInfo(png).Length < 60 * 1024);
         var css = Read("MUD.Web/wwwroot/css/mobile.css");
         Assert.Matches(@"\.mud-title \{[^}]*min-height: var\(--mud-hit\)", css);
