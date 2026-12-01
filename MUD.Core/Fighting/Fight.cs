@@ -25,6 +25,12 @@ namespace MUD.Core.Fighting
             return ReferenceEquals(Attacker, living) || ReferenceEquals(Defender, living);
         }
 
+        /// <summary>The living on the other side of this fight from the given one.</summary>
+        public Living OtherSide(Living living)
+        {
+            return ReferenceEquals(Attacker, living) ? Defender : Attacker;
+        }
+
         public bool IsBetween(Living one, Living other)
         {
             return Involves(one) && Involves(other) && !ReferenceEquals(one, other);

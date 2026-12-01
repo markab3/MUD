@@ -52,6 +52,7 @@ namespace MUD.Core.Commands
                 return;
             }
 
+            commandIssuer.Reveal(); // attacking ends hiding, before the room hears the attack
             commandIssuer.ReceiveMessage(string.Format("You attack {0}.", target.ShortDescription));
             target.ReceiveMessage(string.Format("{0} attacks you!", commandIssuer.SentenceName));
             room.TellRoom(string.Format("{0} attacks {1}.", commandIssuer.SentenceName, target.ShortDescription), new Living[] { commandIssuer, target });
