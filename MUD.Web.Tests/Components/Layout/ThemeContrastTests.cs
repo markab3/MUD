@@ -126,7 +126,7 @@ public class ThemeContrastTests
         var pages = Path.Combine(Harness.Root(), "MUD.Web", "Components");
         foreach (var f in Directory.EnumerateFiles(pages, "*.razor", SearchOption.AllDirectories))
         {
-            if (Path.GetFileName(f) == "NavShell.razor") { continue; }   // restyle card 2: the bar and the menu
+            if (Path.GetFileName(f) is "NavShell.razor" or "UpdateBanner.razor") { continue; }   // restyle card 2 and correction 1: the bar, the menu and the update banner are stone
             Assert.DoesNotContain("mud-orn-", File.ReadAllText(f));
         }
     }

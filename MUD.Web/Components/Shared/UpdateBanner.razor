@@ -6,7 +6,7 @@
     <Authorized>
         @if (Updates.BannerText is { } text)
         {
-            <div class="mud-updatebanner" id="mud-update-banner" role="status" aria-live="polite">
+            <div class="mud-updatebanner mud-orn-stone" id="mud-update-banner" role="status" aria-live="polite">
                 <span class="mud-updatebanner-text">@text</span>
                 @if (UpdateProgress.IsModuleOperation(Updates.Status?.Component))
                 {

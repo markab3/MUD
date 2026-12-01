@@ -130,3 +130,43 @@ It reads the variables, so a colour edit in `:root` re-runs all of it. The older
 2. New logo artwork per the guide (SVG, light lettering on transparent, PLANAR over REALMS with the sword)?
 3. A light/dark option? Today there is one parchment-and-stone theme; a dark variant would need its own surface and text tokens and a re-run of the contrast matrix.
 4. Is the bar's chevron-at-left plus count-at-right enough ornament, or should the gold rule and gems also mark the quiet entries (modules, behaviors)?
+
+## Restyle correction 1: page frame, cusped stone header, logo, background (owner feedback 2026-12-01)
+
+The first restyle was colour only (its cards were told CSS only, no markup, small bars). The mockup (`style-mockup-area-editor.png`) is now the target for STRUCTURE and ORNAMENT. This correction builds the page-level shapes; correction 2 builds the bars, buttons and inputs.
+
+### Assets (all in `MUD.Web/wwwroot/img`, each reused through CSS classes; 31.9 KB together, budget for both corrections about 250 KB)
+| File | What | Made from |
+|---|---|---|
+| `planar-realms-sword.webp` (27.7 KB, 424x160, transparent) | The logo: PLANAR / REALMS in silver chiselled serif, the sword between, blue gems. The header image. | **A crop of the owner's mockup** (x 280-712, y 10-196), matted by brightness against the stone (dark stone becomes transparent), specks and frame fragments removed, so it sits on any stone. |
+| `planar-realms-logo.png` | The owner's earlier logo | Unchanged; no longer referenced by the header, kept as the fallback. |
+| `frame.svg` | The page frame, one border-image: very dark outer, dark stone, mid-gray, light inner edge, then dark rings that fade out (the recess); feTurbulence speckle | Drawn |
+| `frame-corner.svg` | The corner ornament: a turquoise gem on a silver rim with scrollwork, used four times by mirroring | Drawn |
+| `header-lobe.svg` | The pointed lobe under the logo, layered like the header's bottom edge | Drawn (the mockup's lobe cannot be sliced alone: it sits on the band) |
+| `stone.svg`, `parchment.svg` | Tileable feTurbulence textures: stone flecks (20% over the stone) and cool mottling (10% ink over the page) | Drawn |
+
+### Where things are
+- **Frame**: `MainLayout.razor` has `<div class="mud-frame" aria-hidden="true">` with four `.mud-frame-corner` spans. `.mud-frame` is `position: fixed; inset: 0` with `pointer-events: none`, so it never takes a click, and sits at z 35: over the page, the header edge, the pinned bar (20) and the confirm dialogs (25); under the pull-out menu (40). It is `--mud-frame` thick (8px on a phone, 20px from 600px) and carries an inset shadow where it meets the parchment so the content looks recessed. The pinned Save bar sits on the frame's inner bottom edge (`bottom: var(--mud-frame)`, width reduced by two frames); `.mud-main` has the frame thickness in its padding; the scroll padding and the spacer include it.
+- **Header**: `.mud-topbar` is 68px (phone) / 88px (from 600px): the frame's top edge plus the band, carved stone (`.mud-orn-stone`, now with the stone texture), a layered bottom edge (`--mud-ridge`: steel, silver, then a dark border) and `.mud-lobe` (`<span aria-hidden>` in `NavShell.razor`) hanging below the band under the logo. The logo is centred (absolute, 50%); the burger is three thick off-white bars at the left; the user name is at the right, off-white, underlined. `.mud-main` has the lobe height at its top so the lobe never covers content. The drawer starts below the header (`--mud-bar-h`) and carries the same layered edge. The update banner is the same stone (`.mud-orn-stone`).
+- **Background**: `body` is the cool gray-beige page colour under `parchment.svg` (mottling), the fine grain and a radial vignette (`--mud-vignette`). Not yellow.
+- **Fallbacks**: `prefers-contrast: more` sets `--mud-mottle`, `--mud-stone-tex`, `--mud-vignette`, `--mud-frame-shadow` to nothing, drops the frame's border-image for a flat stone border and hides the corners. The textures are static, so reduced motion needs nothing.
+
+### New variables (`:root`)
+`--mud-frame` (8px, 20px from 600px), `--mud-corner` (24px / 44px), `--mud-lobe-w` (170px / 260px), `--mud-lobe-h` (26px / 38px), `--mud-logo-h` (54px / 68px), `--mud-frame-shadow`, `--mud-ridge`, `--mud-stone-fleck` (the lightest colour of the stone texture, used by the contrast tests), `--mud-vignette`, `--mud-mottle`, `--mud-stone-tex`. `--mud-bar-h` changed from 56px to 68px / 88px. No variable was renamed.
+
+### Contrast
+`FrameAndHeaderTests` checks white, parchment-light (the burger), silver and border-soft against `--mud-stone-fleck` and against the stone with the texture at its file opacity (4.5:1). The earlier `ChromeContrastTests` and `SweepContrastTests` still run on the stone plus chisel highlight. The first texture strength (28%) failed for silver headings; it was reduced to 20%.
+
+### Where this deliberately differs from the mockup
+| Mockup | As built | Why |
+|---|---|---|
+| Header artwork is a painted cracked-stone image | CSS stone gradient, feTurbulence flecks, three hairline cracks | A painted full-width band would be a large raster and would not scale from 360px to wide screens; the owner's guide prefers CSS and SVG |
+| Frame of painted carved stone with scrollwork along its length | A layered border-image (dark, stone, steel, silver, recess rings) with a gem-and-scroll corner at each corner | Same: one small SVG reused on every page; the scrollwork runs only at the corners |
+| The lobe is part of the painted band | A separate SVG hanging under the band with the same layers | It must follow the band at every width |
+| Username and burger inside the band | Same | -- |
+| Parchment is a painted crackle texture | Two procedural textures and a vignette | Small; static; off for `prefers-contrast: more` |
+| The mockup's section bars, Save finials, chamfered buttons, inset inputs | Not in this card | Correction 2 |
+| Logo with the sword behind the text on a cracked band | The mockup's own crop, matted onto the stone | -- |
+
+### Not verified
+A real phone and a real screen reader; Windows forced-colors mode; Safari / Firefox (checked in Chromium 1228 only; `border-image` with an SVG and `inset` shorthand are standard); the drawer with a very long area list over the frame; the Update banner while an update really runs (the stand-in core has no update status, so the banner was not on screen).
