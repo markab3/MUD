@@ -856,6 +856,67 @@ async function sweepPhase(browser, vp) {
   }
 }
 
+// ---- pinned Save bar at both address-bar states (card t_6dff3192) ---------------------------------------------------------------
+// Mobile emulation 360 wide, visible height 560 (address bar shown) and 640 (hidden) through CDP. For each page and height it measures with
+// getBoundingClientRect: the gap from the Save button's bottom edge to the bottom of the fixed-position box, the bar's height, the spacer's height, whether the
+// last content block is clear of the bar, and the 100vh height. E2E_PINBAR_PAGES = JSON [[name,url],...]; E2E_CSS_FILE serves a stylesheet in place of
+// mobile.css; E2E_PINBAR_LABEL names the run (before/after). Writes OUT/pinbar-<label>.json and OUT/pinbar/<label>-<name>-<height>.png.
+async function pinbarPhase(browser) {
+  const label = process.env.E2E_PINBAR_LABEL || 'run';
+  const pages = JSON.parse(process.env.E2E_PINBAR_PAGES || '[["area-edit","/creator/areas/edit?id=default"],["item-edit","/creator/items/edit?area=default"]]');
+  const dir = path.join(OUT, 'pinbar'); fs.mkdirSync(dir, { recursive: true });
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  if (process.env.E2E_CSS_FILE) { const css = fs.readFileSync(process.env.E2E_CSS_FILE, 'utf8'); await page.route('**/css/mobile.css*', r => r.fulfill({ status: 200, contentType: 'text/css', body: css })); }
+  const cdp = await ctx.newCDPSession(page);
+  const rows = [];
+  await step('phone360', 'pinbar: login', page, async () => {
+    await page.goto(BASE + '/login'); await page.fill('#login-name', USER); await page.fill('#login-password', PW);
+    await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
+  });
+  for (const [name, url] of pages) {
+    await step('phone360', 'pinbar: ' + name, page, async () => {
+      await page.goto(BASE + url);
+      await page.waitForSelector('.mud-pinbar', { timeout: 15000 });
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => document.querySelectorAll('details.mud-section').forEach(d => { d.open = true; }));
+      const notes = [];
+      for (const h of [560, 640, 560]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: h, deviceScaleFactor: 2, mobile: true });
+        await page.waitForTimeout(300);
+        for (const where of ['top', 'bottom']) {
+          await page.evaluate(w => window.scrollTo({ top: w === 'top' ? 0 : document.documentElement.scrollHeight, behavior: 'instant' }), where);
+          await page.waitForTimeout(700);
+          const m = await page.evaluate(() => {
+            const r = e => e.getBoundingClientRect();
+            const bar = document.querySelector('.mud-pinbar'), sp = document.querySelector('.mud-pinbar-space'), btn = bar.querySelector('button');
+            const main = document.querySelector('main');
+            const kids = [...main.querySelectorAll(':scope > *, :scope > form > *')].filter(e => !e.classList.contains('mud-pinbar') && !e.classList.contains('mud-pinbar-space') && r(e).height > 0);
+            const last = kids[kids.length - 1];
+            const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0'; document.body.appendChild(probe);
+            const fixedBottom = r(probe).bottom; probe.remove();
+            const vh = document.createElement('div'); vh.style.cssText = 'position:absolute;height:100vh;width:1px'; document.body.appendChild(vh);
+            const vh100 = r(vh).height; vh.remove();
+            const dv = document.createElement('div'); dv.style.cssText = 'position:absolute;height:100dvh;width:1px'; document.body.appendChild(dv);
+            const dvh100 = r(dv).height; dv.remove();
+            const round = x => Math.round(x * 10) / 10;
+            return { innerH: window.innerHeight, fixedBottom, vh100, dvh100, btnGap: round(fixedBottom - r(btn).bottom), barH: round(r(bar).height), barTop: round(r(bar).top), spacerH: round(r(sp).height),
+              pinbarVar: getComputedStyle(document.documentElement).getPropertyValue('--mud-pinbar-h').trim(), barPadBottom: getComputedStyle(bar).paddingBottom,
+              lastBottom: last ? round(r(last).bottom) : null, lastClear: last ? r(last).bottom <= r(bar).top + 0.5 : null, pageH: round(r(document.querySelector('.mud-page')).height), scrollH: document.documentElement.scrollHeight, scrollY: Math.round(window.scrollY) };
+          });
+          rows.push({ page: name, height: h, at: where, ...m });
+          if (where === 'bottom') await page.screenshot({ path: path.join(dir, `${label}-${name}-${h}.png`), fullPage: false });
+          notes.push(`${h}/${where}: btnGap=${m.btnGap} barH=${m.barH} spacer=${m.spacerH} lastClear=${m.lastClear}`);
+        }
+      }
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+      return notes.slice(0, 4).join(' | ');
+    });
+  }
+  fs.writeFileSync(path.join(OUT, `pinbar-${label}.json`), JSON.stringify(rows, null, 1));
+  await ctx.close();
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
@@ -866,6 +927,7 @@ try {
   if (PHASES.includes('spacing')) for (const vp of Object.keys(VIEWPORTS)) await spacingPhase(browser, vp);
   if (PHASES.includes('shots')) for (const vp of Object.keys(VIEWPORTS)) await shotsPhase(browser, vp);
   if (PHASES.includes('sweep')) for (const vp of Object.keys(VIEWPORTS)) await sweepPhase(browser, vp);
+  if (PHASES.includes('pinbar')) await pinbarPhase(browser);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');

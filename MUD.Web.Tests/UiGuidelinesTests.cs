@@ -76,6 +76,23 @@ public class UiGuidelinesTests
     }
 
     [Fact]
+    public void PinnedBar_SpacerMatchesTheBarsRealHeight_PageUsesTheDynamicViewport_AndTheBarIsNotTransformed()
+    {
+        var css = Read("MUD.Web/wwwroot/css/mobile.css");
+        var bar = Regex.Match(css, @"^\.mud-pinbar \{[^}]*\}", RegexOptions.Multiline).Value;
+        // 8px + 44px button + 8px + 2px top border: the bar is 62px (the spacer was 1px short while this said 61px).
+        Assert.Contains("--mud-pinbar-h: 62px;", css);
+        Assert.Contains("padding: 8px 12px calc(8px + env(safe-area-inset-bottom))", bar);
+        Assert.Contains("border-top: 2px solid", bar);
+        // No transform on the fixed bar (centred with left/right 0 and auto margins), so the bottom edge is the visible bottom.
+        Assert.DoesNotContain("transform", bar);
+        Assert.Contains("left: 0; right: 0; margin: 0 auto;", bar);
+        // Page height: the vh line stays as the fallback, the dvh line after it follows the visible area as the address bar hides and shows.
+        var page = Regex.Match(css, @"^\.mud-page \{[^}]*\}", RegexOptions.Multiline).Value;
+        Assert.Matches(@"min-height: 100vh; min-height: 100dvh;", page);
+    }
+
+    [Fact]
     public void NoPageOrComponent_UsesTheOldStickyActions_AndTheRuleIsGone()
     {
         foreach (var file in Razor("Pages").Concat(Razor("Shared")).Concat(Razor("Layout")))
