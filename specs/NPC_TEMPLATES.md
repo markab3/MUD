@@ -1,6 +1,6 @@
 # NPC templates
 
-Status: foundation only. A data library and a placeholder website page. Nothing in the game reads an NPC template.
+Status: a data library and a placeholder website page. The one thing that reads an NPC template is the creator command `clone npc` ("Spawning" below).
 
 The owner's area model: areas have terrain types, item templates, rooms, and NPC templates. This card adds the NPC template entity,
 its admin API and a read-only placeholder page. The editor is a later card.
@@ -25,26 +25,54 @@ A stat that is not set is not stored and is not on the wire (`optional` in the p
 something later uses the template"; the defaults are `NpcTemplateRules.Default*`. 0 is a value, not "not set". The bounds equal those of
 `Living` (vitals 0-1000, ability scores byte, experience >= 0); a test pins them to `Living`'s constants.
 
+## Spawning (`clone`)
+
+The creator command `clone` (`MUD.Core/Commands/Creator/CloneCommand.cs`, still one command) makes an NPC from a template:
+
+- `clone npc <id>` makes an NPC. `clone item <id>` is the explicit item form (`specs/ITEM_TEMPLATES.md`). `clone <id>` keeps cloning an item
+  template; with no prefix the id is looked up in both libraries: only an item template has it -> the item; only an NPC template has it ->
+  the NPC; both -> nothing happens and the creator is told `Both an item template and an NPC template have that id. Use clone item <id> or
+  clone npc <id>.`; neither -> `No such item or NPC template.` (`clone item <id>` says `No such item template.`, `clone npc <id>` says
+  `No such NPC template.`). A library that cannot be read is reported without details (`The NPC template library could not be read (...)`);
+  a bare id reads the item library first, then the NPC library, and stops at the first failure.
+- The NPC is made by `NpcTemplate.ToNpc(World)` (beside `ItemTemplate.ToItem()`) and placed in the creator's current room through
+  `Room.EnterRoom`, so every occupant rule applies (`look` lists it, `look <handle>` finds it). A creator who is in no room is told `You are
+  not anywhere to put it.` and nothing is made (an item clone does not need a room).
+- The NPC gets the template's short, long, handles, adjectives and plurals; max health, stamina and alacrity, experience and the six ability
+  scores where the template sets them, the `Living` defaults (`NpcTemplateRules.Default*`) where it does not (0 is a value). Current health,
+  stamina and alacrity start at their maxima. It has no inventory, no behaviors and no components. `Living` still clamps a maximum to
+  1..1000, so a template maximum of 0 gives 1.
+- The NPC records `templateId` and `templateVersion` (fields of `NPC`, like `InventoryItem`). Nothing reads them yet. Copy, not link: a later
+  change to the template does not change an NPC that exists.
+- Messages: the creator sees `You clone <a short> (<id>, version N).`; the room (the creator included) sees `<Short> appears.`
+- **Runtime only.** A spawned NPC is not stored anywhere. A core restart removes every spawned NPC. There is no respawn. Two spawns of one
+  template are two NPCs with different generated ids.
+- **Removal.** `NPC.RemoveFromWorld(message)` is the one path: the NPC leaves its room (`Room.ExitRoom`, which tells the room), is dropped from
+  the heartbeat index and no longer has a room. Nothing calls it yet; a future `dismiss` command and the combat card's fight cleanup share it.
+  Before this, nothing removed a non-player from `Room.Occupants` (only players leave through `World.RemovePlayer`). An NPC is referenced only
+  by its room's occupant list (and the heartbeat index if it ever carries a heartbeat entry; it cannot now), so it does not stop a shutdown.
+
 ## Deliberately missing
 
-This is a data library only. None of the following exists, and none is to be added without the owner's decisions below:
+None of the following exists, and none is to be added without the owner's decisions below:
 
-- AI and behaviors (no behavior list, unlike item templates)
+- AI and behaviors (a template has no behavior list, unlike item templates; a spawned NPC has none)
 - inventory and equipment, loot
 - dialogue
-- spawning and respawn
-- any link to the in-game `NPC` class (`MUD.Core/GameObjects/NPC.cs` stays an empty subclass of `Living`); no code creates an NPC from a template
-- current values (health, stamina, alacrity): a template holds maxima only
-- delete protection by references: nothing references an NPC template yet, so a delete is never refused for use. An area that still has NPC
-  templates cannot be deleted (the area delete counts them, see `specs/ADMIN_API.md` "Areas").
+- respawn, and any other way to spawn (room list, area table, timer): only the creator's `clone npc`
+- persistence of a spawned NPC (a restart removes it)
+- a command that removes a spawned NPC (`RemoveFromWorld` exists, nothing calls it)
+- current values (health, stamina, alacrity) on a template: a template holds maxima only
+- delete protection by references: nothing references an NPC template yet (spawned NPCs hold an id only for the future), so a delete is never
+  refused for use. An area that still has NPC templates cannot be deleted (the area delete counts them, see `specs/ADMIN_API.md` "Areas").
 
 ## Open questions for the owner
 
-1. **Spawn rules.** What spawns an NPC from a template: a room list, an area table, a timer? How many, how often, what happens on death?
+1. **Spawn rules.** `clone npc` spawns by hand. What else spawns an NPC from a template: a room list, an area table, a timer? How many, how often, what happens on death? How is a spawned NPC removed (a `dismiss` command?)
 2. **AI and behaviors.** Do NPC templates carry behavior entries the way item templates do (`BehaviorRef` with hooks), or something else? Which hooks exist for NPCs?
 3. **Equipment and inventory.** Do NPCs start with items, by item template id? Loot on death?
 4. **How rooms reference a template.** A field on the room, a spawn table owned by the area, or the spawner above? This decides what a delete of a template must refuse.
-5. **How templates map to the `NPC` class.** One class for all NPCs with the template as data, or subclasses per template; and does a spawned NPC keep a link to its template (and version) or take a copy, as item rewards do?
+5. **How templates map to the `NPC` class.** One class for all NPCs with the template as data, or subclasses per template. (Now: one class, a copy of the template, plus a remembered `templateId` and `templateVersion`.)
 6. **Stats beyond the six abilities.** Race, class, level, alignment, skills: wanted on a template?
 7. **Copy or link.** When a template changes, do spawned NPCs follow it?
 

@@ -343,7 +343,7 @@ rooms:
         public void AnUnknownId_SaysSo_AndGivesNothing()
         {
             var p = Person(creator: true);
-            Run(new CloneCommand(id => null), p, "clone t.nothing");
+            Run(new CloneCommand(id => null), p, "clone item t.nothing");
             Assert.Equal(new[] { "No such item template." }, p.Messages);
             Assert.Empty(p.Inventory);
         }
@@ -367,7 +367,7 @@ rooms:
             var p = Person(creator: true);
             int reads = 0;
             Run(new CloneCommand(id => { reads++; return Lamp(); }), p, input);
-            Assert.Equal(new[] { "Syntax: clone <area>.<local key>" }, p.Messages);
+            Assert.Equal(new[] { "Syntax: clone [item|npc] <area>.<local key>" }, p.Messages);
             Assert.Equal(0, reads);
         }
 
@@ -402,12 +402,13 @@ rooms:
         }
 
         [Fact]
-        public void TheWorldsDiScanCanStillConstructTheCommand_WithTheItemTemplateRepository()
+        public void TheWorldsDiScanCanStillConstructTheCommand_WithTheTemplateRepositories()
         {
             var database = new MongoDB.Driver.MongoClient("mongodb://localhost:1/?connectTimeoutMS=1").GetDatabase("unused");
             var services = new ServiceCollection();
             services.AddSingleton<MongoDB.Driver.IMongoDatabase>(database);
             services.AddSingleton<MUD.Core.Repositories.Interfaces.IItemTemplateRepository>(new FakeItemTemplateRepository());
+            services.AddSingleton<MUD.Core.Repositories.Interfaces.INpcTemplateRepository>(new FakeNpcTemplateRepository());
             var provider = services.BuildServiceProvider();
             var instance = ActivatorUtilities.CreateInstance(provider, typeof(CloneCommand));
             Assert.IsType<CloneCommand>(instance);

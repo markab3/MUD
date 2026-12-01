@@ -68,11 +68,12 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
   components and behaviors into the stored reward and records `templateId` and `templateVersion` on it. Unknown template = a phase 1 validation
   error naming the id. Full rules: specs/ROOM_FILES.md section 4.5 "Reward from an item template". Stored on `search.entries[].reward` as
   `templateId` / `templateVersion` (the `InventoryItem` fields of the same names; absent for an inline reward).
-- **`clone <area>.<local>`** (creator command, the existing `CloneCommand`): puts a new item copied from the template into the creator's
+- **`clone <area>.<local>`** and **`clone item <area>.<local>`** (creator command, the existing `CloneCommand`; `clone npc <id>` and the rules for an id that
+  is in both libraries are in `specs/NPC_TEMPLATES.md` "Spawning"): puts a new item copied from the template into the creator's
   inventory (short, long, handles, adjectives, plurals, components and behaviors) and saves the player. An unknown id answers `No such item
-  template.`; a non-creator is refused as before; no id gives the syntax line. The clone records no `templateId`: it is a loose item, not a
-  tracked reference. The command reads the library through a lookup function (`Func<string, ItemTemplate>`): the public constructor
-  takes `IItemTemplateRepository` (World's DI scan supplies it, as for `import`), an `internal` constructor takes the function
+  template.` for `clone item <id>` (`No such item or NPC template.` for a bare id); a non-creator is refused as before; no id gives the syntax line. The clone records no `templateId`: it is a loose item, not a
+  tracked reference. The command reads the libraries through lookup functions (`Func<string, ItemTemplate>`, `Func<string, NpcTemplate>`): the public constructor
+  takes `IItemTemplateRepository` and `INpcTemplateRepository` (World's DI scan supplies it, as for `import`), an `internal` constructor takes the function
   directly (the seam of `regen` / `update`), so tests need no Mongo. Core could read the Mongo library from a command cleanly this way; no
   other seam was needed.
 - **Referenced by.** The references are the stored search rewards that carry the template's id. `DeleteItemTemplate` is refused (`REFUSED`,
