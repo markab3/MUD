@@ -28,9 +28,10 @@ Core ends hiding, so a stopped module can never leave someone hidden for good:
 
 - **Move**: `Living.MoveToRoom` (any reason: walk, teleport, forced) reveals when the move is committed, before the leave message.
 - **Talk**: `say`, `tell` and `chat` reveal before the words are delivered. An empty message (refused) does not.
+- **Attack**: `attack` reveals when the attack succeeds (the fight begins), before the attack messages, so the room sees the attacker. The refusals (no argument, no match, yourself, already fighting) do not reveal. An attack on a hidden target is a "no match" refusal.
 - **Quit**: `Player.Quit` clears it.
 
-The living is told once, "You are no longer hidden." Nothing else reveals: get, drop, look, wear and attack leave the state alone.
+The living is told once, "You are no longer hidden." Nothing else reveals: get, drop, look, wear and yield leave the state alone.
 
 ## The module action
 
@@ -42,5 +43,5 @@ accepted as a plain event; core adds actions without a contract version bump), s
 
 ## What it does not do
 
-No skill checks or chance of failure, no detection or perception of hidden livings, no hidden items, no restriction on hiding in a fight, and
-no rule for attacking while hidden (an attack does not reveal; the combat card decides nothing about it).
+No skill checks or chance of failure, no detection or perception of hidden livings, no hidden items, and no restriction on hiding in a fight
+(a hidden living in a fight stays hidden until it moves, talks or attacks; yielding does not reveal).

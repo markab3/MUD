@@ -86,7 +86,7 @@
   --mud-vignette: rgb(20 28 32 / 0.08);   /* body vignette towards the page corners (the texture img/parchment.svg adds at most its own opacity) */
   --mud-mottle: url(../img/parchment.svg);
   --mud-stone-tex: url(../img/stone.svg);
-  --mud-pinbar-h: 61px;         /* the pinned Save bar: 8px + 44px button + 8px + 1px border */
+  --mud-pinbar-h: 62px;         /* the pinned Save bar, measured: 8px + 44px button + 8px + 2px top border (the bottom 8px grows by the safe-area inset) */
   --mud-drawer-w: 280px;
 
   /* Fluent UI design tokens mapped to the palette: accent fills, foreground and focus ring. */
@@ -124,7 +124,7 @@ button, input, select, textarea { font-family: inherit; }
    specificity hands the type back to the serif stack set on html / body. code and pre keep the monospace of reboot / the rules below. */
 p, h1, h2, h3, h4, h5, h6 { font-family: inherit; }
 label { font-weight: 700; }
-.mud-page { min-height: 100vh; }
+.mud-page { min-height: 100vh; min-height: 100dvh; }   /* dvh follows the visible area as the address bar hides and shows; vh (the large viewport) is the fallback */
 .mud-skip { position: absolute; left: -999px; }
 .mud-skip:focus-visible { outline: 3px solid var(--mud-turquoise); box-shadow: none; }   /* turquoise on the stone, 6:1 */
 .mud-skip:focus { left: 8px; top: 8px; background: var(--mud-stone); color: var(--mud-on-dark); border: 2px solid var(--mud-silver); border-radius: 6px; padding: 8px 12px; z-index: 100; display: inline-flex; align-items: center; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; }
@@ -324,7 +324,7 @@ form > .mud-scope { margin-bottom: 16px; }
    menu (z 40) and the confirm dialogs (z 25), above the page. The spacer in the page flow keeps the end of the content clear of it, and
    scroll-padding keeps a focused field out from under it (the browser scrolls a focused field into the padded area). */
 html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + var(--mud-frame) + env(safe-area-inset-bottom) + 8px); }
-.mud-pinbar { position: fixed; bottom: var(--mud-frame); left: 50%; transform: translateX(-50%); width: min(100% - 2 * var(--mud-frame), 1100px); z-index: 20; box-sizing: border-box; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, var(--mud-stone), var(--mud-stone-deep)); border-top: 2px solid var(--mud-silver); box-shadow: inset 0 1px 0 var(--mud-gold-light), var(--mud-lift-up); }
+.mud-pinbar { position: fixed; bottom: var(--mud-frame); left: 0; right: 0; margin: 0 auto; width: min(100% - 2 * var(--mud-frame), 1100px); z-index: 20; box-sizing: border-box; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, var(--mud-stone), var(--mud-stone-deep)); border-top: 2px solid var(--mud-silver); box-shadow: inset 0 1px 0 var(--mud-gold-light), var(--mud-lift-up); }
 .mud-pinbar .mud-btn { margin: 0; }
 /* The strip is carved stone with the silver edge and a gold-light line under it (the bar of the page's top); the primary button keeps its teal and silver edge on it. */
 .mud-pinbar .mud-btn:disabled, .mud-pinbar .mud-btn:disabled:hover { background: var(--mud-stone); color: var(--mud-silver); border: 1px dashed var(--mud-silver); }

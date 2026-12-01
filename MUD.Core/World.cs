@@ -59,6 +59,9 @@ namespace MUD.Core
         /// <summary>The event queue and After-phase dispatcher (owner decisions D4, D9). Used on the game thread only.</summary>
         public EventDispatcher Events { get; }
 
+        /// <summary>The active fights (runtime only; specs/COMBAT.md).</summary>
+        public MUD.Core.Fighting.Combat Combat { get; } = new MUD.Core.Fighting.Combat();
+
         private PersistenceWorker _persistence;
 
         // Everything below is touched only on the game thread (specs/GAME_LOOP.md section 3).
@@ -746,6 +749,7 @@ namespace MUD.Core
         {
             if (Players.Remove(player))
             {
+                Combat.EndFightsOf(player);
                 if (player.CurrentLocation != null)
                 {
                     player.CurrentLocation.ExitRoom(player, string.Format("{0} leaves the game.", player.PlayerName));
@@ -1009,6 +1013,9 @@ namespace MUD.Core
 
             // Rooms, NPCs and anything else that carries a heartbeat entry (owner decision D56). Nothing else is visited.
             if (Events != null) { Events.DeliverIndexedHeartbeats(); }
+
+            // Fights are driven here, not by the livings, so a fight with an NPC needs no NPC heartbeat entry.
+            if (Combat != null) { Combat.Heartbeat(); }
         }
     }
 }
