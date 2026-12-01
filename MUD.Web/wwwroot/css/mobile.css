@@ -2,7 +2,7 @@
    One file on purpose (many tests and the versioned-URL logic read it by path), in this order:
      1. :root      palette (original + theme tokens), Fluent token mapping
      2. base       page, grain texture, type, links, focus, controls, forms
-     3. ornament   reusable theme primitives (.mud-orn-*), defined once, used by cards 2 and 3 of the restyle series
+     3. ornament   reusable theme primitives (.mud-orn-bevel, .mud-orn-divider, .mud-orn-stone), defined once; the gem corners are the --mud-gems layers of the section bar
      4. the rest   top bar, pull-out menu, reconnect banner, then the pages (layout; palette variables only)
    Palette: the owner's Coolors set, defined ONCE here. Every colour below uses these variables (the map terrain colours are not part of it).
    The -ink / -tint variables are tints and shades of the palette colours where the raw colour fails WCAG AA on its own (see specs/WEB_BLAZOR.md 5.5).
@@ -20,7 +20,7 @@
   --mud-text: #1B2B2E;          /* body text (teal-dark shade) */
   --mud-text-soft: #415156;     /* hints (was #4A5A5E; 6.2:1 on the darkest parchment) */
   --mud-muted: #7A8C90;         /* map arrows with no link: gray, 3.5:1 on white (UI components need 3:1) */
-  --mud-border: #6F878C;        /* controls and cards: 3.5:1 on the page, 3.8:1 on white (UI components need 3:1) */
+  --mud-border: #6A8287;        /* controls and cards: 3.2:1 on the darkest parchment, 3.8:1 on the lightest (UI components need 3:1) */
   --mud-border-soft: #C9D6D9;   /* decoration only */
   --mud-on-dark: #FFFFFF;
   --mud-hover: var(--mud-parchment-dark); --mud-ok: #0E700E;
@@ -66,9 +66,9 @@
   --mud-gem-at: left 1px top 1px, right 1px top 1px, left 1px bottom 1px, right 1px bottom 1px;
   --mud-rule: linear-gradient(90deg, var(--mud-gold), var(--mud-steel) 55%, transparent);
   --mud-serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif;
-  /* Texture 1 of 2: faint fractal noise (dark ink at 7% alpha), tiled 160px, ~0.5 KB. prefers-contrast: more sets it to none. */
-  --mud-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .2 0 0 0 0 .22 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  /* Texture 2 of 2: a small faceted gem (turquoise, silver rim), the corner ornament of .mud-orn-gems, ~0.5 KB. */
+  /* Texture 1 of 2: faint fractal noise (dark ink at 5% alpha), tiled 160px, ~0.5 KB. prefers-contrast: more sets it to none. */
+  --mud-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .2 0 0 0 0 .22 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Texture 2 of 2: a small faceted gem (turquoise, silver rim), the corner ornament of the section bars (--mud-gems), ~0.5 KB. */
   --mud-gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 .5 15.5 8 8 15.5.5 8z' fill='rgb(66,217,200)' stroke='rgb(185,195,200)' stroke-width='1.2'/%3E%3Cpath d='M8 3 13 8H8z' fill='white' fill-opacity='.45'/%3E%3Cpath d='M8 8h5l-5 5z' fill='rgb(40,70,75)' fill-opacity='.35'/%3E%3C/svg%3E");
 
   --mud-hit: 44px;
@@ -104,6 +104,9 @@ body { max-width: 100vw; background-color: var(--mud-page); background-image: va
 :where(a):visited { color: var(--mud-link-visited); }
 :where(a):hover { color: var(--mud-link-hover); }
 button, input, select, textarea { font-family: inherit; }
+/* Fluent's reboot.css (loaded first) gives every bare p, heading and body a sans-serif of its own (var(--body-font)); this file loads later, so one rule at the same
+   specificity hands the type back to the serif stack set on html / body. code and pre keep the monospace of reboot / the rules below. */
+p, h1, h2, h3, h4, h5, h6 { font-family: inherit; }
 label { font-weight: 700; }
 .mud-page { min-height: 100vh; }
 .mud-skip { position: absolute; left: -999px; }
@@ -170,17 +173,11 @@ p.mud-error { border-left-color: var(--mud-red); }
 
 /* ---- Ornament primitives (restyle series). Defined here once; cards 2 (header, panels) and 3 (pages) apply them as extra classes, never by copying
    the declarations. Each is decoration only: no layout (padding, margin, size), no text, so adding one cannot move content.
-   .mud-orn-hairline  a 1px gold edge with a 1px steel line just inside it (on parchment). Use on panels and cards.
-   .mud-orn-hairline-dark  the same for dark surfaces (silver edge, gold-light inner line): stone header, teal panel bars.
-   .mud-orn-bevel     light inner top-left edge, dark inner bottom-right edge (raised). .mud-orn-bevel-in is the pressed / inset version.
-   .mud-orn-gems      a small gem at each of the four corners (needs position: relative; the element gets it). The gems sit on the border, 14px, over the padding box.
+   .mud-orn-bevel     light inner top-left edge, dark inner bottom-right edge (raised).
    .mud-orn-divider   a thin horizontal rule that fades out at both ends with a gold centre; put it on an empty <hr> or on a block's border-top.
-   Combine: class="mud-section mud-orn-hairline mud-orn-bevel". */
-.mud-orn-hairline { border: 1px solid var(--mud-gold); box-shadow: inset 0 0 0 2px var(--mud-surface), inset 0 0 0 3px var(--mud-steel); }
-.mud-orn-hairline-dark { border: 1px solid var(--mud-silver); box-shadow: inset 0 0 0 2px transparent, inset 0 0 0 3px var(--mud-gold-light); }
+   (Card 4 removed the hairline, hairline-dark, bevel-in and gems primitives: the section bar, the buttons and the cards ended up drawing their own edges
+   from the shared shadow stacks and the --mud-gems layers, so no page used them.) */
 .mud-orn-bevel { box-shadow: var(--mud-bevel-out); }
-.mud-orn-bevel-in { box-shadow: var(--mud-bevel-in); }
-.mud-orn-gems { position: relative; background-image: var(--mud-gems); background-size: 14px 14px; background-repeat: no-repeat; background-position: var(--mud-gem-at); }
 .mud-orn-divider { display: block; height: 3px; margin: 0; border: 0; background: linear-gradient(90deg, transparent, var(--mud-steel) 20%, var(--mud-gold) 50%, var(--mud-steel) 80%, transparent) center / 100% 1px no-repeat, linear-gradient(90deg, transparent 35%, var(--mud-gold-light) 50%, transparent 65%) center bottom / 100% 1px no-repeat; }
 /* .mud-orn-stone  carved stone (top bar and pull-out menu, restyle card 2): charcoal blue-gray from --mud-stone down to --mud-stone-deep, the fine grain, and
    three short hairline cracks (a dark line with a faint light chisel edge). Static. Light text on it is checked in ChromeContrastTests at the lightest
@@ -346,6 +343,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-table th, .mud-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--mud-border-soft); vertical-align: top; }
 /* Table head: the teal bar fill with light serif small caps (white on teal 6.3:1); rows alternate parchment light and mid. */
 .mud-table th { background: var(--mud-bar-fill); background-color: var(--mud-teal-dark); color: var(--mud-on-dark); font-variant: small-caps; letter-spacing: 0.03em; border-bottom: 2px solid var(--mud-silver); }
+.mud-table th a, .mud-table th a:link, .mud-table th a:visited, .mud-table th a:hover { color: var(--mud-on-dark); }   /* the sortable head: a link on the teal bar is light, not deep blue (blue on teal was 1.0:1) */
 .mud-table tbody tr:nth-child(even) td { background: var(--mud-parchment-mid); }
 .mud-table tbody tr:hover td { background: var(--mud-parchment-dark); }
 .mud-cards { display: block; }
@@ -353,7 +351,6 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 0; }
 .mud-facts dt { font-weight: 700; }
 .mud-facts dd { margin: 0; overflow-wrap: anywhere; }
-.mud-card-actions .mud-btn { flex: 1 1 auto; }
 .mud-filter .mud-field { margin-bottom: 8px; }
 @media (min-width: 600px) {
   .mud-table-wrap { display: block; }
@@ -453,7 +450,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
    Palette variables only; 44px targets; names truncate with an ellipsis and never push the drawer wider. The drawer itself scrolls (overflow-y). */
 .mud-nav-headrow { display: flex; align-items: stretch; margin-top: 12px; }
 .mud-nav-headrow .mud-nav-heading { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; display: flex; }
-.mud-nav-headrow .mud-nav-heading a { flex: 1 1 auto; padding: 8px 16px 4px; color: var(--mud-silver); text-decoration: none; }
+.mud-nav-headrow .mud-nav-heading a { flex: 1 1 auto; font-size: inherit; padding: 8px 16px 4px; color: var(--mud-silver); text-decoration: none; }
 .mud-drawer .mud-nav-headrow .mud-nav-heading a:hover { background: var(--mud-stone-light); color: var(--mud-on-dark); }
 .mud-drawer a.mud-nav-plus { flex: 0 0 var(--mud-hit); width: var(--mud-hit); min-width: var(--mud-hit); justify-content: center; align-self: center; margin-right: 8px; padding: 0; color: var(--mud-on-dark); border: 1px solid var(--mud-silver); border-radius: 6px; background: linear-gradient(180deg, var(--mud-teal), var(--mud-teal-dark)); box-shadow: inset 1px 1px 0 var(--mud-bevel-light), inset -1px -1px 0 var(--mud-bevel-dark); }
 .mud-drawer a.mud-nav-plus:hover { background: var(--mud-teal-dark); }
