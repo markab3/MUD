@@ -53,6 +53,17 @@
   --mud-glow: rgb(185 195 200 / 0.5);
   --mud-bevel-light: rgb(255 255 255 / 0.55);
   --mud-bevel-dark: rgb(0 0 0 / 0.3);
+  /* Panel and control tokens (restyle card 3, all new): the deep red of a pressed / hovered danger button, the shadow stacks the controls share
+     (a raised bevel, a pressed bevel, an inset field, a small lift under a card), the teal bar fill and the four-gem corner layers. */
+  --mud-red-deep: #6F0F19;
+  --mud-bevel-out: inset 1px 1px 0 var(--mud-bevel-light), inset -1px -1px 0 var(--mud-bevel-dark);
+  --mud-bevel-in: inset 1px 1px 0 var(--mud-bevel-dark), inset -1px -1px 0 var(--mud-bevel-light), inset 0 2px 4px rgb(0 0 0 / 0.2);
+  --mud-inset: inset 0 1px 2px rgb(0 0 0 / 0.18);
+  --mud-lift: 0 1px 2px rgb(0 0 0 / 0.18);
+  --mud-lift-up: 0 -2px 6px rgb(0 0 0 / 0.25);   /* the pinned bar's shadow, upward */
+  --mud-bar-fill: linear-gradient(180deg, var(--mud-teal), var(--mud-teal-dark));
+  --mud-gems: var(--mud-gem), var(--mud-gem), var(--mud-gem), var(--mud-gem);
+  --mud-gem-at: left 1px top 1px, right 1px top 1px, left 1px bottom 1px, right 1px bottom 1px;
   --mud-rule: linear-gradient(90deg, var(--mud-gold), var(--mud-steel) 55%, transparent);
   --mud-serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif;
   /* Texture 1 of 2: faint fractal noise (dark ink at 7% alpha), tiled 160px, ~0.5 KB. prefers-contrast: more sets it to none. */
@@ -93,7 +104,7 @@ body { max-width: 100vw; background-color: var(--mud-page); background-image: va
 :where(a):visited { color: var(--mud-link-visited); }
 :where(a):hover { color: var(--mud-link-hover); }
 button, input, select, textarea { font-family: inherit; }
-label { font-weight: 600; }
+label { font-weight: 700; }
 .mud-page { min-height: 100vh; }
 .mud-skip { position: absolute; left: -999px; }
 .mud-skip:focus-visible { outline: 3px solid var(--mud-turquoise); box-shadow: none; }   /* turquoise on the stone, 6:1 */
@@ -114,31 +125,51 @@ h3 { font-size: 1.05rem; }
 .mud-btn, .mud-drawer a, .mud-drawer button, .mud-username, input, select, textarea {
   min-height: var(--mud-hit); font-size: 16px; box-sizing: border-box;
 }
-.mud-btn { min-width: var(--mud-hit); padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--mud-border); border-radius: 6px; background: var(--mud-surface); color: var(--mud-text); text-decoration: none; }
-.mud-btn:hover { background: var(--mud-hover); }
-/* Secondary button: parchment, dark text, a steel edge and a light bevel. Primary: deep teal with a silver edge and light text (white on teal 6.3:1, on teal-dark 10.2:1). */
-.mud-btn { box-shadow: inset 1px 1px 0 var(--mud-bevel-light), inset -1px -1px 0 var(--mud-bevel-dark); }
-.mud-btn-primary { background: linear-gradient(180deg, var(--mud-teal), var(--mud-teal-dark)); color: var(--mud-on-dark); border-color: var(--mud-silver); font-weight: 600; }
-.mud-btn-primary:hover { background: var(--mud-teal-dark); }
-.mud-btn:focus-visible { box-shadow: 0 0 0 5px var(--mud-turquoise); }   /* the bevel above must not replace the focus halo */
-.mud-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Buttons (one set of states for .mud-btn, links styled as buttons, the pinned Save bar, the range / segment buttons, the map tools):
+   secondary = parchment, dark text, a steel edge, a raised bevel; hover = darker parchment and a teal edge; pressed = the inset bevel.
+   Primary = deep teal with a silver edge, light text (white on teal 6.3:1, on cyan-ink 6.0:1, on teal-dark 10.2:1); hover = a lighter teal and a gold edge;
+   pressed = the darkest teal, inset. Danger = red with the same bevel; hover / pressed = the deep red. Disabled is flat and dashed, readable but clearly not a button
+   (secondary: soft text on the dark parchment; filled: silver on stone). A pressed range button (aria-pressed="true") sits in the inset bevel. */
+.mud-btn { min-width: var(--mud-hit); padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--mud-border); border-radius: 6px; background: var(--mud-surface); color: var(--mud-text); text-decoration: none; box-shadow: var(--mud-bevel-out); }
+.mud-btn:hover { background: var(--mud-hover); border-color: var(--mud-teal); }
+.mud-btn:active, .mud-btn[aria-pressed="true"] { background: var(--mud-parchment-mid); box-shadow: var(--mud-bevel-in); }
+.mud-btn-primary { background: var(--mud-bar-fill); color: var(--mud-on-dark); border-color: var(--mud-silver); font-weight: 600; text-shadow: 0 1px 0 var(--mud-bevel-dark); }
+.mud-btn-primary:hover { background: linear-gradient(180deg, var(--mud-cyan-ink), var(--mud-teal)); border-color: var(--mud-gold-light); }
+.mud-btn-primary:active, .mud-btn-primary[aria-pressed="true"] { background: var(--mud-teal-dark); border-color: var(--mud-silver); }
+.mud-btn:focus-visible { box-shadow: var(--mud-bevel-out), 0 0 0 5px var(--mud-turquoise); }   /* the bevel must not replace the focus halo */
+.mud-btn:disabled, .mud-btn:disabled:hover, .mud-btn:disabled:active { background: var(--mud-parchment-dark); color: var(--mud-text-soft); border: 1px dashed var(--mud-border); box-shadow: none; text-shadow: none; cursor: not-allowed; }
+.mud-btn-primary:disabled, .mud-btn-primary:disabled:hover, .mud-btn-danger:disabled, .mud-btn-danger:disabled:hover { background: var(--mud-stone); color: var(--mud-silver); border-color: var(--mud-steel); }
+/* Controls on parchment: the page's fields, selects and text areas get a fine dark-steel edge and a slightly inset shadow; the native checkbox and radio keep
+   their shape and take the teal as their accent. The focus ring (turquoise halo, dark-teal edge) stays on top of the inset shadow. */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { padding: 8px; border: 1px solid var(--mud-border); border-radius: 6px; background: var(--mud-surface); color: var(--mud-text); box-shadow: var(--mud-inset); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--mud-cyan-ink); }
+:is(input, select, textarea):focus-visible { border-color: var(--mud-teal-dark); box-shadow: var(--mud-inset), 0 0 0 5px var(--mud-turquoise); }
+:is(input, select, textarea):disabled { background: var(--mud-parchment-dark); color: var(--mud-text-soft); }
+::placeholder { color: var(--mud-text-soft); opacity: 1; }
 .mud-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; max-width: 420px; }
-.mud-field input { width: 100%; padding: 8px; border: 1px solid var(--mud-border); border-radius: 6px; }
+.mud-field input { width: 100%; }
 .mud-login { max-width: 420px; margin: 0 auto; padding: 12px; }
 .mud-login .mud-btn { width: 100%; }
 /* prefers-contrast: more and forced colours: no texture, no gradient wash, flat parchment; the primary button is flat teal. */
 @media (prefers-contrast: more) {
   :root { --mud-grain: none; --mud-rule: linear-gradient(var(--mud-gold), var(--mud-gold)); }
   body { background-image: none; }
-  .mud-btn-primary { background: var(--mud-teal-dark); }
+  .mud-btn-primary, .mud-btn-primary:hover { background: var(--mud-teal-dark); }
+  .mud-pinbar { background: var(--mud-stone); }
+  :root { --mud-gem: none; --mud-bar-fill: linear-gradient(var(--mud-teal-dark), var(--mud-teal-dark)); }
 }
 /* Motion: the theme adds none (textures are static), and the rule further down already stops transitions and animations under prefers-reduced-motion. */
 .mud-error { color: var(--mud-red); }
 .mud-ok { color: var(--mud-ok); }
+/* Notices: a message block (a paragraph that is an ok / error line, the draft and confirm boxes, the link warning) is a parchment card with a thick coloured
+   left edge: green for ok, red for an error, antique gold for a warning or a question. Text stays the normal ink or the AA ok / error colour. */
+p.mud-ok, p.mud-error, .mud-draft, .mud-confirm, .mud-link-warn { padding: 8px 12px; background: var(--mud-surface); border: 1px solid var(--mud-border); border-left-width: 6px; border-radius: 6px; box-shadow: var(--mud-lift); }
+p.mud-ok { border-left-color: var(--mud-ok); }
+p.mud-error { border-left-color: var(--mud-red); }
 .mud-actions { display: flex; gap: 8px; margin-top: 8px; }
 
 /* ---- Ornament primitives (restyle series). Defined here once; cards 2 (header, panels) and 3 (pages) apply them as extra classes, never by copying
-   the declarations. No page uses them yet. Each is decoration only: no layout (padding, margin, size), no text, so adding one cannot move content.
+   the declarations. Each is decoration only: no layout (padding, margin, size), no text, so adding one cannot move content.
    .mud-orn-hairline  a 1px gold edge with a 1px steel line just inside it (on parchment). Use on panels and cards.
    .mud-orn-hairline-dark  the same for dark surfaces (silver edge, gold-light inner line): stone header, teal panel bars.
    .mud-orn-bevel     light inner top-left edge, dark inner bottom-right edge (raised). .mud-orn-bevel-in is the pressed / inset version.
@@ -147,9 +178,9 @@ h3 { font-size: 1.05rem; }
    Combine: class="mud-section mud-orn-hairline mud-orn-bevel". */
 .mud-orn-hairline { border: 1px solid var(--mud-gold); box-shadow: inset 0 0 0 2px var(--mud-surface), inset 0 0 0 3px var(--mud-steel); }
 .mud-orn-hairline-dark { border: 1px solid var(--mud-silver); box-shadow: inset 0 0 0 2px transparent, inset 0 0 0 3px var(--mud-gold-light); }
-.mud-orn-bevel { box-shadow: inset 1px 1px 0 var(--mud-bevel-light), inset -1px -1px 0 var(--mud-bevel-dark); }
-.mud-orn-bevel-in { box-shadow: inset 1px 1px 0 var(--mud-bevel-dark), inset -1px -1px 0 var(--mud-bevel-light); }
-.mud-orn-gems { position: relative; background-image: var(--mud-gem), var(--mud-gem), var(--mud-gem), var(--mud-gem); background-size: 14px 14px; background-repeat: no-repeat; background-position: left 1px top 1px, right 1px top 1px, left 1px bottom 1px, right 1px bottom 1px; }
+.mud-orn-bevel { box-shadow: var(--mud-bevel-out); }
+.mud-orn-bevel-in { box-shadow: var(--mud-bevel-in); }
+.mud-orn-gems { position: relative; background-image: var(--mud-gems); background-size: 14px 14px; background-repeat: no-repeat; background-position: var(--mud-gem-at); }
 .mud-orn-divider { display: block; height: 3px; margin: 0; border: 0; background: linear-gradient(90deg, transparent, var(--mud-steel) 20%, var(--mud-gold) 50%, var(--mud-steel) 80%, transparent) center / 100% 1px no-repeat, linear-gradient(90deg, transparent 35%, var(--mud-gold-light) 50%, transparent 65%) center bottom / 100% 1px no-repeat; }
 /* .mud-orn-stone  carved stone (top bar and pull-out menu, restyle card 2): charcoal blue-gray from --mud-stone down to --mud-stone-deep, the fine grain, and
    three short hairline cracks (a dark line with a faint light chisel edge). Static. Light text on it is checked in ChromeContrastTests at the lightest
@@ -216,7 +247,8 @@ h1[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Room pages: forms stack, row cards, sticky actions, map. */
-.mud-field textarea, .mud-field select { width: 100%; padding: 8px; border: 1px solid var(--mud-border); border-radius: 6px; font: inherit; box-sizing: border-box; }
+.mud-field textarea, .mud-field select { width: 100%; font: inherit; box-sizing: border-box; }
+.mud-field textarea.mud-code { font-family: monospace; }   /* code stays monospace: the rule above resets the font of every field */
 .mud-field { max-width: 100%; }
 @media (min-width: 600px) { .mud-field { max-width: 560px; } }
 .mud-hint { font-size: 0.875rem; color: var(--mud-text-soft); margin: 4px 0 12px; }
@@ -235,8 +267,10 @@ h1[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 form > .mud-scope { margin-bottom: 16px; }
 .mud-section h2 { font-size: 1.15rem; margin: 12px 0 8px; }
 .mud-fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
-.mud-fieldset legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
-.mud-row-card { border: 1px solid var(--mud-border); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.mud-fieldset legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+/* Cards (row cards, the card lists, behavior and reference entries, the module cards): parchment with a steel edge, a gold hairline just inside it and a small lift. */
+.mud-row-card, .mud-cardlist li, .mud-behavior, .mud-refs li, .mud-character, .mud-phase { background: var(--mud-surface); border: 1px solid var(--mud-border); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--mud-surface), inset 0 0 0 2px var(--mud-border-soft), var(--mud-lift); }
+.mud-row-card { padding: 12px; margin-bottom: 12px; }
 .mud-row-card h3 { font-size: 1rem; margin: 0 0 8px; }
 .mud-row-card .mud-actions { flex-wrap: wrap; }
 .mud-coords { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 560px; }
@@ -246,12 +280,15 @@ form > .mud-scope { margin-bottom: 16px; }
 .mud-actions { flex-wrap: wrap; }
 /* Website UI guidelines: buttons grouped on one line share it evenly; a button alone on its line (a one-button row) spans it. */
 .mud-actions > .mud-btn { flex: 1 1 0; }
-.mud-btn-danger { background: var(--mud-red); color: var(--mud-on-dark); border-color: var(--mud-red); }
+.mud-btn-danger { background: var(--mud-red); color: var(--mud-on-dark); border-color: var(--mud-red-deep); font-weight: 600; }
+.mud-btn-danger:hover { background: var(--mud-red-deep); border-color: var(--mud-red-deep); }
+.mud-btn-danger:active { background: var(--mud-red-deep); box-shadow: var(--mud-bevel-in); }
 .mud-danger { border-top: 2px solid var(--mud-red); padding-top: 8px; }
-.mud-draft, .mud-confirm { border: 1px solid var(--mud-warn-border); background: var(--mud-warn-bg); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+/* A warning or a question that needs an answer (the draft notice, the confirm dialog): the warning wash and a gold left edge (see the notices rule above). */
+.mud-draft, .mud-confirm { background: var(--mud-warn-bg); border-color: var(--mud-warn-border); border-left-color: var(--mud-gold); margin: 8px 0; }
 .mud-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); min-width: var(--mud-hit); }
 .mud-cardlist { list-style: none; padding: 0; margin: 0; }
-.mud-cardlist li { border: 1px solid var(--mud-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
+.mud-cardlist li { padding: 8px 12px; margin-bottom: 8px; }
 .mud-bottom-actions { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 8px; }
 .mud-btn-block { display: flex; width: 100%; min-height: var(--mud-hit); }
 .mud-static { display: block; padding: 8px 0; min-height: var(--mud-hit); box-sizing: border-box; }
@@ -259,8 +296,11 @@ form > .mud-scope { margin-bottom: 16px; }
    menu (z 40) and the confirm dialogs (z 25), above the page. The spacer in the page flow keeps the end of the content clear of it, and
    scroll-padding keeps a focused field out from under it (the browser scrolls a focused field into the padded area). */
 html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bottom) + 8px); }
-.mud-pinbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 1100px); z-index: 20; box-sizing: border-box; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--mud-page); border-top: 1px solid var(--mud-border); }
+.mud-pinbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 1100px); z-index: 20; box-sizing: border-box; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, var(--mud-stone), var(--mud-stone-deep)); border-top: 2px solid var(--mud-silver); box-shadow: inset 0 1px 0 var(--mud-gold-light), var(--mud-lift-up); }
 .mud-pinbar .mud-btn { margin: 0; }
+/* The strip is carved stone with the silver edge and a gold-light line under it (the bar of the page's top); the primary button keeps its teal and silver edge on it. */
+.mud-pinbar .mud-btn:disabled, .mud-pinbar .mud-btn:disabled:hover { background: var(--mud-stone); color: var(--mud-silver); border: 1px dashed var(--mud-silver); }
+.mud-pinbar :focus-visible { outline: 3px solid var(--mud-turquoise); outline-offset: 2px; box-shadow: none; }
 .mud-pinbar-space { height: calc(var(--mud-pinbar-h) + env(safe-area-inset-bottom)); }
 .mud-confirm { position: relative; z-index: 25; }
 .mud-map-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 560px; }
@@ -268,11 +308,12 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-map-export { grid-column: 1 / -1; margin-bottom: 0; justify-content: flex-end; }
 .mud-map-export .mud-btn { min-height: var(--mud-hit); }
 @media (min-width: 600px) { .mud-map-toolbar { grid-template-columns: 1fr 1fr auto; max-width: 720px; align-items: end; } .mud-map-export { grid-column: auto; } }
-.mud-map { position: relative; border: 1px solid var(--mud-border); border-radius: 8px; overflow: hidden; touch-action: none; width: 100%; height: 60vh; min-height: 280px; background: var(--mud-surface); user-select: none; -webkit-user-select: none; }
+.mud-map { position: relative; border: 1px solid var(--mud-border); box-shadow: inset 0 0 0 2px var(--mud-gold-light), inset 0 0 0 3px var(--mud-steel); border-radius: 8px; overflow: hidden; touch-action: none; width: 100%; height: 60vh; min-height: 280px; background: var(--mud-surface); user-select: none; -webkit-user-select: none; }
 .mud-map svg { width: 100%; height: 100%; display: block; }
 .mud-map a { cursor: pointer; }
+.mud-map-tools .mud-btn { box-shadow: var(--mud-bevel-out), var(--mud-lift); }
 .mud-map-tools { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
-.mud-map-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--mud-surface); border-top: 1px solid var(--mud-border); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mud-map-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--mud-surface); border-top: 2px solid var(--mud-gold); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mud-map-sheet[hidden] { display: none; }
 /* Expansion arrows: black = an exit (or a room to wire) is there, gray = nothing. The glyph is small; the invisible circle is the hit area
    and roommap.js keeps it at 44 CSS px across at any zoom (--map-hit is its radius in SVG units). */
@@ -303,10 +344,14 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-table-wrap { display: none; overflow-wrap: anywhere; }
 .mud-table { border-collapse: collapse; width: 100%; }
 .mud-table th, .mud-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--mud-border-soft); vertical-align: top; }
+/* Table head: the teal bar fill with light serif small caps (white on teal 6.3:1); rows alternate parchment light and mid. */
+.mud-table th { background: var(--mud-bar-fill); background-color: var(--mud-teal-dark); color: var(--mud-on-dark); font-variant: small-caps; letter-spacing: 0.03em; border-bottom: 2px solid var(--mud-silver); }
+.mud-table tbody tr:nth-child(even) td { background: var(--mud-parchment-mid); }
+.mud-table tbody tr:hover td { background: var(--mud-parchment-dark); }
 .mud-cards { display: block; }
 .mud-card-title { display: block; font-size: 1.05rem; overflow-wrap: anywhere; margin-bottom: 4px; }
 .mud-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 0; }
-.mud-facts dt { font-weight: 600; }
+.mud-facts dt { font-weight: 700; }
 .mud-facts dd { margin: 0; overflow-wrap: anywhere; }
 .mud-card-actions .mud-btn { flex: 1 1 auto; }
 .mud-filter .mud-field { margin-bottom: 8px; }
@@ -328,7 +373,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 }
 
 /* Player page: a Fluent card around a definition list; one column on a phone, label / value columns from 600px. */
-.mud-character { padding: 16px; max-width: 720px; box-sizing: border-box; background: var(--mud-surface); color: var(--mud-text); border: 1px solid var(--mud-border-soft); }
+.mud-character { padding: 16px; max-width: 720px; box-sizing: border-box; color: var(--mud-text); }
 .mud-character-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .mud-character-facts dt { margin-top: 12px; color: var(--mud-text-soft); font-size: 0.875rem; }
 .mud-character-facts dt:first-child { margin-top: 0; }
@@ -340,29 +385,49 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 
 /* Room behaviors (read-only): stacked cards at every width; the config is a details block that scrolls inside itself. */
 .mud-behaviors { list-style: none; padding: 0; margin: 0 0 12px; }
-.mud-behavior { border: 1px solid var(--mud-border); border-radius: 8px; padding: 12px; margin-bottom: 12px; min-width: 0; background: var(--mud-surface); }
+.mud-behavior { padding: 12px; margin-bottom: 12px; min-width: 0; }
 .mud-behavior .mud-facts { overflow-wrap: anywhere; }
 /* Item template "Used by" list (read-only): one card per stored copy; long room keys wrap; each room link is a full-size touch target. */
 .mud-refs { list-style: none; padding: 0; margin: 0 0 12px; }
-.mud-refs li { border: 1px solid var(--mud-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; min-width: 0; overflow-wrap: anywhere; background: var(--mud-surface); }
+.mud-refs li { padding: 8px 12px; margin-bottom: 8px; min-width: 0; overflow-wrap: anywhere; }
 .mud-refs a { display: inline-flex; align-items: center; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; }
-.mud-config summary { display: flex; align-items: center; gap: 8px; list-style: none; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; cursor: pointer; font-weight: 600; color: var(--mud-cyan-ink); }
-.mud-config pre { margin: 4px 0 0; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; white-space: pre; font-size: 0.875rem; }
+.mud-config summary { display: flex; align-items: center; gap: 8px; list-style: none; min-height: var(--mud-hit); min-width: var(--mud-hit); box-sizing: border-box; cursor: pointer; font-weight: 600; color: var(--mud-teal-dark); padding: 0 8px; }
+.mud-config pre { margin: 4px 0 0; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; white-space: pre; font-size: 0.875rem; font-family: monospace; }
 .mud-empty { color: var(--mud-text-soft); }
 .mud-search-summary { margin: 0 0 8px; overflow-wrap: anywhere; }
 .mud-muted { color: var(--mud-text-soft); }
 
-/* Room edit sections: native details, one summary per section (the h2 inside it keeps the heading role). Palette variables only. */
-.mud-collapse { border: 1px solid var(--mud-border); border-radius: 8px; background: var(--mud-surface); min-width: 0; }
-.mud-collapse > summary { display: flex; align-items: center; gap: 8px; min-height: var(--mud-hit); box-sizing: border-box; padding: 0 12px; cursor: pointer; list-style: none; color: var(--mud-cyan-ink); }
+/* Collapsible sections: native details, one summary per section (the h2 inside it keeps the heading role).
+   Panel = a steel-edged parchment box. Its summary is a bar: the teal fill under the fine grain, a silver edge with a gold-light line just inside (a gem at each corner,
+   the --mud-gem layers from the ornament primitives), light serif text (white on teal 6.3:1, on teal-dark 10.2:1, at the lightest pixel above the grain). The chevron is
+   the summary's ::before: first in the row, at the left on the label line, in the text colour. Open: a gold rule under the bar and the body on lighter parchment with
+   a thin silver inner border. The bar is 44px (the hit area); the gems sit in the corners and do not add height.
+   Quiet variant (the entries of a long list: .mud-module, .mud-bh, and any section or config block nested in another): no gems, no grain, a parchment-dark bar with dark teal
+   text and a steel edge, so thirty entries read as a list and the page's own sections stay the loud ones.
+   Danger (.mud-danger): the border and the bar are red (white on red 8.6:1). */
+.mud-collapse { border: 1px solid var(--mud-steel); border-radius: 8px; background: var(--mud-surface); min-width: 0; box-shadow: var(--mud-lift); }
+.mud-collapse > summary { display: flex; align-items: center; gap: 8px; min-height: var(--mud-hit); box-sizing: border-box; padding: 0 20px 0 16px; cursor: pointer; list-style: none; color: var(--mud-on-dark); border-radius: 7px; font-variant: small-caps; letter-spacing: 0.02em;
+  background-color: var(--mud-teal-dark); background-image: var(--mud-gems), var(--mud-grain), var(--mud-bar-fill); background-size: 14px 14px, 14px 14px, 14px 14px, 14px 14px, 160px 160px, 100% 100%; background-position: var(--mud-gem-at), 0 0, 0 0; background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+  box-shadow: inset 0 0 0 1px var(--mud-silver), inset 0 0 0 2px var(--mud-teal-dark), inset 0 0 0 3px var(--mud-gold-light); }
+.mud-collapse[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 2px solid var(--mud-gold); }
 .mud-collapse > summary::-webkit-details-marker, .mud-config > summary::-webkit-details-marker { display: none; }
 .mud-collapse > summary::before, .mud-config > summary::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; }
 .mud-collapse[open] > summary::before, .mud-config[open] > summary::before { transform: rotate(45deg); }
-.mud-collapse > summary:hover { background: var(--mud-hover); }
+.mud-collapse > summary:hover { background-image: var(--mud-gems), var(--mud-grain), linear-gradient(180deg, var(--mud-cyan-ink), var(--mud-teal)); }
 .mud-collapse > summary h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; min-width: 0; overflow-wrap: break-word; color: inherit; }
-.mud-collapse > .mud-section-body { padding: 4px 12px 12px; min-width: 0; }
-.mud-collapse.mud-danger { border-color: var(--mud-red); border-top-width: 2px; padding-top: 0; }
-.mud-collapse.mud-danger > summary { color: var(--mud-red); }
+.mud-collapse > .mud-section-body { padding: 8px 12px 12px; min-width: 0; background: var(--mud-parchment-light); border-radius: 0 0 7px 7px; box-shadow: inset 0 0 0 1px var(--mud-border-soft); }
+.mud-collapse > summary .mud-itemgroup-count, .mud-collapse > summary .mud-muted { color: inherit; }
+.mud-collapse.mud-danger { border-color: var(--mud-red); border-top-width: 1px; padding-top: 0; }
+.mud-collapse.mud-danger > summary { background-color: var(--mud-red); background-image: var(--mud-gems), var(--mud-grain), linear-gradient(180deg, var(--mud-red), var(--mud-red-deep)); box-shadow: inset 0 0 0 1px var(--mud-silver), inset 0 0 0 2px var(--mud-red-deep), inset 0 0 0 3px var(--mud-gold-light); }
+.mud-collapse.mud-danger[open] > summary { border-bottom-color: var(--mud-red); }
+.mud-collapse :is(.mud-collapse, .mud-config) > summary, .mud-module > summary, .mud-bh > summary {
+  color: var(--mud-teal-dark); background-color: var(--mud-parchment-dark); background-image: var(--mud-grain); background-size: 160px 160px; background-position: 0 0; background-repeat: repeat; box-shadow: none; font-variant: normal; letter-spacing: 0; border-radius: 7px; }
+.mud-collapse :is(.mud-collapse, .mud-config) > summary:hover, .mud-module > summary:hover, .mud-bh > summary:hover { background-color: var(--mud-border-soft); background-image: var(--mud-grain); }
+.mud-module[open] > summary, .mud-bh[open] > summary { border-bottom: 1px solid var(--mud-steel); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.mud-collapse :is(.mud-collapse, .mud-config)[open] > summary { border-bottom: 1px solid var(--mud-steel); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.mud-collapse :is(.mud-collapse, .mud-config) > .mud-section-body { box-shadow: none; }
+.mud-config { border: 1px solid var(--mud-border-soft); border-radius: 6px; }
+.mud-collapse.mud-danger :is(.mud-collapse, .mud-config) > summary { color: var(--mud-teal-dark); }
 
 /* Area dropdowns: the fixed key prefix sits before the local key input (palette variables only; the input keeps its 44px height). */
 .mud-keyrow { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -374,7 +439,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 /* Room key autocomplete (RoomKeyInput): an in-flow listbox under the input, 44px rows, key / short description / area stacked so
    nothing forces a sideways scroll at 360px. Palette variables only. */
 .mud-combo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.mud-combo-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--mud-border); border-radius: 6px; background: var(--mud-surface); }
+.mud-combo-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--mud-border); border-radius: 6px; background: var(--mud-surface); box-shadow: var(--mud-lift), inset 0 0 0 1px var(--mud-border-soft); }
 .mud-combo-opt { display: flex; flex-direction: column; justify-content: center; min-height: var(--mud-hit); padding: 4px 8px; box-sizing: border-box; border-bottom: 1px solid var(--mud-border-soft); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .mud-combo-opt:last-child { border-bottom: 0; }
 .mud-combo-opt:hover { background: var(--mud-hover); }
@@ -429,7 +494,7 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 
 /* Seed maps: the map text (monospace, long lines kept, scrolls inside the box), the grid preview and the legend swatches. Palette variables only. */
 .mud-mapyaml { font-family: monospace; tab-size: 4; white-space: pre; overflow: auto; max-width: 100%; }
-.mud-gridpreview { font-family: monospace; margin: 8px 0; padding: 8px; overflow: auto; max-width: 100%; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; line-height: 1.2; }
+.mud-gridpreview { font-family: monospace; margin: 8px 0; padding: 8px; overflow: auto; max-width: 100%; box-sizing: border-box; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; line-height: 1.2; }
 .mud-legend { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .mud-legend li { display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 0; margin: 0; }
 .mud-swatch { display: inline-block; width: 1.15rem; height: 1.15rem; border: 1px solid var(--mud-border); border-radius: 4px; box-sizing: border-box; }
@@ -442,15 +507,15 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-updatebanner-text { flex: 1 1 12rem; min-width: 0; font-weight: 600; }
 .mud-updatebanner-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); padding: 0 4px; color: var(--mud-on-dark); text-decoration: underline; }   /* white on the teal strip 6.3:1; cyan-ink would fail there */
 .mud-phases { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
-.mud-phase { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-height: var(--mud-hit); box-sizing: border-box; align-items: center; padding: 4px 12px; border: 1px solid var(--mud-border-soft); border-radius: 6px; background: var(--mud-surface); }
-.mud-phase-current { border: 2px solid var(--mud-cyan-ink); font-weight: 600; }
+.mud-phase { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-height: var(--mud-hit); box-sizing: border-box; align-items: center; padding: 4px 12px; }
+.mud-phase-current { border: 2px solid var(--mud-cyan-ink); border-left: 6px solid var(--mud-cyan-ink); font-weight: 600; }
 .mud-phase-done { color: var(--mud-ok); }
-.mud-phase-failed { border-color: var(--mud-red); color: var(--mud-red); }
+.mud-phase-failed { border-color: var(--mud-red); color: var(--mud-red); border-left: 6px solid var(--mud-red); }
 .mud-phase-skipped, .mud-phase-pending { color: var(--mud-text-soft); }
-.mud-updatelog { font-family: monospace; font-size: 0.85rem; white-space: pre; overflow: auto; max-width: 100%; max-height: 24rem; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; color: var(--mud-text); }
+.mud-updatelog { font-family: monospace; font-size: 0.85rem; white-space: pre; overflow: auto; max-width: 100%; max-height: 24rem; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; color: var(--mud-text); }
 
 /* Behaviors catalogue (read-only): one collapsible entry per behavior; the summary line wraps, labels are small chips, never a horizontal scroll at 360px. */
-.mud-bh { border: 1px solid var(--mud-border); border-radius: 8px; margin-bottom: 8px; background: var(--mud-surface); min-width: 0; }
+.mud-bh { margin-bottom: 8px; min-width: 0; }
 /* The summary is a row: the arrow (.mud-collapse > summary::before, at the left) then one column (.mud-bh-main) that starts after it, so the title line carries the arrow and the chips and text align with the title. */
 .mud-bh > summary { align-items: flex-start; gap: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
 .mud-bh > summary::before { margin-top: 0.5em; }
@@ -463,11 +528,12 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-bh-id { overflow-wrap: anywhere; color: var(--mud-text-soft); }
 .mud-bh-summary { color: var(--mud-text); }
 .mud-bh-labels { display: flex; flex-wrap: wrap; gap: 4px; }
-.mud-label, .mud-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem; border: 1px solid var(--mud-border); background: var(--mud-page); color: var(--mud-text); white-space: nowrap; }
-.mud-label-hook { border-color: var(--mud-cyan-ink); color: var(--mud-cyan-ink); }
-.mud-badge-ok { border-color: var(--mud-ok); color: var(--mud-ok); }
+/* Chips and badges: small pills on parchment with a steel edge; the state ones carry the colour in the edge and the text (never colour alone: the text says it). */
+.mud-label, .mud-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem; border: 1px solid var(--mud-border); background: var(--mud-parchment-dark); color: var(--mud-text); white-space: nowrap; box-shadow: var(--mud-bevel-out); }
+.mud-label-hook { border-color: var(--mud-cyan-ink); color: var(--mud-cyan-ink); background: var(--mud-surface); }
+.mud-badge-ok { border-color: var(--mud-ok); color: var(--mud-ok); background: var(--mud-surface); }
 .mud-badge-warn { border-color: var(--mud-warn-border); background: var(--mud-warn-bg); }
-.mud-badge-bad { border-color: var(--mud-red); color: var(--mud-red); }
+.mud-badge-bad { border-color: var(--mud-red); color: var(--mud-red); background: var(--mud-surface); }
 /* Modules page: one collapsible entry per module; arrow left (the shared .mud-collapse rule), then the name and the state badge on the same line. */
 .mud-modlist { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
 .mud-modlist > li { min-width: 0; }
@@ -477,7 +543,7 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-module .mud-actions { margin-top: 8px; }
 .mud-bh .mud-section-body { padding: 0 12px 12px; min-width: 0; overflow-wrap: anywhere; }
 /* The example is select-all on one click (no script): a monospace block that scrolls inside itself. */
-.mud-example { margin: 4px 0 8px; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; white-space: pre; font-size: 0.875rem; user-select: all; }
+.mud-example { margin: 4px 0 8px; padding: 8px; max-width: 100%; max-height: 40vh; overflow: auto; box-sizing: border-box; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; white-space: pre; font-size: 0.875rem; user-select: all; font-family: monospace; }
 .mud-bh-used { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .mud-bh-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); box-sizing: border-box; overflow-wrap: anywhere; }
 .mud-bh-dormant { color: var(--mud-text-soft); font-style: italic; }
@@ -488,7 +554,7 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-bh-edit .mud-bh-row > details > summary { display: flex; align-items: center; min-height: var(--mud-hit); box-sizing: border-box; cursor: pointer; }
 .mud-bh-edit .mud-bh-head { flex: 1 1 auto; overflow-wrap: anywhere; }
 .mud-bh-edit .mud-bh-id { overflow-wrap: anywhere; word-break: break-word; }
-.mud-bh-bad { border: 2px solid var(--mud-red); }
+.mud-bh-bad { border: 2px solid var(--mud-red); border-left: 6px solid var(--mud-red); }
 .mud-bh-field { min-width: 0; }
 .mud-bh-field input, .mud-bh-field select, .mud-bh-field textarea { max-width: 100%; box-sizing: border-box; min-height: var(--mud-hit); }
 .mud-bh-field textarea { min-height: 4.5em; }
@@ -500,7 +566,7 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-req { color: var(--mud-red); }
 
 /* Module log (Modules page): a monospace box that scrolls inside itself; lines wrap so the page never scrolls sideways. Error lines use the palette's error colour. */
-.mud-modlog-lines { font-family: monospace; font-size: 0.85rem; max-height: 24rem; overflow-y: auto; overflow-x: hidden; max-width: 100%; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-page); border: 1px solid var(--mud-border-soft); border-radius: 6px; color: var(--mud-text); }
+.mud-modlog-lines { font-family: monospace; font-size: 0.85rem; max-height: 24rem; overflow-y: auto; overflow-x: hidden; max-width: 100%; margin: 4px 0 8px; padding: 8px; box-sizing: border-box; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; color: var(--mud-text); }
 .mud-logline { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mud-logsrc { display: inline-block; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.75rem; }
 .mud-logtime { opacity: 0.7; }
@@ -509,19 +575,19 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-usage-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .mud-usage-row { min-width: 0; }
 .mud-usage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.mud-usage-bar { height: 16px; margin: 4px 0; border: 1px solid var(--mud-border); border-radius: 8px; background: var(--mud-page); overflow: hidden; }
-.mud-usage-fill { height: 100%; background: var(--mud-cyan-ink); }
-.mud-usage-warn .mud-usage-fill { background: var(--mud-warn-border); }
+.mud-usage-bar { height: 16px; margin: 4px 0; border: 1px solid var(--mud-border); border-radius: 8px; background: var(--mud-parchment-dark); box-shadow: var(--mud-inset); overflow: hidden; }
+.mud-usage-fill { height: 100%; background: var(--mud-bar-fill); background-color: var(--mud-teal); border-right: 1px solid var(--mud-silver); box-sizing: border-box; }
+.mud-usage-warn .mud-usage-fill { background: var(--mud-gold); }
 .mud-usage-high .mud-usage-fill { background: var(--mud-red); }
 .mud-usage-age { margin: 0; }
 .mud-usage-chart { margin: 16px 0 0; min-width: 0; }
 .mud-usage-chart h3 { font-size: 1rem; margin: 0 0 4px; }
 .mud-usage-svg { display: block; width: 100%; height: auto; max-width: 100%; }
-.mud-usage-grid { stroke: var(--mud-border-soft); stroke-width: 1; }
-.mud-usage-grid-edge { stroke: var(--mud-border); }
+.mud-usage-grid { stroke: var(--mud-silver); stroke-width: 1; }
+.mud-usage-grid-edge { stroke: var(--mud-steel); }
 .mud-usage-hold { stroke: var(--mud-red); stroke-width: 1; }
-.mud-usage-line { stroke: var(--mud-cyan-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.mud-usage-dot { fill: var(--mud-cyan-ink); }
+.mud-usage-line { stroke: var(--mud-teal); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mud-usage-dot { fill: var(--mud-gold); stroke: var(--mud-teal-dark); stroke-width: 1; }
 .mud-usage-axis { fill: var(--mud-text-soft); font-size: 10px; }
 .mud-usage-summary { margin: 4px 0 0; }
 .mud-usage-chart table { overflow: hidden; }

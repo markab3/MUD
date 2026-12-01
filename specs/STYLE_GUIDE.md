@@ -71,3 +71,29 @@ Rules kept: texture assets total about 1 KB; no external fonts, CDN or script; t
 
 Proposal for the owner (not built): the guide's metallic silver logo (PLANAR above REALMS, equal size, a horizontal sword between, teal accents) needs new artwork. Best supplied as an SVG (scalable, small, crisp at 40px height and on high-density phones; fills can stay as gradients) with a transparent background and light lettering, or a transparent PNG at 3x (about 350x120 px). The current image is cracked-stone lettering with a sword underneath, one line, light on transparent; it reads acceptably on the dark stone (checked in screenshots) but is small at 40px and its thin letter strokes lose definition against the grain.
 
+
+## Panels and controls (restyle card 3): component catalogue
+
+New variables of this card (all in `:root`, next to the others): `--mud-red-deep` (hover / pressed danger, dark end of the danger bar), `--mud-bevel-out`, `--mud-bevel-in`, `--mud-inset`, `--mud-lift`, `--mud-lift-up` (shared shadow stacks), `--mud-bar-fill` (the teal gradient of bars, primary buttons, table heads, usage fills), `--mud-gems`, `--mud-gem-at` (the four-gem layers of `.mud-orn-gems`, reused by the section bar). No new texture asset (still the two SVGs). `prefers-contrast: more` turns the gems off and `--mud-bar-fill` flat.
+
+| Class / element | Looks like | Use it for |
+|---|---|---|
+| `details.mud-collapse` (+ `.mud-section`) | Steel-edged parchment panel. The `summary` is a deep teal bar (teal gradient, fine grain, silver edge, gold-light inner line, a gem at each corner), small-caps light serif, chevron at the LEFT on the label line, count at the right end. Open: gold rule under the bar, lighter parchment body (`.mud-section-body`) with a thin inner border. Bar height stays 44px. | Every page part. |
+| `.mud-danger` (on a `.mud-collapse`) | Same panel, red edge and red bar (white on red 8.8:1). | Delete / destructive sections. |
+| Quiet variant: `.mud-module`, `.mud-bh`, and any `.mud-collapse` or `.mud-config` nested inside another | No gems, no gradient: a parchment-dark bar with dark teal text and a steel edge. | Long lists of entries (modules, behavior rows, config blocks) so 30 of them are not noisy. `.mud-itemgroup` groups of a list keep the loud bar (they are the page's sections). |
+| `.mud-btn` | Parchment, dark text, steel edge, raised bevel. Hover: darker parchment, teal edge. Pressed (and `aria-pressed="true"`, the selected range button): inset bevel. Disabled: flat, dashed edge, soft text. | Secondary actions. |
+| `.mud-btn-primary` | Deep teal gradient, silver edge, light text, bevel. Hover: lighter teal, gold edge. Pressed: darkest teal. Disabled: stone with silver text. | The one main action of a page or form. |
+| `.mud-btn-danger` | Red, deep red on hover / pressed. | Destructive actions. |
+| `.mud-btn-block`, `.mud-actions > .mud-btn`, `.mud-pinbar .mud-btn`, `.mud-map-tools .mud-btn`, range buttons | The same button states (one rule set). | Full-width and grouped buttons. |
+| `.mud-pinbar` | Carved stone strip, silver top edge, gold-light inner line, over the page. The Save button keeps its teal / silver edge. | The pinned Save bar (`PinnedSave`). |
+| `input`, `select`, `textarea` | Parchment, dark-steel edge, slightly inset shadow; focus: dark teal edge and the turquoise halo. Checkbox and radio stay native with `accent-color`. `textarea.mud-code` is monospace. Labels are bold serif, `.mud-hint` is italic. | All forms. |
+| `.mud-combo-list` | Parchment list, steel edge, small lift; the active row is teal (white on cyan-ink 5.9:1). | Room key autocomplete. |
+| `p.mud-ok`, `p.mud-error`, `.mud-draft`, `.mud-confirm`, `.mud-link-warn` | A parchment (warning wash for draft, confirm and warn) block with a thick left edge: green, red or antique gold. Text keeps the AA ok / error / ink colours. | Notices and the confirm dialog. A bare `.mud-ok` / `.mud-error` on a span stays coloured text. |
+| `.mud-row-card`, `.mud-cardlist li`, `.mud-behavior`, `.mud-refs li`, `.mud-character`, `.mud-phase` | Parchment cards: steel edge, a pale hairline just inside, a small lift. | Lists of records and rows. |
+| `.mud-table` | Teal head with small-caps light text, zebra parchment rows, hover shade. | Players, modules (from 600px; stacked cards below). |
+| `.mud-label`, `.mud-badge` (+ `-ok`, `-warn`, `-bad`, `.mud-label-hook`) | Pills with a steel edge and a bevel; the colour is in the edge and the text, and the text says the state. | Hooks, kinds, states. |
+| `.mud-example`, `.mud-updatelog`, `.mud-modlog-lines`, `.mud-config pre`, `.mud-gridpreview` | Monospace on parchment-dark, a darker edge, inset shadow. | Code, YAML, logs, the grid preview. |
+| `.mud-usage-bar` / `-fill` | Inset parchment track; fill is the teal gradient with a silver end; warn is antique gold, high is red. | The usage page. Chart: grid in silver / steel, line teal, last dot gold. |
+| `.mud-map` | The canvas keeps its colours; the frame gets a gold-light inner line and the sheet a gold top edge. | The room map page. |
+
+Readability is measured: `ControlContrastTests` reads every pair above from the variables (4.5:1 text, 3:1 UI) and fails when a colour change breaks one.
