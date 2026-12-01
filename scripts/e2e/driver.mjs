@@ -666,6 +666,37 @@ async function spacingPhase(browser, vp) {
   await ctx.close();
 }
 
+// ---- theme screenshots (restyle series) -----------------------------------------------------------------------------------------
+// E2E_SHOT_PAGES = JSON [[name, url, selectorToClick?, detailsToOpen?], ...]; E2E_SHOT_CSS = comma list label=file (empty file = the published css),
+// each file served in place of mobile.css, so one running site gives the before and the after set. Writes OUT/shots/<label>-<viewport>-<name>.png
+// (full page); step() records horizontal overflow at 360px.
+async function shotsPhase(browser, vp) {
+  const pages = JSON.parse(process.env.E2E_SHOT_PAGES || '[]');
+  const sets = (process.env.E2E_SHOT_CSS || '=').split(',').map(x => x.split('='));
+  const dir = path.join(OUT, 'shots'); fs.mkdirSync(dir, { recursive: true });
+  for (const [label, file] of sets) {
+    const ctx = await browser.newContext({ viewport: VIEWPORTS[vp] });
+    const page = await ctx.newPage();
+    if (file) { const css = fs.readFileSync(file, 'utf8'); await page.route('**/css/mobile.css*', r => r.fulfill({ status: 200, contentType: 'text/css', body: css })); }
+    await step(vp, 'shots ' + label + ': login', page, async () => {
+      await page.goto(BASE + '/login'); await page.fill('#login-name', USER); await page.fill('#login-password', PW);
+      await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
+    });
+    for (const [name, url, click, openSel] of pages) {
+      await step(vp, `shots ${label}: ${name}`, page, async () => {
+        await page.goto(BASE + url);
+        await page.waitForSelector('main h1', { timeout: 15000 });
+        await page.waitForTimeout(2000);
+        if (openSel) { await page.locator(openSel).first().evaluate(d => { d.open = true; }); await page.waitForTimeout(200); }
+        if (click) { await page.locator(click).first().click(); await page.waitForTimeout(600); }
+        await page.screenshot({ path: path.join(dir, `${label}-${vp}-${name.replace(/\W+/g, '-')}.png`), fullPage: true });
+        return 'ok';
+      });
+    }
+    await ctx.close();
+  }
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
@@ -674,6 +705,7 @@ try {
   if (PHASES.includes('worldnav')) for (const vp of Object.keys(VIEWPORTS)) await worldNavPhase(browser, vp);
   if (PHASES.includes('filters')) for (const vp of Object.keys(VIEWPORTS)) await filtersPhase(browser, vp);
   if (PHASES.includes('spacing')) for (const vp of Object.keys(VIEWPORTS)) await spacingPhase(browser, vp);
+  if (PHASES.includes('shots')) for (const vp of Object.keys(VIEWPORTS)) await shotsPhase(browser, vp);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');
