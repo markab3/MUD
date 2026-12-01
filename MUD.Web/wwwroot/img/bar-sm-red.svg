@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="30" height="30" viewBox="0 0 30 30">
-<defs><linearGradient id="v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="30"><stop offset="0" stop-color="#D3DADE"/><stop offset="1" stop-color="#7A868E"/></linearGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F6F8"/><stop offset="1" stop-color="#7C888F"/></linearGradient>
-<path id="k" d="M0 0H10L8 3.4H3.4V8L0 10Z" fill="url(#m)" stroke="#0A1013" stroke-width=".7" stroke-linejoin="round"/></defs>
-<path fill-rule="evenodd" fill="#0A1013" d="M0 0H30V30H0ZM1 1V29H29V1Z"/><path fill-rule="evenodd" fill="url(#v)" d="M1 1H29V29H1ZM3 3V27H27V3Z"/><path fill-rule="evenodd" fill="#4A0A10" d="M3 3H27V27H3ZM4 4V26H26V4Z"/>
-<use xlink:href="#k"/><use xlink:href="#k" transform="translate(30 0) scale(-1 1)"/><use xlink:href="#k" transform="translate(0 30) scale(1 -1)"/><use xlink:href="#k" transform="translate(30 30) scale(-1 -1)"/>
-</svg>

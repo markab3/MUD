@@ -1,0 +1,47 @@
+{
+  "mockup": "style-mockup-area-editor.png",
+  "quality": 88,
+  "matte": { "dark": 72, "close": 2, "halo": 2 },
+  "bar": {
+    "note": "Collapsed 'NPC templates' bar. Left cap cut, right cap mirrored. Teal fill knocked out (CSS paints it).",
+    "box": [30, 1238, 1000, 1345], "seed_x": 600, "lum_min": 36, "feather": 2,
+    "cap": 64, "feather": 14, "mid": 8, "mid_x": [500, 820]
+  },
+  "quiet": { "note": "Rail profile = rows of the bar's top rail (outer dark line to inner dark line).", "rows": [6, 22] },
+  "save": {
+    "note": "Save bar: left finial cut, right mirrored. Teal knocked out; the dark recess and the gem stay.",
+    "box": [40, 1352, 990, 1494], "seed_x": 700, "lum_min": 36, "feather": 2,
+    "cap": 130, "mid": 8, "mid_x": [660, 860]
+  },
+  "btn": {
+    "note": "Beige 'All item templates' button: four real corners; interior knocked out.",
+    "box": [88, 1043, 940, 1130], "bottom": 1127, "lum_min": 100,
+    "corner": 12, "mid": 8, "ring": 11, "feather": 1, "mid_x": [300, 700], "mid_y": [1070, 1100]
+  },
+  "field": {
+    "note": "'Name' input.",
+    "box": [44, 348, 985, 458], "lum_min": 120,
+    "corner": 12, "mid": 8, "ring": 11, "feather": 1, "mid_x": [300, 700], "mid_y": [380, 420]
+  },
+  "panel": {
+    "note": "Open section: side rail, bottom rail and the bottom-left bracket (mirrored for the right).",
+    "corner_box": [40, 1188, 200, 1240], "cap": 40, "top": 8, "side": 4, "mid": 8,
+    "side_box": [40, 880, 140, 1000],
+    "bottom_box": [150, 1205, 400, 1240]
+  },
+  "chevron-closed": { "box": [95, 1262, 135, 1312], "lum": 150 },
+  "chevron-open": { "box": [95, 722, 140, 772], "lum": 150 },
+  "textures": {
+    "tex-teal": { "box": [492, 722, 880, 790], "blur": 0, "lowpass": 10, "sigma": 2.0, "white": 0.17, "black": 0.30, "tint": [190, 240, 240] },
+    "tex-parchment": { "box": [680, 840, 900, 990], "blur": 0, "lowpass": 12, "sigma": 2.0, "white": 0.34, "black": 0.09, "tint": [255, 255, 255] },
+    "tex-stone": { "box": [130, 42, 300, 158], "blur": 0, "lowpass": 10, "sigma": 2.0, "white": 0.18, "black": 0.40, "tint": [200, 222, 232] }
+  },
+  "fill_stats": {
+    "bar-fill": [492, 722, 880, 790],
+    "save-fill": [300, 1385, 900, 1445],
+    "parchment": [700, 835, 930, 1030],
+    "button-fill": [300, 1065, 700, 1110],
+    "field-fill": [300, 365, 700, 440],
+    "stone": [130, 42, 300, 158]
+  }
+}

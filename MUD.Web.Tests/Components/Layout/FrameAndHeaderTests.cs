@@ -31,11 +31,11 @@ public class FrameAndHeaderTests
     [Fact]
     public void TheFlecks_AreNoLighterThanTheStoneTextureCanMakeThem()
     {
-        // img/stone.svg: flecks are rgb(.62,.72,.78) at the file's opacity over --mud-stone (the cracks' chisel highlight is checked in ChromeContrastTests).
-        var svg = Read("MUD.Web", "wwwroot", "img", "stone.svg");
-        var opacity = double.Parse(Regex.Match(svg, @"opacity=""([.\d]+)""").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        // img/tex-stone.webp: white (200,222,232) at the measured maximum alpha over --mud-stone (the cracks' chisel highlight is checked in ChromeContrastTests).
+        var measured = Read("MUD.Web", "assets-src", "measured.json");
+        var opacity = double.Parse(Regex.Match(measured, "\"tex-stone\": \\{[^}]*\"white_max\": ([.\\d]+)", RegexOptions.Singleline).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
         var stone = Var("--mud-stone");
-        var fleck = new[] { .62, .72, .78 };
+        var fleck = new[] { 200 / 255.0, 222 / 255.0, 232 / 255.0 };
         string Ch(int i) => ((int)Math.Round(Convert.ToInt32(stone.Substring(1 + i * 2, 2), 16) * (1 - opacity) + fleck[i] * 255 * opacity)).ToString("X2");
         var lightest = "#" + Ch(0) + Ch(1) + Ch(2);
         Assert.True(Contrast.Ratio(Var("--mud-stone-fleck"), Var("--mud-stone")) >= 1.0);
@@ -109,10 +109,10 @@ public class FrameAndHeaderTests
     public void TheNewAssets_AreWithinTheBudget_AndTheLogoCropHasAnAlphaChannel()
     {
         var dir = Path.Combine(Root, "MUD.Web", "wwwroot", "img");
-        var added = new[] { "planar-realms-sword.webp", "frame.svg", "frame-corner.svg", "header-lobe.svg", "stone.svg", "parchment.svg" };
+        var added = new[] { "planar-realms-sword.webp", "frame.svg", "frame-corner.svg", "header-lobe.svg", "tex-stone.webp", "tex-parchment.webp" };
         long total = 0;
         foreach (var f in added) { var info = new FileInfo(Path.Combine(dir, f)); Assert.True(info.Exists, f); total += info.Length; }
-        Assert.True(total < 100 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");
+        Assert.True(total < 200 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");
         var head = File.ReadAllBytes(Path.Combine(dir, "planar-realms-sword.webp")).Take(32).ToArray();
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(head, 0, 4));
         Assert.Equal("WEBP", System.Text.Encoding.ASCII.GetString(head, 8, 4));
