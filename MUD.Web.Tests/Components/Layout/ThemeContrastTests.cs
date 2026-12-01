@@ -117,7 +117,7 @@ public class ThemeContrastTests
     }
 
     [Fact]
-    public void TheOrnamentPrimitives_AreDefinedOnce_AndPagesDoNotUseThemYet()
+    public void TheOrnamentPrimitives_AreDefinedOnce_AndOnlyTheChromeUsesThemSoFar()
     {
         foreach (var cls in new[] { ".mud-orn-hairline", ".mud-orn-hairline-dark", ".mud-orn-bevel", ".mud-orn-bevel-in", ".mud-orn-gems", ".mud-orn-divider" })
         {
@@ -126,6 +126,7 @@ public class ThemeContrastTests
         var pages = Path.Combine(Harness.Root(), "MUD.Web", "Components");
         foreach (var f in Directory.EnumerateFiles(pages, "*.razor", SearchOption.AllDirectories))
         {
+            if (Path.GetFileName(f) == "NavShell.razor") { continue; }   // restyle card 2: the bar and the menu
             Assert.DoesNotContain("mud-orn-", File.ReadAllText(f));
         }
     }

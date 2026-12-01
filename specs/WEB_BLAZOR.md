@@ -280,7 +280,7 @@ Four labelled sections, in this order; a fixed section with no visible items is 
 - **Pull-out menu**: `#mud-menu`, `role="dialog" aria-modal="true"` around a `<nav aria-label="Main">`, slides in from the left (`transform` transition, 0.25s; no animation under `prefers-reduced-motion`) over a dimmed backdrop. Closed, it is `visibility:hidden` so it is neither focusable nor read. Width `min(280px, 85vw)`.
 - **Closes** on: backdrop tap, Escape, the top-bar menu button (it toggles; the drawer layer `.mud-drawer-wrap` starts below the sticky top bar, `inset: var(--mud-bar-h) 0 0 0`, so the button stays visible and clickable while the menu is open), a link click (`CloseForNavigation`) and any navigation (`LocationChanged`; the handler is detached in `Dispose`).
 - **Focus** (`window.mudMenu` in `wwwroot/js/app.js`, called from `NavShell.OnAfterRenderAsync`): on open, focus moves to the first control in the menu and Tab / Shift+Tab wrap inside it; on close from the menu (Escape, backdrop, the menu button) focus returns to the menu button. After a link click or navigation the page's `FocusOnNavigate` puts focus on the new heading instead, so focus is not pulled back to the button.
-- Active link: weight, underline and a turquoise left edge (not colour alone); skip-to-content link; `aria-current` from `NavLink`. `<PageTitle>` per page, `<Title> - Planar Realms`.
+- Active link: weight, underline and a gold left edge (not colour alone; restyle card 2); skip-to-content link; `aria-current` from `NavLink`. `<PageTitle>` per page, `<Title> - Planar Realms`.
 - The reconnect banner now sits at the bottom edge (there is no bottom bar); the sticky action bar of forms sticks at `bottom: 0`.
 
 ### 5.3 Global phone rules (acceptance)
@@ -794,3 +794,31 @@ Not verified: the section in a real browser (no scripts/e2e run), the 3 s timer 
 Sections Now, History and About are `<details class="mud-section mud-collapse">` (arrow at the left by the shared rule); Refresh is a full-width `mud-btn-block` button; the range buttons are a `.mud-actions` row of
 three 44px buttons. The charts are inline SVG in a 360 x 200 viewBox with `width: 100%; height: auto` (no JavaScript, no chart library); axis text is wrapped in `<g>` because Razor forbids attributes on a bare `<text>` tag.
 The 60 second refresh is a `PeriodicTimer` that skips hidden tabs (`mudPage.isVisible`) and is cancelled on dispose. Not verified: a real browser, the 360px layout, the live page.
+
+### Site chrome restyle (restyle card 2 of 4; see `specs/STYLE_GUIDE.md`)
+
+Same markup and behaviour; only classes, one decorative `<hr>` per section and CSS changed (all in `mobile.css`).
+- **Carved stone**: `.mud-orn-stone` (an ornament primitive, defined once): `--mud-stone` to `--mud-stone-deep` gradient, the card 1 grain, three hairline cracks (a dark line with a faint light chisel edge, drawn as gradients). Used by the top bar (`mud-topbar mud-orn-stone mud-orn-bevel`) and the drawer (`mud-drawer mud-orn-stone`). `prefers-contrast: more` makes it flat `--mud-stone`.
+- **Top bar**: silver trim line along the bottom edge (a 2px border inside the 56px bar), bevel on top, menu button 44px with a silver edge on a stone gradient (hover: teal), user name white and underlined (hover turquoise). Focus ring on the bar and drawer stays the plain turquoise ring (3:1 on the stone).
+- **Logo**: the owner's `planar-realms-logo.png`, unedited, same 116x40 and alt text "Planar Realms", centred as before; CSS adds a dark under-shadow and a soft silver glow (`filter: drop-shadow`, `--mud-glow`).
+- **Drawer**: silver right edge; section headings silver (the Areas heading link too, white on hover); an `<hr class="mud-orn-divider" aria-hidden="true">` before every section but the first; links white with a `--mud-stone-light` hover; the current page (`.active`, `aria-current`) has a gold-light left bar, bold, underline and a darker row; the Areas plus button is a 44px teal-gradient button with a silver edge and bevel; the area list still scrolls inside the drawer; the backdrop is unchanged.
+- **Small parts**: the skip link is a stone chip with a silver edge and a turquoise ring; the update banner is a teal strip (white text 6.3:1 on the light end) with a gold-light bottom edge and a silver top line; its link is white and underlined. The reconnect banner keeps its yellow warning colour (a status colour). There is no footer.
+- **New variables** (`:root`): `--mud-crack-dark`, `--mud-crack-light`, `--mud-glow`. Everything else is a card 1 token.
+- **Contrast** (`ChromeContrastTests`, read from the variables; "lightest stone" is `#394046`, the stone with the chisel highlight on top):
+
+| Pair | Ratio | Needs |
+|---|---|---|
+| white on lightest stone (bar, drawer links) | 10.52 | 4.5 |
+| silver `#B9C3C8` on lightest stone (headings) | 5.86 | 4.5 |
+| turquoise `#42D9C8` on lightest stone (name hover, focus ring) | 6.01 | 4.5 / 3 |
+| `#C9D6D9` on lightest stone (area id) | 7.07 | 4.5 |
+| white on `#46535B` (hover rows) | 7.93 | 4.5 |
+| `#C9D6D9` on `#46535B` (area id, hovered) | 5.32 | 4.5 |
+| white on `#326771` / `#28464B` (banner, plus button) | 6.34 / 10.16 | 4.5 |
+| silver on lightest stone (trim, button edges) | 5.86 | 3 |
+| gold-light `#B79B5A` on lightest stone (current bar) | 3.93 | 3 |
+| gold-light on `#28464B` (banner edge) | 3.80 | 3 |
+| silver on `#326771` (plus button edge) | 3.53 | 3 |
+| turquoise on `#46535B` (focus ring on a hovered row) | 4.53 | 3 |
+
+**Verified** with the e2e driver (headless Chromium, real CSS, worldnav phase, 40 steps pass at 360x640 and 1024x768, including the Tab trap and the area scroll). Not verified: a real phone, a real screen reader, the update banner inside a live update (it is shown from the real markup and CSS in a static page; the fixtures cannot start an update).

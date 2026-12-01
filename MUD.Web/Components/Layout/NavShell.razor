@@ -5,7 +5,7 @@
 @inject AreaNavService Areas
 @* The one site chrome at every width (WEB_BLAZOR.md 5.2): a top bar (menu button, title, user name) and a pull-out menu from the left.
    Anonymous visitors get the bar with the title only. The menu is a modal dialog around a nav; focus and the Tab trap are in wwwroot/js/app.js. *@
-<header class="mud-topbar">
+<header class="mud-topbar mud-orn-stone mud-orn-bevel">
     <AuthorizeView>
         <Authorized>
             <button type="button" id="mud-menu-button" class="mud-menu-button" aria-label="Menu" aria-haspopup="dialog"
@@ -24,10 +24,12 @@
     <Authorized>
         <div class="mud-drawer-wrap@(_menu.IsOpen ? " mud-open" : "")" @onkeydown="OnKeyDown">
             <div class="mud-backdrop" @onclick="CloseAndReturnFocus"></div>
-            <div id="mud-menu" class="mud-drawer" role="dialog" aria-modal="true" aria-label="Main menu">
+            <div id="mud-menu" class="mud-drawer mud-orn-stone" role="dialog" aria-modal="true" aria-label="Main menu">
                 <nav aria-label="Main">
-                    @foreach (var sec in NavMenu.SectionsFor(_creator, _admin))
+                    @{ var sections = NavMenu.SectionsFor(_creator, _admin); var firstSection = sections.FirstOrDefault(); }
+                    @foreach (var sec in sections)
                     {
+                        @if (!ReferenceEquals(sec, firstSection)) { <hr class="mud-orn-divider" aria-hidden="true" /> }
                         @if (sec.IsAreas)
                         {
                             @* Areas: the heading is a link to the hub, a plus button at the right edge of the row goes to the new-area page, and each area is one
