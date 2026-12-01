@@ -89,6 +89,10 @@ namespace MUD.Core.GameObjects
 
         public string Race { get; set; }
 
+        /// <summary>The living's short description with its first letter capitalised, for the start of a sentence.</summary>
+        [BsonIgnore]
+        public string SentenceName { get { return string.IsNullOrEmpty(ShortDescription) ? ShortDescription : char.ToUpper(ShortDescription[0]) + ShortDescription.Substring(1); } }
+
         public string CurrentLocationId { get; set; }
 
         public string Class { get; set; }
