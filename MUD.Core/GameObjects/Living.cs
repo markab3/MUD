@@ -303,12 +303,38 @@ namespace MUD.Core.GameObjects
             return belongings.Length == 0 ? Examine() : Examine() + "\r\n" + belongings;
         }
 
-        public GameObject[] MatchObjects(string input, bool includeInventory = true, bool includeRoomItems = true, bool includeRoomOccupants = true, bool includeRoomFeatures = true)
+        // Hidden state (specs/STEALTH.md): runtime only, never stored.
+        private Concealment _concealment;
+
+        [BsonIgnore]
+        private Concealment Concealment { get { return _concealment ?? (_concealment = new Concealment(this)); } }
+
+        [BsonIgnore]
+        public bool IsHidden { get { return Concealment.IsHidden; } }
+
+        /// <summary>Goes into hiding (no message). False when already hidden.</summary>
+        public bool Hide() { return Concealment.Conceal(); }
+
+        /// <summary>Comes out of hiding. When it was hidden, the living is told (unless quietly) and true is returned.</summary>
+        public bool Reveal(bool tellTheLiving = true)
+        {
+            if (!Concealment.Reveal()) { return false; }
+            if (tellTheLiving) { ReceiveMessage(NoLongerHiddenMessage); }
+            return true;
+        }
+
+        public const string NoLongerHiddenMessage = "You are no longer hidden.";
+
+        /// <summary>False when this living is hidden and the viewer is somebody else.</summary>
+        public bool IsVisibleTo(Living viewer) { return Concealment.IsVisibleTo(viewer); }
+
+        // seeHidden is for the creator tools, which must find everyone (specs/STEALTH.md); players never pass it.
+        public GameObject[] MatchObjects(string input, bool includeInventory = true, bool includeRoomItems = true, bool includeRoomOccupants = true, bool includeRoomFeatures = true, bool seeHidden = false)
         {
             List<GameObject> searchList = new List<GameObject>();
             if (includeInventory) { searchList.AddRange(ItemsOnPerson()); }// Check everything on the living: carried, held and worn
             if (includeRoomItems) { searchList.AddRange(CurrentLocation.Items ?? new List<InventoryItem>()); }// Check inventory of items in the living's inventory
-            if (includeRoomOccupants) { searchList.AddRange(CurrentLocation.Occupants ?? new List<Living>()); }// Check the living occupants of the current room
+            if (includeRoomOccupants) { searchList.AddRange((CurrentLocation.Occupants ?? new List<Living>()).Where(o => seeHidden || o.IsVisibleTo(this))); }// Check the living occupants of the current room
             if (includeRoomFeatures) { searchList.AddRange(CurrentLocation.Features ?? new List<Feature>()); }// Check the features of the current room
 
             return Match(input, searchList);
@@ -497,6 +523,7 @@ namespace MUD.Core.GameObjects
 
         private void CommitMove(Room fromRoom, Room roomToEnter, string exitMessage, string entranceMessage)
         {
+            Reveal(); // moving ends hiding, before the others hear the leave message (specs/STEALTH.md)
             if (fromRoom != null)
             {
                 fromRoom.ExitRoom(this, exitMessage);

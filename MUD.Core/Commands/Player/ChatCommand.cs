@@ -32,6 +32,8 @@ namespace MUD.Core.Commands
                 return;
             }
 
+            commandIssuer.Reveal(); // talking ends hiding, before the words are heard
+
             string text;
             bool shortened = CommandExtensions.TruncateMessage((string)commandArgs[0], out text);
 

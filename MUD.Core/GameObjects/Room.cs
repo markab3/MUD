@@ -393,7 +393,7 @@ namespace MUD.Core.GameObjects
             exitLine = string.Format("%^{0}%^{1}%^{2}%^", EFormatOptions.Green, exitLine, EFormatOptions.Reset) + "\r\n";
 
             string occupantsLine = null;
-            var otherOccupants = _occupants.ToList().Where(p => p != examiner).ToList();
+            var otherOccupants = _occupants.ToList().Where(p => p != examiner && p.IsVisibleTo(examiner)).ToList();
             if (otherOccupants.Count == 1)
             {
                 occupantsLine = otherOccupants.Select(o => o.ShortDescription).GetListText() + " is here.\r\n";

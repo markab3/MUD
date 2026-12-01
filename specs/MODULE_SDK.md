@@ -55,6 +55,7 @@ says so and exits with status 3.
 |---|---|---|
 | `SendMessageAsync(targetId, text, channel)` | Emit `message.send` | `emit:message.send` |
 | `SetComponentAsync`, `RemoveComponentAsync` | Emit `component.set` / `component.remove` | `emit:component.set`, `emit:component.remove` (own `<module>.*` names only, D50) |
+| `ConcealLivingAsync(livingId)` | Emit `living.conceal` | `emit:living.conceal` (STEALTH.md) |
 | `AddFeatureAsync`, `RemoveFeatureAsync` | Emit `feature.add` / `feature.remove` | `emit:feature.add`, `emit:feature.remove` (D72) |
 | `MoveEntityAsync` | Emit `entity.move` | `emit:entity.move` |
 | `AddBehaviorAsync`, `RemoveBehaviorAsync` | Emit `behavior.add` / `behavior.remove` | `emit:behavior.add`, `emit:behavior.remove` (D55) |

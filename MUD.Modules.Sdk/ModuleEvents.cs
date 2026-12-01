@@ -51,6 +51,12 @@ namespace MUD.Modules.Sdk
             return Custom("component.remove", Payloads.Map(("component", component)), entityId);
         }
 
+        /// <summary>living.conceal: puts a player or NPC into the hidden state (specs/STEALTH.md). Core ends hiding on move or talk; there is no reveal event.</summary>
+        public static EventRecord ConcealLiving(string livingId)
+        {
+            return Custom("living.conceal", new Struct(), livingId);
+        }
+
         /// <summary>feature.add: adds a Feature to a room (D72). Features are identified by their short text.</summary>
         public static EventRecord AddFeature(string roomId, string shortText, string longText = null, string roomLine = null, IEnumerable<string> handles = null)
         {

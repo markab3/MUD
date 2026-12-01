@@ -663,6 +663,25 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public void TheAdminApiStillSeesAHiddenOccupantWhenItMovesEveryoneOutOfADeletedRoom()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            Person pat = f.AddPlayer("Pat");
+            Room cellar = f.AddRoom("t.cellar", "t.hall");
+            cellar.Occupants.Add(pat);
+            pat.CurrentLocation = cellar;
+            pat.CurrentLocationId = "t.cellar";
+            pat.Hide();
+            string token = f.Login("cris");
+
+            Assert.Equal(AdminResult.Ok, f.Api.DeleteRoom(new DeleteRoomRequest { Token = token, Key = "t.cellar" }).Result);
+
+            Assert.Contains(pat, f.Rooms.Cache["t.hall"].Occupants); // hidden is a view rule, not a removal from the room
+            Assert.Equal("t.hall", pat.CurrentLocationId);
+        }
+
+        [Fact]
         public void TheDefaultRoomIsNeverDeletedAndAMissingDefaultSettingRefusesDeletes()
         {
             var f = new Fixture();
