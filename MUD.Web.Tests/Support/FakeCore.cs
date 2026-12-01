@@ -20,6 +20,7 @@ public sealed class FakeCore
     public FakeGenerationClient Generation { get; } = new();
     public FakeSeedMapClient SeedMap { get; } = new();
     public FakeDeploymentClient Deployment { get; } = new();
+    public FakeUsageClient Usage { get; } = new();
     public FakeTerrainLibraryClient TerrainLibrary { get; } = new();
     public FakeAreaClient Area { get; } = new();
     public FakeItemTemplateClient ItemTemplate { get; } = new();
@@ -30,7 +31,7 @@ public sealed class FakeCore
     {
         set
         {
-            Session.Unavailable = Room.Unavailable = Player.Unavailable = Module.Unavailable = Behavior.Unavailable = Generation.Unavailable = value;
+            Usage.Unavailable = Session.Unavailable = Room.Unavailable = Player.Unavailable = Module.Unavailable = Behavior.Unavailable = Generation.Unavailable = value;
             SeedMap.Unavailable = Deployment.Unavailable = TerrainLibrary.Unavailable = Area.Unavailable = ItemTemplate.Unavailable = NpcTemplate.Unavailable = value;
         }
     }
@@ -78,6 +79,7 @@ public sealed class FakeCore
         services.AddSingleton<IGenerationClient>(Generation);
         services.AddSingleton<ISeedMapClient>(SeedMap);
         services.AddSingleton<IDeploymentClient>(Deployment);
+        services.AddSingleton<IUsageClient>(Usage);
         services.AddSingleton<ITerrainLibraryClient>(TerrainLibrary);
         services.AddSingleton<IAreaClient>(Area);
         services.AddSingleton<IItemTemplateClient>(ItemTemplate);

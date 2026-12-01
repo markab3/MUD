@@ -290,6 +290,8 @@ namespace MUD.Main
             var moduleUpdateTimer = new System.Threading.Timer(_ => { if (updateEnabled) { moduleUpdateDriver.Tick(); } }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
             GC.KeepAlive(moduleUpdateTimer);
             adminApi.WithBranchInspector(repoInspector);
+            // Claude usage page: only the path of the log the usage cron job writes (empty = not configured). Core reads the file and does nothing else with it.
+            adminApi.WithUsageLog(new MUD.Core.Usage.FileUsageLog(config["WorldSettings:Usage:LogPath"]));
             // The Session service (card P7-1) is served on frontends.sock for a telnet front end in its own process (D66). The token file is
             // created with mode 600 on first start; the front end reads it at its own start. The in-process telnet server below keeps working.
             var frontEndTokenFile = FrontEndTokenFile.LoadOrCreate(FrontEndTokenFile.ResolvePath(config["FrontEnds:TokenFile"]));

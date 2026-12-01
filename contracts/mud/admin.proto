@@ -79,6 +79,10 @@ service Admin {
   // says so in repo_error and the states are "unknown".
   rpc GetDeploymentStatus(TokenRequest) returns (DeploymentStatusReply);
 
+  // Claude plan usage history (specs/ADMIN_API.md "Claude usage"). ADMIN ONLY, read-only, no audit (it changes nothing and reads no secret). Core only reads
+  // the log file the usage cron job appends to (WorldSettings:Usage:LogPath); it never calls Claude and holds no login. Percentages only.
+  rpc GetClaudeUsage(GetClaudeUsageRequest) returns (ClaudeUsageReply);
+
   // Terrain library (specs/TERRAIN_GENERATORS.md section 6). Creator or admin. Reads answer from the stored documents; writes are
   // audited first (entity terrain_fragment, terrain_feature or terrain_neighbor_phrase), then written, then the library version is
   // incremented. Create answers ALREADY_EXISTS for a taken id; update and delete answer NOT_FOUND for an unknown id. REFUSED means the
@@ -1204,4 +1208,58 @@ message ListBehaviorsReply {
   repeated BehaviorEntry behaviors = 1;
   repeated BehaviorSourceInfo sources = 2;
   bool usage_unavailable = 3;
+}
+
+// ---- GetClaudeUsage (specs/ADMIN_API.md "Claude usage") ----
+
+// The default (0) is the last 24 hours.
+enum UsageRange {
+  USAGE_RANGE_LAST_24_HOURS = 0;
+  USAGE_RANGE_LAST_7_DAYS = 1;
+  USAGE_RANGE_LAST_30_DAYS = 2;
+}
+
+message GetClaudeUsageRequest {
+  string token = 1;
+  UsageRange range = 2;
+}
+
+// One limit kind's percent as the log recorded it (not clamped: a value over 100 stays over 100). The kinds are whatever the log holds ("session", "weekly_all", ...).
+message ClaudeUsageLimit {
+  string kind = 1;
+  double percent = 2;
+}
+
+message ClaudeUsagePoint {
+  // Epoch seconds of the sample.
+  double ts = 1;
+  double percent = 2;
+}
+
+// The range's history of one limit kind: at most 200 points (the range cut into equal time buckets, the HIGHEST value of each bucket kept, so peaks survive),
+// and min, max and current over every sample of the range (not only the kept points). Points are in time order.
+message ClaudeUsageSeries {
+  string kind = 1;
+  repeated ClaudeUsagePoint points = 2;
+  double min = 3;
+  double max = 4;
+  double current = 5;
+}
+
+// result is OK when core could answer (also when not configured or empty), FAILED with a fixed message when the file could not be read.
+message ClaudeUsageReply {
+  AdminResult result = 1;
+  string message = 2;
+  // False when no log path is configured on this host (nothing else is filled).
+  bool configured = 3;
+  // The newest sample of the whole log, even when it is older than the range; latest_ts is 0 and latest is empty when the log has no sample.
+  double latest_ts = 4;
+  repeated ClaudeUsageLimit latest = 5;
+  // Seconds from the newest sample to now on core's clock (0 when there is none).
+  double latest_age_seconds = 6;
+  repeated ClaudeUsageSeries series = 7;
+  // Times (epoch seconds) of the first and last sample inside the range, and how many there are; 0 when the range holds none.
+  double first_ts = 8;
+  double last_ts = 9;
+  int32 sample_count = 10;
 }

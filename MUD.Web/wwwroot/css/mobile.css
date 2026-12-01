@@ -385,3 +385,24 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-logline { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mud-logsrc { display: inline-block; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.75rem; }
 .mud-logtime { opacity: 0.7; }
+
+/* Claude usage page (admin): bars in the Now section, inline SVG charts in History. Palette variables only; the bar changes colour at 70% and 85%. */
+.mud-usage-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mud-usage-row { min-width: 0; }
+.mud-usage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mud-usage-bar { height: 16px; margin: 4px 0; border: 1px solid var(--mud-border); border-radius: 8px; background: var(--mud-page); overflow: hidden; }
+.mud-usage-fill { height: 100%; background: var(--mud-cyan-ink); }
+.mud-usage-warn .mud-usage-fill { background: var(--mud-warn-border); }
+.mud-usage-high .mud-usage-fill { background: var(--mud-red); }
+.mud-usage-age { margin: 0; }
+.mud-usage-chart { margin: 16px 0 0; min-width: 0; }
+.mud-usage-chart h3 { font-size: 1rem; margin: 0 0 4px; }
+.mud-usage-svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.mud-usage-grid { stroke: var(--mud-border-soft); stroke-width: 1; }
+.mud-usage-grid-edge { stroke: var(--mud-border); }
+.mud-usage-hold { stroke: var(--mud-red); stroke-width: 1; }
+.mud-usage-line { stroke: var(--mud-cyan-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mud-usage-dot { fill: var(--mud-cyan-ink); }
+.mud-usage-axis { fill: var(--mud-text-soft); font-size: 10px; }
+.mud-usage-summary { margin: 4px 0 0; }
+.mud-usage-chart table { overflow: hidden; }

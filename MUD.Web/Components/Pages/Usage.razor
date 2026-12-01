@@ -1,0 +1,178 @@
+@page "/admin/usage"
+@attribute [Authorize(Policy = WebPolicies.AdminOnly)]
+@implements IDisposable
+@inject IUsageClient UsageClient
+@inject Microsoft.JSInterop.IJSRuntime Js
+<PageTitle>Claude usage - Planar Realms</PageTitle>
+<h1>Claude usage</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else
+{
+    var p = _presenter;
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="us-error">@p.Error</p> }
+    <button type="button" id="us-refresh" class="mud-btn mud-btn-primary mud-btn-block" disabled="@p.Busy" @onclick="RefreshAsync">Refresh</button>
+    @if (p.NotConfigured)
+    {
+        <p class="mud-empty" id="us-notconfigured">@UsagePresenter.NotConfiguredText</p>
+    }
+    else if (p.Loaded)
+    {
+        <details class="mud-section mud-collapse" id="us-sec-now" open>
+            <summary><h2>Now</h2></summary>
+            <div class="mud-section-body">
+                @if (!p.HasSamples)
+                {
+                    <p class="mud-empty" id="us-nosamples">@UsagePresenter.NoSamplesText</p>
+                }
+                else
+                {
+                    @if (p.StaleNotice != null) { <p role="status" class="mud-link-warn" id="us-stale">@p.StaleNotice</p> }
+                    <ul class="mud-usage-rows" id="us-rows">
+                        @foreach (var row in p.Rows)
+                        {
+                            <li class="mud-usage-row" data-kind="@row.Kind">
+                                <div class="mud-usage-head"><span class="mud-usage-label">@row.Label</span> <strong class="mud-usage-number">@row.Number</strong></div>
+                                <div class="mud-usage-bar mud-usage-@row.Level.ToString().ToLowerInvariant()" role="progressbar" aria-label="@row.Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@row.BarPercent" aria-valuetext="@row.Number">
+                                    <div class="mud-usage-fill" style="width: @(row.BarPercent)%"></div>
+                                </div>
+                                <div class="mud-hint mud-usage-age">@row.Age</div>
+                            </li>
+                        }
+                    </ul>
+                    <p class="mud-hint" id="us-hint">@UsagePresenter.HoldHint</p>
+                }
+            </div>
+        </details>
+
+        <details class="mud-section mud-collapse" id="us-sec-history" open>
+            <summary><h2>History</h2></summary>
+            <div class="mud-section-body">
+                <div class="mud-actions" role="group" aria-label="Range">
+                    @foreach (var range in UsagePresenter.Ranges)
+                    {
+                        <button type="button" id="us-range-@UsagePresenter.RangeId(range)" class="mud-btn @(range == p.Range ? "mud-btn-primary" : string.Empty)" aria-pressed="@(range == p.Range ? "true" : "false")" disabled="@p.Busy" @onclick="@(() => SetRangeAsync(range))">@UsagePresenter.RangeLabel(range)</button>
+                    }
+                </div>
+                @if (p.Charts.Count == 0)
+                {
+                    <p class="mud-empty" id="us-nohistory">@UsagePresenter.NoSamplesInRangeText</p>
+                }
+                @foreach (var chart in p.Charts)
+                {
+                    <section class="mud-usage-chart" id="us-chart-@chart.Kind" aria-labelledby="us-chart-title-@chart.Kind">
+                        <h3 id="us-chart-title-@chart.Kind">@chart.Label</h3>
+                        <svg class="mud-usage-svg" viewBox="0 0 @UsageChart.Width @UsageChart.Height" role="img" aria-label="@chart.AriaLabel" preserveAspectRatio="xMidYMid meet">
+                            @foreach (var percent in UsageChart.Gridlines)
+                            {
+                                <line class="mud-usage-grid" x1="@UsageChart.AxisLeft" x2="@UsageChart.AxisRight" y1="@chart.GridY(percent)" y2="@chart.GridY(percent)" />
+                                <g><text class="mud-usage-axis" x="@UsageChart.AxisLabelX" y="@chart.GridY(percent)" text-anchor="end" dominant-baseline="middle">@percent%</text></g>
+                            }
+                            <line class="mud-usage-grid mud-usage-grid-edge" x1="@UsageChart.AxisLeft" x2="@UsageChart.AxisRight" y1="@chart.GridY(0)" y2="@chart.GridY(0)" />
+                            <line class="mud-usage-grid mud-usage-grid-edge" x1="@UsageChart.AxisLeft" x2="@UsageChart.AxisRight" y1="@chart.GridY(100)" y2="@chart.GridY(100)" />
+                            <text class="mud-usage-axis" x="@UsageChart.AxisLabelX" y="@chart.GridY(0)" text-anchor="end" dominant-baseline="middle">0%</text>
+                            <text class="mud-usage-axis" x="@UsageChart.AxisLabelX" y="@chart.GridY(100)" text-anchor="end" dominant-baseline="middle">100%</text>
+                            <line class="mud-usage-hold" x1="@UsageChart.AxisLeft" x2="@UsageChart.AxisRight" y1="@chart.GridY(85)" y2="@chart.GridY(85)" stroke-dasharray="4 3" />
+                            @foreach (var tick in chart.XTicks)
+                            {
+                                <g><text class="mud-usage-axis" x="@tick.X" y="@UsageChart.TickY" text-anchor="@tick.Anchor">@tick.Text</text></g>
+                            }
+                            @if (chart.PointCount > 0)
+                            {
+                                <polyline class="mud-usage-line" points="@chart.Points" fill="none" />
+                                @if (chart.LastPoint is { } last) { <circle class="mud-usage-dot" cx="@last.X" cy="@last.Y" r="3" /> }
+                            }
+                        </svg>
+                        <p class="mud-usage-summary" id="us-summary-@chart.Kind">@chart.Summary</p>
+                        <table class="mud-sr" id="us-table-@chart.Kind">
+                            <caption>@chart.Label history</caption>
+                            <thead><tr><th scope="col">Time</th><th scope="col">Percent</th></tr></thead>
+                            <tbody>
+                                @foreach (var row in chart.TableRows)
+                                {
+                                    <tr><td>@row.Time</td><td>@row.Percent</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                }
+                @if (p.Charts.Count > 0)
+                {
+                    <p class="mud-hint">The dashed line is 85%.</p>
+                }
+            </div>
+        </details>
+
+        <details class="mud-section mud-collapse" id="us-sec-about">
+            <summary><h2>About</h2></summary>
+            <div class="mud-section-body">
+                <p>These are percentages of your Claude plan limits as Claude reports them: the session window (5 hours) and the week. They are not token counts and not costs.</p>
+                <p>A cron job on the host (the usage cron job) asks Claude every few minutes and appends one line per sample to a log file. This page only reads that file through the game; it never calls Claude and never handles the login. The charts keep the highest value of each time slice, so short peaks stay visible.</p>
+                <p>When the log path is not set on the host (WorldSettings:Usage:LogPath), the page says so. Reset times are not recorded in the log, so the page cannot say when a limit resets.</p>
+            </div>
+        </details>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private UsagePresenter? _presenter;
+    private CancellationTokenSource? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        _presenter = new UsagePresenter(UsageClient, token);
+        await _presenter.LoadAsync();
+        StartRefreshTimer();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_presenter == null) { return; }
+        await _presenter.LoadAsync();
+    }
+
+    private async Task SetRangeAsync(MUD.Contracts.UsageRange range)
+    {
+        if (_presenter == null) { return; }
+        await _presenter.SetRangeAsync(range);
+    }
+
+    // Every 60 seconds while the page is open and the tab is visible. A hidden tab, a lost circuit or an unreachable core just skips the tick.
+    private void StartRefreshTimer()
+    {
+        if (_timer != null) { return; }
+        var source = new CancellationTokenSource();
+        _timer = source;
+        _ = RefreshLoopAsync(source.Token);
+    }
+
+    private async Task RefreshLoopAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(UsagePresenter.RefreshInterval);
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                if (_presenter == null || _presenter.Busy) { continue; }
+                if (!await Microsoft.JSInterop.JSRuntimeExtensions.InvokeAsync<bool>(Js, "mudPage.isVisible")) { continue; }
+                await _presenter.LoadAsync(cancellation);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+        catch (Microsoft.JSInterop.JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Cancel();
+        _timer = null;
+    }
+}
