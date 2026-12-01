@@ -616,6 +616,56 @@ async function filtersPhase(browser, vp) {
   await ctx.close();
 }
 
+// ---- vertical rhythm (WEB_BLAZOR.md "Website UI guidelines": 20px between top-level blocks) --------------------------------------
+// For every page in E2E_SPACING_PAGES (JSON [[name, url], ...]): the top-level blocks of <main> (a <form> only groups fields, so it is looked
+// through), in document order, and the measured distance from each block to the next (getBoundingClientRect). E2E_CSS_FILE serves that
+// stylesheet instead of the published one, so one running site gives the "before" and "after" tables. Writes spacing-<viewport>.json to OUT
+// and fails when a block that is not a heading or a status line sits closer or farther than 20px above a section.
+async function spacingPhase(browser, vp) {
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[vp] });
+  const page = await ctx.newPage();
+  if (process.env.E2E_CSS_FILE) {
+    const css = fs.readFileSync(process.env.E2E_CSS_FILE, 'utf8');
+    await page.route('**/css/mobile.css*', r => r.fulfill({ status: 200, contentType: 'text/css', body: css }));
+  }
+  const shotsDir = path.join(OUT, 'spacing'); fs.mkdirSync(shotsDir, { recursive: true });
+  await step(vp, 'spacing: login', page, async () => {
+    await page.goto(BASE + '/login'); await page.fill('#login-name', USER); await page.fill('#login-password', PW);
+    await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
+  });
+  const pages = JSON.parse(process.env.E2E_SPACING_PAGES || '[]');
+  const report = [];
+  for (const [name, url] of pages) {
+    await step(vp, 'spacing: ' + name, page, async () => {
+      await page.goto(BASE + url);
+      await page.waitForSelector('main h1', { timeout: 15000 });
+      await page.waitForFunction(() => !document.querySelector('main .mud-loading'), null, { timeout: 15000 }).catch(() => { });
+      await page.waitForTimeout(2500);
+      const gaps = await page.evaluate(() => {
+        const label = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].map(c => '.' + c).join('');
+        const blocks = [];
+        const walk = el => { for (const c of el.children) { if (c.tagName === 'FORM' || c.classList.contains('mud-login')) { walk(c); } else { blocks.push(c); } } };
+        walk(document.querySelector('main'));
+        const shown = blocks.filter(e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.height > 0 && cs.position !== 'fixed'; });
+        const rows = [];
+        for (let i = 1; i < shown.length; i++) {
+          const a = shown[i - 1], b = shown[i];
+          rows.push({ prev: label(a), next: label(b), gap: Math.round((b.getBoundingClientRect().top - a.getBoundingClientRect().bottom) * 10) / 10 });
+        }
+        return rows;
+      });
+      report.push({ name, url, gaps });
+      await page.screenshot({ path: path.join(shotsDir, `${vp}-${name.replace(/\W+/g, '-')}.png`), fullPage: true });
+      // Exceptions: after a heading; the groups of one list (.mud-itemgroup) are 8px apart.
+      const bad = gaps.filter(g => (/\.mud-section\b/.test(g.next) || /\.mud-section\b/.test(g.prev)) && !/^h1/.test(g.prev) && !(/\.mud-itemgroup/.test(g.prev) && /\.mud-itemgroup/.test(g.next)) && !/^div\.mud-pinbar-space/.test(g.next) && g.gap !== 20);
+      if (bad.length) throw new Error('not 20px above a section: ' + bad.map(g => `${g.prev} -> ${g.next} = ${g.gap}px`).join('; '));
+      return gaps.length + ' gaps';
+    });
+  }
+  fs.writeFileSync(path.join(OUT, `spacing-${vp}.json`), JSON.stringify(report, null, 1));
+  await ctx.close();
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
@@ -623,6 +673,7 @@ try {
   if (PHASES.includes('disconnect')) for (const vp of Object.keys(VIEWPORTS)) await disconnectPhase(browser, vp);
   if (PHASES.includes('worldnav')) for (const vp of Object.keys(VIEWPORTS)) await worldNavPhase(browser, vp);
   if (PHASES.includes('filters')) for (const vp of Object.keys(VIEWPORTS)) await filtersPhase(browser, vp);
+  if (PHASES.includes('spacing')) for (const vp of Object.keys(VIEWPORTS)) await spacingPhase(browser, vp);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');
