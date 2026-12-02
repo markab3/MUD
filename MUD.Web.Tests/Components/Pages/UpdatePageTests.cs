@@ -928,7 +928,7 @@ public class UpdatePageComponentTests
     public void TheMenu_HasUpdateInTheAdminSection_AfterPlayers_ForAdminsOnly()
     {
         var admin = NavMenu.SectionsFor(true, true).Single(s => s.Id == "admin");
-        Assert.Equal(new[] { "Players", "Update", "Usage" }, admin.Items.Select(i => i.Label).ToArray());
+        Assert.Equal(new[] { "Players", "Style guide", "Update", "Usage" }, admin.Items.Select(i => i.Label).ToArray());
         Assert.Equal(WebRoutes.Update, admin.Items.Single(i => i.Label == "Update").Href);
         Assert.DoesNotContain(NavMenu.SectionsFor(true, false).SelectMany(s => s.Items), i => i.Label == "Update");
         Assert.DoesNotContain(NavMenu.SectionsFor(false, false).SelectMany(s => s.Items), i => i.Label == "Update");

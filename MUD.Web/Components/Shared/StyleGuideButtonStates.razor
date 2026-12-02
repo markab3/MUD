@@ -1,0 +1,15 @@
+@* The four states of one live button side by side (style guide page): normal, hover, pressed, disabled. Hover and pressed are the site's own rules held on by a class
+   (.mud-sg-hover, .mud-sg-pressed in mobile.css) so they can be seen at rest; disabled is the real attribute. The buttons do nothing (type="button"). *@
+<div class="mud-sg-states@(Wide ? " mud-sg-states-wide" : null)">
+    <figure><button type="button" class="mud-btn @Css">@Label</button><figcaption>normal</figcaption></figure>
+    <figure><button type="button" class="mud-btn @Css mud-sg-hover">@Label</button><figcaption>hover</figcaption></figure>
+    <figure><button type="button" class="mud-btn @Css mud-sg-pressed">@Label</button><figcaption>pressed</figcaption></figure>
+    <figure><button type="button" class="mud-btn @Css" disabled>@Label</button><figcaption>disabled</figcaption></figure>
+</div>
+
+@code {
+    [Parameter] public string Css { get; set; } = string.Empty;
+    [Parameter] public string Label { get; set; } = "Button";
+    // A button that spans its line (the Long teal button): each state takes a full row.
+    [Parameter] public bool Wide { get; set; }
+}

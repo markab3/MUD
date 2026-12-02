@@ -485,6 +485,67 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + var(--mud-frame) + env(
   .mud-character-facts dt { margin-top: 0; font-size: 1rem; }
 }
 
+
+/* Style guide page (/admin/style-guide, StyleGuide.razor; names in specs/STYLE_GUIDE.md "Names"). Each entry draws the site's own classes; only the layout is new. Palette variables only.
+   The samples are the real elements made static (the sticky header, the fixed frame and Save bar, the sliding drawer sit in the flow here). Hover and pressed are the site's own rules held on
+   by a class (.mud-sg-hover, .mud-sg-pressed) so the states can be seen side by side. Pieces cut from panel-border.webp (288px: four 72px corners, drawn at 36px => the file at 144px) are
+   shown at the size the site draws them. */
+.mud-sg-list { list-style: none; margin: 0; padding: 0; }
+.mud-sg-entry { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--mud-border-soft); min-width: 0; }
+.mud-sg-entry:first-child { border-top: 0; padding-top: 0; }
+.mud-sg-sample, .mud-sg-text { min-width: 0; }
+.mud-sg-name { display: block; font-size: 1.1rem; user-select: text; }
+.mud-sg-where { margin: 2px 0 0; overflow-wrap: anywhere; }
+@media (min-width: 600px) { .mud-sg-entry { flex-direction: row; align-items: flex-start; gap: 16px; } .mud-sg-sample { flex: 1 1 60%; } .mud-sg-text { flex: 1 1 40%; } }
+.mud-sg-pair, .mud-sg-row, .mud-sg-states { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.mud-sg-pair > * { flex: 1 1 140px; min-width: 0; }
+.mud-sg-stack { display: flex; flex-direction: column; gap: 8px; }
+.mud-sg-stack > * { margin: 0; flex: 0 0 auto; min-width: 0; }
+.mud-sg-row label { display: inline-flex; align-items: center; gap: 6px; min-height: var(--mud-hit); }
+.mud-sg-sample figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.mud-sg-sample figcaption { font-size: 0.8rem; font-style: italic; color: var(--mud-text-soft); }
+.mud-sg-states figure { flex: 0 1 auto; }
+.mud-sg-states-wide figure { flex: 1 1 100%; align-items: stretch; }
+.mud-sg-states .mud-btn { max-width: 100%; }
+.mud-sg-hover { filter: brightness(1.12); }
+.mud-sg-pressed { filter: brightness(0.82); }
+.mud-btn-danger.mud-sg-hover, .mud-btn-danger.mud-sg-pressed { background-color: var(--mud-red-deep); background-image: var(--mud-tex-teal), var(--mud-grain), linear-gradient(180deg, var(--mud-red-deep), var(--mud-red-deep)); }
+.mud-sg-header.mud-topbar { position: relative; top: auto; z-index: auto; width: 100%; }
+.mud-sg-header .mud-title { pointer-events: none; }
+.mud-sg-bar { margin: 0; }
+/* The Section bar samples sit inside a group section, where the site's rule for a section nested in a section (Quiet entries) would apply; these two rules put the real bar back
+   (same tokens as ".mud-collapse > summary" and its arrow, one more class of weight). */
+.mud-collapse .mud-sg-bar.mud-collapse > summary { --cap: 24px; min-height: 52px; gap: 12px; padding: 0 4px; color: var(--mud-on-dark); font-variant: small-caps; letter-spacing: 0.02em; text-shadow: 0 1px 0 var(--mud-bevel-dark);
+  border: 0 solid var(--mud-stone-deep); border-width: 0 var(--cap); border-image-source: var(--mud-img-bar-caps); border-image-slice: 0 48 0 48; border-image-width: 0 var(--cap) 0 var(--cap); border-image-outset: 0; border-image-repeat: stretch;
+  background-color: var(--mud-teal-dark); background-image: linear-gradient(var(--mud-shade), var(--mud-shade)), var(--mud-img-bar-mid); background-repeat: no-repeat, repeat-x; background-size: 100% 100%, auto 100%; background-clip: padding-box; }
+.mud-collapse .mud-sg-bar.mud-collapse > summary:hover { filter: brightness(1.12); }
+@media not (prefers-contrast: more) { .mud-collapse .mud-sg-bar.mud-collapse > summary::before { width: 26px; height: 19px; filter: none; } }
+.mud-sg-on-teal { padding: 8px 16px; background: var(--mud-teal-dark); }
+.mud-sg-on-teal figcaption { color: var(--mud-on-dark); }
+.mud-sg-arrow { display: block; width: 26px; height: 19px; background: var(--mud-img-arrow) center / contain no-repeat; }
+.mud-sg-arrow-right { transform: rotate(-90deg); }
+.mud-sg-frame-box { position: relative; height: 140px; background: var(--mud-page); overflow: hidden; }
+.mud-sg-frame.mud-frame { position: absolute; z-index: auto; }
+.mud-sg-frame .mud-frame-sw, .mud-sg-frame .mud-frame-se { display: block; }
+.mud-sg-pinbar.mud-pinbar { position: relative; bottom: auto; width: auto; margin: 0; z-index: auto; }
+.mud-sg-panel-short.mud-panel { margin: 0 0 12px; }
+.mud-sg-panel-tall.mud-panel { margin: 0; min-height: 200px; }
+.mud-sg-border-only { box-sizing: border-box; width: 160px; height: 100px; border: 36px solid var(--mud-border); border-image: var(--mud-img-panel-border) 72 / 36px / 0 round; }
+.mud-sg-corner, .mud-sg-edge, .mud-sg-fill { display: block; flex: 0 0 auto; background-image: var(--mud-img-panel-border); background-repeat: no-repeat; background-size: 144px 144px; }
+.mud-sg-corner { width: 36px; height: 36px; }
+.mud-sg-corner-tl { background-position: 0 0; }
+.mud-sg-corner-tr { background-position: -108px 0; }
+.mud-sg-corner-bl { background-position: 0 -108px; }
+.mud-sg-corner-br { background-position: -108px -108px; }
+.mud-sg-edge-top, .mud-sg-edge-bottom { width: 72px; height: 36px; }
+.mud-sg-edge-left, .mud-sg-edge-right { width: 36px; height: 72px; }
+.mud-sg-edge-top { background-position: -36px 0; }
+.mud-sg-edge-bottom { background-position: -36px -108px; }
+.mud-sg-edge-left { background-position: 0 -36px; }
+.mud-sg-edge-right { background-position: -108px -36px; }
+.mud-sg-fill { width: 100%; height: 128px; background-color: var(--mud-parchment-light); background-image: var(--mud-panel-veil), var(--mud-img-panel-fill); background-size: 100% 100%, 128px 128px; background-repeat: no-repeat, repeat; border: 1px solid var(--mud-border-soft); box-sizing: border-box; }
+.mud-sg-drawer.mud-drawer { position: relative; transform: none; transition: none; width: 100%; max-width: var(--mud-drawer-w); overflow: visible; }
+@media (prefers-contrast: more) { .mud-sg-border-only { border: 2px solid var(--mud-text); } .mud-sg-corner, .mud-sg-edge { background-image: none; border: 1px dashed var(--mud-text); box-sizing: border-box; } }
 /* Room behaviors (read-only): stacked cards at every width; the config is a details block that scrolls inside itself. */
 .mud-behaviors { list-style: none; padding: 0; margin: 0 0 12px; }
 .mud-behavior { padding: 12px; margin-bottom: 12px; min-width: 0; }

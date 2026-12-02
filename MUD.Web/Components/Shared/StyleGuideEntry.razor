@@ -1,0 +1,18 @@
+@* One entry of the style guide page (WEB.md "Style guide page"): the rendered element on one side, its NAME in bold (selectable text) and the one-line description of where
+   the site uses it under the name. The id is built from the name (sg-panel-border), so a name is also an address. CSS: .mud-sg-entry. *@
+<li class="mud-sg-entry" id="@Id">
+    <div class="mud-sg-sample">@ChildContent</div>
+    <div class="mud-sg-text">
+        <strong class="mud-sg-name">@Name</strong>
+        <p class="mud-sg-where">@Where</p>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Where { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // "Cream button (gold)" -> "sg-cream-button-gold"
+    public string Id => "sg-" + System.Text.RegularExpressions.Regex.Replace(Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+}

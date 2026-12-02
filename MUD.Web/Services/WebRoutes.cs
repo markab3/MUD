@@ -66,6 +66,7 @@ public static class WebRoutes
     public static string BehaviorEntry(string module, string type) => Behaviors + "#" + MUD.Web.Components.Pages.BehaviorsPresenter.AnchorId(module, type);
     public const string Update = Prefix + "/admin/update";
     public const string Usage = Prefix + "/admin/usage";
+    public const string StyleGuide = Prefix + "/admin/style-guide";
     public const string Areas = Prefix + "/creator/areas";
     public const string AreaNew = Areas + "/new";
     public const string AreaEditPage = Areas + "/edit";

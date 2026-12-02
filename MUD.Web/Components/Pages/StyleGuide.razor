@@ -1,0 +1,194 @@
+@page "/admin/style-guide"
+@attribute [Authorize(Policy = WebPolicies.AdminOnly)]
+@inject AssetVersions Assets
+<PageTitle>Style guide - Planar Realms</PageTitle>
+@* The owner's names for the artwork of the site (specs/STYLE_GUIDE.md "Names"; this page is the one place a new name is added). Every entry is the element drawn by the site's own
+   CSS, not a picture of its file. The live controls do nothing: buttons are type="button", links go to "#", nothing posts. The page reads nothing from core. *@
+<h1>Style guide</h1>
+<p class="mud-hint" id="sg-intro">Every piece of the site's artwork with the name to use when talking about it. Each is drawn here the way the site draws it, with its states side by side. The controls do nothing.</p>
+
+<details class="mud-section mud-collapse" id="sg-group-header" open>
+    <summary><h2>Header and bars</h2></summary>
+    <div class="mud-section-body">
+        <ul class="mud-sg-list">
+            <StyleGuideEntry Name="Stone header" Where="The top bar of every page: menu button at the left, logo in the middle, your name at the right.">
+                <div class="mud-topbar mud-sg-header">
+                    <button type="button" class="mud-menu-button" aria-label="Menu"><span class="mud-burger" aria-hidden="true"></span></button>
+                    <span class="mud-title"><img src="@Assets.Url("img/planar-realms-sword.webp")" width="144" height="54" alt="Planar Realms" /></span>
+                    <a class="mud-username" href="#" @onclick:preventDefault>Name</a>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Section bar" Where="The teal bar of every collapsible section on every page (the group bars of this page are Section bars); closed on the left, open on the right.">
+                <div class="mud-sg-pair">
+                    <details class="mud-collapse mud-sg-bar"><summary><h2>Closed</h2></summary></details>
+                    <details class="mud-collapse mud-sg-bar" open><summary><h2>Open</h2></summary></details>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Section arrow" Where="The arrow at the left of a Section bar: pointing down when the section is open, rotated to point right when it is closed.">
+                <div class="mud-sg-pair mud-sg-on-teal">
+                    <figure><span class="mud-sg-arrow" role="img" aria-label="Section arrow, down"></span><figcaption>down (open)</figcaption></figure>
+                    <figure><span class="mud-sg-arrow mud-sg-arrow-right" role="img" aria-label="Section arrow, rotated to the right"></span><figcaption>right (closed)</figcaption></figure>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Quiet entries" Where="The small framed rows of long lists (modules, behaviors, a section inside a section); they use the Panel border instead of the Section bar.">
+                <div class="mud-sg-pair">
+                    <details class="mud-collapse mud-module"><summary>Closed entry</summary></details>
+                    <details class="mud-collapse mud-module" open><summary>Open entry</summary></details>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Page frame" Where="The carved stone and metal frame around the edge of the window on every page; this page's own edge is one.">
+                <div class="mud-sg-frame-box"><div class="mud-frame mud-sg-frame" aria-hidden="true"><span class="mud-frame-corner mud-frame-nw"></span><span class="mud-frame-corner mud-frame-ne"></span><span class="mud-frame-corner mud-frame-sw"></span><span class="mud-frame-corner mud-frame-se"></span></div></div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Pinned Save bar" Where="The strip at the bottom of every edit page that holds the full-width Save button (a Long teal button).">
+                <div class="mud-pinbar mud-sg-pinbar"><button type="button" class="mud-btn mud-btn-primary mud-btn-block mud-save">Save</button></div>
+            </StyleGuideEntry>
+        </ul>
+    </div>
+</details>
+
+<details class="mud-section mud-collapse" id="sg-group-panels" open>
+    <summary><h2>Panels</h2></summary>
+    <div class="mud-section-body">
+        <ul class="mud-sg-list">
+            <StyleGuideEntry Name="Panel" Where="The body of every open section and the other large boxes (confirm dialog, draft notice, character); any height, a short one and a tall one are shown.">
+                <div class="mud-panel mud-sg-panel-short">Short Panel</div>
+                <div class="mud-panel mud-sg-panel-tall"><p>Tall Panel</p><p>The corners keep their shape and the edges repeat, so the Panel grows with its content.</p></div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Panel border" Where="The metal frame around every Panel (four corners and four repeating edges in one picture); shown here with the middle empty.">
+                <div class="mud-sg-border-only" role="img" aria-label="Panel border"></div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Panel corner" Where="The four corners of the Panel border, kept at their own shape however big the Panel is: top left, top right, bottom left, bottom right.">
+                <div class="mud-sg-row">
+                    <span class="mud-sg-corner mud-sg-corner-tl" role="img" aria-label="Panel corner, top left"></span>
+                    <span class="mud-sg-corner mud-sg-corner-tr" role="img" aria-label="Panel corner, top right"></span>
+                    <span class="mud-sg-corner mud-sg-corner-bl" role="img" aria-label="Panel corner, bottom left"></span>
+                    <span class="mud-sg-corner mud-sg-corner-br" role="img" aria-label="Panel corner, bottom right"></span>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Panel edge" Where="The four sides of the Panel border between the corners; they repeat along the side to any length: top, bottom, left, right.">
+                <div class="mud-sg-row">
+                    <span class="mud-sg-edge mud-sg-edge-top" role="img" aria-label="Panel edge, top"></span>
+                    <span class="mud-sg-edge mud-sg-edge-bottom" role="img" aria-label="Panel edge, bottom"></span>
+                    <span class="mud-sg-edge mud-sg-edge-left" role="img" aria-label="Panel edge, left"></span>
+                    <span class="mud-sg-edge mud-sg-edge-right" role="img" aria-label="Panel edge, right"></span>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Panel fill" Where="The repeating parchment inside every Panel (with a light veil so the text stays readable).">
+                <div class="mud-sg-fill" role="img" aria-label="Panel fill"></div>
+            </StyleGuideEntry>
+        </ul>
+    </div>
+</details>
+
+<details class="mud-section mud-collapse" id="sg-group-buttons" open>
+    <summary><h2>Buttons</h2></summary>
+    <div class="mud-section-body">
+        <ul class="mud-sg-list">
+            <StyleGuideEntry Name="Long teal button" Where="A primary button that spans its line: the Save button of the Pinned Save bar and every full-width primary button.">
+                <StyleGuideButtonStates Css="mud-btn-primary mud-btn-block" Label="Save" Wide="true" />
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Cream button (gold)" Where="Secondary buttons everywhere (Back, range buttons, Reload, the Cancel of a Confirm dialog).">
+                <StyleGuideButtonStates Css="" Label="Button" />
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Teal button (gold)" Where="Primary buttons that do not span their line (New, Open room).">
+                <StyleGuideButtonStates Css="mud-btn-primary" Label="Button" />
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Cream button (bronze)" Where="Not used on any page yet; available for a quieter secondary action.">
+                <StyleGuideButtonStates Css="mud-btn-bronze" Label="Button" />
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Teal button (silver)" Where="Not used on any page yet; available for a second kind of primary action.">
+                <StyleGuideButtonStates Css="mud-btn-silver" Label="Button" />
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Danger button" Where="Destructive actions (Delete, the Confirm of a Confirm dialog); the one red button, no red picture exists so it keeps its earlier look.">
+                <StyleGuideButtonStates Css="mud-btn-danger" Label="Delete" />
+            </StyleGuideEntry>
+        </ul>
+    </div>
+</details>
+
+<details class="mud-section mud-collapse" id="sg-group-forms" open>
+    <summary><h2>Form controls</h2></summary>
+    <div class="mud-section-body">
+        <ul class="mud-sg-list">
+            <StyleGuideEntry Name="Text input" Where="Every one-line field of every form (names, keys, filters, passwords); normal above, disabled below.">
+                <div class="mud-sg-stack">
+                    <input type="text" value="Sample text" aria-label="Text input, normal" />
+                    <input type="text" value="Disabled" disabled aria-label="Text input, disabled" />
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Select" Where="Choosing one existing record (an area, a terrain type, a role); the native dropdown with the themed arrow.">
+                <div class="mud-sg-stack">
+                    <select aria-label="Select, normal"><option>First choice</option><option>Second choice</option></select>
+                    <select disabled aria-label="Select, disabled"><option>Disabled</option></select>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Checkbox" Where="Yes or no options on forms (dangling room, the list filters); unchecked, checked and disabled.">
+                <div class="mud-sg-row">
+                    <label><input type="checkbox" /> Off</label>
+                    <label><input type="checkbox" checked /> On</label>
+                    <label><input type="checkbox" disabled /> Disabled</label>
+                </div>
+            </StyleGuideEntry>
+        </ul>
+    </div>
+</details>
+
+<details class="mud-section mud-collapse" id="sg-group-messages" open>
+    <summary><h2>Messages</h2></summary>
+    <div class="mud-section-body">
+        <ul class="mud-sg-list">
+            <StyleGuideEntry Name="Notice" Where="A message above or inside a page: ok after a save, warning for a caution, error when something failed.">
+                <div class="mud-sg-stack">
+                    <p class="mud-ok" role="status">ok: Saved.</p>
+                    <p class="mud-link-warn" role="status">warning: This link points nowhere yet.</p>
+                    <p class="mud-error" role="alert">error: Could not save.</p>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Confirm dialog" Where="The box that asks before a destructive action (delete, regenerate, stop); a Danger button to confirm and a Cream button (gold) to cancel.">
+                <ConfirmDialog Text="Delete this? This cannot be undone." ConfirmText="Delete" Label="Confirm dialog sample" />
+            </StyleGuideEntry>
+        </ul>
+    </div>
+</details>
+
+<details class="mud-section mud-collapse" id="sg-group-other" open>
+    <summary><h2>Other</h2></summary>
+    <div class="mud-section-body">
+        <ul class="mud-sg-list">
+            <StyleGuideEntry Name="Badge" Where="A small pill that says a state or kind (module state, hooks); plain, ok, warning, bad.">
+                <div class="mud-sg-row">
+                    <span class="mud-badge">plain</span>
+                    <span class="mud-badge mud-badge-ok">ok</span>
+                    <span class="mud-badge mud-badge-warn">warning</span>
+                    <span class="mud-badge mud-badge-bad">bad</span>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Link" Where="Text links on parchment (to an area, a room, a behavior): deep blue and underlined.">
+                <p><a href="#" @onclick:preventDefault>A sample link</a></p>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Progress bar" Where="The usage bar of the Usage page: teal when low, gold from 70%, red from 85%.">
+                <div class="mud-sg-stack">
+                    <div class="mud-usage-bar mud-usage-ok" role="progressbar" aria-label="Progress bar, low" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><div class="mud-usage-fill" style="width: 40%"></div></div>
+                    <div class="mud-usage-bar mud-usage-warn" role="progressbar" aria-label="Progress bar, warning" aria-valuemin="0" aria-valuemax="100" aria-valuenow="75"><div class="mud-usage-fill" style="width: 75%"></div></div>
+                    <div class="mud-usage-bar mud-usage-high" role="progressbar" aria-label="Progress bar, high" aria-valuemin="0" aria-valuemax="100" aria-valuenow="90"><div class="mud-usage-fill" style="width: 90%"></div></div>
+                </div>
+            </StyleGuideEntry>
+            <StyleGuideEntry Name="Drawer menu" Where="The pull-out menu from the menu button: carved stone, small headings, one link per page; the current page is marked.">
+                <div class="mud-drawer mud-orn-stone mud-sg-drawer">
+                    <nav aria-label="Drawer menu sample">
+                        @foreach (var group in NavMenu.SectionsFor(creatorOrAdmin: false, admin: true))
+                        {
+                            <h2 class="mud-nav-heading">@group.Heading</h2>
+                            <ul>
+                                @foreach (var item in group.Items)
+                                {
+                                    <li><a href="#" class="@(item.Href == WebRoutes.StyleGuide ? "active" : null)" @onclick:preventDefault>@item.Label</a></li>
+                                }
+                            </ul>
+                        }
+                    </nav>
+                </div>
+            </StyleGuideEntry>
+        </ul>
+    </div>
+</details>
