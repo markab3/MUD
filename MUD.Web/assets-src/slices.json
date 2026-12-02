@@ -5,13 +5,13 @@
   "bar": {
     "note": "Collapsed 'NPC templates' bar. Left cap cut, right cap mirrored. Teal fill knocked out (CSS paints it).",
     "box": [30, 1238, 1000, 1345], "seed_x": 600, "lum_min": 36, "feather": 2,
-    "cap": 64, "feather": 14, "mid": 8, "mid_x": [500, 820]
+    "cap": 64, "feather": 14, "mid": 8, "mid_x": [500, 820], "squeeze": [38, 62]
   },
   "quiet": { "note": "Rail profile = rows of the bar's top rail (outer dark line to inner dark line).", "rows": [6, 22] },
   "save": {
     "note": "Save bar: left finial cut, right mirrored. Teal knocked out; the dark recess and the gem stay.",
     "box": [40, 1352, 990, 1494], "seed_x": 700, "lum_min": 36, "feather": 2,
-    "cap": 130, "mid": 8, "mid_x": [660, 860]
+    "cap": 100, "mid": 8, "mid_x": [660, 860], "tip_run": 6
   },
   "btn": {
     "note": "Beige 'All item templates' button: four real corners; interior knocked out.",
@@ -47,7 +47,8 @@
   "chevron-open": { "box": [95, 722, 140, 772], "lum": 150 },
   "textures": {
     "tex-teal": { "box": [492, 722, 880, 790], "blur": 0, "lowpass": 10, "sigma": 1.5, "white": 0.17, "black": 0.34, "tint": [190, 240, 240] },
-    "tex-parchment": { "box": [680, 840, 900, 990], "blur": 0, "lowpass": 12, "sigma": 1.5, "white": 0.34, "black": 0.12, "tint": [255, 255, 255] },
+    "tex-parchment": { "box": [680, 840, 900, 990], "blur": 0, "lowpass": 5, "sigma": 1.7, "white": 0.16, "black": 0.08, "tint": [255, 255, 255] },
+    "tex-ground": { "box": [690, 836, 860, 990], "blur": 0, "lowpass": 4, "sigma": 1.6, "white": 0.12, "black": 0.08, "tint": [255, 255, 255] },
     "tex-stone": { "box": [130, 42, 300, 158], "blur": 0, "lowpass": 10, "sigma": 1.5, "white": 0.18, "black": 0.45, "tint": [200, 222, 232] }
   },
   "fill_stats": {

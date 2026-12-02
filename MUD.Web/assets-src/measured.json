@@ -6,8 +6,8 @@
  "files": {
   "bar.webp": {
    "w": 136,
-   "h": 103,
-   "kb": 4.7
+   "h": 79,
+   "kb": 4.2
   },
   "quiet.webp": {
    "w": 40,
@@ -15,14 +15,14 @@
    "kb": 0.4
   },
   "save.webp": {
-   "w": 268,
+   "w": 208,
    "h": 140,
-   "kb": 6.5
+   "kb": 7.5
   },
   "bar-red.webp": {
    "w": 136,
-   "h": 103,
-   "kb": 4.6
+   "h": 79,
+   "kb": 4.0
   },
   "btn.webp": {
    "w": 32,
@@ -82,7 +82,12 @@
   "tex-parchment.webp": {
    "w": 220,
    "h": 150,
-   "kb": 47.7
+   "kb": 44.7
+  },
+  "tex-ground.webp": {
+   "w": 170,
+   "h": 154,
+   "kb": 35.1
   },
   "tex-stone.webp": {
    "w": 170,
@@ -92,9 +97,13 @@
  },
  "bar": {
   "w": 136,
-  "h": 103,
+  "h": 79,
   "cap": 64,
-  "mid": 8
+  "mid": 8,
+  "squeeze": [
+   38,
+   62
+  ]
  },
  "quiet": {
   "w": 40,
@@ -102,9 +111,9 @@
   "rail": 16
  },
  "save": {
-  "w": 268,
+  "w": 208,
   "h": 140,
-  "cap": 130,
+  "cap": 100,
   "mid": 8
  },
  "btn": {
@@ -168,9 +177,16 @@
   "tex-parchment": {
    "w": 220,
    "h": 150,
-   "white_max": 0.34,
-   "black_max": 0.12,
-   "white_mean": 0.085
+   "white_max": 0.16,
+   "black_max": 0.08,
+   "white_mean": 0.036
+  },
+  "tex-ground": {
+   "w": 170,
+   "h": 154,
+   "white_max": 0.12,
+   "black_max": 0.08,
+   "white_mean": 0.028
   },
   "tex-stone": {
    "w": 170,

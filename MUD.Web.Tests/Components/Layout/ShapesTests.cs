@@ -56,15 +56,15 @@ public class ShapesTests
     [Fact]
     public void TheBar_IsARasterSliceOfTheMockup_WithTheSliceNumbersOfItsFile()
     {
-        // A nine-slice: 64 px caps (the bracket and gem corners) left and right, 51 px top and bottom of the 136x103 source; the file is the 2x asset, shown at 0.5.
+        // A nine-slice: 64 px caps (the bracket and gem corners) left and right, 39 px top and bottom of the 136x79 source (the mockup's 103 px bar with the plain rows between its two brackets taken out); shown at 0.72.
         var (w, h) = WebpSize("bar.webp");
-        Assert.Equal((136, 103), (w, h));
+        Assert.Equal((136, 79), (w, h));
         Assert.Equal((w, h), WebpSize("bar-red.webp"));
-        Assert.Contains("--mud-edge-bar: url(../img/bar.webp) 51 64 51 64 / var(--mud-bar-edge) / 4px stretch;", Css);
-        Assert.Contains("--mud-edge-bar-red: url(../img/bar-red.webp) 51 64 51 64 / var(--mud-bar-edge) / 4px stretch;", Css);
-        Assert.Equal("26px 32px", Var("--mud-bar-edge"));   // 0.5 css px per source px on a phone: a 26px rail top and bottom inside a 56px bar
+        Assert.Contains("--mud-edge-bar: url(../img/bar.webp) 39 64 39 64 / var(--mud-bar-edge) / 4px stretch;", Css);
+        Assert.Contains("--mud-edge-bar-red: url(../img/bar-red.webp) 39 64 39 64 / var(--mud-bar-edge) / 4px stretch;", Css);
+        Assert.Equal("28px 46px", Var("--mud-bar-edge"));   // 0.72 css px per source px: a 28px edge (12px rail plus the bracket) top and bottom inside a 56px bar, brackets 46px wide
         Assert.DoesNotMatch(@"--mud-bar-edge: 31px", Css);   // the bar stays 44-56px high at every width, so its image is never scaled up
-        Assert.True(51 + 51 < h && 64 + 64 < w);   // a middle slice exists in both directions
+        Assert.True(39 + 39 < h && 64 + 64 < w);   // a middle slice exists in both directions
     }
 
     [Fact]
@@ -80,11 +80,11 @@ public class ShapesTests
     public void TheSaveBar_HasPointedFinialsFromTheMockup_BothEnds()
     {
         var (w, h) = WebpSize("save.webp");
-        Assert.Equal((268, 140), (w, h));
-        Assert.Contains("--mud-edge-save: url(../img/save.webp) 0 130 0 130 / 0 48px 0 48px / 0 stretch;", Css);   // 130 px finials, mirrored, a stretchable middle
+        Assert.Equal((208, 140), (w, h));
+        Assert.Contains("--mud-edge-save: url(../img/save.webp) 0 100 0 100 fill / 0 46px 0 46px / 0 stretch;", Css);   // 100 px finials, mirrored, a stretchable middle
         var rule = Regex.Match(Css, @"^\.mud-pinbar \.mud-btn-primary \{[^}]*\}", RegexOptions.Multiline).Value;
         Assert.Contains("border-image: var(--mud-edge-save)", rule);
-        Assert.Contains("min-height: 52px", rule);
+        Assert.Contains("min-height: 64px", rule);
     }
 
     [Fact]
@@ -178,11 +178,51 @@ public class ShapesTests
         if (surface == "--mud-parchment-dark") { Assert.True(Contrast.Ratio(Var("--mud-text-soft"), worst) >= 4.5, "soft ink on the darkest well"); }
     }
 
+    [Theory]
+    [InlineData("--mud-page", "tex-ground")]
+    [InlineData("--mud-panel", "tex-parchment")]
+    public void EveryInk_OnTheGreyPageAndPanel_MeetsAA_AtTheDarkestPixelOfTheirTexture(string surface, string texture)
+    {
+        // Round 3: the page and the open panel are the mockup's grey, not near-white. The darkest pixel is the surface under the texture's black at its measured maximum
+        // (assets-src/measured.json), then the grain, then (page only) the vignette's ink at its alpha.
+        var black = TexMax(texture, "black_max");
+        var worst = Blend(Var(surface), new[] { 0.0, 0.0, 0.0 }, black);
+        worst = Blend(worst, new[] { 0.16, 0.2, 0.22 }, double.Parse(Regex.Match(Css, @"0 0 0 ([.\d]+) 0'").Groups[1].Value, CultureInfo.InvariantCulture));
+        if (surface == "--mud-page") { worst = Blend(worst, new[] { 20 / 255.0, 28 / 255.0, 32 / 255.0 }, 0.05); }
+        foreach (var ink in new[] { "--mud-text", "--mud-text-soft", "--mud-link", "--mud-link-visited", "--mud-link-hover", "--mud-red", "--mud-ok", "--mud-teal-dark" })
+        {
+            Assert.True(Contrast.Ratio(Var(ink), worst) >= 4.5, ink + " on the darkest " + surface + " pixel " + worst + " = " + Contrast.Ratio(Var(ink), worst).ToString("0.00"));
+        }
+        Assert.True(TexMax(texture, "white_max") <= 0.20);
+    }
+
+    [Fact]
+    public void ThePageAndThePanel_AreGrey_NotNearWhite()
+    {
+        // The mockup's page is about #B0B1B0 and its panel #C6C5C3; the real page is lighter only as far as AA under the texture needs. The old near-white was #E8ECEC / #F6F8F8.
+        int Lum(string hex) => (Convert.ToInt32(hex.Substring(1, 2), 16) + Convert.ToInt32(hex.Substring(3, 2), 16) + Convert.ToInt32(hex.Substring(5, 2), 16)) / 3;
+        Assert.True(Lum(Var("--mud-page")) <= 222, "page " + Var("--mud-page"));
+        Assert.True(Lum(Var("--mud-panel")) <= 224, "panel " + Var("--mud-panel"));
+        Assert.Matches(@"\.mud-collapse > \.mud-section-body \{[^}]*background: var\(--mud-panel\)", Css);
+        Assert.Matches(@"body \{[^}]*var\(--mud-mottle\)", Css);
+        Assert.Contains("--mud-mottle: var(--mud-tex-ground);", Css);
+    }
+
+    [Fact]
+    public void TheSaveBar_IsAsWideAsTheContentColumn_OnThePageGround_WithNoDarkBand()
+    {
+        var bar = Regex.Match(Css, @"^\.mud-pinbar \{[^}]*\}", RegexOptions.Multiline).Value;
+        Assert.Contains("background-color: var(--mud-page)", bar);
+        Assert.DoesNotContain("--mud-stone", bar);
+        Assert.Contains("--mud-tex-ground", bar);
+    }
+
     [Fact]
     public void TheTextureOverlays_AreNoStrongerThanTheContrastTestsAssume()
     {
         Assert.True(TexMax("tex-teal", "white_max") <= 0.20);
         Assert.True(TexMax("tex-parchment", "black_max") <= 0.12);
+        Assert.True(TexMax("tex-ground", "black_max") <= 0.12);
         Assert.True(TexMax("tex-stone", "white_max") <= 0.20);   // white-on-stone is measured in FrameAndHeaderTests
     }
 
@@ -198,7 +238,7 @@ public class ShapesTests
     public void PrefersContrastMore_GivesPlainBorders_AndFlatTeal()
     {
         var block = Regex.Match(Css, @"@media \(prefers-contrast: more\) \{.*?\n\}", RegexOptions.Singleline).Value;
-        foreach (var token in new[] { "--mud-edge-bar", "--mud-edge-bar-red", "--mud-edge-bar-sm", "--mud-edge-bar-sm-red", "--mud-edge-quiet", "--mud-edge-btn", "--mud-edge-btn-off", "--mud-edge-field", "--mud-edge-save", "--mud-edge-panel", "--mud-chevron-closed", "--mud-chevron-open", "--mud-tex-teal", "--mud-tex-parchment", "--mud-tex-stone" })
+        foreach (var token in new[] { "--mud-edge-bar", "--mud-edge-bar-red", "--mud-edge-bar-sm", "--mud-edge-bar-sm-red", "--mud-edge-quiet", "--mud-edge-btn", "--mud-edge-btn-off", "--mud-edge-field", "--mud-edge-save", "--mud-edge-panel", "--mud-chevron-closed", "--mud-chevron-open", "--mud-tex-teal", "--mud-tex-parchment", "--mud-tex-ground", "--mud-tex-stone" })
         {
             Assert.Contains(token + ": none", block);
         }

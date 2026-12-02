@@ -227,9 +227,14 @@ def make_bar():
     # between the rails the cap's last columns must be empty, or the fill's dark recess line shows as ticks where the cap meets the middle
     cap[rt + 1:cap.shape[0] - rb - 1, d["cap"] - 6:, 3] = 0
     out = assemble3(cap, mid, mirror(cap))
+    # Squeeze: the mockup's bar is 103 px tall because its brackets are tall; a bar of 44-56 css px could only show them at half scale (rails 8 css px). The rows between the
+    # upper and the lower bracket hold nothing but the plain vertical stretch of the bracket's edge, so `squeeze` removes them: the bar is shorter in source pixels and
+    # every pixel that is left is the mockup's own, shown at 0.75 (rails 13 css px, brackets 48 css px wide) in a 56px bar.
+    s0, s1 = d["squeeze"]
+    out = np.delete(out, np.arange(s0, s1), axis=0)
     MEASURED["rails"] = {"top": rt, "bottom": rb}
-    save("bar", out, "rail top %d bottom %d, height %d" % (top, bottom, out.shape[0]))
-    MEASURED["bar"] = {"w": out.shape[1], "h": out.shape[0], "cap": d["cap"], "mid": d["mid"]}
+    save("bar", out, "rail top %d bottom %d, height %d (squeezed rows %d-%d)" % (top, bottom, out.shape[0], s0, s1))
+    MEASURED["bar"] = {"w": out.shape[1], "h": out.shape[0], "cap": d["cap"], "mid": d["mid"], "squeeze": [s0, s1]}
     return out
 
 
@@ -260,7 +265,8 @@ def make_save():
     x0, y0, x1, y1 = d["box"]
     full = cut(d["box"])
     ys, xs = np.where(full[..., 3] > 0)
-    left = int(xs.min())
+    # stray specks (the mockup's own dust) sit left of the finial's tip: the cap starts at the first column with a real run of pixels, flush at the tip
+    left = int(np.where((full[..., 3] > 0).sum(axis=0) >= d.get("tip_run", 6))[0].min())
     top = int(ys.min())
     bottom = int(ys.max()) + 1
     full = full[top:bottom]
