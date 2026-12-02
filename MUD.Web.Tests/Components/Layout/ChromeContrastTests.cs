@@ -56,7 +56,7 @@ public class ChromeContrastTests
         Assert.Single(Regex.Matches(Css, @"^\.mud-orn-stone \{", RegexOptions.Multiline));
         Assert.Matches(@"@media \(prefers-contrast: more\) \{ \.mud-orn-stone \{ background-image: none; \} \}", Css);
         var nav = File.ReadAllText(Path.Combine(Harness.Root(), "MUD.Web", "Components", "Layout", "NavShell.razor"));
-        Assert.Contains("class=\"mud-topbar mud-orn-stone mud-orn-bevel\"", nav);
+        Assert.Contains("class=\"mud-topbar\"", nav);
         Assert.Contains("class=\"mud-drawer mud-orn-stone\"", nav);
     }
 }

@@ -5,7 +5,7 @@
 @inject AreaNavService Areas
 @* The one site chrome at every width (WEB_BLAZOR.md 5.2): a top bar (menu button, logo, user name; carved stone with a pointed lobe under the logo) and a pull-out menu from the left.
    Anonymous visitors get the bar with the title only. The menu is a modal dialog around a nav; focus and the Tab trap are in wwwroot/js/app.js. *@
-<header class="mud-topbar mud-orn-stone mud-orn-bevel">
+<header class="mud-topbar">
     <AuthorizeView>
         <Authorized>
             <button type="button" id="mud-menu-button" class="mud-menu-button" aria-label="Menu" aria-haspopup="dialog"
@@ -19,7 +19,6 @@
             <a class="mud-title" href="/"><img src="@Assets.Url("img/planar-realms-sword.webp")" width="144" height="54" alt="Planar Realms" /></a>
         </NotAuthorized>
     </AuthorizeView>
-    <span class="mud-lobe" aria-hidden="true"></span>
 </header>
 <AuthorizeView>
     <Authorized>

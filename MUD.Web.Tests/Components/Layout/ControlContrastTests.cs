@@ -80,18 +80,17 @@ public class ControlContrastTests
     [Fact]
     public void TheSectionBar_IsAtLeastTheHitArea_AboutFiftySixPx_AndTheArrowStaysFirst()
     {
-        // Correction 2: the bar grows to what the ornament needs (56px) and stays a flex row with the arrow first; the touch target is never below 44px.
-        Assert.Contains(".mud-collapse > summary { display: flex; align-items: center; gap: 12px; min-height: var(--mud-bar-min);", Css);
-        Assert.Equal("56px", Var("--mud-bar-min"));   // 56px on a phone (the same from 600px: the bar is 44-56px at every width): never below the 44px hit area
-        Assert.True(56 >= 44);
+        // Section bar (sliced artwork): 52px, a flex row with the arrow first; the touch target is never below 44px.
+        Assert.Contains(".mud-collapse > summary { --cap: 24px; display: flex; align-items: center; gap: 12px; min-height: 52px;", Css);
+        Assert.True(52 >= 44);
         Assert.Matches(@"\.mud-collapse > summary::before, \.mud-config > summary::before \{ content: """"; flex: 0 0 auto;", Css);
     }
 
     [Fact]
     public void ThePrefersContrastMoreBlock_DropsTheBarsGemsAndGradientToFlatColour()
     {
-        // The gems live in the bar edge images now: every edge token is none and the fill is flat teal.
-        Assert.Matches(@"@media \(prefers-contrast: more\) \{[^@]*--mud-edge-bar: none;[^@]*--mud-edge-save: none;[^@]*--mud-bar-fill: linear-gradient\(var\(--mud-teal-dark\), var\(--mud-teal-dark\)\);", Css);
+        // The artwork lives in images: every image token is none and the fill is flat teal.
+        Assert.Matches(@"@media \(prefers-contrast: more\) \{[^@]*--mud-img-bar-caps: none;[^@]*--mud-img-btn-long-caps: none;[^@]*--mud-bar-fill: linear-gradient\(var\(--mud-teal-dark\), var\(--mud-teal-dark\)\);", Css);
     }
 
     [Fact]

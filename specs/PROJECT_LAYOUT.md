@@ -125,7 +125,8 @@ Blazor Server with Fluent UI (WEB_BLAZOR.md, WEB.md). The website reaches core o
 | `MUD.Web/Services/` | Everything that is not a component: one `I<Area>Client` and its `Grpc<Area>Client` per admin area (all derive from `GrpcCoreClient`), authentication and circuit handling, login throttle, route constants, notices, endpoints | A Mongo or `MUD.Core` reference (forbidden, rule 2); markup | `ISessionClient`, `IAreaClient`, `GrpcCoreClient`, `WebRoutes` |
 | `MUD.Web/wwwroot/css/` | Static style: `mobile.css` (palette variables, mobile-first rules) | Component-specific style that belongs in a component | `mobile.css` |
 | `MUD.Web/wwwroot/js/` | The small scripts (`app.js`, `roommap.js`) | Logic that can live in a presenter | `app.js` |
-| `MUD.Web/wwwroot/img/` | Images | Anything else | `planar-realms-logo.png` |
+| `MUD.Web/wwwroot/img/` | Images (the sliced artwork as WebP, a few SVGs) | Anything else | `section-bar-caps.webp` |
+| `MUD.Web/art/` | The owner's UI sheet (`ui-slices/`) and `slice-ui.py`, the recipe that cuts it into `wwwroot/img` | Anything the site serves | `slice-ui.py` |
 
 UI rules for any page: see the owner's rules in WEB_BLAZOR.md (Website UI guidelines).
 

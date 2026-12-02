@@ -63,58 +63,50 @@
   --mud-lift: 0 1px 2px rgb(0 0 0 / 0.18);
   --mud-lift-up: 0 -2px 6px rgb(0 0 0 / 0.25);   /* the pinned bar's shadow, upward */
   --mud-bar-fill: linear-gradient(180deg, var(--mud-teal), var(--mud-teal-dark));
-  /* Shape tokens (restyle correction 3). Every edge is a RASTER SLICE of the owner's mockup (assets-src/style-mockup-area-editor.png, cut by assets-src/slice.py, recipe in
-     assets-src/slices.json), used as a nine-slice border-image: the carved border, the bracket corners and the pointed finials are the mockup's own pixels, the stretchable parts
-     are rails averaged from the mockup, and the INTERIOR is transparent so the theme colour and a tileable texture (also from the mockup) are painted by CSS. The numbers are
-     slice (source px) / width (css px, the source is shown at 0.5) / outset, matching the files. Nothing is clipped (no clip-path), so focus rings stay visible.
-       bar      img/bar.webp      loud section bar: thick carved metal rails, a bracket with a gem at each corner (136x103: caps 64 wide, an 8px stretchable middle)
-       bar-red  img/bar-red.webp  the same, hue-rotated to red (danger)
-       quiet    img/quiet.webp    nested entries: ONE rail of the same metal (the bar's top rail, mitred), no brackets
-       btn      img/btn.webp      secondary button: chamfered corners, dark outline, light top bevel, shadowed bottom (32x32, corner 12)
-       field    img/field.webp    inputs, selects, textareas: chamfered, dark outline, cream inner bevel (32x32, corner 12)
-       save     img/save.webp     the pinned Save bar: pointed finials with a gem (268x140, finials 130 wide, a stretchable middle)
-       panel    img/panel.webp    the open section's body: side rails and a bracket at each bottom corner
-       chevron-closed / -open      the mockup's own cream chevrons (right-pointing, down-pointing)
-       holder   img/holder.webp   the diamond round the chevron: the bar's own rail wrapped round a diamond (the mockup shows the chevron loose; see STYLE_GUIDE.md)
-       header   img/header.webp   the header band's carved rails and corner chunks (120x188: caps 56 wide, rails 19 / 21 high)
-       lobe     img/lobe.webp     the pointed lobe under the logo
-       frame    img/frame.webp    the page frame's rail (left, right, bottom); frame-corner.webp its scrollwork corner
-       tex-teal / tex-parchment / tex-stone   tileable luminance overlays cut from the mockup (white or black pixels at an alpha), laid over the theme colour
-     prefers-contrast: more, forced colours and print set every one of them to none (plain borders, flat colour). */
+  /* Artwork tokens (the owner's UI sheet, sliced by MUD.Web/art/slice-ui.py; names are the owner's: Stone header, Section bar, Section arrow, Panel border, Panel fill,
+     Long teal button, Cream button (gold), Teal button (gold), Cream button (bronze), Teal button (silver)). Each piece that varies in width is a 3-SLICE: a "-caps.webp" with the
+     LEFT END CAP and the RIGHT END CAP side by side (used as a border-image, slice 0 CAP 0 CAP, the cap's width as the left and right border, so the ends keep their shape at any
+     width) and a "-m.webp" MIDDLE tile that repeats along x between them (background, auto 100%). Every file is drawn at HALF its pixel size (2x the CSS height), so a 2x phone
+     shows one image pixel per device pixel. prefers-contrast: more sets every one of these to none: plain borders and flat teal. */
+  --mud-img-header-caps: url(../img/stone-header-caps.webp);
+  --mud-img-header-mid: url(../img/stone-header-m.webp);
+  --mud-img-header-centre: url(../img/stone-header-centre.webp);
+  --mud-img-bar-caps: url(../img/section-bar-caps.webp);
+  --mud-img-bar-mid: url(../img/section-bar-m.webp);
+  --mud-img-arrow: url(../img/section-arrow.webp);
+  --mud-img-panel-border: url(../img/panel-border.webp);
+  --mud-img-panel-fill: url(../img/panel-fill.webp);
+  --mud-img-btn-teal-caps: url(../img/teal-button-gold-caps.webp);
+  --mud-img-btn-teal-mid: url(../img/teal-button-gold-m.webp);
+  --mud-img-btn-long-caps: url(../img/long-teal-button-caps.webp);
+  --mud-img-btn-long-mid: url(../img/long-teal-button-m.webp);
+  --mud-img-btn-cream-caps: url(../img/cream-button-gold-caps.webp);
+  --mud-img-btn-cream-mid: url(../img/cream-button-gold-m.webp);
+  --mud-img-btn-bronze-caps: url(../img/cream-button-bronze-caps.webp);
+  --mud-img-btn-bronze-mid: url(../img/cream-button-bronze-m.webp);
+  --mud-img-btn-silver-caps: url(../img/teal-button-silver-caps.webp);
+  --mud-img-btn-silver-mid: url(../img/teal-button-silver-m.webp);
+  --mud-shade: rgb(0 0 0 / 0.25);   /* laid over the teal middles: the lightest pixel under the text is 7:1 with white (measured by slice-ui.py) */
+  --mud-shade-header: rgb(0 0 0 / 0.4);
+  --mud-panel-veil: linear-gradient(rgb(246 248 248 / 0.4), rgb(246 248 248 / 0.4));   /* over the Panel fill so link blue and ink keep 4.5:1 at its darkest pixel */
+  /* Kept from restyle correction 3 (not in this card): the danger treatment (img/bar-red.webp, no red slice exists), the fields, the page frame and the textures. */
   --mud-bar-edge: 28px 46px;   /* top-bottom, left-right widths of the bar image: 0.72 css px per source px (rails 12 px, brackets 46 px wide; the same from 600px) */
-  --mud-edge-bar: url(../img/bar.webp) 39 64 39 64 / var(--mud-bar-edge) / 4px stretch;
   --mud-edge-bar-red: url(../img/bar-red.webp) 39 64 39 64 / var(--mud-bar-edge) / 4px stretch;
-  --mud-edge-bar-sm: url(../img/bar.webp) 39 64 39 64 / 10px 16px 10px 16px / 2px stretch;
   --mud-edge-bar-sm-red: url(../img/bar-red.webp) 39 64 39 64 / 10px 16px 10px 16px / 2px stretch;
-  --mud-edge-quiet: url(../img/quiet.webp) 16 / 5px / 0 stretch;
-  --mud-edge-btn: url(../img/btn.webp) 12 / 6px / 0 stretch;
-  --mud-edge-btn-off: url(../img/btn.webp) 12 / 6px / 0 stretch;
   --mud-edge-field: url(../img/field.webp) 12 / 6px / 0 stretch;
-  --mud-edge-save: url(../img/save.webp) 0 100 0 100 fill / 0 46px 0 46px / 0 stretch;
-  --mud-edge-panel: url(../img/panel.webp) 8 40 52 40 / 0 28px 36px 28px / 0 0 6px 0 stretch;
-  --mud-edge-header: url(../img/header.webp) 19 56 21 56 / var(--mud-header-edge) / 0 stretch;
   --mud-edge-frame: url(../img/frame.webp) 24 / var(--mud-frame) / 0 stretch;
-  --mud-lobe: url(../img/lobe.webp);
   --mud-frame-corner: url(../img/frame-corner.webp);
-  --mud-holder: url(../img/holder.webp);
-  --mud-chevron-closed: url(../img/chevron-closed.webp);
-  --mud-chevron-open: url(../img/chevron-open.webp);
   --mud-select-chevron: url(../img/chevron.svg);
   --mud-tex-teal: url(../img/tex-teal.webp);              /* white at most 17% / black at most 30% over the fill (assets-src/measured.json; the contrast tests read it) */
   --mud-tex-parchment: url(../img/tex-parchment.webp);    /* white at most 16% / black at most 8% */
   --mud-tex-ground: url(../img/tex-ground.webp);          /* the page: white at most 12% / black at most 8% (the mockup's grey grain) */
   --mud-tex-stone: url(../img/tex-stone.webp);            /* white (200,222,232) at most 18% / black at most 40% */
-  --mud-bar-raster: linear-gradient(180deg, var(--mud-cyan-deep), var(--mud-teal-dark));   /* the fill under a raster bar: matches the mockup's own teal at both ends */
   --mud-bar-raster-red: linear-gradient(180deg, var(--mud-red), var(--mud-red-deep));
   --mud-metal: linear-gradient(180deg, var(--mud-metal-light), var(--mud-metal-dark));   /* the count badge and the chevron holder's metal */
   --mud-metal-light: #F2F6F8;
   --mud-metal-dark: #A7B2B9;
-  --mud-btn-fill: linear-gradient(180deg, var(--mud-btn-light), var(--mud-btn-dark));   /* secondary button: warm gray, light top, darker bottom */
   --mud-btn-light: #ECE8DF;
-  --mud-btn-dark: #CBC5B9;
   --mud-field-fill: #F7F6F1;   /* cream parchment of an input */
-  --mud-btn-hover-light: #E0DBD0;   /* secondary button, hovered */
-  --mud-btn-hover-dark: #BDB6A8;
   --mud-pressed: inset 0 2px 5px rgb(0 0 0 / 0.35);   /* secondary / primary button, pressed */
   --mud-rule: linear-gradient(90deg, var(--mud-gold), var(--mud-steel) 55%, transparent);
   --mud-serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif;
@@ -129,9 +121,9 @@
   --mud-frame: 14px;
   --mud-corner-w: 28px;
   --mud-corner-h: 40px;
-  --mud-lobe-w: 113px;
-  --mud-lobe-h: 20px;
-  --mud-header-edge: 8px 22px 8px 22px;   /* border widths of the header image: 0.4 css px per source px (19 / 56 / 21 / 56) */
+  --mud-header-cap: 30px;       /* Stone header: end caps and centre piece, the artwork at 76/88 of its size on a phone, 96/88 from 600px */
+  --mud-header-centre: 42px;
+  --mud-lobe-h: 12px;           /* space under the Stone header before the content (no hanging lobe: the spikes are inside the artwork) */
   --mud-logo-h: 54px;
   --mud-frame-shadow: inset 0 0 28px 4px rgb(10 16 20 / 0.45);   /* the content looks recessed behind the frame */
   --mud-ridge: inset 0 -3px 0 var(--mud-steel), inset 0 -4px 0 var(--mud-silver);   /* carved bottom edge of the header and drawer: light, mid, then the dark border below */
@@ -139,7 +131,7 @@
   --mud-vignette: rgb(20 28 32 / 0.05);   /* body vignette towards the page corners (the texture img/parchment.svg adds at most its own opacity) */
   --mud-mottle: var(--mud-tex-ground);
   --mud-stone-tex: var(--mud-tex-stone);
-  --mud-pinbar-h: 80px;         /* the pinned Save bar: 8px + 64px button (the pointed-finial bar, the mockup's proportions) + 8px (the bottom 8px grows by the safe-area inset) */
+  --mud-pinbar-h: 68px;         /* the pinned Save bar: 8px + 52px Long teal button + 8px (the bottom 8px grows by the safe-area inset) */
   --mud-drawer-w: 280px;
 
   /* Fluent UI design tokens mapped to the palette: accent fills, foreground and focus ring. */
@@ -159,7 +151,7 @@
   --error: var(--mud-red);
 }
 @media (min-width: 600px) {
-  :root { --mud-bar-h: 96px; --mud-frame: 24px; --mud-corner-w: 42px; --mud-corner-h: 60px; --mud-lobe-w: 150px; --mud-lobe-h: 26px; --mud-logo-h: 68px; --mud-header-edge: 10px 28px 10px 28px; }
+  :root { --mud-bar-h: 96px; --mud-frame: 24px; --mud-corner-w: 42px; --mud-corner-h: 60px; --mud-lobe-h: 16px; --mud-logo-h: 68px; --mud-header-cap: 38px; --mud-header-centre: 52px; }
 }
 
 /* ---- base ---- */
@@ -198,22 +190,31 @@ h3 { font-size: 1.05rem; }
 .mud-btn, .mud-drawer a, .mud-drawer button, .mud-username, input, select, textarea {
   min-height: var(--mud-hit); font-size: 16px; box-sizing: border-box;
 }
-/* Buttons (one set of states for .mud-btn, links styled as buttons, the pinned Save bar, the range / segment buttons, the map tools). Shapes come from the nine-slice SVG edges
-   in :root (--mud-edge-*), not clip-path, so the focus ring is never clipped (it is drawn on the element's own box, which is rectangular).
-   Secondary = warm-gray parchment (light top, darker bottom), CHAMFERED corners, a dark outer line, a light highlight along the top and a darker shadow along the bottom (img/btn.svg), dark serif text;
-   hover = a darker fill; pressed (and aria-pressed) = the fill reversed with an inset shadow; disabled = flat, dashed edge, soft text.
-   Primary = the bar treatment on a small scale (img/bar-sm.svg: very dark outer, silver bevel, dark teal inner, bracket studs at the corners, no gems) over the marbled teal, light text (white on teal 6.3:1,
-   on cyan-ink 6.0:1, on teal-dark 10.2:1); hover = lighter teal; pressed = the darkest teal, inset. Danger = the same in red (hover / pressed = the deep red). Disabled filled buttons: stone with silver text and the dashed edge. */
-.mud-btn { min-width: var(--mud-hit); padding: 5px 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border: 6px solid var(--mud-border); border-image: var(--mud-edge-btn); border-radius: 0; background-color: var(--mud-btn-light); background-image: var(--mud-tex-parchment), var(--mud-grain), var(--mud-btn-fill); background-clip: padding-box; background-size: 220px 150px, 160px 160px, 100% 100%; color: var(--mud-text); text-decoration: none; }
-.mud-btn:hover { background-color: var(--mud-btn-dark); background-image: var(--mud-tex-parchment), var(--mud-grain), linear-gradient(180deg, var(--mud-btn-hover-light), var(--mud-btn-hover-dark)); }
-.mud-btn:active, .mud-btn[aria-pressed="true"] { background-color: var(--mud-btn-dark); background-image: var(--mud-tex-parchment), var(--mud-grain), linear-gradient(180deg, var(--mud-btn-dark), var(--mud-btn-light)); box-shadow: var(--mud-pressed); padding-top: 6px; padding-bottom: 4px; }
-.mud-btn-primary { background-color: var(--mud-teal-dark); background-image: var(--mud-tex-teal), var(--mud-grain), var(--mud-bar-raster); background-size: 194px 34px, 160px 160px, 100% 100%; background-clip: padding-box; color: var(--mud-on-dark); border: 4px solid var(--mud-silver); border-image: var(--mud-edge-bar-sm); padding: 6px 22px; font-weight: 600; text-shadow: 0 1px 0 var(--mud-bevel-dark); }
-.mud-btn-primary:hover { background-color: var(--mud-teal); background-image: var(--mud-tex-teal), var(--mud-grain), linear-gradient(180deg, var(--mud-cyan-deep), var(--mud-cyan-deep)); }
-.mud-btn-primary:active, .mud-btn-primary[aria-pressed="true"] { background-color: var(--mud-teal-dark); background-image: var(--mud-tex-teal), var(--mud-grain), linear-gradient(180deg, var(--mud-teal-dark), var(--mud-teal-dark)); padding-top: 7px; padding-bottom: 5px; }
-.mud-btn:focus-visible { box-shadow: 0 0 0 5px var(--mud-turquoise); }   /* the halo sits outside the edge image; the pressed inset (below) must not replace it */
-.mud-btn:active:focus-visible, .mud-btn[aria-pressed="true"]:focus-visible { box-shadow: var(--mud-pressed), 0 0 0 5px var(--mud-turquoise); }
-.mud-btn:disabled, .mud-btn:disabled:hover, .mud-btn:disabled:active { background-color: var(--mud-parchment-dark); background-image: var(--mud-grain); color: var(--mud-text-soft); border-image: var(--mud-edge-btn-off); box-shadow: none; text-shadow: none; cursor: not-allowed; padding-top: 5px; padding-bottom: 5px; }
-.mud-btn-primary:disabled, .mud-btn-primary:disabled:hover, .mud-btn-danger:disabled, .mud-btn-danger:disabled:hover { background-color: var(--mud-stone); background-image: none; color: var(--mud-silver); }
+/* Buttons (one set of states for .mud-btn, links styled as buttons, the pinned Save bar, the range / segment buttons, the map tools). The artwork is the owner's, in three slices:
+     .mud-btn                      Cream button (gold)    secondary buttons
+     .mud-btn-primary              Teal button (gold)     primary buttons
+     .mud-btn-primary.mud-btn-block, .mud-pinbar .mud-btn-primary   Long teal button   a primary button that spans its line (the Save bar and every full-width primary button)
+     .mud-btn-silver               Teal button (silver)   available, used by no page
+     .mud-btn-bronze               Cream button (bronze)  available, used by no page
+     .mud-btn-danger               the red treatment kept from the earlier restyle (no red slice exists)
+   The pointed ends are the left and right BORDER (the cap image, never stretched sideways), the middle is a repeating tile in the padding box, so the text never sits on a cap and the focus
+   ring (the 5px turquoise halo on the element's own box, no clip-path) is never clipped. Height is 44px (52px for the long one); a taller button stretches only the ends vertically.
+   Hover, pressed and disabled are filters on the same image (brightness, grayscale): no extra artwork. A 25% black layer under the teal middles keeps white text at 7:1 at the lightest pixel. */
+.mud-btn { --cap: 22px; min-width: var(--mud-hit); padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; color: var(--mud-text); text-decoration: none; box-sizing: border-box;
+  border: 0 solid transparent; border-width: 0 var(--cap); border-radius: 0; border-image: var(--mud-img-btn-cream-caps) 0 44 0 44 / 0 var(--cap) 0 var(--cap) stretch;
+  background-color: var(--mud-btn-light); background-image: var(--mud-img-btn-cream-mid); background-repeat: repeat-x; background-size: auto 100%; background-clip: padding-box; }
+.mud-btn-primary { --cap: 24px; color: var(--mud-on-dark); font-weight: 600; text-shadow: 0 1px 0 var(--mud-bevel-dark); border-image: var(--mud-img-btn-teal-caps) 0 48 0 48 / 0 var(--cap) 0 var(--cap) stretch;
+  background-color: var(--mud-teal-dark); background-image: linear-gradient(var(--mud-shade), var(--mud-shade)), var(--mud-img-btn-teal-mid); background-repeat: no-repeat, repeat-x; background-size: 100% 100%, auto 100%; }
+.mud-btn-primary.mud-btn-block, .mud-pinbar .mud-btn-primary { --cap: 30px; min-height: 52px; font-size: 1.05rem; border-image: var(--mud-img-btn-long-caps) 0 60 0 60 / 0 var(--cap) 0 var(--cap) stretch; background-image: linear-gradient(var(--mud-shade), var(--mud-shade)), var(--mud-img-btn-long-mid); }
+.mud-btn-silver { --cap: 24px; color: var(--mud-on-dark); font-weight: 600; text-shadow: 0 1px 0 var(--mud-bevel-dark); border-image: var(--mud-img-btn-silver-caps) 0 48 0 48 / 0 var(--cap) 0 var(--cap) stretch;
+  background-color: var(--mud-teal-dark); background-image: linear-gradient(var(--mud-shade), var(--mud-shade)), var(--mud-img-btn-silver-mid); background-repeat: no-repeat, repeat-x; background-size: 100% 100%, auto 100%; }
+.mud-btn-bronze { --cap: 23px; border-image: var(--mud-img-btn-bronze-caps) 0 46 0 46 / 0 var(--cap) 0 var(--cap) stretch; background-image: var(--mud-img-btn-bronze-mid); }
+.mud-btn:hover { filter: brightness(1.12); }
+.mud-btn:active, .mud-btn[aria-pressed="true"] { filter: brightness(0.82); }
+.mud-btn[aria-pressed="true"] { font-weight: 700; }
+.mud-btn:focus-visible { box-shadow: 0 0 0 5px var(--mud-turquoise); }   /* the halo sits outside the pointed ends on the element's rectangle; nothing clips it */
+.mud-btn:disabled, .mud-btn:disabled:hover, .mud-btn:disabled:active { filter: grayscale(1) brightness(0.9); color: var(--mud-text-soft); text-shadow: none; cursor: not-allowed; }
+.mud-btn-primary:disabled, .mud-btn-primary:disabled:hover, .mud-btn-primary:disabled:active, .mud-btn-silver:disabled, .mud-btn-danger:disabled, .mud-btn-danger:disabled:hover { color: var(--mud-silver); filter: grayscale(1) brightness(0.8); }
 /* Controls on parchment: the page's fields, selects and text areas are light cream parchment with a CHAMFERED fine dark-steel edge and an inset bevel (white along the top, a light shadow along the
    bottom: img/field.svg, plus the soft inset shadow), serif text and generous left padding. Selects lose the native arrow (appearance: none) and carry the themed chevron (img/chevron.svg).
    The native checkbox and radio keep their shape and take the teal as their accent. The focus ring (dark teal outline, turquoise halo) stays on top. */
@@ -231,17 +232,21 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--mud-cyan-ink);
 @media (prefers-contrast: more) {
   :root { --mud-grain: none; --mud-rule: linear-gradient(var(--mud-gold), var(--mud-gold)); }
   body { background-image: none; }
-  :root { --mud-edge-bar: none; --mud-edge-bar-red: none; --mud-edge-bar-sm: none; --mud-edge-bar-sm-red: none; --mud-edge-quiet: none; --mud-edge-btn: none; --mud-edge-btn-off: none; --mud-edge-field: none; --mud-edge-save: none; --mud-edge-panel: none;
-    --mud-edge-header: none; --mud-edge-frame: none; --mud-lobe: none; --mud-frame-corner: none; --mud-holder: none;
-    --mud-chevron-closed: none; --mud-chevron-open: none; --mud-tex-teal: none; --mud-tex-parchment: none; --mud-tex-ground: none; --mud-tex-stone: none; --mud-btn-fill: linear-gradient(var(--mud-btn-light), var(--mud-btn-light)); }
+  :root { --mud-img-header-caps: none; --mud-img-header-mid: none; --mud-img-header-centre: none; --mud-img-bar-caps: none; --mud-img-bar-mid: none; --mud-img-arrow: none; --mud-img-panel-border: none; --mud-img-panel-fill: none;
+    --mud-img-btn-teal-caps: none; --mud-img-btn-teal-mid: none; --mud-img-btn-long-caps: none; --mud-img-btn-long-mid: none; --mud-img-btn-cream-caps: none; --mud-img-btn-cream-mid: none;
+    --mud-img-btn-bronze-caps: none; --mud-img-btn-bronze-mid: none; --mud-img-btn-silver-caps: none; --mud-img-btn-silver-mid: none; --mud-shade: transparent; --mud-shade-header: transparent;
+    --mud-panel-veil: linear-gradient(var(--mud-parchment-light), var(--mud-parchment-light));
+    --mud-edge-bar-red: none; --mud-edge-bar-sm-red: none; --mud-edge-field: none; --mud-edge-frame: none; --mud-frame-corner: none; --mud-tex-teal: none; --mud-tex-parchment: none; --mud-tex-ground: none; --mud-tex-stone: none; }
   .mud-btn, input:not([type="checkbox"]):not([type="radio"]), select, textarea { border: 2px solid var(--mud-text); }
-  .mud-btn-primary, .mud-btn-primary:hover { background: var(--mud-teal-dark); border-color: var(--mud-on-dark); }
-  .mud-btn-danger, .mud-btn-danger:hover { background: var(--mud-red); border-color: var(--mud-on-dark); }
+  .mud-btn-primary, .mud-btn-primary:hover, .mud-btn-silver { background: var(--mud-teal-dark); border-color: var(--mud-on-dark); }
+  .mud-topbar { background: var(--mud-stone); border: 0; border-bottom: 3px solid var(--mud-silver); }
   .mud-collapse > summary { border-width: 3px; border-style: solid; border-color: var(--mud-stone-deep); outline: 1px solid var(--mud-silver); outline-offset: -4px; background-image: none; background-color: var(--mud-teal-dark); }
   .mud-collapse.mud-danger > summary { background-color: var(--mud-red); }
-  .mud-collapse :is(.mud-collapse, .mud-config) > summary, .mud-module > summary, .mud-bh > summary { border-width: 1px; border-style: solid; border-color: var(--mud-text); outline: 0; background-color: var(--mud-parchment-dark); }
+  .mud-collapse > .mud-section-body, .mud-panel, .mud-confirm, .mud-draft, .mud-character { border: 2px solid var(--mud-text); background: var(--mud-parchment-light); }
+  .mud-collapse :is(.mud-collapse, .mud-config) > summary, .mud-module > summary, .mud-bh > summary { border-width: 1px; border-style: solid; border-color: var(--mud-text); outline: 0; background: var(--mud-parchment-dark); }
   .mud-pinbar { background: var(--mud-stone); }
   .mud-pinbar .mud-btn-primary { border: 3px solid var(--mud-silver); border-width: 3px; background: var(--mud-teal-dark); filter: none; }
+  .mud-btn-danger, .mud-btn-danger:hover { background: var(--mud-red); border-color: var(--mud-on-dark); }
   :root { --mud-bar-fill: linear-gradient(var(--mud-teal-dark), var(--mud-teal-dark)); --mud-mottle: none; --mud-stone-tex: none; --mud-vignette: transparent; --mud-frame-shadow: none; }
   .mud-frame { border-image: none; border-color: var(--mud-stone); }
   .mud-frame-corner { display: none; }
@@ -282,14 +287,17 @@ p.mud-error { border-left-color: var(--mud-red); }
 }
 @media (prefers-contrast: more) { .mud-orn-stone { background-image: none; } }
 
-/* Top bar: menu button, logo, user name. The same at every width. The carved-stone band (class mud-orn-stone + mud-orn-bevel in the markup) starts below the frame's top
-   edge (padding-top is the frame thickness), has a layered carved bottom edge (--mud-ridge over a dark border: it stays inside --mud-bar-h, which the drawer is positioned
-   by) and a pointed lobe under the logo (.mud-lobe, img/lobe.webp, hanging below the band). The logo is centred; the menu button is at the left, the user name at the right. */
-.mud-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; min-height: var(--mud-bar-h); box-sizing: border-box; padding: 0 8px; border: 8px solid var(--mud-stone-deep); border-width: var(--mud-header-edge); border-image: var(--mud-edge-header); box-shadow: none; color: var(--mud-on-dark); }
+/* Top bar: menu button, logo, user name. The same at every width. It is the Stone header, a 3-slice (img/stone-header-*.webp): the left and right END CAPS (the carved corners with
+   the silver frame) are the image-border, the MIDDLE tile repeats between them, and the centre piece (the two silver spikes, top and bottom) sits over the middle at 50%. The caps are
+   drawn over the padding (border-width 0), so the burger, the logo and the user name keep the places they had; the header fits 360px to 1100px because only the middle repeats. The page
+   frame (z 35) covers the header's top edge; --mud-bar-h is the header's height, the drawer starts below it. The logo is centred; the menu button is at the left, the user name at the right. */
+.mud-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; min-height: var(--mud-bar-h); box-sizing: border-box; padding: 0 8px; color: var(--mud-on-dark);
+  border: 0 solid var(--mud-stone-deep); border-image: var(--mud-img-header-caps) 0 70 0 70 / 0 var(--mud-header-cap) 0 var(--mud-header-cap) stretch;
+  background-color: var(--mud-stone); background-image: var(--mud-img-header-centre), linear-gradient(var(--mud-shade-header), var(--mud-shade-header)), var(--mud-img-header-mid);
+  background-repeat: no-repeat, no-repeat, repeat-x; background-position: center top, 0 0, 0 0; background-size: var(--mud-header-centre) 100%, 100% 100%, auto 100%; }
 .mud-title { position: absolute; left: 50%; top: 8px; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; justify-content: center; min-height: var(--mud-hit); min-width: var(--mud-hit); padding: 0; box-sizing: border-box; }
 /* The logo (the sword and lettering cut from the owner's mockup, img/planar-realms-sword.webp): a dark under-shadow and a soft silver glow. Decoration only; the alt text names it. */
 .mud-title img { display: block; height: var(--mud-logo-h); width: auto; filter: drop-shadow(0 1px 1px var(--mud-stone-deep)) drop-shadow(0 0 6px var(--mud-glow)); }
-.mud-lobe { position: absolute; left: 50%; top: calc(100% - 8px); width: var(--mud-lobe-w); height: var(--mud-lobe-h); transform: translateX(-50%); background: var(--mud-lobe) center top / 100% 100% no-repeat; pointer-events: none; }
 .mud-menu-button { flex: 0 0 auto; width: var(--mud-hit); height: var(--mud-hit); min-height: var(--mud-hit); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--mud-parchment-light); cursor: pointer; }
 .mud-menu-button:hover { background: var(--mud-stone-light); }
 .mud-burger, .mud-burger::before, .mud-burger::after { display: block; width: 26px; height: 4px; background: currentColor; border-radius: 2px; content: ""; }
@@ -374,11 +382,11 @@ form > .mud-scope { margin-bottom: 16px; }
 .mud-actions { flex-wrap: wrap; }
 /* Website UI guidelines: buttons grouped on one line share it evenly; a button alone on its line (a one-button row) spans it. */
 .mud-actions > .mud-btn { flex: 1 1 0; }
-.mud-btn-danger { background-color: var(--mud-red); background-image: var(--mud-tex-teal), var(--mud-grain), var(--mud-bar-raster-red); background-size: 194px 34px, 160px 160px, 100% 100%; background-clip: padding-box; color: var(--mud-on-dark); border: 4px solid var(--mud-silver); border-image: var(--mud-edge-bar-sm-red); padding: 6px 22px; font-weight: 600; text-shadow: 0 1px 0 var(--mud-bevel-dark); }
+.mud-btn-danger { background-color: var(--mud-red); background-image: var(--mud-tex-teal), var(--mud-grain), var(--mud-bar-raster-red); background-size: 194px 34px, 160px 160px, 100% 100%; background-repeat: repeat, repeat, no-repeat; background-clip: padding-box; color: var(--mud-on-dark); border: 4px solid var(--mud-silver); border-image: var(--mud-edge-bar-sm-red); padding: 0 22px; font-weight: 600; text-shadow: 0 1px 0 var(--mud-bevel-dark); }
 .mud-btn-danger:hover, .mud-btn-danger:active { background-color: var(--mud-red-deep); background-image: var(--mud-tex-teal), var(--mud-grain), linear-gradient(180deg, var(--mud-red-deep), var(--mud-red-deep)); }
 .mud-danger { border-top: 2px solid var(--mud-red); padding-top: 8px; }
-/* A warning or a question that needs an answer (the draft notice, the confirm dialog): the warning wash and a gold left edge (see the notices rule above). */
-.mud-draft, .mud-confirm { background: var(--mud-warn-bg); border-color: var(--mud-warn-border); border-left-color: var(--mud-gold); margin: 8px 0; }
+/* A warning or a question that needs an answer (the draft notice, the confirm dialog) is a Panel (rule below) with a warning wash over its fill. */
+.mud-draft, .mud-confirm { --mud-panel-veil: linear-gradient(rgb(255 244 206 / 0.7), rgb(255 244 206 / 0.7)); margin: 8px 0; }
 .mud-link { display: inline-flex; align-items: center; min-height: var(--mud-hit); min-width: var(--mud-hit); }
 .mud-cardlist { list-style: none; padding: 0; margin: 0; }
 .mud-cardlist li { padding: 8px 12px; margin-bottom: 8px; }
@@ -391,12 +399,8 @@ form > .mud-scope { margin-bottom: 16px; }
 html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + var(--mud-frame) + env(safe-area-inset-bottom) + 8px); }
 .mud-pinbar { position: fixed; bottom: var(--mud-frame); left: 0; right: 0; margin: 0 auto; width: min(100% - 2 * var(--mud-frame), 1100px); z-index: 20; box-sizing: border-box; padding: 8px calc(var(--mud-corner-w) - var(--mud-frame) + 2px) calc(8px + env(safe-area-inset-bottom)); background-color: var(--mud-page); background-image: var(--mud-tex-ground), var(--mud-grain); background-size: 170px 154px, 160px 160px; border-top: 0 solid transparent; box-shadow: var(--mud-lift-up); }
 .mud-pinbar .mud-btn { margin: 0; }
-/* The Save button of the pinned bar is the bar with POINTED FINIALS at both ends (img/save.svg: an arrowhead-like taper, 32px each side, the middle stretches; its fill is part of the image). */
-.mud-pinbar .mud-btn-primary { min-height: 64px; border-style: solid; border-width: 9px 40px; border-color: transparent; border-image: var(--mud-edge-save); background-color: var(--mud-teal-dark); background-image: var(--mud-tex-teal), var(--mud-bar-raster); background-size: 194px 34px, 100% 100%; background-clip: padding-box; padding: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
-.mud-pinbar .mud-btn-primary:hover { background-color: var(--mud-teal-dark); filter: brightness(1.18); }
-.mud-pinbar .mud-btn-primary:active { background-color: var(--mud-teal-dark); filter: brightness(0.8); box-shadow: none; padding: 0; }
-/* The strip is carved stone with the silver edge and a gold-light line under it (the bar of the page's top); the primary button keeps its teal and silver edge on it. */
-.mud-pinbar .mud-btn:disabled, .mud-pinbar .mud-btn:disabled:hover { background-color: var(--mud-stone); color: var(--mud-silver); filter: grayscale(1) brightness(0.7); }
+/* The Save button of the pinned bar is the Long teal button (the rule in the buttons block above: 52px, caps 30px each side, the middle repeats), so the strip stays 70px. */
+.mud-pinbar .mud-btn:disabled, .mud-pinbar .mud-btn:disabled:hover { color: var(--mud-silver); }
 .mud-pinbar :focus-visible { outline: 3px solid var(--mud-turquoise); outline-offset: 2px; box-shadow: none; }
 .mud-pinbar-space { height: calc(var(--mud-pinbar-h) + env(safe-area-inset-bottom) + var(--mud-frame)); }
 .mud-confirm { position: relative; z-index: 25; }
@@ -496,45 +500,55 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + var(--mud-frame) + env(
 .mud-muted { color: var(--mud-text-soft); }
 
 /* Collapsible sections: native details, one summary per section (the h2 inside it keeps the heading role).
-   Panel = a steel-edged parchment box. Its summary is a bar: the teal fill under the fine grain, a silver edge with a gold-light line just inside (a gem at each corner,
-   the --mud-gem layers from the ornament primitives), light serif text (white on teal 6.3:1, on teal-dark 10.2:1, at the lightest pixel above the grain). The chevron is
-   the summary's ::before: first in the row, at the left on the label line, in the text colour. Open: a gold rule under the bar and the body on lighter parchment with
-   a thin silver inner border. The bar is 44px (the hit area); the gems sit in the corners and do not add height.
-   Quiet variant (the entries of a long list: .mud-module, .mud-bh, and any section or config block nested in another): no gems, no grain, a parchment-dark bar with dark teal
-   text and a steel edge, so thirty entries read as a list and the page's own sections stay the loud ones.
-   Danger (.mud-danger): the border and the bar are red (white on red 8.6:1). */
+   Section bar  = the summary: the owner's teal bar with a gold frame, a 3-slice (img/section-bar-*.webp: end caps as the border, the middle tile repeating, a 25% shade under the text,
+                  white on it 7:1 at the lightest pixel). 52px high (touch target). The label and the count are live text.
+   Section arrow = the summary's ::before (img/section-arrow.webp, the owner's arrow pointing DOWN): first in the row, at the LEFT on the label line. Open: as drawn (down). Closed: rotated
+                  -90deg (points right). The turn takes 0.15s; the global prefers-reduced-motion rule below removes it. Plain bars (prefers-contrast: more) keep a drawn chevron.
+   Panel        = the open body (.mud-section-body), and the other large boxes (.mud-panel, .mud-confirm, .mud-draft, .mud-character): Panel border (img/panel-border.webp, border-image
+                  slice 72 drawn at 36px: the four corners stay, the edges repeat, any height) over the repeating Panel fill (img/panel-fill.webp, 128px tile) with a light veil for AA.
+                  Without the image (prefers-contrast: more) it is a plain 2px border on flat parchment.
+   Quiet entries (the lists of modules and behaviors, a section or config block nested in another) are NOT the bar: they are the plain Panel border, small (8px), on the Panel fill,
+                  with the same Section arrow (darkened for the light ground), so thirty of them stay a list. Their open body is plain.
+   Danger (.mud-danger) keeps the earlier red bar (no red slice exists). */
 .mud-collapse { border: 0; background: transparent; min-width: 0; }
-.mud-collapse > summary { display: flex; align-items: center; gap: 12px; min-height: var(--mud-bar-min); box-sizing: border-box; padding: 0 20px 0 36px; cursor: pointer; list-style: none; color: var(--mud-on-dark); font-variant: small-caps; letter-spacing: 0.02em;
-  border-width: 6px 4px; border-style: solid; border-color: var(--mud-stone-deep); border-image: var(--mud-edge-bar); border-radius: 0;
-  background-color: var(--mud-teal-dark); background-image: var(--mud-tex-teal), var(--mud-grain), var(--mud-bar-raster); background-size: 194px 34px, 160px 160px, 100% 100%; background-repeat: repeat, repeat, no-repeat; background-clip: padding-box; text-shadow: 0 1px 0 var(--mud-bevel-dark); }
+.mud-collapse > summary { --cap: 24px; display: flex; align-items: center; gap: 12px; min-height: 52px; box-sizing: border-box; padding: 0 4px; cursor: pointer; list-style: none; color: var(--mud-on-dark); font-variant: small-caps; letter-spacing: 0.02em;
+  border: 0 solid var(--mud-stone-deep); border-width: 0 var(--cap); border-radius: 0; border-image: var(--mud-img-bar-caps) 0 48 0 48 / 0 var(--cap) 0 var(--cap) stretch;
+  background-color: var(--mud-teal-dark); background-image: linear-gradient(var(--mud-shade), var(--mud-shade)), var(--mud-img-bar-mid); background-repeat: no-repeat, repeat-x; background-size: 100% 100%, auto 100%; background-clip: padding-box;
+  text-shadow: 0 1px 0 var(--mud-bevel-dark); }
 .mud-collapse > summary::-webkit-details-marker, .mud-config > summary::-webkit-details-marker { display: none; }
+/* The drawn chevron: top-level .mud-config blocks, and every bar under prefers-contrast: more. */
 .mud-collapse > summary::before, .mud-config > summary::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; }
 .mud-collapse[open] > summary::before, .mud-config[open] > summary::before { transform: rotate(45deg); }
-/* The chevron of a loud bar is the mockup's own cream chevron (img/chevron-closed.webp right-pointing, chevron-open.webp down-pointing) at the LEFT on the label line (the mockup has no holder round it; the diamond holder under it is built from the bar's own rail, img/holder.webp). Plain bars (prefers-contrast: more) keep the drawn chevron above. */
 @media not (prefers-contrast: more) {
-  .mud-collapse > summary::before { width: 36px; height: 36px; margin-left: -4px; border: 0; transform: none; background: var(--mud-chevron-closed) center / 12px 16px no-repeat, var(--mud-holder) center / 100% 100% no-repeat; }
-  .mud-collapse[open] > summary::before { transform: none; background-image: var(--mud-chevron-open), var(--mud-holder); background-size: 18px 11px, 100% 100%; }
+  .mud-collapse > summary::before { width: 26px; height: 19px; border: 0; background: var(--mud-img-arrow) center / contain no-repeat; transform: rotate(-90deg); transition: transform 0.15s ease; }
+  .mud-collapse[open] > summary::before { transform: none; }
 }
-.mud-collapse > summary:hover { background-image: var(--mud-tex-teal), var(--mud-grain), linear-gradient(180deg, var(--mud-cyan-deep), var(--mud-cyan-deep)); }
+.mud-collapse > summary:hover { filter: brightness(1.12); }
 .mud-collapse > summary h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; min-width: 0; overflow-wrap: break-word; color: inherit; }
-.mud-collapse > .mud-section-body { padding: 16px 20px 28px; min-width: 0; background: var(--mud-panel); background-image: var(--mud-tex-parchment), var(--mud-grain); background-size: 220px 150px, 160px 160px; border: 0 solid var(--mud-steel); border-width: 0 5px 4px; border-image: var(--mud-edge-panel); margin: 0 4px; box-shadow: none; }
+.mud-collapse > .mud-section-body, .mud-panel, .mud-confirm, .mud-draft, .mud-character { box-sizing: border-box; min-width: 0; border: 10px solid var(--mud-border); border-radius: 0; border-image: var(--mud-img-panel-border) 72 / 36px / 0 round;
+  background-color: var(--mud-parchment-light); background-image: var(--mud-panel-veil), var(--mud-img-panel-fill); background-size: 100% 100%, 128px 128px; background-repeat: no-repeat, repeat; background-clip: border-box; box-shadow: none; }
+.mud-collapse > .mud-section-body, .mud-panel { padding: 26px 12px; }
+.mud-confirm, .mud-draft { padding: 22px 12px; }
+.mud-character { padding: 26px 16px; }
 .mud-collapse[open] > summary { margin-bottom: 0; }
-/* The count at the right end of a loud bar is a small metal plate (the same metal as the chevron holder), dark ink on it. */
-.mud-collapse > summary .mud-itemgroup-count { min-width: 2ch; padding: 2px 10px; color: var(--mud-text); background: var(--mud-metal); border-width: 1px; border-style: solid; border-color: var(--mud-stone-deep); box-shadow: inset 0 1px 0 var(--mud-bevel-light); border-image: none; text-shadow: none; font-variant: normal; }
+/* The count at the right end of a bar is a small metal plate, dark ink on it. */
+.mud-collapse > summary .mud-itemgroup-count { min-width: 2ch; padding: 2px 10px; color: var(--mud-text); background: var(--mud-metal); border-width: 1px; border-style: solid; border-color: var(--mud-stone-deep); box-shadow: inset 0 1px 0 var(--mud-bevel-light); text-shadow: none; font-variant: normal; }
 .mud-collapse > summary .mud-muted { color: inherit; }
-/* Danger: the red bar (img/bar-red.svg), white on red 8.6:1. */
+/* Danger: the red bar of restyle correction 3 (img/bar-red.webp, no red slice exists), white on red 8.6:1; its body is the Panel with a red frame colour where the image is off. */
 .mud-collapse.mud-danger { border: 0; padding-top: 0; }
-.mud-collapse.mud-danger > summary { border-image: var(--mud-edge-bar-red); background-color: var(--mud-red); background-image: var(--mud-tex-teal), var(--mud-grain), var(--mud-bar-raster-red); }
+.mud-collapse.mud-danger > summary { min-height: var(--mud-bar-min); padding: 0 20px 0 12px; border-width: 6px 4px; border-style: solid; border-color: var(--mud-stone-deep); border-image: var(--mud-edge-bar-red); background-color: var(--mud-red); background-image: var(--mud-tex-teal), var(--mud-grain), var(--mud-bar-raster-red); background-size: 194px 34px, 160px 160px, 100% 100%; background-repeat: repeat, repeat, no-repeat; background-clip: padding-box; }
 .mud-collapse.mud-danger > .mud-section-body { border-color: var(--mud-red); }
-/* Quiet bars (the entries of a long list, a section or config nested in another): ONE steel edge layer and small corner brackets (img/bar-quiet.svg), no gems, no marble, a parchment-dark fill with
-   dark teal text and the small drawn chevron. They share the bar's corner language without the ornament, so thirty of them stay a list. */
+/* Quiet entries: the plain Panel border at 8px (slice 72), on the Panel fill; dark teal text (on the fill and its veil 7:1); the Section arrow, darkened. */
 .mud-collapse :is(.mud-collapse, .mud-config) > summary, .mud-module > summary, .mud-bh > summary {
-  min-height: var(--mud-hit); color: var(--mud-teal-dark); background-color: var(--mud-parchment-dark); background-image: var(--mud-tex-parchment), var(--mud-grain); background-size: 220px 150px, 160px 160px; background-repeat: repeat; background-clip: padding-box; text-shadow: none; font-variant: normal; letter-spacing: 0; gap: 8px; padding: 0 12px 0 10px;
-  border-width: 5px; border-style: solid; border-color: var(--mud-steel); border-image: var(--mud-edge-quiet); }
-.mud-collapse :is(.mud-collapse, .mud-config) > summary::before, .mud-module > summary::before, .mud-bh > summary::before { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; border-top: 0; border-left: 0; transform: rotate(-45deg); background: none; }
-.mud-collapse :is(.mud-collapse, .mud-config)[open] > summary::before, .mud-module[open] > summary::before, .mud-bh[open] > summary::before { transform: rotate(45deg); }
-.mud-collapse :is(.mud-collapse, .mud-config) > summary:hover, .mud-module > summary:hover, .mud-bh > summary:hover { background-color: var(--mud-border-soft); background-image: var(--mud-tex-parchment), var(--mud-grain); }
-.mud-collapse :is(.mud-collapse, .mud-config) > .mud-section-body, .mud-module > .mud-section-body, .mud-bh > .mud-section-body { margin: 0; padding: 8px 12px 12px; box-shadow: none; background-image: none; border: 1px solid var(--mud-steel); border-top: 0; border-image: none; }
+  min-height: var(--mud-hit); color: var(--mud-teal-dark); text-shadow: none; font-variant: normal; letter-spacing: 0; gap: 8px; padding: 0 8px;
+  border: 8px solid var(--mud-border); border-image: var(--mud-img-panel-border) 72 / 8px / 0 round;
+  background-color: var(--mud-parchment-light); background-image: var(--mud-panel-veil), var(--mud-img-panel-fill); background-size: 100% 100%, 128px 128px; background-repeat: no-repeat, repeat; background-clip: border-box; }
+@media not (prefers-contrast: more) {
+  .mud-collapse :is(.mud-collapse, .mud-config) > summary::before, .mud-module > summary::before, .mud-bh > summary::before { width: 20px; height: 15px; border: 0; background: var(--mud-img-arrow) center / contain no-repeat; filter: brightness(0.55); transform: rotate(-90deg); }
+  .mud-collapse :is(.mud-collapse, .mud-config)[open] > summary::before, .mud-module[open] > summary::before, .mud-bh[open] > summary::before { transform: none; }
+}
+.mud-collapse :is(.mud-collapse, .mud-config) > summary:hover, .mud-module > summary:hover, .mud-bh > summary:hover { filter: brightness(0.94); }
+.mud-collapse :is(.mud-collapse, .mud-config) > .mud-section-body, .mud-module > .mud-section-body, .mud-bh > .mud-section-body { margin: 0; padding: 8px 12px 12px; border: 0; border-image: none; background: none; }
 .mud-collapse :is(.mud-collapse, .mud-config) > summary .mud-itemgroup-count { background: none; border-width: 0; box-shadow: none; padding: 0; }
 .mud-config { border: 1px solid var(--mud-border-soft); }
 

@@ -76,11 +76,8 @@ public class FrameAndHeaderTests
         Assert.InRange(phone, 60, 84);
         Assert.Matches(@"--mud-bar-h: 96px;", Css);
         var nav = Read("MUD.Web", "Components", "Layout", "NavShell.razor");
-        Assert.Contains("<span class=\"mud-lobe\" aria-hidden=\"true\"></span>", nav);
-        Assert.Matches(@"\.mud-lobe \{[^}]*var\(--mud-lobe\)", Css);
-        Assert.Contains("--mud-lobe: url(../img/lobe.webp);", Css);
-        Assert.Contains("--mud-edge-header: url(../img/header.webp) 19 56 21 56 /", Css);
-        Assert.Matches(@"\.mud-topbar \{[^}]*border-image: var\(--mud-edge-header\)", Css);
+        Assert.DoesNotContain("mud-lobe", nav);   // the spikes are inside the Stone header artwork now
+        Assert.Matches(@"\.mud-topbar \{[^}]*--mud-img-header-caps", Css);
         Assert.Matches(@"\.mud-title \{[^}]*left: 50%", Css);   // the logo is centred
     }
 
@@ -107,14 +104,14 @@ public class FrameAndHeaderTests
         Assert.Contains("--mud-stone-tex: none", block);
         Assert.Contains(".mud-frame { border-image: none;", block);
         Assert.Contains(".mud-frame-corner { display: none; }", block);
-        foreach (var t in new[] { "--mud-edge-header: none", "--mud-edge-frame: none", "--mud-lobe: none", "--mud-frame-corner: none", "--mud-holder: none" }) { Assert.Contains(t, block); }
+        foreach (var t in new[] { "--mud-img-header-caps: none", "--mud-edge-frame: none", "--mud-frame-corner: none" }) { Assert.Contains(t, block); }
     }
 
     [Fact]
     public void TheNewAssets_AreWithinTheBudget_AndTheLogoCropHasAnAlphaChannel()
     {
         var dir = Path.Combine(Root, "MUD.Web", "wwwroot", "img");
-        var added = new[] { "planar-realms-sword.webp", "frame.webp", "frame-corner.webp", "header.webp", "lobe.webp", "holder.webp", "tex-stone.webp", "tex-parchment.webp" };
+        var added = new[] { "planar-realms-sword.webp", "frame.webp", "frame-corner.webp", "tex-stone.webp", "tex-parchment.webp" };
         long total = 0;
         foreach (var f in added) { var info = new FileInfo(Path.Combine(dir, f)); Assert.True(info.Exists, f); total += info.Length; }
         Assert.True(total < 200 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");
