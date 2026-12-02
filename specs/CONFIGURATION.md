@@ -146,7 +146,7 @@ An invalid ref or path, or a missing script, counts as "not configured". See spe
 
 ## 8. Claude usage page (`WorldSettings:Usage`)
 
-The Admin > Usage page shows the Claude plan usage history from a log file that a cron job outside this repository appends to (one JSON line per sample: `{"ts": <epoch seconds>, "pct": {"session": 3.0, "weekly_all": 67.0}}`). Core only **reads** the file; it never calls Claude and never holds the Claude login. The path comes from configuration and is never baked into the repository.
+The Admin > Usage page shows the Claude plan usage history from a log file that a cron job outside this repository appends to (one JSON line per sample: `{"ts": <epoch seconds>, "pct": {"session": 3.0, "weekly_all": 67.0}, "resets": {"session": "<ISO 8601 UTC>", "weekly_all": "<ISO 8601 UTC>"}, "queue": <integer>}`). `resets` (the time each limit resets, per kind) and `queue` (the number of Kanban cards in flight or waiting for the usage gate) are optional and are written by the same script, `~/.hermes/scripts/kanban_usage_gate.py`, outside this repository; older lines have neither and the page then shows no reset time and `Kanban Queue Items: unknown`. Nothing in this repository writes the file or needs configuring for the two fields. Core only **reads** the file; it never calls Claude and never holds the Claude login. The path comes from configuration and is never baked into the repository.
 
 | Key | Default | Meaning |
 |---|---|---|

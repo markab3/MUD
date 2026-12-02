@@ -21,6 +21,12 @@ namespace MUD.Core.Usage
         /// <summary>The newest sample of the whole log (it may be older than the range), or null when there is none.</summary>
         public UsageSample Latest { get; private set; }
 
+        /// <summary>Per limit kind: the reset time (epoch seconds) from the NEWEST sample that has one for that kind (it may be older than <see cref="Latest"/>). A kind with none is absent.</summary>
+        public IReadOnlyDictionary<string, double> LatestResets { get; private set; } = new Dictionary<string, double>();
+
+        /// <summary>Kanban queue count from the newest sample of the whole log that has one; null when none has.</summary>
+        public int? QueueItems { get; private set; }
+
         /// <summary>Seconds from the latest sample to the moment asked (0 when the sample is in the future); 0 when there is no sample.</summary>
         public double LatestAgeSeconds { get; private set; }
 
@@ -44,6 +50,13 @@ namespace MUD.Core.Usage
             if (ordered.Count == 0) { return report; }
             report.Latest = ordered[ordered.Count - 1];
             report.LatestAgeSeconds = Math.Max(0, now - report.Latest.Ts);
+            var resets = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = ordered.Count - 1; i >= 0; i--)
+            {
+                foreach (var pair in ordered[i].Resets) { if (!resets.ContainsKey(pair.Key)) { resets[pair.Key] = pair.Value; } }
+                if (report.QueueItems == null && ordered[i].Queue != null) { report.QueueItems = ordered[i].Queue; }
+            }
+            report.LatestResets = resets;
 
             double start = now - window.TotalSeconds;
             List<UsageSample> inRange = ordered.Where(s => s.Ts >= start).ToList();

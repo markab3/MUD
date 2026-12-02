@@ -52,8 +52,10 @@ namespace MUD.Core.Administration
             if (report.Latest != null)
             {
                 reply.LatestTs = report.Latest.Ts;
-                foreach (var pair in report.Latest.Percents) { reply.Latest.Add(new ClaudeUsageLimit { Kind = pair.Key, Percent = pair.Value }); }
+                foreach (var pair in report.Latest.Percents) { reply.Latest.Add(new ClaudeUsageLimit { Kind = pair.Key, Percent = pair.Value, ResetTs = report.LatestResets.TryGetValue(pair.Key, out double reset) ? reset : 0 }); }
             }
+            reply.QueueKnown = report.QueueItems.HasValue;
+            reply.QueueItems = report.QueueItems ?? 0;
             foreach (UsageSeries series in report.Series)
             {
                 var item = new ClaudeUsageSeries { Kind = series.Kind, Min = series.Min, Max = series.Max, Current = series.Current };

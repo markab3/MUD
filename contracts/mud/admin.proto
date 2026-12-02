@@ -1232,6 +1232,8 @@ message GetClaudeUsageRequest {
 message ClaudeUsageLimit {
   string kind = 1;
   double percent = 2;
+  // Epoch seconds of the latest known reset time of this limit (from the newest sample that has one for this kind); 0 when no sample has one. Additive.
+  double reset_ts = 3;
 }
 
 message ClaudeUsagePoint {
@@ -1266,4 +1268,7 @@ message ClaudeUsageReply {
   double first_ts = 8;
   double last_ts = 9;
   int32 sample_count = 10;
+  // Kanban cards in flight or waiting for the usage gate, from the newest sample of the whole log that has the count; queue_known is false (and queue_items 0) when none has. Additive.
+  int32 queue_items = 11;
+  bool queue_known = 12;
 }
