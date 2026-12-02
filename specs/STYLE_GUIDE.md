@@ -225,3 +225,34 @@ Ink and soft ink on the button, hover, field and count-plate fills at the worst 
 
 ### Measured size
 `mobile.css`: 70.4 KB raw, 18.0 KB gzipped (was 58.3 KB / hermes). New images (12 SVG files): about 16.0 KB. Images in `img/` in total (both corrections): about 71 KB of the 250 KB budget.
+
+## Sliced artwork (card t_55acdd7c; owner request 2026-12-02)
+
+The owner's sliced UI sheet (`MUD.Web/art/ui-slices/`, names in its `NAMES.md`) replaces the earlier SVG bars, buttons, header and card styles. Names below are the owner's and are used in the CSS, the comments and the tests. Recipe: `MUD.Web/art/slice-ui.py` (crop rectangles, mirrored middles, output heights, the shade values; run `python3 -I MUD.Web/art/slice-ui.py`).
+
+### How a piece that varies in width is built (3-slice)
+LEFT END CAP | MIDDLE | RIGHT END CAP. `<name>-caps.webp` holds the two caps side by side and is used as `border-image: ... 0 CAP 0 CAP / 0 Wpx 0 Wpx stretch` with a left and right border of the cap's CSS width, so the pointed ends keep their shape at any width and are never stretched sideways. `<name>-m.webp` is the middle, mirrored once so it tiles seamlessly, repeated along x in the padding box (`repeat-x`, `auto 100%`). The text sits on the middle, never on a cap. Height variation: the caps are vertical stretches of one row of pixels only where a box is taller than its file; the buttons and bars are fixed height (44 / 52px) with `min-height`, and a wrapped two-line label grows the box so only the short end caps stretch.
+2x phones: every file is cut at TWICE its CSS height and is drawn at half its pixel size (bar 104px file -> 52px, button 88 -> 44, Long teal button 104 -> 52, Panel border 288px file, slice 72 drawn at 36px), so one image pixel equals one device pixel at 2x. The sheet is 1224 px wide: nothing is drawn larger than its file.
+
+### Element catalogue (the owner's names)
+| Name | CSS | Files | Use |
+|---|---|---|---|
+| Stone header | `.mud-topbar` (tokens `--mud-img-header-*`, `--mud-header-cap`, `--mud-header-centre`) | `stone-header-caps.webp`, `stone-header-m.webp`, `stone-header-centre.webp` (the two spikes, over the middle at 50%) | The top bar. Burger, logo, user name keep their places. Fits 360 to 1100px. A 40% black layer under the middle keeps light text >= 6.9:1. |
+| Section bar | `.mud-collapse > summary` | `section-bar-caps.webp`, `section-bar-m.webp` (arrow removed) | Every collapsible section. 52px. Label (the h2) and the count badge are live text. A 25% black layer keeps white >= 7:1 at the lightest pixel. |
+| Section arrow | `.mud-collapse > summary::before` (`--mud-img-arrow`) | `section-arrow.webp` (53x38, points DOWN) | At the LEFT on the label line. Open: as drawn (down). Closed: `rotate(-90deg)` (right). `transition: transform 0.15s`; the global `prefers-reduced-motion` rule removes it. |
+| Panel (Panel border, Panel fill; Panel corner and Panel edge are inside the border file) | `.mud-collapse > .mud-section-body`, `.mud-panel`, `.mud-confirm`, `.mud-draft`, `.mud-character` | `panel-border.webp` (288x288: four 72px corners, edges as a mirrored 72px sample, centre clear), `panel-fill.webp` (256x256 seamless) | Body of an open section and other large boxes. `border-image: ... 72 / 36px / 0 round`: corners stay, edges repeat, any height. Fill repeats at 128px under a 40% light veil (`--mud-panel-veil`), so ink is 7:1 and link blue 4.5:1 at the fill's darkest pixel. The confirm and draft notices use a warning-yellow veil. |
+| Quiet entries | `.mud-module > summary`, `.mud-bh > summary`, nested `.mud-collapse` / `.mud-config` | the Panel border at 8px, the Panel fill, the Section arrow darkened (`brightness(.55)`) | Modules and behavior lists, nested sections. NOT the bar: the plain Panel border at a small size, so thirty entries do not read as thirty bars. |
+| Teal button (gold) | `.mud-btn-primary` | `teal-button-gold-*.webp` | Primary buttons. 44px. |
+| Long teal button | `.mud-btn-primary.mud-btn-block`, `.mud-pinbar .mud-btn-primary` | `long-teal-button-*.webp` | The Save bar button and every full-width primary button. 52px. |
+| Cream button (gold) | `.mud-btn` | `cream-button-gold-*.webp` | Secondary buttons. 44px. |
+| Cream button (bronze) | `.mud-btn-bronze` | `cream-button-bronze-*.webp` | Available, used by no page. |
+| Teal button (silver) | `.mud-btn-silver` | `teal-button-silver-*.webp` | Available, used by no page. |
+| Danger | `.mud-btn-danger`, `.mud-collapse.mud-danger > summary` | `bar-red.svg`, `bar-sm-red.svg`, `marble.svg` (kept) | Destructive actions. No red slice exists, so the earlier red treatment stays. |
+
+Button states are filters on the same image: hover `brightness(1.12)`, pressed and `aria-pressed` `brightness(.82)`, disabled `grayscale(1) brightness(.9)` (teal: `.8`, silver text). Focus: the 5px turquoise halo on the element's rectangle, no `clip-path`, so the pointed ends never clip it. Touch targets stay 44px; the ends are borders, so text never runs under a cap.
+
+### Fallbacks and what was left alone
+`prefers-contrast: more` sets every `--mud-img-*` token to `none`: plain 2-3px borders, flat teal bars and buttons (white border), a flat stone header and Save strip, flat parchment bodies. Reduced motion: no arrow transition. Not changed by this card: inputs, selects, textareas (`field.svg`, `chevron.svg`), the page frame (`frame*.svg`), the stone and parchment textures, the count badge metal, the drawer (still `.mud-orn-stone`), the update banner, cards and rows (`.mud-row-card`, `.mud-cardlist li`, ... keep their earlier look; backlog: give them the Panel border).
+
+### Removed
+`bar.svg`, `bar-sm.svg`, `bar-quiet.svg`, `btn.svg`, `btn-off.svg`, `save.svg`, `holder.svg`, `header-lobe.svg`; the tokens `--mud-edge-bar`, `-bar-sm`, `-quiet`, `-btn`, `-btn-off`, `-save`, `--mud-holder`, `--mud-lobe-w`, `--mud-btn-fill`, `-dark`, `-hover-*`; the `.mud-lobe` span; the gem brackets. Images in `img/` now total about 167 KB (the sliced artwork 109 KB WebP; budget 700 KB).

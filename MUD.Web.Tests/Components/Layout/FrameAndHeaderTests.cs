@@ -75,8 +75,8 @@ public class FrameAndHeaderTests
         Assert.InRange(phone, 60, 84);
         Assert.Matches(@"--mud-bar-h: 88px;", Css);
         var nav = Read("MUD.Web", "Components", "Layout", "NavShell.razor");
-        Assert.Contains("<span class=\"mud-lobe\" aria-hidden=\"true\"></span>", nav);
-        Assert.Matches(@"\.mud-lobe \{[^}]*header-lobe\.svg", Css);
+        Assert.DoesNotContain("mud-lobe", nav);   // the spikes are inside the Stone header artwork now
+        Assert.Matches(@"\.mud-topbar \{[^}]*--mud-img-header-caps", Css);
         Assert.Matches(@"\.mud-title \{[^}]*left: 50%", Css);   // the logo is centred
     }
 
@@ -109,7 +109,7 @@ public class FrameAndHeaderTests
     public void TheNewAssets_AreWithinTheBudget_AndTheLogoCropHasAnAlphaChannel()
     {
         var dir = Path.Combine(Root, "MUD.Web", "wwwroot", "img");
-        var added = new[] { "planar-realms-sword.webp", "frame.svg", "frame-corner.svg", "header-lobe.svg", "stone.svg", "parchment.svg" };
+        var added = new[] { "planar-realms-sword.webp", "frame.svg", "frame-corner.svg", "stone.svg", "parchment.svg" };
         long total = 0;
         foreach (var f in added) { var info = new FileInfo(Path.Combine(dir, f)); Assert.True(info.Exists, f); total += info.Length; }
         Assert.True(total < 100 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");
