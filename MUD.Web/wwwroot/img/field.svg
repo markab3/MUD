@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="20" viewBox="0 0 20 20">
-<defs><linearGradient id="h" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="20"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#EEECE6"/><stop offset="1" stop-color="#A9AFB0"/></linearGradient>
-<clipPath id="c"><path d="M6 0H14L20 6V14L14 20H6L0 14V6Z"/></clipPath></defs>
-<g clip-path="url(#c)" fill="none"><path d="M6 0H14L20 6V14L14 20H6L0 14V6Z" stroke="url(#h)" stroke-width="6"/><path d="M6 0H14L20 6V14L14 20H6L0 14V6Z" stroke="#27323A" stroke-width="2.6"/></g>
-</svg>

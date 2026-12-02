@@ -81,7 +81,8 @@ public class ControlContrastTests
     public void TheSectionBar_IsAtLeastTheHitArea_AboutFiftySixPx_AndTheArrowStaysFirst()
     {
         // Correction 2: the bar grows to what the ornament needs (56px) and stays a flex row with the arrow first; the touch target is never below 44px.
-        Assert.Contains(".mud-collapse > summary { display: flex; align-items: center; gap: 12px; min-height: 56px;", Css);
+        Assert.Contains(".mud-collapse > summary { display: flex; align-items: center; gap: 12px; min-height: var(--mud-bar-min);", Css);
+        Assert.Equal("56px", Var("--mud-bar-min"));   // 56px on a phone (the same from 600px: the bar is 44-56px at every width): never below the 44px hit area
         Assert.True(56 >= 44);
         Assert.Matches(@"\.mud-collapse > summary::before, \.mud-config > summary::before \{ content: """"; flex: 0 0 auto;", Css);
     }

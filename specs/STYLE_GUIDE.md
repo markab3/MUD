@@ -200,7 +200,7 @@ New variables: `--mud-metal` (+ `-light`, `-dark`: the count plate and the chevr
 | Quiet variant | Nested entries (module and behavior lists, nested sections, config blocks): ONE steel layer, small corner brackets, no gems, no marble, parchment-dark fill, the small drawn chevron, 44px. Same corner language, so a page with 30 entries is not a wall of ornament. |
 | `.mud-btn` (secondary) | Warm-gray parchment gradient (light top, darker bottom) with the grain, chamfered corners, dark outer / light top / darker bottom edge, dark serif text. Hover: darker gradient. Pressed (and `aria-pressed`): the gradient reversed, an inset shadow, the label one pixel lower. Disabled: flat parchment-dark, dashed chamfered edge, soft text. 44px. |
 | `.mud-btn-primary` / `-danger` | The small bar: marbled teal (red), three layers, bracket studs without gems, light text. Disabled: stone, silver text. |
-| `.mud-pinbar` Save | The bar with pointed finials (52px high) on the carved stone strip. Hover brighter, pressed darker, disabled grayscale. The strip is still the stone of the header. `--mud-pinbar-h` is 70px (8 + 52 + 8 + 2). |
+| `.mud-pinbar` Save | The bar with pointed finials (64px high, round 3) on the page ground, no dark band. Hover brighter, pressed darker, disabled grayscale. `--mud-pinbar-h` is 80px (8 + 64 + 8). |
 | `input`, `select`, `textarea` | Light cream with the chamfered inset edge, serif text, 18px left padding. Selects lose the native arrow and carry the themed chevron. Focus: the turquoise halo on top of the inset. Placeholder and the italic `.mud-hint` caption unchanged. |
 | Everything else | Links in an open section are deep blue and underlined on parchment (unchanged from correction 1); `.mud-table td .mud-btn` never wraps letter by letter; h1's gold rule unchanged. |
 
@@ -220,8 +220,73 @@ Ink and soft ink on the button, hover, field and count-plate fills at the worst 
 | Chevron holder sits flat in the bar | Diamond holder 28px | Same; it turns 90 degrees when the section opens |
 | Page cards (rows, notices, the key autocomplete list, badges) | Keep their 6-8px rounded corners | The mockup shows none of them; changing them was not asked for. Backlog: give them the chamfer language |
 | Pinned strip behind Save is the header's stone | Same stone gradient and texture | -- |
-| Bar height about 56px | 56px loud, 44px quiet and buttons, 52px Save | -- |
+| Bar height about 56px | 56px loud, 44px quiet and buttons, 64px Save (round 3) | -- |
 | A real phone and Safari / Firefox | Not verified | Chromium 1228 (Playwright) only; `border-image` with SVG, `@media not (...)` and `appearance: none` are standard |
 
 ### Measured size
 `mobile.css`: 70.4 KB raw, 18.0 KB gzipped (was 58.3 KB / hermes). New images (12 SVG files): about 16.0 KB. Images in `img/` in total (both corrections): about 71 KB of the 250 KB budget.
+
+## Restyle correction 3: bars, buttons, fields and textures built from the mockup's own pixels (owner feedback 2026-12-01)
+
+Corrections 1 and 2 redrew the mockup as small vector SVGs; they read as hairline gradients, not carved. This correction REPLACES the section-bar, Save-bar, button, field and open-panel edges and the three textures with RASTER SLICES cut from the mockup itself. Round 2 (review) also replaced the page frame, header band and lobe of correction 1 with slices and added the chevron holder; the logo crop stays.
+
+### Source and recipe (regenerate, do not hand-edit the images)
+`MUD.Web/assets-src/` holds `style-mockup-area-editor.png` (the owner's artwork, 1024x1536), `slices.json` (every crop rectangle in mockup pixels, cap widths, matte settings, texture strengths) and `slice.py` (`python3 MUD.Web/assets-src/slice.py [--preview]`; needs Pillow with WebP and numpy). The folder is excluded from the publish output (`MUD.Web.csproj`). The script writes `MUD.Web/wwwroot/img/*.webp` and `assets-src/measured.json` (real sizes and the texture alpha maxima the contrast tests read). `--preview` writes 3x sheets on magenta and grey to `assets-src/preview/` (git-ignored by not being added) to check every slice at 100/200/300%.
+Method: (1) crop the rectangle; the shape's near-black outline is closed and the background outside it is flood-filled to transparent (a 2 px halo of light pixels beside the outline goes too, so no grey fringe); (2) the INTERIOR fill is knocked out where CSS paints it (theme colour plus texture), the carved border, brackets, gems and finials stay as the mockup's pixels; (3) the left cap is cut and the right cap is its MIRROR (the mockup's two ends differ only in noise; mirroring makes the corners symmetrical), the stretchable middle is the rail rows averaged along the mockup's straight stretch; buttons and fields keep all four real corners (light comes from the top left); (4) textures are luminance overlays: a patch's deviation from its own low-pass becomes white or black pixels at an alpha (so the same texture rides on any theme colour), made seamless by blending the tile with itself shifted by half; the patches are text-free (the first try showed ghost lettering from the mockup's own text and was replaced).
+All slices are at the mockup's native resolution and are shown at 0.5 css px per source px: that IS the 2x asset (a 360 px phone shows a bar about 330 css px wide = 660 device px at 2x, the mockup has 940 px of bar). No upscaling anywhere; 1x screens downsample.
+
+### Asset catalogue (`MUD.Web/wwwroot/img`, 133 KB of slices + the 28 KB logo crop + 3 small SVG of correction 1; budget about 700 KB)
+| File | Size | What | Used by |
+|---|---|---|---|
+| `bar.webp` / `bar-red.webp` | 136x79 | Collapsed NPC templates bar (the plain rows between its two brackets taken out, round 3): thick carved metal rails, bracket and gem at each corner. Nine-slice `39 64 39 64`, interior transparent. Red = the same with the teal hue-rotated to the palette red | `.mud-collapse > summary`, `.mud-danger`, and at 12/16 px as the small bar of primary and danger buttons |
+| `quiet.webp` | 40x40 | ONE rail of the same metal (the bar's top rail, cut into a mitred frame): the quiet variant | `.mud-module`, `.mud-bh`, nested sections |
+| `save.webp` | 208x140 | The Save bar: two pointed finials with the gem (100 px each, one mirrored), rails in the middle | `.mud-pinbar .mud-btn-primary` |
+| `btn.webp` | 32x32 | The beige button's chamfered corners and edges (outline, light top bevel, shadow), interior transparent | `.mud-btn` |
+| `field.webp` | 32x32 | The inset input's chamfered edge | `input`, `select`, `textarea` |
+| `panel.webp` | 88x64 | Side rails and the two bottom bracket corners of an open section | `.mud-collapse > .mud-section-body` |
+| `chevron-closed.webp`, `chevron-open.webp` | 27x36, 43x24 | The mockup's own cream chevrons | the bar's `::before` |
+| `tex-teal.webp` | 388x68 | Marbled teal overlay (white at most 17%, black at most 30%) | bars, Save, primary and danger buttons |
+| `tex-parchment.webp` | 220x150 | Parchment grain overlay (white 16%, black 8%) | buttons, fields, section bodies |
+| `tex-ground.webp` | 170x154 | Fine grey grain overlay for the page (white 12%, black 8%), round 3 | body, the pinned Save strip |
+| `tex-stone.webp` | 170x116 | Dark header stone overlay (white 18%, black 40%) | `.mud-orn-stone` (header, drawer, banner, pinned strip) |
+| `header.webp` | 120x188 | Header band: carved corner chunks (56 px caps, the right one mirrored) and the two rails, stone between transparent. Nine-slice `19 56 21 56` shown at 8/22 px (phone) or 10/28 px (600 px up) | `.mud-topbar` |
+| `lobe.webp` | 282x49 | The pointed lobe under the logo, parchment removed | `.mud-lobe` |
+| `frame.webp` | 56x56 | The frame rail (the mockup's left strip grown 2x, mitred). Nine-slice `24`, shown 14 px (phone) / 24 px (600 px up) | `.mud-frame` (left, right, bottom edges) |
+| `frame-corner.webp` | 56x80 | The mockup's bottom-left corner (stud and scrollwork), mirrored in CSS | `.mud-frame-sw`, `.mud-frame-se` |
+| `holder.webp` | 64x64 | Diamond holder: the bar's own rail wrapped round a diamond, dark veil inside | `.mud-collapse > summary::before` |
+Round 2 (review): textures were strengthened (the overlay's deviation is scaled by 1.5 sigma instead of 2.0, alpha maxima white 17-34% / black 12-45%), and the contrast tests re-run at the new maxima.
+The three textures are tiles whose seams were checked at 2x. Colour still comes from the variables underneath, so the theme and the contrast tests keep working. The old `bar*.svg`, `btn*.svg`, `field.svg`, `save.svg`, `holder.svg`, `marble.svg`, `stone.svg`, `parchment.svg` were removed (no longer referenced), and in round 2 `frame.svg`, `frame-corner.svg`, `header-lobe.svg` as well. `chevron.svg` (the select's arrow) is the only SVG left. Total image weight about 150 KB of slices plus the 28 KB logo.
+
+### How it is wired (`mobile.css`)
+`--mud-edge-bar`, `-bar-red`, `-bar-sm`, `-quiet`, `-btn`, `-field`, `-save`, `-panel` are `url() slice / width / outset stretch` border-images; `--mud-tex-teal|parchment|stone` the overlays; `--mud-bar-raster` (+ `-red`) the fill under a bar. Background stacking is always overlay texture, grain, theme-colour gradient, `background-clip: padding-box`. `prefers-contrast: more` sets every edge and texture token to `none` (plain borders, flat teal, drawn chevron); forced colours and print use the same plain rules through the existing system colour handling. No `clip-path` (focus rings stay visible).
+
+### Quiet variant
+How it was made: take the bar's top rail (outer dark line, metal with the highlight, inner dark line: 16 source px), mitre it at four corners (no brackets, no gems), no marble, parchment fill with the parchment texture. A 30 entry list reads as a list; only the page's own sections are loud.
+
+### How to add a component in the same material
+1. Add its rectangle (the whole shape, outline included) to `slices.json`; 2. add a `make_*` function to `slice.py` in the same four steps (cut, knock out the interior, mirror one cap, average the rails); 3. run `slice.py --preview` and look at the sheets at 100/200/300% on magenta and grey; 4. add an `--mud-edge-*` token with slice / width / outset, and an entry in the prefers-contrast block; 5. let the texture overlay and the theme colour paint the interior; 6. add the lightest-point contrast to `ShapesTests`.
+
+### Contrast (extending `ShapesTests`)
+White text on the teal bar is measured at the texture's lightest pixel (tint (190,240,240) at 17% over the lighter fill end) and at both gradient ends, red likewise; dark ink on every parchment surface at the darkest crack (black 9%) plus the grain. `SweepContrastTests`, `FrameAndHeaderTests` (stone: white 18%) and the older suites still run. The e2e sweep (both viewports, normal and forced) and the pinbar phase re-ran.
+
+### Where it deliberately differs from the mockup
+| Mockup | As built | Why |
+|---|---|---|
+| The mockup's chevron is loose on the teal (measured at 5x: no diamond round it in the mockup's pixels) | A diamond holder (`holder.webp`) built from the bar's OWN top-rail rows wrapped round a diamond, around a dark veil; the live chevron sits on it at the left | The card and the review ask for the holder; the mockup has none to cut, so it is made from the mockup's rail pixels (see `make_holder`) |
+| Frame: a 9-12 px painted strip with scrollwork baked into the page | `frame.webp`: the mockup's left strip (x 0-11) enlarged 2x (Lanczos, the one place that is upscaled), parchment keyed out, mitred; `frame-corner.webp`: the mockup's own bottom-left corner at native size, mirrored for the bottom-right. 14 px on a phone, 24 px from 600 px | The strip is only 12 source px, so 14-24 css px needs 2x growth (soft but carved-looking); the mockup's top corners are the header's own chunks, so only the bottom pair is drawn |
+| Header: a painted band with carved corner chunks and a lobe | `header.webp` nine-slice: the mockup's left end (56 px, carved chunks and oval rim) cut, right end mirrored, rails averaged, stone between painted by CSS plus `tex-stone`; `lobe.webp` the mockup's own lobe | Mirroring the left end puts a copy of the left chunks at the right (the mockup's right end carries the user name) |
+| Count shown as plain light text | A small metal plate (kept from correction 2) | Contrast and the card's earlier request |
+| Button gradient, field fill | The theme colour and texture under the mockup's edge | Theme variables and AA must keep working |
+| Open panel corners | Bracket cut from the mockup, bottom only | The mockup's panel has no top brackets (the bar is its top) |
+
+### Round 3 (review): thicker rails and brackets, a full-width Save bar, a grey page and panel
+Review round 2 found the bars thin (rails about 6-8 px against the mockup's 16-20 px), the Save bar a small button in a dark band, and the page and open panel near-white. What changed:
+- **Bar rails and brackets are about 45% thicker.** `bar.webp` is now 136x79 (was 136x103): the mockup's bar is 103 px tall only because its two brackets are tall, and the 24 rows between the upper and the lower bracket (source rows 38-62) hold nothing but the bracket's plain vertical edge, so `slices.json` (`bar.squeeze`) removes them. Every pixel left is the mockup's own, and the image is now shown at 0.72 css px per source px instead of 0.5 (nine-slice `39 64 39 64`, `--mud-bar-edge: 28px 46px`): the rail is 12 css px (was 8), the brackets are 46 px wide and 56 px tall, still inside the 56 px bar. **This is the one place a source pixel is shown at more than 0.5 css px: 1.44 device px on a 2x phone, so it is upscaled by 1.44x on a 2x screen (soft, not blocky).** A 1x screen shows it at 0.72, no upscale. The small bar of primary and danger buttons uses the same slice at 10/16 px.
+- **Save bar:** `save.webp` is 208x140 (finials 100 px wide, cut flush at the tip: the crop held stray specks that cost 50 px of transparent margin, `tip_run` in `slices.json`). The button is 64 px high (`--mud-pinbar-h` 80 px: 8 + 64 + 8, no border) and as wide as the content column (936 px at 1024, 300 px at 360), finials 46 px, with the teal painted between the rails (`border-image ... fill`, border 9 px 40 px so the CSS fill stops inside the rails). **The dark stone band is gone:** the strip behind Save is the page ground itself (`--mud-page` + `tex-ground`), so the bar reads as the mockup's Save bar lying on the page. The flush-bottom measurement of PR 176 was re-run: button 22 px above the viewport bottom (8 px padding + the 14 px frame), bar 80, spacer 94, `lastClear` true at 560 and 640 high, both pages.
+- **Page ground is the mockup's grey grain.** `--mud-page` is `#D8DDDE` (was `#E8ECEC`), over a new `tex-ground.webp` (170x154, white 12% / black 8%) cut from a plain stretch of the mockup's parchment and low-passed hard (lowpass 4) so only fine grain is left (the first try, a patch with the mockup's cloudy mottling, tiled as visible blocks and was replaced). The vignette went from 8% to 5%. The old leaf-veined parchment overlay is no longer on the page.
+- **Open panel:** `--mud-panel` `#DADFE0` (was `--mud-parchment-light` `#F6F8F8`), texture `tex-parchment` softened to white 16% / black 8% (was 34% / 12%, which made the veined near-white look).
+- **Where the mockup is still darker:** the mockup's page is about `#B0B1B0` and its panel `#C6C5C3`. The real page cannot go that dark: the palette's deep red (`#931621`) and soft ink are only AA (4.5:1) down to about `#B3B8B9` at the texture's darkest pixel plus the vignette (measured by the new test: red 4.44:1 at `#D4D9DA` (failed), passing at `#D8DDDE`). Darkening further means darker inks, which changes the palette; not done. Two ink variables moved because of the greyer ground: `--mud-text-soft` `#415156` to `#36474C`, `--mud-ok` `#0E700E` to `#0A560A`; `.mud-new-badge` uses `--mud-teal-dark` instead of `--mud-cyan-ink` (3.2:1 on the grey, below AA).
+- **Contrast:** `ShapesTests.EveryInk_OnTheGreyPageAndPanel_MeetsAA_AtTheDarkestPixelOfTheirTexture` measures every ink at the surface under the texture's black maximum (from `measured.json`), the grain, and (page) the vignette.
+
+### Not verified
+A real phone; high-density displays other than 2x (Chromium device scale factor 2 only); Safari / Firefox; Windows forced-colors mode; print preview.
