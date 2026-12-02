@@ -13,6 +13,7 @@ namespace MUD.Data
         public const string Race = "Race";
         public const string Gender = "Gender";
         public const string Class = "Class";
+        public const string Guild = "guild";
         public const string Retired = "Retired";
 
         // The roles component (decisions D45, G30): an embedded document { creator, admin, currentDirectory }. The Admin
@@ -25,6 +26,6 @@ namespace MUD.Data
         public const string Id = "_id";
 
         // What an edit form may change directly (roles are handled separately, with array operators).
-        public static readonly string[] WebEditable = { ShortDescription, LongDescription, Race, Gender, Class, Retired };
+        public static readonly string[] WebEditable = { ShortDescription, LongDescription, Race, Gender, Class, Guild, Retired };
     }
 }

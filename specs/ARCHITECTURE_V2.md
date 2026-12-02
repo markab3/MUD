@@ -498,7 +498,7 @@ Details and cost: CORE_API.md 2.3 and 6.
 
 | Group | Home in V2 | Examples |
 |---|---|---|
-| Inseparable from world model | core built-ins | look, search, get, drop, inventory, say, tell, chat, who, status, help, commands, save, stop |
+| Inseparable from world model | core built-ins | look, search, get, drop, inventory, say, tell, chat, who, status, score, help, commands, save, stop |
 | Account/session | core built-ins (session verbs the front end forwards) | quit, chpwd (+ `term` as a front-end-local setting, 7.2) |
 | Creator/admin tooling | core built-ins | build, create, clone, cd, navigate, terraform, trans, import, export, genmap, promote |
 | Movement | core built-in generated from `Exits` (as today, `Room.RebuildExitCommands`), producing an `entity.move` event | north, n, ... |

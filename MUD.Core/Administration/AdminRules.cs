@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MUD.Contracts;
+using MUD.Core.GameObjects;
 using MUD.Data;
 
 namespace MUD.Core.Administration
@@ -57,10 +58,11 @@ namespace MUD.Core.Administration
             public string Race;
             public string Gender;
             public string Class;
+            public string Guild;
             public List<FieldError> Errors = new List<FieldError>();
         }
 
-        public static Result Validate(string shortText, string longText, string race, string gender, string playerClass)
+        public static Result Validate(string shortText, string longText, string race, string gender, string playerClass, string guild = null)
         {
             var result = new Result();
             string normalizedShort = RoomRules.NormalizeText(shortText ?? string.Empty);
@@ -80,6 +82,9 @@ namespace MUD.Core.Administration
             result.Race = Free(result.Errors, "Race", race);
             result.Gender = Free(result.Errors, "Gender", gender);
             result.Class = Free(result.Errors, "Class", playerClass);
+            string guildProblem = GuildName.Check(guild);
+            if (guildProblem != null) { result.Errors.Add(Error("Guild", guildProblem)); }
+            result.Guild = guildProblem != null || string.IsNullOrWhiteSpace(guild) ? null : guild.Trim();
             return result;
         }
 

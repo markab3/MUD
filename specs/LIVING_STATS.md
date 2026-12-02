@@ -4,7 +4,7 @@
 
 **Status: stored values only. None of the behaviour below is implemented yet.** There is no death, exhaustion, stun or
 unconsciousness behaviour, no damage, no regeneration, no stat effects and no command that changes these values. The fields
-exist so a later card can build on them. The only reader is the `status` command, which prints them.
+exist so a later card can build on them. The readers are the `status` command (the numbers as they are) and the `score` command (below).
 
 Meanings the owner has set (for the future behaviour):
 
@@ -35,6 +35,37 @@ default maximum of 1000; experience is a `long`; the six ability scores are byte
 - A stored document that lacks the fields loads with the defaults above (not zero, which would mean everyone is dead): each
   property carries `[BsonDefaultValue]`. Extra elements are still ignored (`BsonIgnoreExtraElements`, unchanged).
 - The Admin API and the website do not carry these fields yet; showing them on the Character page and in the player editor is follow-up work.
+
+## Guild
+
+`Living.Guild` is a string: the name of the guild the living belongs to, null (none) when it has no guild. It is stored on players and NPCs as the
+optional field `guild`, omitted when none, so documents written before it existed load unchanged. The setter trims and turns empty text into none.
+A guild is only that name: there is no guild entity and no list of guilds. The rule for a name is `GuildName` (`MUD.Core/GameObjects/GuildName.cs`):
+trimmed, at most 40 characters, letters, digits, spaces and hyphens; names are compared ignoring case and the owner's spelling is stored. The
+admin API applies the rule when a guild is set. The only way to set a guild today is the website player edit page (admin only); there is no
+in-game command to join or leave one.
+
+`Experience` is the living's experience (the owner's "xp"); there is no second property and nothing accepts the name `xp`.
+
+## The score command
+
+`score` (`MUD.Core/Commands/Player/ScoreCommand.cs`, a default command) shows, in this fixed layout (owner may reword):
+
+```
+Score for <player name, or the short description for an NPC>
+Race: <race, or none>
+Guild: <guild, or none>
+Experience: <n>
+Strength: 10  Dexterity: 10  Intelligence: 10
+Wisdom: 10  Constitution: 10  Charisma: 10
+Condition:
+  Health: 640/1000 (64%)
+  Fatigue: 125/500 (25%)
+  Alacrity: 800/800 (100%)
+```
+
+Fatigue is the Stamina value. Each vital is current/max and a whole-number percentage of max, rounded to nearest with halves up (`VitalReading`);
+a max of 0 or less shows 0% (a stored max cannot be below 1, so this is only a guard). `status` is unchanged apart from its help text.
 
 ## Equipment: dominant hand, held, worn and carried items, and the weight limit
 

@@ -42,6 +42,7 @@ public sealed class PlayerEditPresenter
     public string? Race { get; set; }
     public string? Gender { get; set; }
     public string? Class { get; set; }
+    public string? Guild { get; set; }
     public bool Retired { get; set; }
     public AccountRole Role { get; set; }
 
@@ -112,7 +113,7 @@ public sealed class PlayerEditPresenter
         var d = DraftOffer;
         DraftOffer = null;
         if (d == null) { return; }
-        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class;
+        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class; Guild = d.Guild;
         // A role or retired flag the editor may not set is not taken from a draft; core would refuse it anyway.
         if (CanSetRetired) { Retired = d.Retired; }
         if (CanSetRole) { Role = d.Role == AccountRole.Admin ? Role : d.Role; }
@@ -143,6 +144,7 @@ public sealed class PlayerEditPresenter
                 Race = Race ?? string.Empty,
                 Gender = Gender ?? string.Empty,
                 Class = Class ?? string.Empty,
+                Guild = Guild ?? string.Empty,
                 Retired = Retired,
                 Role = ToAdminRole(Role),
             };
@@ -206,6 +208,7 @@ public sealed class PlayerEditPresenter
         Race = player.Race;
         Gender = player.Gender;
         Class = player.Class;
+        Guild = player.Guild;
         Retired = player.Retired;
         Role = SessionAuthentication.RoleFrom(player.Role);
         Describe(player);

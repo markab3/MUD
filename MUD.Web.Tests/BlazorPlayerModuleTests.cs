@@ -296,6 +296,50 @@ public class PlayerEditPresenterTests
     }
 
     [Fact]
+    public async Task TheGuildIsShownOnTheFormAndSavedWithTheOtherFields()
+    {
+        var core = Core();
+        core.Players["ann"].Guild = "Thieves Guild";
+        var p = Make(core, AccountRole.Admin, "ann");
+        await p.LoadAsync();
+        Assert.Equal("Thieves Guild", p.Guild);
+
+        p.Guild = "Merchants";
+        Assert.Equal(PlayerEditOutcome.Ok, await p.SaveAsync());
+        Assert.Equal("Merchants", Assert.Single(core.PlayerUpdates).Guild);
+        Assert.Equal("Merchants", p.Guild);
+        Assert.Equal("Merchants", core.Players["ann"].Guild);
+    }
+
+    [Fact]
+    public async Task AnEmptyGuildIsSentAsEmptyAndABadGuildShowsCoresMessage()
+    {
+        var core = Core();
+        var p = Make(core, AccountRole.Admin, "ann");
+        await p.LoadAsync();
+        Assert.Equal("", core.Players["ann"].Guild);
+        p.Guild = null;
+        p.Short = "Ann the Bold";
+        await p.SaveAsync();
+        Assert.Equal("", core.PlayerUpdates.Last().Guild);
+
+        core.PlayerEditResult = AdminResult.Invalid;
+        core.PlayerEditErrors.Add(new FieldError { Field = "Guild", Message = "Guild may contain only letters, digits, spaces and hyphens." });
+        p.Guild = "Guild!";
+        Assert.Equal(PlayerEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Contains("Guild may contain only letters, digits, spaces and hyphens.", p.Problems);
+        Assert.Equal("Guild!", p.Guild);
+    }
+
+    [Fact]
+    public void TheDraftKeepsTheGuild()
+    {
+        var p = Make(Core(), AccountRole.Admin, "ann");
+        p.Guild = "Thieves Guild";
+        Assert.Equal("Thieves Guild", PlayerEditDraft.From(p).Guild);
+    }
+
+    [Fact]
     public async Task Save_ForgedRoleAndRetired_AreSentToCore_WhichRefuses()
     {
         // The page offers neither control to a Creator, but a call can be forged: the presenter does not decide, core does.
@@ -386,7 +430,7 @@ public class PlayerEditPresenterTests
     {
         Assert.Null(typeof(PlayerEditPresenter).GetProperty("NameKey")!.SetMethod);
         var settable = typeof(PlayerEditPresenter).GetProperties().Where(p => p.SetMethod is { IsPublic: true }).Select(p => p.Name).OrderBy(n => n).ToArray();
-        Assert.Equal(new[] { "Class", "Gender", "Long", "Notice", "Race", "Retired", "Role", "Short" }, settable);
+        Assert.Equal(new[] { "Class", "Gender", "Guild", "Long", "Notice", "Race", "Retired", "Role", "Short" }, settable);
     }
 
     [Fact]

@@ -194,6 +194,7 @@ namespace MUD.Core.Modules
             var components = new Struct();
             components.Fields["shortDescription"] = Value.ForString(snapshot.ShortDescription ?? string.Empty);
             if (snapshot.LocationId != null) { components.Fields["locationId"] = Value.ForString(snapshot.LocationId); }
+            if (!string.IsNullOrEmpty(snapshot.Guild)) { components.Fields["guild"] = Value.ForString(snapshot.Guild); }
             return new PartySnapshot { Role = snapshot.Role ?? string.Empty, EntityId = snapshot.Id ?? string.Empty, Kind = snapshot.Kind ?? string.Empty, Components = components };
         }
 

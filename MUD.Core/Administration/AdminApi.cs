@@ -746,7 +746,7 @@ namespace MUD.Core.Administration
             bool? retiredChange = request.HasRetired && request.Retired != target.Retired ? request.Retired : (bool?)null;
             if (retiredChange.HasValue && !AdminPlayerRules.CanSetRetired(actor.Role, targetRole)) { return new UpdatePlayerReply { Result = AdminResult.Forbidden, Player = current }; }
 
-            AdminPlayerValidator.Result checkedPlayer = AdminPlayerValidator.Validate(request.ShortDescription, request.LongDescription, request.Race, request.Gender, request.Class);
+            AdminPlayerValidator.Result checkedPlayer = AdminPlayerValidator.Validate(request.ShortDescription, request.LongDescription, request.Race, request.Gender, request.Class, request.Guild);
             if (checkedPlayer.Errors.Count > 0)
             {
                 var invalid = new UpdatePlayerReply { Result = AdminResult.Invalid, Player = current };
@@ -761,6 +761,7 @@ namespace MUD.Core.Administration
             DiffOptionalText(rows, set, PlayerFields.Race, target.Race, checkedPlayer.Race);
             DiffOptionalText(rows, set, PlayerFields.Gender, target.Gender, checkedPlayer.Gender);
             DiffOptionalText(rows, set, PlayerFields.Class, target.Class, checkedPlayer.Class);
+            DiffOptionalText(rows, set, PlayerFields.Guild, target.Guild, checkedPlayer.Guild);
             bool textChanged = rows.Count > 0;
             if (retiredChange.HasValue)
             {
@@ -792,6 +793,7 @@ namespace MUD.Core.Administration
                 target.Race = checkedPlayer.Race;
                 target.Gender = checkedPlayer.Gender;
                 target.Class = checkedPlayer.Class;
+                target.Guild = checkedPlayer.Guild;
             }
             if (retiredChange.HasValue) { target.Retired = retiredChange.Value; }
             if (newRoles != null)
@@ -1524,6 +1526,7 @@ namespace MUD.Core.Administration
                 Race = player.Race ?? string.Empty,
                 Gender = player.Gender ?? string.Empty,
                 Class = player.Class ?? string.Empty,
+                Guild = player.Guild ?? string.Empty,
                 Retired = player.Retired,
                 Role = RoleOf(player)
             };

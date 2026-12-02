@@ -279,6 +279,31 @@ namespace MUD.Tests
             Assert.Equal(0, _dispatcher.PendingVerdictCount);
         }
 
+        // The snapshot of a living carries its guild (a core component, so no read grant is needed), and only when it has one.
+        [Fact]
+        public async Task ALivingsSnapshotCarriesItsGuildOnlyWhenItHasOne()
+        {
+            StartHost("");
+            Connected module = await ConnectAsync("");
+            Room room = NewRoom("t.room");
+            Mover ann = Place(room, "ann");
+            Mover bob = Place(room, "bob");
+            ann.Guild = "Thieves Guild";
+            Hook(room, BehaviorHooks.LivingEnter, "Trap");
+
+            Task<BeforeOutcome> outcome = BeginBefore("entity.move", BehaviorHooks.LivingEnter, room, false,
+                new EventParty("a", ann, new[] { BehaviorHooks.LivingEnter }), new EventParty("b", bob, new[] { BehaviorHooks.LivingEnter }));
+            CoreEvent delivery = await NextAsync(module);
+
+            PartySnapshot withGuild = delivery.Parties.Single(p => p.Role == "a");
+            PartySnapshot without = delivery.Parties.Single(p => p.Role == "b");
+            Assert.Equal("Thieves Guild", withGuild.Components.Fields["guild"].StringValue);
+            Assert.False(without.Components.Fields.ContainsKey("guild"));
+            Assert.False(delivery.Parties.Single(p => p.Role == "to").Components.Fields.ContainsKey("guild")); // a room has none
+            await module.Client.SubmitVerdictAsync(new VerdictRequest { ConnectionId = module.ConnectionId, EventId = delivery.EventId, Decision = Decision.Allow });
+            await outcome;
+        }
+
         [Fact]
         public async Task AnAllowVerdictLetsTheActionGoAhead()
         {

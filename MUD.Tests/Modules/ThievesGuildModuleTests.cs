@@ -35,6 +35,7 @@ namespace MUD.Tests
             await harness.StartAsync(ThievesGuildModule.Define());
             Room hall = harness.NewRoom("t.hall");
             Mover member = harness.Place(hall, "ann");
+            member.Guild = "Thieves Guild";
             Mover other = harness.Place(hall, "bob");
             harness.Attach(member, BehaviorHooks.CommandEntered, ThievesGuildModule.HideType, new MongoDB.Bson.BsonDocument());
             return (hall, member, other);
@@ -93,6 +94,7 @@ namespace MUD.Tests
             {
                 var (hall, member, other) = await StartAsync(harness);
                 Mover cat = harness.Place(hall, "cat");
+                cat.Guild = "Thieves Guild";
                 harness.Attach(cat, BehaviorHooks.CommandEntered, ThievesGuildModule.HideType, new MongoDB.Bson.BsonDocument { { "verb", "lurk" } });
 
                 Assert.True((await TypeLine(harness, member, hall, "HIDE")).Handled);
@@ -114,6 +116,66 @@ namespace MUD.Tests
                 harness.Pump();
                 Assert.False(other.IsHidden);
                 Assert.False(member.IsHidden);
+            }
+        }
+
+        // Membership is the guild AND the entry (specs/MODULE_THIEVESGUILD.md): the entry only gets the line to the module.
+        [Fact]
+        public async Task APlayerWithTheEntryButAnotherGuildOrNoGuildIsNotHandledAndNotConcealed()
+        {
+            using (var harness = new ModuleTestHarness("thievesguild", Granted))
+            {
+                var (hall, member, other) = await StartAsync(harness);
+                Mover rival = harness.Place(hall, "dan");
+                rival.Guild = "Merchants Guild";
+                harness.Attach(rival, BehaviorHooks.CommandEntered, ThievesGuildModule.HideType, new MongoDB.Bson.BsonDocument());
+                harness.Attach(other, BehaviorHooks.CommandEntered, ThievesGuildModule.HideType, new MongoDB.Bson.BsonDocument()); // no guild at all
+
+                Assert.False((await TypeLine(harness, rival, hall, "hide")).Handled);
+                Assert.False((await TypeLine(harness, other, hall, "hide")).Handled);
+                harness.Pump();
+                Assert.False(rival.IsHidden);
+                Assert.False(other.IsHidden);
+            }
+        }
+
+        [Fact]
+        public async Task TheGuildIsComparedIgnoringCase()
+        {
+            using (var harness = new ModuleTestHarness("thievesguild", Granted))
+            {
+                var (hall, member, other) = await StartAsync(harness);
+                member.Guild = "THIEVES guild";
+                Assert.True((await TypeLine(harness, member, hall, "hide")).Handled);
+                await harness.WaitForAsync(() => harness.Pump() >= 0 && member.IsHidden, "the member hidden");
+            }
+        }
+
+        [Fact]
+        public async Task AGuildThatOnlyStartsWithOrContainsTheNameIsNotAMember()
+        {
+            using (var harness = new ModuleTestHarness("thievesguild", Granted))
+            {
+                var (hall, member, other) = await StartAsync(harness);
+                foreach (string guild in new[] { "Thieves", "Thieves Guild of the East", "Not Thieves Guild" })
+                {
+                    member.Guild = guild;
+                    Assert.False((await TypeLine(harness, member, hall, "hide")).Handled, guild);
+                }
+                harness.Pump();
+                Assert.False(member.IsHidden);
+            }
+        }
+
+        [Fact]
+        public async Task LosingTheGuildEndsTheMembershipEvenWithTheEntryStillThere()
+        {
+            using (var harness = new ModuleTestHarness("thievesguild", Granted))
+            {
+                var (hall, member, other) = await StartAsync(harness);
+                Assert.True((await TypeLine(harness, member, hall, "hide")).Handled);
+                member.Guild = null;
+                Assert.False((await TypeLine(harness, member, hall, "hide")).Handled);
             }
         }
 
