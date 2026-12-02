@@ -10,6 +10,7 @@ public sealed class PlayerEditDraft
     public string? Race { get; set; }
     public string? Gender { get; set; }
     public string? Class { get; set; }
+    public string? Guild { get; set; }
     public bool Retired { get; set; }
     public AccountRole Role { get; set; }
 
@@ -18,7 +19,7 @@ public sealed class PlayerEditDraft
 
     public static PlayerEditDraft From(PlayerEditPresenter p) => new()
     {
-        Short = p.Short, Long = p.Long, Race = p.Race, Gender = p.Gender, Class = p.Class,
+        Short = p.Short, Long = p.Long, Race = p.Race, Gender = p.Gender, Class = p.Class, Guild = p.Guild,
         Retired = p.Retired, Role = p.Role,
     };
 }

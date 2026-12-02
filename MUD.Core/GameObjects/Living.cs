@@ -97,6 +97,14 @@ namespace MUD.Core.GameObjects
 
         public string Class { get; set; }
 
+        // The name of the guild this living belongs to (owner request 2026-12-01); null means none. Stored as the optional field
+        // "guild", omitted when none, so documents written before it existed load unchanged. Setting trims and turns empty into none;
+        // what a guild name may contain is GuildName's rule, applied where a person enters one (the admin API).
+        [BsonElement("guild")]
+        [BsonIgnoreIfNull]
+        public string Guild { get { return _guild; } set { _guild = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); } }
+        private string _guild;
+
         public string[] KnownCommands { get; set; }
 
         public List<InventoryItem> Inventory { get { return _inventory ?? (_inventory = new List<InventoryItem>()); } set { _inventory = value; } }

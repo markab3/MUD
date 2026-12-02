@@ -19,8 +19,12 @@ namespace MUD.Core.Events
         // The room a living stands in; null for rooms and items.
         public string LocationId { get; }
 
-        public EntitySnapshot(string role, string id, string kind, string shortDescription, string locationId)
+        // The guild a living belongs to (a core component, owner request 2026-12-01); null for rooms, items and a living with none.
+        public string Guild { get; }
+
+        public EntitySnapshot(string role, string id, string kind, string shortDescription, string locationId, string guild = null)
         {
+            Guild = guild;
             Role = role;
             Id = id;
             Kind = kind;
@@ -33,7 +37,7 @@ namespace MUD.Core.Events
             GameObject entity = party.Entity;
             string kind = entity is Room ? "room" : entity is Living ? "living" : "item";
             string locationId = entity is Living living ? living.CurrentLocationId : null;
-            return new EntitySnapshot(party.Role, entity.Id, kind, entity.ShortDescription, locationId);
+            return new EntitySnapshot(party.Role, entity.Id, kind, entity.ShortDescription, locationId, entity is Living member ? member.Guild : null);
         }
     }
 }

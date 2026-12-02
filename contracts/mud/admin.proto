@@ -386,6 +386,8 @@ message PlayerDetail {
   string class = 7;
   bool retired = 8;
   AdminRole role = 9;
+  // The guild name; empty means none. Added after the other fields (additive).
+  string guild = 10;
 }
 
 message ListPlayersRequest {
@@ -426,6 +428,8 @@ message UpdatePlayerRequest {
   // Absent means leave as it is.
   optional bool retired = 8;
   optional AdminRole role = 9;
+  // The guild name; empty means none (as for class). Added after the other fields (additive).
+  string guild = 10;
 }
 
 message UpdatePlayerReply {

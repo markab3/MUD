@@ -80,7 +80,7 @@ created by the existing creation path, not by this feature (Q4).
 
 ### 4.2 Player
 
-Web-editable: `ShortDescription`, `LongDescription`, `Race`, `Gender`, `Class`,
+Web-editable: `ShortDescription`, `LongDescription`, `Race`, `Gender`, `Class`, `guild` (the Admin service, see ADMIN_API.md),
 `CurrentLocationId`, and roles (section 5).
 
 Never web-editable: `Password`, `NameKey`, `PlayerName` (changing it breaks `NameKey`; Q5),

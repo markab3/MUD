@@ -802,7 +802,7 @@ namespace MUD.Tests
 
         // ------------------------------------------------------------------ players
 
-        private static UpdatePlayerRequest PlayerEdit(string token, string nameKey, string shortText = null, bool? retired = null, AdminRole? role = null, string race = null)
+        private static UpdatePlayerRequest PlayerEdit(string token, string nameKey, string shortText = null, bool? retired = null, AdminRole? role = null, string race = null, string guild = null)
         {
             var request = new UpdatePlayerRequest
             {
@@ -812,7 +812,8 @@ namespace MUD.Tests
                 LongDescription = "",
                 Race = race ?? "human",
                 Gender = "female",
-                Class = "fighter"
+                Class = "fighter",
+                Guild = guild ?? string.Empty
             };
             if (retired.HasValue) { request.Retired = retired.Value; }
             if (role.HasValue) { request.Role = role.Value; }
@@ -898,6 +899,62 @@ namespace MUD.Tests
             Assert.Contains("Something about you feels different...", pat.Messages);
             Assert.Equal(new[] { "Race", "ShortDescription" }, f.Audit.Rows.Select(r => r.Field).OrderBy(x => x).ToArray());
             Assert.All(f.Audit.Rows, r => { Assert.Equal("player", r.Entity); Assert.Equal("Pat", r.EntityName); Assert.True(f.Audit.Outcomes[r.Id]); });
+        }
+
+        [Fact]
+        public void AnAdminSetsAndClearsAPlayersGuild_AuditRowsReadOldToNew_AndTheStoredFieldIsCamelCaseGuild()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            Person pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+
+            UpdatePlayerReply set = f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "  Thieves Guild "));
+            Assert.Equal(AdminResult.Ok, set.Result);
+            Assert.Equal("Thieves Guild", set.Player.Guild);
+            Assert.Equal("Thieves Guild", pat.Guild);
+            Assert.Equal("Thieves Guild", f.Players.Stored[pat.Id]["guild"].AsString);
+            AuditRecord row = Assert.Single(f.Audit.Rows);
+            Assert.Equal("guild", row.Field);
+            Assert.True(row.Old.IsBsonNull);
+            Assert.Equal("Thieves Guild", row.New.AsString);
+
+            f.Audit.Rows.Clear();
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "Merchants")).Result);
+            row = Assert.Single(f.Audit.Rows);
+            Assert.Equal("Thieves Guild", row.Old.AsString);
+            Assert.Equal("Merchants", row.New.AsString);
+
+            f.Audit.Rows.Clear();
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "")).Result);
+            Assert.Null(pat.Guild);
+            Assert.True(f.Audit.Rows.Single().New.IsBsonNull);
+
+            Assert.Equal(AdminResult.Ok, f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" }).Found ? AdminResult.Ok : AdminResult.NotFound);
+            Assert.Equal("", f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" }).Player.Guild);
+        }
+
+        [Fact]
+        public void ARepeatedGuildIsNoChangeAndABadGuildIsRejectedWithAFieldError()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            Person pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "Thieves Guild")).Result);
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "Thieves Guild")).Result);
+            f.Audit.Rows.Clear();
+
+            foreach (string bad in new[] { new string('g', 41), "Thieves, Guild", "Guild!" })
+            {
+                UpdatePlayerReply reply = f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: bad));
+                Assert.Equal(AdminResult.Invalid, reply.Result);
+                FieldError error = Assert.Single(reply.Errors);
+                Assert.Equal("Guild", error.Field);
+                Assert.StartsWith("Guild ", error.Message);
+            }
+            Assert.Equal("Thieves Guild", pat.Guild);
+            Assert.Empty(f.Audit.Rows);
         }
 
         [Fact]

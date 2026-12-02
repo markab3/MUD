@@ -55,6 +55,8 @@ else
                 <input id="pe-gender" value="@p.Gender" @onchange="e => Edit(() => p.Gender = e.Value?.ToString())" maxlength="32" /></div>
             <div class="mud-field"><label for="pe-class">Class</label>
                 <input id="pe-class" value="@p.Class" @onchange="e => Edit(() => p.Class = e.Value?.ToString())" maxlength="32" /></div>
+            <div class="mud-field"><label for="pe-guild">Guild</label>
+                <input id="pe-guild" value="@p.Guild" @onchange="e => Edit(() => p.Guild = e.Value?.ToString())" maxlength="40" /></div>
             @if (p.CanSetRole)
             {
                 <div class="mud-field"><label for="pe-role">Role</label>

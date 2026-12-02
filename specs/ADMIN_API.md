@@ -84,7 +84,9 @@ CORE_API 7.2, not needed by any page). Each is a later addition if a page turns 
 ## Rules (carried over from `specs/WEB_EDITING.md` section 15)
 
 - Room validation is `MUD.Data/RoomRules.cs`, the same rules the importer applies. Player fields use `RoomRules` for the descriptions; race,
-  gender and class are free text, 32 characters, no control characters.
+  gender and class are free text, 32 characters, no control characters. `guild` (`UpdatePlayerRequest.guild`, `PlayerDetail.guild`, field 10, additive) follows
+  `GuildName`: trimmed, at most 40 characters, letters digits spaces and hyphens, empty clears it; a bad value is `INVALID` with a field error named `Guild`;
+  the audit row is field `guild`, old -> new (null when none).
 - An editor may edit only players of strictly lower role. Only an admin sets roles or retires, nobody grants above their own role, and the last
   admin cannot be demoted.
 - Exits to a room that does not exist need `confirm_dangling`.
