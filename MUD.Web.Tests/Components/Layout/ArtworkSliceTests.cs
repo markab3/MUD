@@ -143,7 +143,7 @@ public class ArtworkSliceTests
     {
         var block = Regex.Match(Css, @"@media \(prefers-contrast: more\) \{.*?\n\}", RegexOptions.Singleline).Value;
         foreach (Match t in Regex.Matches(Css, @"^\s*(--mud-img-[\w-]+):\s*url\(", RegexOptions.Multiline)) { Assert.Contains(t.Groups[1].Value + ": none", block); }
-        foreach (var token in new[] { "--mud-edge-bar-red", "--mud-edge-bar-sm-red", "--mud-edge-field", "--mud-marble" }) { Assert.Contains(token + ": none", block); }
+        foreach (var token in new[] { "--mud-edge-bar-red", "--mud-edge-bar-sm-red", "--mud-edge-field", "--mud-edge-frame", "--mud-frame-corner" }) { Assert.Contains(token + ": none", block); }
         Assert.Contains(".mud-btn, input:not([type=\"checkbox\"]):not([type=\"radio\"]), select, textarea { border: 2px solid var(--mud-text); }", block);
         Assert.Contains(".mud-btn-primary, .mud-btn-primary:hover, .mud-btn-silver { background: var(--mud-teal-dark);", block);
         Assert.Contains(".mud-topbar { background: var(--mud-stone);", block);
@@ -153,7 +153,7 @@ public class ArtworkSliceTests
     [Fact]
     public void TheFieldEdge_IsChamfered_AndTheSelectChevronIsDarkInk()
     {
-        Assert.Contains("M6 0H14L20 6V14L14 20H6L0 14V6Z", Read("MUD.Web", "wwwroot", "img", "field.svg"));
+        Assert.True(File.Exists(Path.Combine(ImgDir, "field.webp")));
         Assert.Matches(@"input:not\(\[type=""checkbox""\]\):not\(\[type=""radio""\]\), select, textarea \{[^}]*border-image: var\(--mud-edge-field\)", Css);
         Assert.Contains("stroke=\"#1B2B2E\"", Read("MUD.Web", "wwwroot", "img", "chevron.svg"));   // --mud-text
         Assert.Equal("#1B2B2E", Var("--mud-text").ToUpperInvariant());

@@ -45,7 +45,7 @@ public class DisclosureArrowTests
         Assert.Matches("\\.mud-collapse > summary::before, \\.mud-config > summary::before \\{ content: \"\";", css);
         Assert.Contains(".mud-collapse[open] > summary::before, .mud-config[open] > summary::before", css);
         Assert.Matches("\\.mud-config summary \\{[^}]*display: flex;[^}]*list-style: none;", css);   // display:flex drops the native marker: the ::before arrow replaces it
-        Assert.DoesNotContain("order:", string.Join("\n", SummaryRules().Select(r => r.Body)));      // nothing moves the arrow behind the label
+        Assert.DoesNotMatch("(?<![-\\w])order:", string.Join("\n", SummaryRules().Select(r => r.Body)));      // nothing moves the arrow behind the label
     }
 
     [Fact]

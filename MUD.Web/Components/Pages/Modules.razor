@@ -26,19 +26,6 @@ else
     }
     <p class="mud-hint">Start, Stop and Restart are queued on the game; the state may take a moment to change.
         <button type="button" class="mud-btn" disabled="@_busy" @onclick="RefreshAsync">Refresh</button> to see it. @(_admin ? Messages.ModuleRestartHint : string.Empty)</p>
-    @if (_confirm != null)
-    {
-        <ConfirmDialog Label="@(_confirm.Value.Action == ModuleAction.Stop ? "Confirm stop" : "Confirm restart")"
-                       Text="@((_confirm.Value.Action == ModuleAction.Stop ? Messages.StopModuleConfirm : Messages.RestartModuleConfirm) + " (" + _confirm.Value.Name + ")")"
-                       ConfirmText="@(_confirm.Value.Action == ModuleAction.Stop ? "Stop" : "Restart")"
-                       Busy="_busy" OnConfirm="ConfirmAsync" OnCancel="CancelConfirm" />
-    }
-    @if (_confirmUpdate != null)
-    {
-        <ConfirmDialog Label="Confirm module update" Text="@UpdateConfirmText(_confirmUpdate)" ConfirmText="@(_confirmUpdate == AllKey ? "Update all modules" : "Update module")"
-                       Busy="p.Busy" OnConfirm="ConfirmUpdateAsync" OnCancel="CancelUpdate" />
-    }
-
     @if (_admin && p.Loaded)
     {
         @if (p.HasModuleOperation)
@@ -85,6 +72,7 @@ else
         else
         {
             <button type="button" id="mod-update-all" class="mud-btn mud-btn-danger mud-btn-block" data-mutating disabled="@(!p.UpdateAllEnabled || _confirmUpdate != null)" @onclick="AskAll">@p.UpdateAllText</button>
+            @if (_confirmUpdate == AllKey) { <div id="mod-confirm-update-all">@UpdateDialog(p)</div> }
         }
     }
 
@@ -156,8 +144,10 @@ else
                             @if (m.UpdateNeeded)
                             {
                                 <button type="button" id="mod-update-@m.Name" class="mud-btn mud-btn-danger mud-btn-block" data-mutating disabled="@(!p.CanUpdate(m) || _confirmUpdate != null)" @onclick="() => AskOne(m.Name)">Update module</button>
+                                @if (_confirmUpdate == m.Name) { <div id="mod-confirm-update-@m.Name">@UpdateDialog(p)</div> }
                             }
                             <div class="mud-actions">@ActionButtons(m)</div>
+                            @if (_confirm != null && _confirm.Value.Name == m.Name) { <div id="mod-confirm-@m.Name">@ActionDialog()</div> }
                         }
                     </div>
                 </details>
@@ -196,6 +186,21 @@ else
             <button type="button" class="mud-btn" id="mod-start-@m.Name" data-mutating disabled="@off" @onclick="() => RunAsync(ModuleAction.Start, m.Name)">Start</button>
         }
         <button type="button" class="mud-btn" id="mod-restart-@m.Name" data-mutating disabled="@off" @onclick="() => Ask(ModuleAction.Restart, m.Name)">Restart</button>
+    };
+
+    // The confirmations render inside the entry, directly below the button that asked (Stop/Restart below the button row, Update below its button); one is open at a time.
+    private RenderFragment ActionDialog() => __builder =>
+    {
+        <ConfirmDialog Label="@(_confirm!.Value.Action == ModuleAction.Stop ? "Confirm stop" : "Confirm restart")"
+                       Text="@((_confirm.Value.Action == ModuleAction.Stop ? Messages.StopModuleConfirm : Messages.RestartModuleConfirm) + " (" + _confirm.Value.Name + ")")"
+                       ConfirmText="@(_confirm.Value.Action == ModuleAction.Stop ? "Stop" : "Restart")"
+                       Busy="_busy" OnConfirm="ConfirmAsync" OnCancel="CancelConfirm" />
+    };
+
+    private RenderFragment UpdateDialog(ModulesPresenter p) => __builder =>
+    {
+        <ConfirmDialog Label="Confirm module update" Text="@UpdateConfirmText(_confirmUpdate)" ConfirmText="@(_confirmUpdate == AllKey ? "Update all modules" : "Update module")"
+                       Busy="p.Busy" OnConfirm="ConfirmUpdateAsync" OnCancel="CancelUpdate" />
     };
 
     protected override async Task OnInitializedAsync()

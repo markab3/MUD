@@ -15,4 +15,9 @@
     <!-- The Admin service contract (generated gRPC client); the web talks to core through it (D27). -->
     <ProjectReference Include="..\MUD.Contracts\MUD.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The slice recipe and the owner's mockup (assets-src/) are build sources, not site content: they must not be published or served. -->
+    <Content Remove="assets-src\**" />
+    <None Remove="assets-src\**" />
+  </ItemGroup>
 </Project>

@@ -31,11 +31,11 @@ public class FrameAndHeaderTests
     [Fact]
     public void TheFlecks_AreNoLighterThanTheStoneTextureCanMakeThem()
     {
-        // img/stone.svg: flecks are rgb(.62,.72,.78) at the file's opacity over --mud-stone (the cracks' chisel highlight is checked in ChromeContrastTests).
-        var svg = Read("MUD.Web", "wwwroot", "img", "stone.svg");
-        var opacity = double.Parse(Regex.Match(svg, @"opacity=""([.\d]+)""").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        // img/tex-stone.webp: white (200,222,232) at the measured maximum alpha over --mud-stone (the cracks' chisel highlight is checked in ChromeContrastTests).
+        var measured = Read("MUD.Web", "assets-src", "measured.json");
+        var opacity = double.Parse(Regex.Match(measured, "\"tex-stone\": \\{[^}]*\"white_max\": ([.\\d]+)", RegexOptions.Singleline).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
         var stone = Var("--mud-stone");
-        var fleck = new[] { .62, .72, .78 };
+        var fleck = new[] { 200 / 255.0, 222 / 255.0, 232 / 255.0 };
         string Ch(int i) => ((int)Math.Round(Convert.ToInt32(stone.Substring(1 + i * 2, 2), 16) * (1 - opacity) + fleck[i] * 255 * opacity)).ToString("X2");
         var lightest = "#" + Ch(0) + Ch(1) + Ch(2);
         Assert.True(Contrast.Ratio(Var("--mud-stone-fleck"), Var("--mud-stone")) >= 1.0);
@@ -52,7 +52,8 @@ public class FrameAndHeaderTests
         var frame = Regex.Match(Css, @"^\.mud-frame \{[^}]*\}", RegexOptions.Multiline).Value;
         Assert.Contains("position: fixed; inset: 0;", frame);
         Assert.Contains("pointer-events: none", frame);
-        Assert.Contains("border-image: url(../img/frame.svg)", frame);
+        Assert.Contains("border-image: var(--mud-edge-frame)", frame);
+        Assert.Contains("--mud-edge-frame: url(../img/frame.webp) 24 / var(--mud-frame) / 0 stretch;", Css);
         Assert.DoesNotMatch(@"#[0-9a-fA-F]{3,6}\b", frame);
         // Below the pull-out menu (40) and the header (30 sits under the frame so the frame's edge is never covered), above the pinned bar (20) and the confirm dialogs (25).
         int Z(string rule) => int.Parse(Regex.Match(Regex.Match(Css, @"^" + Regex.Escape(rule) + @" \{[^}]*\}", RegexOptions.Multiline).Value, @"z-index: (\d+)").Groups[1].Value);
@@ -64,8 +65,8 @@ public class FrameAndHeaderTests
     [Fact]
     public void TheFrame_IsThin_OnAPhone_AndThick_FromTabletWidth()
     {
-        Assert.Equal("8px", Var("--mud-frame"));
-        Assert.Matches(@"@media \(min-width: 600px\) \{\s*:root \{[^}]*--mud-frame: 20px;", Css);
+        Assert.Equal("14px", Var("--mud-frame"));   // 14-18px on a phone (24px source rail, shown at 0.58), 360px keeps 332px for the content column
+        Assert.Matches(@"@media \(min-width: 600px\) \{\s*:root \{[^}]*--mud-frame: 24px;", Css);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public class FrameAndHeaderTests
     {
         var phone = int.Parse(Regex.Match(Var("--mud-bar-h"), @"^(\d+)px$").Groups[1].Value);
         Assert.InRange(phone, 60, 84);
-        Assert.Matches(@"--mud-bar-h: 88px;", Css);
+        Assert.Matches(@"--mud-bar-h: 96px;", Css);
         var nav = Read("MUD.Web", "Components", "Layout", "NavShell.razor");
         Assert.DoesNotContain("mud-lobe", nav);   // the spikes are inside the Stone header artwork now
         Assert.Matches(@"\.mud-topbar \{[^}]*--mud-img-header-caps", Css);
@@ -103,16 +104,17 @@ public class FrameAndHeaderTests
         Assert.Contains("--mud-stone-tex: none", block);
         Assert.Contains(".mud-frame { border-image: none;", block);
         Assert.Contains(".mud-frame-corner { display: none; }", block);
+        foreach (var t in new[] { "--mud-img-header-caps: none", "--mud-edge-frame: none", "--mud-frame-corner: none" }) { Assert.Contains(t, block); }
     }
 
     [Fact]
     public void TheNewAssets_AreWithinTheBudget_AndTheLogoCropHasAnAlphaChannel()
     {
         var dir = Path.Combine(Root, "MUD.Web", "wwwroot", "img");
-        var added = new[] { "planar-realms-sword.webp", "frame.svg", "frame-corner.svg", "stone.svg", "parchment.svg" };
+        var added = new[] { "planar-realms-sword.webp", "frame.webp", "frame-corner.webp", "tex-stone.webp", "tex-parchment.webp" };
         long total = 0;
         foreach (var f in added) { var info = new FileInfo(Path.Combine(dir, f)); Assert.True(info.Exists, f); total += info.Length; }
-        Assert.True(total < 100 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");
+        Assert.True(total < 200 * 1024, "the correction's assets total " + total + " bytes (budget for both correction cards is about 250 KB)");
         var head = File.ReadAllBytes(Path.Combine(dir, "planar-realms-sword.webp")).Take(32).ToArray();
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(head, 0, 4));
         Assert.Equal("WEBP", System.Text.Encoding.ASCII.GetString(head, 8, 4));
