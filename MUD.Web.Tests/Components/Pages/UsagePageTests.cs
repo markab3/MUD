@@ -160,6 +160,151 @@ public class UsagePresenterTests
     }
 }
 
+public class UsageResetPresenterTests
+{
+    // 2026-12-02 12:00:00 UTC; the reset times below are counted from it.
+    private static readonly DateTimeOffset NowUtc = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+    private static readonly double NowTs = NowUtc.ToUnixTimeSeconds();
+
+    private sealed class FixedTime : TimeProvider
+    {
+        private readonly DateTimeOffset _now;
+        public FixedTime(DateTimeOffset now) { _now = now; }
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
+    private static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+
+    private static UsagePresenter Presenter(ClaudeUsageReply reply, TimeZoneInfo? zone = null, DateTimeOffset? now = null) =>
+        new(new FakeUsageClient { Reply = reply }, "tok", new FixedTime(now ?? NowUtc), zone ?? Eastern);
+
+    private static async Task<UsagePresenter> Loaded(ClaudeUsageReply reply, TimeZoneInfo? zone = null, DateTimeOffset? now = null)
+    {
+        var p = Presenter(reply, zone, now);
+        await p.LoadAsync();
+        return p;
+    }
+
+    private static ClaudeUsageReply WithReset(double session, double week = 0, bool queueKnown = true, int queue = 2)
+    {
+        var reply = UsageTestData.Reply();
+        reply.Latest.Single(l => l.Kind == "session").ResetTs = session;
+        reply.Latest.Single(l => l.Kind == "weekly_all").ResetTs = week;
+        reply.QueueKnown = queueKnown;
+        reply.QueueItems = queueKnown ? queue : 0;
+        return reply;
+    }
+
+    [Fact]
+    public async Task AFutureReset_ShowsTheLocalTimeTheZoneAndTheTimeLeft()
+    {
+        // 16:40 UTC is 11:40 EST (winter); 4 h 40 min after the 12:00 UTC "now".
+        var p = await Loaded(WithReset(NowTs + 4 * 3600 + 40 * 60));
+        Assert.Equal("Resets at Wed 2 Dec 11:40 EST (in 4 h 40 min)", p.Rows.Single(r => r.Kind == "session").Reset);
+    }
+
+    [Fact]
+    public async Task TheWeeklyReset_IsShownTheSameWay_HoursNotFoldedIntoDays()
+    {
+        var p = await Loaded(WithReset(NowTs + 3600, NowTs + 5 * 86400 + 3 * 3600 + 5 * 60 + 59));
+        Assert.Equal("Resets at Mon 7 Dec 10:05 EST (in 123 h 5 min)", p.Rows.Single(r => r.Kind == "weekly_all").Reset);
+    }
+
+    [Fact]
+    public async Task TheMinutesAreCutNotRounded_AndLessThanAMinuteIsZeroMin()
+    {
+        Assert.EndsWith("(in 0 h 0 min)", (await Loaded(WithReset(NowTs + 59))).Rows[0].Reset);
+        Assert.EndsWith("(in 1 h 59 min)", (await Loaded(WithReset(NowTs + 3600 + 59 * 60 + 59))).Rows[0].Reset);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3600)]
+    public async Task APassedReset_SaysSoAndNeverCountsNegativeTime(int secondsAgo)
+    {
+        var p = await Loaded(WithReset(NowTs - secondsAgo));
+        Assert.Equal("Window reset; waiting for the next sample", p.Rows.Single(r => r.Kind == "session").Reset);
+        Assert.DoesNotContain("-", p.Rows.Single(r => r.Kind == "session").Reset!);
+    }
+
+    [Fact]
+    public async Task ResetAtExactlyNow_CountsAsPassed()
+    {
+        Assert.Equal(UsagePresenter.ResetPassedText, (await Loaded(WithReset(NowTs))).Rows[0].Reset);
+    }
+
+    [Fact]
+    public async Task NoResetTime_ShowsNothingForThatRow()
+    {
+        var p = await Loaded(WithReset(0, NowTs + 3600));
+        Assert.Null(p.Rows.Single(r => r.Kind == "session").Reset);
+        Assert.NotNull(p.Rows.Single(r => r.Kind == "weekly_all").Reset);
+    }
+
+    [Fact]
+    public async Task AnotherLimitKind_WithAResetTime_GetsTheLineToo_AndNoneWithoutOne()
+    {
+        var reply = WithReset(0);
+        reply.Latest.Add(new ClaudeUsageLimit { Kind = "weekly_opus", Percent = 1, ResetTs = NowTs + 600 });
+        var p = await Loaded(reply);
+        Assert.EndsWith("(in 0 h 10 min)", p.Rows.Single(r => r.Kind == "weekly_opus").Reset);
+    }
+
+    [Fact]
+    public async Task TheTextIsWorkedOutAtTheMomentOfTheCall_SoTheNextRefreshMovesIt()
+    {
+        var client = new FakeUsageClient { Reply = WithReset(NowTs + 3600) };
+        var first = new UsagePresenter(client, "tok", new FixedTime(NowUtc), Eastern);
+        var later = new UsagePresenter(client, "tok", new FixedTime(NowUtc.AddMinutes(61)), Eastern);
+        await first.LoadAsync(); await later.LoadAsync();
+        Assert.EndsWith("(in 1 h 0 min)", first.Rows[0].Reset);
+        Assert.Equal(UsagePresenter.ResetPassedText, later.Rows[0].Reset);
+    }
+
+    [Fact]
+    public async Task InSummer_TheZoneIsEdt_AndInUtcItIsUtc_AndInParisCetOrCest()
+    {
+        var summer = new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero);
+        var inSummer = await Loaded(WithReset(summer.ToUnixTimeSeconds() + 3600), now: summer);
+        Assert.Equal("Resets at Wed 1 Jul 09:00 EDT (in 1 h 0 min)", inSummer.Rows[0].Reset);
+        Assert.Equal("Resets at Wed 1 Jul 13:00 UTC (in 1 h 0 min)", (await Loaded(WithReset(summer.ToUnixTimeSeconds() + 3600), TimeZoneInfo.Utc, summer)).Rows[0].Reset);
+        var paris = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
+        Assert.Equal("Resets at Wed 1 Jul 15:00 CEST (in 1 h 0 min)", (await Loaded(WithReset(summer.ToUnixTimeSeconds() + 3600), paris, summer)).Rows[0].Reset);
+        Assert.Equal("Resets at Wed 2 Dec 13:40 CET (in 0 h 40 min)", (await Loaded(WithReset(NowTs + 2400), paris)).Rows[0].Reset);
+    }
+
+    [Fact]
+    public void AZoneWithoutALetterName_IsShownAsItsOffset()
+    {
+        var odd = TimeZoneInfo.CreateCustomTimeZone("x", TimeSpan.FromHours(5.5), "x", "x");
+        Assert.Equal("UTC+05:30", UsagePresenter.ZoneAbbreviation(odd, NowUtc.ToOffset(TimeSpan.FromHours(5.5))));
+        var west = TimeZoneInfo.CreateCustomTimeZone("y", TimeSpan.FromHours(-3), "y", "y");
+        Assert.Equal("UTC-03:00", UsagePresenter.ZoneAbbreviation(west, NowUtc.ToOffset(TimeSpan.FromHours(-3))));
+    }
+
+    [Fact]
+    public async Task TheQueueLine_ReadsExactlyKanbanQueueItems_WithTheNumber()
+    {
+        Assert.Equal("Kanban Queue Items: 2", (await Loaded(WithReset(0, queue: 2))).QueueText);
+        Assert.Equal("Kanban Queue Items: 0", (await Loaded(WithReset(0, queue: 0))).QueueText);
+        Assert.Equal("Kanban Queue Items: 137", (await Loaded(WithReset(0, queue: 137))).QueueText);
+    }
+
+    [Fact]
+    public async Task TheQueueLine_WhenNotKnown_SaysUnknown_NotZero()
+    {
+        Assert.Equal("Kanban Queue Items: unknown", (await Loaded(WithReset(0, queueKnown: false))).QueueText);
+    }
+
+    [Fact]
+    public async Task NoSamples_OrNotLoaded_HaveNoQueueText()
+    {
+        Assert.Null(Presenter(new ClaudeUsageReply { Result = AdminResult.Ok, Configured = true }).QueueText);
+        Assert.Null((await Loaded(new ClaudeUsageReply { Result = AdminResult.Ok, Configured = true })).QueueText);
+    }
+}
+
 public class UsageChartTests
 {
     private static UsageChart Chart(int points = 5, double min = 3, double max = 82, UsageRange range = UsageRange.Last24Hours) =>
@@ -361,6 +506,70 @@ public class UsagePageMarkupTests
         {
             Assert.Contains(UsagePresenter.ForbiddenError, await page.Html());
         }
+    }
+
+    [Fact]
+    public async Task TheNowSection_ShowsTheResetUnderEachBar_AndTheQueueLine()
+    {
+        var reply = UsageTestData.Reply();
+        reply.Latest.Single(l => l.Kind == "session").ResetTs = DateTimeOffset.UtcNow.AddMinutes(95).ToUnixTimeSeconds();
+        reply.Latest.Single(l => l.Kind == "weekly_all").ResetTs = DateTimeOffset.UtcNow.AddDays(3).ToUnixTimeSeconds();
+        reply.QueueKnown = true; reply.QueueItems = 4;
+        await using var page = await Harness.Page<MUD.Web.Components.Pages.Usage>.OpenAsync(Core(reply), role: AccountRole.Admin);
+        var html = await page.Html();
+        var session = Regex.Match(html, @"<li class=""mud-usage-row"" data-kind=""session"">.*?</li>", RegexOptions.Singleline).Value;
+        Assert.Matches(@"role=""progressbar"".*<div class=""mud-hint mud-usage-reset"">Resets at [^<]+ [A-Za-z]{2,5} \(in 1 h (3[0-9]|2[0-9]) min\)</div>\s*<div class=""mud-hint mud-usage-age"">", session.Replace("\n", " "));
+        var week = Regex.Match(html, @"<li class=""mud-usage-row"" data-kind=""weekly_all"">.*?</li>", RegexOptions.Singleline).Value;
+        Assert.Matches(@"mud-usage-reset"">Resets at [^<]+ \(in (7[01]) h \d+ min\)", week);
+        Assert.Matches(@"<p class=""mud-usage-queue"" id=""us-queue"">Kanban Queue Items: 4</p>", html);
+        Assert.True(html.IndexOf("us-queue", StringComparison.Ordinal) < html.IndexOf("us-hint", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("us-queue", StringComparison.Ordinal) > html.IndexOf("us-sec-now", StringComparison.Ordinal)
+            && html.IndexOf("us-queue", StringComparison.Ordinal) < html.IndexOf("us-sec-history", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AReset_ThatHasPassed_ShowsTheWaitingSentence_AndNoResetTimeShowsNoResetLine_AndAnUnknownQueueSaysUnknown()
+    {
+        var reply = UsageTestData.Reply();
+        reply.Latest.Single(l => l.Kind == "session").ResetTs = DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeSeconds();
+        await using var page = await Harness.Page<MUD.Web.Components.Pages.Usage>.OpenAsync(Core(reply), role: AccountRole.Admin);
+        var html = await page.Html();
+        Assert.Contains("<div class=\"mud-hint mud-usage-reset\">Window reset; waiting for the next sample</div>", html);
+        Assert.Equal(1, Regex.Matches(html, "mud-usage-reset\"").Count);   // the week has no reset time: nothing for it
+        Assert.Contains("<p class=\"mud-usage-queue\" id=\"us-queue\">Kanban Queue Items: unknown</p>", html);
+    }
+
+    [Fact]
+    public async Task AFreshAnswer_MovesTheResetText_OnTheNextRefresh()
+    {
+        var reply = UsageTestData.Reply();
+        reply.Latest.Single(l => l.Kind == "session").ResetTs = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        var core = Core(reply);
+        await using var page = await Harness.Page<MUD.Web.Components.Pages.Usage>.OpenAsync(core, role: AccountRole.Admin);
+        Assert.Contains("Resets at", await page.Html());
+        reply.Latest.Single(l => l.Kind == "session").ResetTs = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds();
+        reply.QueueKnown = true; reply.QueueItems = 9;
+        await page.Invoke("RefreshAsync");
+        var html = await page.Html();
+        Assert.Contains("Window reset; waiting for the next sample", html);
+        Assert.Contains("Kanban Queue Items: 9", html);
+    }
+
+    [Fact]
+    public void TheNewStyle_UsesTheSamePaletteAndWrapsLongText()
+    {
+        var css = Harness.Read("MUD.Web/wwwroot/css/mobile.css");
+        var rules = string.Join("\n", css.Split('\n').Where(l => l.StartsWith(".mud-usage-reset") || l.StartsWith(".mud-usage-queue")));
+        Assert.Contains(".mud-usage-reset", rules); Assert.Contains(".mud-usage-queue", rules);
+        Assert.DoesNotMatch(@"#[0-9a-fA-F]{3,6}\b|\brgb\(", rules);   // no colours: the page's own palette variables apply
+        Assert.Contains("overflow-wrap: anywhere", rules);
+    }
+
+    [Fact]
+    public void TheAboutText_NoLongerSaysResetTimesAreNotRecorded()
+    {
+        var page = Harness.Read("MUD.Web/Components/Pages/Usage.razor");
+        Assert.DoesNotContain("Reset times are not recorded", page);
     }
 
     [Fact]

@@ -350,6 +350,39 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public void TheReply_CarriesTheResetTimePerKind_AndTheQueueCount()
+        {
+            var samples = new[]
+            {
+                new UsageSample(1_700_000_000, new Dictionary<string, double> { ["session"] = 3, ["weekly_all"] = 67 },
+                    new Dictionary<string, double> { ["session"] = 1_700_010_000 }, 5),
+                new UsageSample(1_700_000_050, new Dictionary<string, double> { ["session"] = 4, ["weekly_all"] = 67 })
+            };
+            _api.WithUsageLog(new FakeUsageLog { Report = UsageReport.Build(samples, TimeSpan.FromHours(24), 1_700_000_100) });
+            ClaudeUsageReply reply = _api.GetClaudeUsage(new GetClaudeUsageRequest { Token = Login("Ada", admin: true) });
+            Assert.Equal(1_700_010_000, reply.Latest.Single(l => l.Kind == "session").ResetTs);
+            Assert.Equal(0, reply.Latest.Single(l => l.Kind == "weekly_all").ResetTs);
+            Assert.True(reply.QueueKnown);
+            Assert.Equal(5, reply.QueueItems);
+        }
+
+        [Fact]
+        public void TheReply_WithoutTheFields_IsUnknown_AndAnOldClientReadsTheOldFieldsUnchanged()
+        {
+            _api.WithUsageLog(new FakeUsageLog());   // the default sample has neither field
+            ClaudeUsageReply reply = _api.GetClaudeUsage(new GetClaudeUsageRequest { Token = Login("Ada", admin: true) });
+            Assert.False(reply.QueueKnown);
+            Assert.Equal(0, reply.QueueItems);
+            Assert.All(reply.Latest, l => Assert.Equal(0, l.ResetTs));
+            // New fields only: numbers 3, 11 and 12 are new, nothing that existed was renumbered.
+            string proto = File.ReadAllText(Path.Combine(Root(), "contracts", "mud", "admin.proto"));
+            Assert.Contains("double reset_ts = 3;", proto);
+            Assert.Contains("int32 queue_items = 11;", proto);
+            Assert.Contains("bool queue_known = 12;", proto);
+            Assert.Contains("int32 sample_count = 10;", proto);
+        }
+
+        [Fact]
         public void NoUsageLogAttached_IsNotConfigured_AndAReadFailureIsAFixedMessage()
         {
             string token = Login("Ada", admin: true);
@@ -394,6 +427,137 @@ namespace MUD.Tests
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, "MUD.sln"))) { dir = dir.Parent; }
             Assert.NotNull(dir);
             return dir.FullName;
+        }
+    }
+
+    // The two fields added later to each log line: resets (kind -> ISO 8601 UTC time) and queue (integer). Both are optional and never make a line invalid.
+    public class UsageResetAndQueueTests : UsageTempBase
+    {
+        private const string Reset1 = "2026-12-02T16:40:00.050220+00:00";
+        private const double Reset1Ts = 1796229600.05;   // 2026-12-02T16:40:00.05Z
+
+        private static string Full(double ts, string resets, string queue)
+        {
+            return "{\"ts\": " + ts.ToString("0.0", CultureInfo.InvariantCulture) + ", \"pct\": {\"session\": 5.0, \"weekly_all\": 6.0}"
+                + (resets == null ? "" : ", \"resets\": " + resets) + (queue == null ? "" : ", \"queue\": " + queue) + "}\n";
+        }
+
+        private static UsageSample Parse(string line)
+        {
+            Assert.True(UsageSample.TryParse(line, out UsageSample sample));
+            return sample;
+        }
+
+        [Fact]
+        public void ALineWithBothFields_ReadsThem_TimesAsUtcEpochSeconds()
+        {
+            UsageSample s = Parse(Full(100, "{\"session\": \"" + Reset1 + "\", \"weekly_all\": \"2026-12-08T07:00:00+00:00\"}", "3"));
+            Assert.Equal(Reset1Ts, s.Resets["session"], 2);
+            Assert.Equal(1796713200, s.Resets["weekly_all"]);
+            Assert.Equal(3, s.Queue);
+        }
+
+        [Fact]
+        public void AnOldLine_HasNeitherField_AndIsStillASample()
+        {
+            UsageSample s = Parse(Line(100, 5, 6).TrimEnd());
+            Assert.Empty(s.Resets);
+            Assert.Null(s.Queue);
+        }
+
+        [Fact]
+        public void ATimeWithoutAnOffset_CountsAsUtc_AndATimeWithAnOffsetIsConverted()
+        {
+            Assert.Equal(1796229600, Parse(Full(1, "{\"session\": \"2026-12-02T16:40:00\"}", null)).Resets["session"]);
+            Assert.Equal(1796229600, Parse(Full(1, "{\"session\": \"2026-12-02T11:40:00-05:00\"}", null)).Resets["session"]);
+        }
+
+        [Theory]
+        [InlineData("{\"session\": \"not a date\"}")]
+        [InlineData("{\"session\": \"\"}")]
+        [InlineData("{\"session\": 5}")]
+        [InlineData("{\"session\": null}")]
+        [InlineData("{\"session\": {\"a\": 1}}")]
+        [InlineData("\"soon\"")]
+        [InlineData("[1, 2]")]
+        [InlineData("null")]
+        public void ABadResetTime_IsLeftOut_AndTheLineStaysASample(string resets)
+        {
+            UsageSample s = Parse(Full(100, resets, "1"));
+            Assert.Empty(s.Resets);
+            Assert.Equal(1, s.Queue);
+            Assert.Equal(5, s.Percents["session"]);
+        }
+
+        [Fact]
+        public void OneBadResetTime_DoesNotDropTheGoodOne()
+        {
+            UsageSample s = Parse(Full(100, "{\"session\": \"garbage\", \"weekly_all\": \"" + Reset1 + "\"}", null));
+            Assert.False(s.Resets.ContainsKey("session"));
+            Assert.Equal(Reset1Ts, s.Resets["weekly_all"], 2);
+        }
+
+        [Theory]
+        [InlineData("0", 0)]
+        [InlineData("12", 12)]
+        public void AQueueCount_IsAWholeNumberOfZeroOrMore(string text, int expected) { Assert.Equal(expected, Parse(Full(100, null, text)).Queue); }
+
+        [Theory]
+        [InlineData("-1")]
+        [InlineData("2.5")]
+        [InlineData("\"3\"")]
+        [InlineData("null")]
+        [InlineData("true")]
+        [InlineData("99999999999")]
+        [InlineData("{}")]
+        public void AMalformedQueue_IsNotKnown_AndTheLineStaysASample(string text) { Assert.Null(Parse(Full(100, null, text)).Queue); }
+
+        [Fact]
+        public void TheReport_TakesEachKindsReset_FromTheNewestSampleThatHasOne_AndTheQueueFromTheNewestThatHasIt()
+        {
+            var old = new UsageSample(Now - 900, new Dictionary<string, double> { ["session"] = 1, ["weekly_all"] = 2 },
+                new Dictionary<string, double> { ["session"] = 1000, ["weekly_all"] = 5000 }, 7);
+            var mid = new UsageSample(Now - 600, new Dictionary<string, double> { ["session"] = 1, ["weekly_all"] = 2 },
+                new Dictionary<string, double> { ["session"] = 2000 }, null);
+            var newest = new UsageSample(Now - 60, new Dictionary<string, double> { ["session"] = 1, ["weekly_all"] = 2 });   // an old-format line
+            UsageReport report = UsageReport.Build(new[] { newest, old, mid }, TimeSpan.FromHours(24), Now);   // out of order on purpose
+            Assert.Equal(2000, report.LatestResets["session"]);
+            Assert.Equal(5000, report.LatestResets["weekly_all"]);
+            Assert.Equal(7, report.QueueItems);
+        }
+
+        [Fact]
+        public void TheReport_LooksBeyondTheRange_AndHasNothingWhenNoSampleCarriesTheFields()
+        {
+            var old = new UsageSample(Now - 3 * 86400, new Dictionary<string, double> { ["session"] = 1 }, new Dictionary<string, double> { ["session"] = 42 }, 4);
+            var recent = new UsageSample(Now - 60, new Dictionary<string, double> { ["session"] = 1 });
+            UsageReport report = UsageReport.Build(new[] { old, recent }, TimeSpan.FromHours(24), Now);
+            Assert.Equal(1, report.SampleCount);
+            Assert.Equal(42, report.LatestResets["session"]);
+            Assert.Equal(4, report.QueueItems);
+            UsageReport none = UsageReport.Build(new[] { recent }, TimeSpan.FromHours(24), Now);
+            Assert.Empty(none.LatestResets);
+            Assert.Null(none.QueueItems);
+            Assert.Empty(UsageReport.Build(Array.Empty<UsageSample>(), TimeSpan.FromHours(24), Now).LatestResets);
+        }
+
+        [Fact]
+        public void AQueueOfZeroInTheNewestSample_WinsOverAnOlderNonZeroCount()
+        {
+            var old = new UsageSample(Now - 600, new Dictionary<string, double> { ["session"] = 1 }, null, 9);
+            var newest = new UsageSample(Now - 60, new Dictionary<string, double> { ["session"] = 1 }, null, 0);
+            Assert.Equal(0, UsageReport.Build(new[] { old, newest }, TimeSpan.FromHours(24), Now).QueueItems);
+        }
+
+        [Fact]
+        public void TheFileLog_ReadsTheFieldsFromAFileWithOldAndNewLines()
+        {
+            string text = Line(Now - 600, 1, 2) + Full(Now - 300, "{\"session\": \"" + Reset1 + "\"}", "2") + Full(Now - 120, "{\"session\": \"nope\"}", "\"x\"") + "{\"ts\": 1, \"pct\": {\"session\": 1}, \"queue\":";
+            UsageReport report = new FileUsageLog(File_("fields.jsonl", text)).Read(TimeSpan.FromHours(24), Now);
+            Assert.Equal(3, report.SampleCount);
+            Assert.Equal(Reset1Ts, report.LatestResets["session"], 2);
+            Assert.Equal(2, report.QueueItems);
+            Assert.False(report.LatestResets.ContainsKey("weekly_all"));
         }
     }
 }

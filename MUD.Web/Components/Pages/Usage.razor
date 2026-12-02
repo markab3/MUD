@@ -38,10 +38,12 @@ else
                                 <div class="mud-usage-bar mud-usage-@row.Level.ToString().ToLowerInvariant()" role="progressbar" aria-label="@row.Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@row.BarPercent" aria-valuetext="@row.Number">
                                     <div class="mud-usage-fill" style="width: @(row.BarPercent)%"></div>
                                 </div>
+                                @if (row.Reset != null) { <div class="mud-hint mud-usage-reset">@row.Reset</div> }
                                 <div class="mud-hint mud-usage-age">@row.Age</div>
                             </li>
                         }
                     </ul>
+                    <p class="mud-usage-queue" id="us-queue">@p.QueueText</p>
                     <p class="mud-hint" id="us-hint">@UsagePresenter.HoldHint</p>
                 }
             </div>
@@ -110,7 +112,7 @@ else
             <div class="mud-section-body">
                 <p>These are percentages of your Claude plan limits as Claude reports them: the session window (5 hours) and the week. They are not token counts and not costs.</p>
                 <p>A cron job on the host (the usage cron job) asks Claude every few minutes and appends one line per sample to a log file. This page only reads that file through the game; it never calls Claude and never handles the login. The charts keep the highest value of each time slice, so short peaks stay visible.</p>
-                <p>When the log path is not set on the host (WorldSettings:Usage:LogPath), the page says so. Reset times are not recorded in the log, so the page cannot say when a limit resets.</p>
+                <p>When the log path is not set on the host (WorldSettings:Usage:LogPath), the page says so. When the log carries a reset time, the Now section shows it under the bar in the server's local time zone with the zone's abbreviation; the Kanban queue count is the number of Kanban cards in flight or waiting for the usage gate, as the cron job counted them at the last sample.</p>
             </div>
         </details>
     }

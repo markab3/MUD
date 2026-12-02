@@ -6,8 +6,9 @@ namespace MUD.Web.Components.Pages;
 
 public enum UsageLevel { Ok, Warn, High }
 
-// One row of the Now section: a limit kind with its label, the bar, the number and the age of the sample.
-public sealed record UsageRow(string Kind, string Label, double Percent, string Number, int BarPercent, UsageLevel Level, string Age);
+// One row of the Now section: a limit kind with its label, the bar, the number and the age of the sample. Reset is the line under the bar
+// ("Resets at ... (in 2 h 5 min)"); null when no reset time is known for the kind (nothing is shown).
+public sealed record UsageRow(string Kind, string Label, double Percent, string Number, int BarPercent, UsageLevel Level, string Age, string? Reset = null);
 
 // The Claude usage page logic (admin only; specs/ADMIN_API.md "Claude usage", specs/WEB.md "Usage page"). Plain logic over IUsageClient so it can be tested with a
 // fake client. Core reads the log the usage cron job writes; this only asks for it and turns the answer into rows and charts. It never sees a file or a login.
@@ -21,6 +22,8 @@ public sealed class UsagePresenter
     public const string ForbiddenError = Messages.ModuleForbidden;
     public const string FailedError = "The usage log could not be read.";
     public const string HoldHint = "New work is held at 85%.";
+    public const string ResetPassedText = "Window reset; waiting for the next sample";
+    public const string QueueUnknownText = "Kanban Queue Items: unknown";
 
     // The usage gate holds new work at this percent; the bar changes colour at WarnPercent and HoldPercent.
     public const double WarnPercent = 70;
@@ -33,11 +36,16 @@ public sealed class UsagePresenter
 
     private readonly IUsageClient _client;
     private readonly string _token;
+    private readonly TimeProvider _time;
+    private readonly TimeZoneInfo _zone;
 
-    public UsagePresenter(IUsageClient client, string token)
+    // The reset times are shown in the server's local time zone (TimeZoneInfo.Local) against the system clock; tests pass their own.
+    public UsagePresenter(IUsageClient client, string token, TimeProvider? time = null, TimeZoneInfo? zone = null)
     {
         _client = client;
         _token = token;
+        _time = time ?? TimeProvider.System;
+        _zone = zone ?? TimeZoneInfo.Local;
     }
 
     public UsageRange Range { get; private set; } = UsageRange.Last24Hours;
@@ -93,9 +101,44 @@ public sealed class UsagePresenter
             var age = AgeText(Reply!.LatestAgeSeconds);
             return Reply.Latest
                 .OrderBy(l => l.Kind == "session" ? 0 : l.Kind == "weekly_all" ? 1 : 2).ThenBy(l => l.Kind, StringComparer.Ordinal)
-                .Select(l => new UsageRow(l.Kind, LabelFor(l.Kind), l.Percent, PercentText(l.Percent), (int)Math.Round(Math.Clamp(l.Percent, 0, 100)), LevelOf(l.Percent), age))
+                .Select(l => new UsageRow(l.Kind, LabelFor(l.Kind), l.Percent, PercentText(l.Percent), (int)Math.Round(Math.Clamp(l.Percent, 0, 100)), LevelOf(l.Percent), age, ResetText(l.ResetTs)))
                 .ToList();
         }
+    }
+
+    // "Kanban Queue Items: 3", or "Kanban Queue Items: unknown" when no sample carries the count. Null before the first answer or when there is no sample.
+    public string? QueueText => HasSamples ? (Reply!.QueueKnown ? "Kanban Queue Items: " + Reply.QueueItems.ToString(CultureInfo.InvariantCulture) : QueueUnknownText) : null;
+
+    // The reset line of one limit, worked out at the moment of the call (the page's 60 second refresh draws it again): null when no reset time is known (0),
+    // "Window reset; waiting for the next sample" when the time has passed, otherwise "Resets at Wed 2 Dec 16:40 EST (in 2 h 5 min)". The hours are not folded into days
+    // (the week shows "in 120 h 3 min") and the minutes are cut, not rounded, so the text never says more time than is left.
+    public string? ResetText(double resetTs)
+    {
+        if (resetTs <= 0) { return null; }
+        var reset = DateTimeOffset.FromUnixTimeMilliseconds((long)(resetTs * 1000));
+        var left = reset - _time.GetUtcNow();
+        if (left <= TimeSpan.Zero) { return ResetPassedText; }
+        var minutes = (long)left.TotalMinutes;
+        var local = TimeZoneInfo.ConvertTime(reset, _zone);
+        return "Resets at " + local.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture) + " " + ZoneAbbreviation(_zone, local)
+            + " (in " + (minutes / 60).ToString(CultureInfo.InvariantCulture) + " h " + (minutes % 60).ToString(CultureInfo.InvariantCulture) + " min)";
+    }
+
+    // .NET has no short zone name, so it is built from the zone's English name: the initials of the region words, then S (Standard) only for a one word region,
+    // D (Daylight) or S (Summer), then T: Eastern Standard Time -> EST, Eastern Daylight Time -> EDT, Central European Standard Time -> CET, Central European
+    // Summer Time -> CEST. UTC is "UTC". A zone with no usable English name (fewer than 2 or more than 5 letters) is shown as its offset ("UTC+05:30").
+    public static string ZoneAbbreviation(TimeZoneInfo zone, DateTimeOffset local)
+    {
+        if (zone.BaseUtcOffset == TimeSpan.Zero && !zone.SupportsDaylightSavingTime) { return "UTC"; }
+        var name = zone.IsDaylightSavingTime(local) ? zone.DaylightName : zone.StandardName;
+        var words = (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var region = words.Where(w => !w.Equals("Standard", StringComparison.Ordinal) && !w.Equals("Daylight", StringComparison.Ordinal)
+            && !w.Equals("Summer", StringComparison.Ordinal) && !w.Equals("Time", StringComparison.Ordinal) && char.IsUpper(w[0])).Select(w => w[0]).ToList();
+        var kind = words.Contains("Daylight") ? "D" : words.Contains("Summer") ? "S" : words.Contains("Standard") && region.Count == 1 ? "S" : string.Empty;
+        var letters = string.Concat(region) + kind + (words.Contains("Time") ? "T" : string.Empty);
+        if (letters.Length >= 2 && letters.Length <= 5 && words.Contains("Time")) { return letters; }
+        var offset = local.Offset;
+        return "UTC" + (offset < TimeSpan.Zero ? "-" : "+") + offset.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
     }
 
     // Shown when the newest sample is older than 15 minutes; null otherwise (and when there is no sample at all).

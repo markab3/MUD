@@ -764,6 +764,8 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-usage-warn .mud-usage-fill { background: var(--mud-gold); }
 .mud-usage-high .mud-usage-fill { background: var(--mud-red); }
 .mud-usage-age { margin: 0; }
+.mud-usage-reset { margin: 0; overflow-wrap: anywhere; }
+.mud-usage-queue { margin: 12px 0 0; font-weight: 700; overflow-wrap: anywhere; }
 .mud-usage-chart { margin: 16px 0 0; min-width: 0; }
 .mud-usage-chart h3 { font-size: 1rem; margin: 0 0 4px; }
 .mud-usage-svg { display: block; width: 100%; height: auto; max-width: 100%; }
