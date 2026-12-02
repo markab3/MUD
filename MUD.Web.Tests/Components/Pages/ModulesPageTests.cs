@@ -706,6 +706,51 @@ public class ModulesPageMarkupTests
     }
 
     [Fact]
+    public async Task StopConfirmation_IsInsideThatModulesEntry_BelowTheButtonRow_NotAtTheTop()
+    {
+        await using var page = await Harness.Page<MUD.Web.Components.Pages.Modules>.OpenAsync(Core(), role: AccountRole.Admin);
+        await page.Invoke("Ask", ModuleAction.Stop, "temple");
+        var html = await page.Html();
+        var entry = At(html, "id=\"mod-temple\""); var confirm = At(html, "id=\"mod-confirm-temple\"");
+        Assert.True(entry > 0 && confirm > entry);
+        Assert.True(confirm > At(html, "id=\"mod-restart-temple\""));
+        Assert.True(At(html, "id=\"mod-list\"") < confirm);
+        Assert.Equal(1, Regex.Matches(html, "role=\"alertdialog\"").Count);
+        Assert.DoesNotContain("id=\"mod-confirm-desert\"", html);
+    }
+
+    [Fact]
+    public async Task OpeningAnotherModulesConfirmation_ReplacesTheFirst_AndCancelClosesIt()
+    {
+        await using var page = await Harness.Page<MUD.Web.Components.Pages.Modules>.OpenAsync(Core(), role: AccountRole.Admin);
+        await page.Invoke("Ask", ModuleAction.Stop, "desert");
+        await page.Invoke("Ask", ModuleAction.Restart, "temple");
+        var html = await page.Html();
+        Assert.DoesNotContain("id=\"mod-confirm-desert\"", html);
+        Assert.Contains("id=\"mod-confirm-temple\"", html);
+        Assert.Contains("Confirm restart", html);
+        await page.Invoke("CancelConfirm");
+        Assert.DoesNotContain("alertdialog", await page.Html());
+    }
+
+    [Fact]
+    public async Task UpdateConfirmation_IsInsideTheEntry_BelowItsButton_AndUpdateAllStaysBelowItsOwnButton()
+    {
+        await using var page = await Harness.Page<MUD.Web.Components.Pages.Modules>.OpenAsync(Core(), role: AccountRole.Admin);
+        await page.Invoke("AskOne", "desert");
+        var html = await page.Html();
+        Assert.True(At(html, "id=\"mod-update-desert\"") < At(html, "id=\"mod-confirm-update-desert\""));
+        Assert.True(At(html, "id=\"mod-confirm-update-desert\"") < At(html, "id=\"mod-stop-desert\""));
+        await page.Invoke("CancelUpdate");
+        await page.Invoke("AskAll");
+        html = await page.Html();
+        Assert.True(At(html, "id=\"mod-update-all\"") < At(html, "id=\"mod-confirm-update-all\""));
+        Assert.True(At(html, "id=\"mod-confirm-update-all\"") < At(html, "id=\"mod-list\""));
+    }
+
+    private static int At(string html, string needle) => html.IndexOf(needle, StringComparison.Ordinal);
+
+    [Fact]
     public async Task ACreatorsEvent_ForTheUpdateButtons_DoesNothing()
     {
         var core = Core();
