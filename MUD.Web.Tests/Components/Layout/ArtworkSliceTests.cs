@@ -121,7 +121,8 @@ public class ArtworkSliceTests
         Assert.Contains("min-height: 52px", wide);
         Assert.Contains("var(--mud-img-btn-silver-caps)", Rule(".mud-btn-silver"));           // available, used by no page
         Assert.Contains("var(--mud-img-btn-bronze-caps)", Rule(".mud-btn-bronze"));
-        var razor = string.Join("\n", Directory.GetFiles(Path.Combine(Root, "MUD.Web", "Components"), "*.razor", SearchOption.AllDirectories).Select(File.ReadAllText));
+        // Only the style guide page (the admin page that shows every named element) draws them.
+        var razor = string.Join("\n", Directory.GetFiles(Path.Combine(Root, "MUD.Web", "Components"), "*.razor", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("StyleGuide")).Select(File.ReadAllText));
         Assert.DoesNotContain("mud-btn-silver", razor);
         Assert.DoesNotContain("mud-btn-bronze", razor);
         Assert.Contains("border-image: var(--mud-edge-bar-sm-red)", Rule(".mud-btn-danger"));   // no red slice exists: the red treatment is kept

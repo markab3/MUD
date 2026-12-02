@@ -235,7 +235,7 @@ public class UsagePageMarkupTests
         Assert.Equal("/admin/usage", Page().GetCustomAttribute<RouteAttribute>()!.Template);
         Assert.Equal(WebRoutes.Usage, "/admin/usage");
         var admin = NavMenu.SectionsFor(true, true).Single(s => s.Id == "admin");
-        Assert.Equal(new[] { "Players", "Update", "Usage" }, admin.Items.Select(i => i.Label).ToArray());
+        Assert.Equal(new[] { "Players", "Style guide", "Update", "Usage" }, admin.Items.Select(i => i.Label).ToArray());
         Assert.Equal(WebRoutes.Usage, admin.Items.Single(i => i.Label == "Usage").Href);
         Assert.DoesNotContain(NavMenu.SectionsFor(true, false).SelectMany(s => s.Items), i => i.Label == "Usage");
         Assert.DoesNotContain(NavMenu.SectionsFor(false, false).SelectMany(s => s.Items), i => i.Label == "Usage");

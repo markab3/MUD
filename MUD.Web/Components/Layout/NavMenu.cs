@@ -20,7 +20,7 @@ public sealed class NavMenu
 {
     // Four sections in this order: Player (every signed-in user), Creator (CreatorOrAdmin), Areas (CreatorOrAdmin), Admin (admins only).
     // A section with no visible items is left out (the Areas section is kept: its heading row and plus always show), so the menu never shows an empty heading.
-    // The Players link is under Admin only, and the player pages are authorised for AdminOnly.
+    // The Admin items are Players, Style guide, Update, Usage (sorted by label). The Players link is under Admin only, and the player pages are authorised for AdminOnly.
     public static IReadOnlyList<NavSection> SectionsFor(bool creatorOrAdmin, bool admin)
     {
         var sections = new List<NavSection>
@@ -44,7 +44,7 @@ public sealed class NavMenu
         }
         if (admin)
         {
-            sections.Add(new("admin", "Admin", new[] { new NavItem("Players", WebRoutes.Players), new NavItem("Update", WebRoutes.Update), new NavItem("Usage", WebRoutes.Usage) }));
+            sections.Add(new("admin", "Admin", new[] { new NavItem("Players", WebRoutes.Players), new NavItem("Style guide", WebRoutes.StyleGuide), new NavItem("Update", WebRoutes.Update), new NavItem("Usage", WebRoutes.Usage) }));
         }
         return Sorted(sections);
     }

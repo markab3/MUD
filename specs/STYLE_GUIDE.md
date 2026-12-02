@@ -321,3 +321,38 @@ Button states are filters on the same image: hover `brightness(1.12)`, pressed a
 
 ### Removed
 From restyle correction 3 (PR 180, merged into hermes before this card): `bar.webp`, `btn.webp`, `save.webp`, `panel.webp`, `quiet.webp`, `header.webp`, `lobe.webp`, `holder.webp`, `chevron-closed.webp`, `chevron-open.webp` and their tokens: its bar, button, Save bar, panel, header, lobe and chevron-holder styles are REPLACED; its fields, frame, textures and danger bar stay. Earlier SVGs: `bar.svg`, `bar-sm.svg`, `bar-quiet.svg`, `btn.svg`, `btn-off.svg`, `save.svg`, `holder.svg`, `header-lobe.svg`; the tokens `--mud-edge-bar`, `-bar-sm`, `-quiet`, `-btn`, `-btn-off`, `-save`, `--mud-holder`, `--mud-lobe-w`, `--mud-btn-fill`, `-dark`, `-hover-*`; the `.mud-lobe` span; the gem brackets. Images in `img/` now total about 167 KB (the sliced artwork 109 KB WebP; budget 700 KB).
+
+## Names (the owner's names for the artwork; the page `/admin/style-guide` is their source)
+
+The admin page **Style guide** (`/admin/style-guide`, `StyleGuide.razor`, `AdminOnly`) draws every element below with the site's own CSS next to its name and a one-line description of where the site uses it. THIS PAGE IS THE ONE PLACE A NEW NAME IS ADDED: add the entry to the page first, then a row here (`StyleGuidePageTests` fails when the two lists differ). The names are used in the code, the CSS comments, cards and conversation. The first group are the owner's names from the sliced UI sheet (`MUD.Web/art/ui-slices/NAMES.md`); the rest name pieces the site already had, in the same style. Where this document used a class name earlier (`details.mud-collapse`, `.mud-btn-primary`, ...), this table gives the plain name for it.
+
+| Name | CSS | Where it is used |
+|---|---|---|
+| **Stone header** | `.mud-topbar` | The top bar of every page |
+| **Section bar** | `.mud-collapse > summary` | The teal bar of every collapsible section |
+| **Section arrow** | `.mud-collapse > summary::before` | At the left of a Section bar; down open, rotated right closed |
+| **Quiet entries** | `.mud-module`, `.mud-bh`, nested `.mud-collapse` / `.mud-config` | Small framed rows of long lists; the Panel border, not the bar |
+| **Page frame** | `.mud-frame` | The carved frame around the window |
+| **Pinned Save bar** | `.mud-pinbar` (`PinnedSave`) | The bottom strip of an edit page with the Save button |
+| **Panel** | `.mud-collapse > .mud-section-body`, `.mud-panel`, `.mud-confirm`, `.mud-draft`, `.mud-character` | Body of an open section and the other large boxes; any height |
+| **Panel border** | `--mud-img-panel-border` (`panel-border.webp`) | The metal frame of a Panel |
+| **Panel corner** | the four 72px corners of the Panel border | Kept at their shape at any Panel size |
+| **Panel edge** | the four sides of the Panel border | Repeat along the side |
+| **Panel fill** | `--mud-img-panel-fill` (`panel-fill.webp`) | The repeating parchment inside a Panel |
+| **Long teal button** | `.mud-btn-primary.mud-btn-block`, `.mud-pinbar .mud-btn-primary` | A primary button spanning its line; the Save button |
+| **Cream button (gold)** | `.mud-btn` | Secondary buttons |
+| **Teal button (gold)** | `.mud-btn-primary` | Primary buttons that do not span |
+| **Cream button (bronze)** | `.mud-btn-bronze` | Not used on any page yet |
+| **Teal button (silver)** | `.mud-btn-silver` | Not used on any page yet |
+| **Danger button** | `.mud-btn-danger` | Destructive actions; the red one |
+| **Text input** | `input` | One-line fields |
+| **Select** | `select` | Choosing an existing record |
+| **Checkbox** | `input[type="checkbox"]` | Yes / no options |
+| **Notice** | `p.mud-ok` (ok), `.mud-link-warn` (warning), `p.mud-error` (error) | Messages above or inside a page |
+| **Confirm dialog** | `.mud-confirm` (`ConfirmDialog`) | The box that asks before a destructive action |
+| **Badge** | `.mud-badge` (`-ok`, `-warn`, `-bad`) | Small pills for a state or kind |
+| **Link** | `a` | Text links; deep blue, underlined |
+| **Progress bar** | `.mud-usage-bar` / `-fill` | The usage bar (Usage page) |
+| **Drawer menu** | `.mud-drawer` | The pull-out menu |
+
+Earlier rows of this document that say "section bar", "panel", "button" or "danger" mean the names above. Not named yet because no page shows them as their own element: the logo, the count plate in a Section bar, the cards and rows of lists, tables, the autocomplete list. When one is needed, add it to the page first.
