@@ -21,7 +21,7 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // The areas page, the area dropdowns and the client calls (specs/WEB_BLAZOR.md "Areas"). Pages are rendered with HtmlRenderer over FakeCore.
-public class AreaGrpcClientTests : IDisposable
+public class AreaGrpcClientTests : IAsyncLifetime
 {
     private sealed class StandIn : Admin.AdminBase
     {
@@ -77,9 +77,11 @@ public class AreaGrpcClientTests : IDisposable
         return new GrpcAreaClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        _app?.StopAsync().GetAwaiter().GetResult();
+        if (_app != null) { await _app.StopAsync(); }
         try { Directory.Delete(_directory, true); } catch (Exception) { }
     }
 

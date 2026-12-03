@@ -23,7 +23,7 @@ using Xunit;
 namespace MUD.Web.Tests;
 
 // NPC templates (specs/WEB.md "NPC templates page"): the gRPC client calls, the fake client, the presenter and the read-only placeholder page.
-public class NpcTemplateGrpcClientTests : IDisposable
+public class NpcTemplateGrpcClientTests : IAsyncLifetime
 {
     private sealed class StandIn : Admin.AdminBase
     {
@@ -83,9 +83,11 @@ public class NpcTemplateGrpcClientTests : IDisposable
         return new GrpcNpcTemplateClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        _app?.StopAsync().GetAwaiter().GetResult();
+        if (_app != null) { await _app.StopAsync(); }
         try { Directory.Delete(_directory, true); } catch (Exception) { }
     }
 

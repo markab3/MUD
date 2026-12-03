@@ -144,8 +144,13 @@ namespace MUD.Main
             if (_frontEnds != null) { _frontEnds.CompleteAll(); }
             try
             {
-                application.StopAsync().GetAwaiter().GetResult();
-                application.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                // Off the caller's synchronization context: a caller on a limited-concurrency context (the test runner's, with two
+                // threads on two cores) would otherwise block its only threads on continuations that need one of them.
+                Task.Run(async () =>
+                {
+                    await application.StopAsync();
+                    await application.DisposeAsync();
+                }).GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {

@@ -917,6 +917,7 @@ namespace MUD.Tests
             int sent = 0;
             bool switched = false;
             ModuleConnection previous = null;
+            var halfSent = new ManualResetEventSlim(false);
 
             // Events keep coming on the game thread while the switch happens in the middle of them.
             Task producer = Task.Run(() =>
@@ -924,10 +925,11 @@ namespace MUD.Tests
                 for (; sent < total; sent++)
                 {
                     AfterMove(room);
-                    if (sent == total / 2) { Thread.Sleep(20); }
+                    if (sent == total / 2) { halfSent.Set(); Thread.Sleep(20); }
                 }
             });
-            Thread.Sleep(5);
+            // Not a fixed sleep: on two loaded cores the producer may not have started yet, or may already be finished.
+            Assert.True(halfSent.Wait(TimeSpan.FromSeconds(15)), "the producer never reached the middle of the stream");
             switched = Switch(pair.Candidate, out previous);
             await producer;
             Assert.True(switched);
