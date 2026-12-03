@@ -21,7 +21,7 @@ Panel: the Panel border is rebuilt compactly (288 x 288): the four 72 px Panel c
   next to itself, so it repeats seamlessly), centre transparent; border-image-slice 72. The Panel fill is the owner's 256x256 tile.
 Panel parchment: the corner art carries a darker, greyer parchment square than the Panel fill (measured (147,141,128) against (215,205,191)), so the
   parchment is knocked out of the border sprite (knock_out_parchment): the Panel fill shows through the corners and the edges, one colour.
-Stone header: the CSS lays a black shade over the middle; the caps and the centre piece are painted above it, so the same shade is baked into them (shaded()).
+Shade: none. Nothing is darkened, in the CSS or in the files: the middle shows the artwork as cut, the same as the caps.
 Stone header centre: only the two silver spikes and their trim are kept (header_centre_spikes); the stone around them is transparent so the middle shows through.
 Section arrow: points DOWN, converted losslessly; CSS rotates it.
 """
@@ -57,10 +57,6 @@ FEATHER = 1.6
 # Parchment knock-out of the Panel border: a pixel is parchment when it is warm (red well above blue) and light after a small blur, and is reached from the transparent
 # side without crossing metal (flood fill); the knocked-out edge is feathered and its halo is removed by eroding the opaque edge by one pixel.
 PARCHMENT_WARM, PARCHMENT_LIGHT, PARCHMENT_BLUR = 9, 95, 1.2
-# Black laid over the middles by the CSS (alpha) where light text sits on them; the numbers printed below are measured after it.
-SHADE = {"section-bar": 0.25, "teal-button-gold": 0.25, "teal-button-silver": 0.25, "long-teal-button": 0.25, "stone-header": 0.4}
-
-
 def rgba(rel):
     return Image.open(os.path.join(SRC, rel)).convert("RGBA")
 
@@ -91,13 +87,6 @@ def band_extremes(im):
     """(darkest, lightest) relative luminance (0.1 and 99.9 percentile of the opaque pixels): where the text sits."""
     ls = sorted(lum(p) for p in im.get_flattened_data() if p[3] > 200)
     return ls[int(len(ls) * 0.001)], ls[int(len(ls) * 0.999)]
-
-
-def shaded(im, amount):
-    """Black laid over the colour at `amount` (alpha untouched): the same darkening the CSS puts over the middle with --mud-shade-header."""
-    r, g, b, a = im.split()
-    k = 1 - amount
-    return Image.merge("RGBA", (r.point(lambda v: round(v * k)), g.point(lambda v: round(v * k)), b.point(lambda v: round(v * k)), a))
 
 
 def header_centre_spikes(c, height):
@@ -156,18 +145,13 @@ def main():
         caps.paste(parts[0], (0, 0))
         caps.paste(parts[2], (parts[0].width, 0))
         print(f"  {name}: left cap {parts[0].width}, middle tile {parts[1].width}, right cap {parts[2].width} (file px; CSS draws half)")
-        if name == "stone-header":
-            # The CSS shade is a background layer: the border-image caps are painted over it, so they would stay unshaded and step against the shaded middle.
-            # The same shade is baked into the caps (and into the centre piece below) so all three read as one shade.
-            caps = shaded(caps, SHADE[name])
         total += save(caps, f"{name}-caps.webp", q)
         total += save(parts[1], f"{name}-m.webp", q)
-        shade = SHADE.get(name, 0)
-        band = im.crop((mid[0], int(h * 0.3), mid[1], int(h * 0.7))).convert("RGB").point(lambda v: int(v * (1 - shade))).convert("RGBA")
-        dark, light = band_extremes(band)   # the text band: the inner 40% of the height, after the CSS shade
-        print(f"   {name}: shade {shade:.2f}, text band luminance {dark:.3f} .. {light:.3f}; white on the lightest {1.05 / (light + 0.05):.2f}:1; ink #1B2B2E on the darkest {(dark + 0.05) / 0.0725:.2f}:1")
+        band = im.crop((mid[0], int(h * 0.3), mid[1], int(h * 0.7))).convert("RGB").convert("RGBA")
+        dark, light = band_extremes(band)   # the text band: the inner 40% of the height
+        print(f"   {name}: text band luminance {dark:.3f} .. {light:.3f}; white on the lightest {1.05 / (light + 0.05):.2f}:1; ink #1B2B2E on the darkest {(dark + 0.05) / 0.0725:.2f}:1")
     c = rgba(PIECES["stone-header"][0])
-    total += save(shaded(header_centre_spikes(c, 176), SHADE["stone-header"]), "stone-header-centre.webp", 80)
+    total += save(header_centre_spikes(c, 176), "stone-header-centre.webp", 80)
     total += save(rgba("parts/section-arrow-down.png"), "section-arrow.webp", 100, lossless=True)
     # Panel border, compact 288 x 288: corners 72, edges 144 (a 72 sample mirrored), centre clear.
     b = rgba("panel/panel-border-9slice.png")

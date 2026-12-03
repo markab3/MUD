@@ -22,7 +22,7 @@ public class StyleGuidePageTests
     // The names of specs/STYLE_GUIDE.md "Names", in page order. The page is the one place a new name is added; this list and that table must agree (see TheStyleGuideDocument...).
     internal static readonly string[] Names =
     {
-        "Stone header", "Section bar", "Section arrow", "Quiet entries", "Page frame", "Pinned Save bar",
+        "Stone header", "Section bar", "Section arrow", "Quiet entries", "Pinned Save bar",
         "Panel", "Panel border", "Panel corner", "Panel edge", "Panel fill",
         "Long teal button", "Cream button (gold)", "Teal button (gold)", "Cream button (bronze)", "Teal button (silver)", "Danger button",
         "Text input", "Select", "Checkbox",
@@ -68,7 +68,7 @@ public class StyleGuidePageTests
         var html = await Render();
         var expected = new Dictionary<string, string[]>
         {
-            ["Header and bars"] = new[] { "Stone header", "Section bar", "Section arrow", "Quiet entries", "Page frame", "Pinned Save bar" },
+            ["Header and bars"] = new[] { "Stone header", "Section bar", "Section arrow", "Quiet entries", "Pinned Save bar" },
             ["Panels"] = new[] { "Panel", "Panel border", "Panel corner", "Panel edge", "Panel fill" },
             ["Buttons"] = new[] { "Long teal button", "Cream button (gold)", "Teal button (gold)", "Cream button (bronze)", "Teal button (silver)", "Danger button" },
             ["Form controls"] = new[] { "Text input", "Select", "Checkbox" },

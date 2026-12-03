@@ -144,7 +144,7 @@ public class ArtworkSliceTests
     {
         var block = Regex.Match(Css, @"@media \(prefers-contrast: more\) \{.*?\n\}", RegexOptions.Singleline).Value;
         foreach (Match t in Regex.Matches(Css, @"^\s*(--mud-img-[\w-]+):\s*url\(", RegexOptions.Multiline)) { Assert.Contains(t.Groups[1].Value + ": none", block); }
-        foreach (var token in new[] { "--mud-edge-bar-red", "--mud-edge-bar-sm-red", "--mud-edge-field", "--mud-edge-frame", "--mud-frame-corner" }) { Assert.Contains(token + ": none", block); }
+        foreach (var token in new[] { "--mud-edge-bar-red", "--mud-edge-bar-sm-red", "--mud-edge-field" }) { Assert.Contains(token + ": none", block); }
         Assert.Contains(".mud-btn, input:not([type=\"checkbox\"]):not([type=\"radio\"]), select, textarea { border: 2px solid var(--mud-text); }", block);
         Assert.Contains(".mud-btn-primary, .mud-btn-primary:hover, .mud-btn-silver { background: var(--mud-teal-dark);", block);
         Assert.Contains(".mud-topbar { background: var(--mud-stone);", block);
@@ -173,13 +173,14 @@ public class ArtworkSliceTests
     [Fact]
     public void TextOnTheArtwork_IsMeasuredAtItsLightestAndDarkestPixel_AndTheNumbersAreInTheRecipe()
     {
-        // MUD.Web/art/slice-ui.py prints these (shade as in --mud-shade / --mud-shade-header): white on the teal middles >= 7:1 at the lightest pixel, header >= 6.9:1, ink on the Panel fill >= 6.9:1, link blue >= 4.5:1 once the veil is on.
-        Assert.Equal("rgb(0 0 0 / 0.25)", Var("--mud-shade"));
-        Assert.Equal("rgb(0 0 0 / 0.4)", Var("--mud-shade-header"));
+        // MUD.Web/art/slice-ui.py prints these numbers. No black overlay lies over any middle (the middle shows the artwork as cut, the same as the end caps), so there is no shade token,
+        // no gradient layer in a background-image list, and no shade in the recipe. Ink on the Panel fill >= 6.9:1, link blue >= 4.5:1 once the veil is on.
+        Assert.DoesNotContain("--mud-shade", Css);
+        Assert.DoesNotMatch(@"linear-gradient\(var\(--mud-shade", Css);
         var veil = Var("--mud-panel-veil");
         Assert.Contains("rgb(246 248 248 / 0.4)", veil);   // = --mud-parchment-light at 40% over the fill: link blue #1A3D8F stays above 4.5:1 at the darkest fill pixel
         var recipe = Read("MUD.Web", "art", "slice-ui.py");
-        Assert.Contains("SHADE = {\"section-bar\": 0.25, \"teal-button-gold\": 0.25, \"teal-button-silver\": 0.25, \"long-teal-button\": 0.25, \"stone-header\": 0.4}", recipe);
+        Assert.DoesNotContain("SHADE", recipe);
     }
 
     [Fact]

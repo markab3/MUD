@@ -6,7 +6,7 @@
 
 Needs Pillow with WebP, and numpy. slices.json holds every crop rectangle (absolute pixels of the mockup), the cap widths and the matte settings.
 
-Method, for every shape (bar, save bar, button, field, panel, frame):
+Method, for every shape (bar, save bar, button, field, panel):
   1. cut(): crop the rectangle, treat pixels darker than matte.dark as the shape's outline, close small gaps in it, flood-fill from the crop's border
      through everything that is not outline: that is the background around the shape. It becomes transparent (a 2px halo of light pixels next to
      the outline is removed too, so no grey fringe is left).
@@ -411,7 +411,7 @@ def make_texture(name):
     MEASURED.setdefault("textures", {})[name] = {"w": out.shape[1], "h": out.shape[0], "white_max": round(float(white.max()), 3), "black_max": round(float(black.max()), 3), "white_mean": round(float(white.mean()), 3)}
 
 
-# ------------------------------------------------------------------ header band, lobe, page frame and the chevron holder (restyle correction 3, round 2)
+# ------------------------------------------------------------------ header band, lobe and the chevron holder (restyle correction 3, round 2)
 def smooth(x, lo, hi):
     """0 at or below lo, 1 at or above hi, linear between (used for alpha ramps)."""
     return np.clip((x - lo) / float(hi - lo), 0, 1)
@@ -449,44 +449,6 @@ def make_lobe():
     out = full[:int(ys.max()) + 1, :]
     save("lobe", out, "pointed lobe")
     MEASURED["lobe"] = {"w": out.shape[1], "h": out.shape[0], "rail_rows": d["rail_rows"]}
-
-
-def make_frame():
-    """The page frame under the header: ONE mitred rail cut from the mockup's own left strip (x 0-11: the dark carved edge with its light chisel line), enlarged `grow` x
-    (Lanczos; the mockup's strip is only 9-12 px), keyed so the parchment next to it is transparent. The same profile runs along all four edges (the mockup's right and
-    bottom strips are the same stone). Nine-slice image (2e + m) square; border-image-slice e. The scrollwork corners are a separate overlay: frame-corner.webp."""
-    d = R["frame"]
-    e, m = d["edge"], d["mid"]
-    x0, x1 = d["left_x"]
-    y0, y1 = d["left_y"]
-    strip = A[y0:y1, x0:x1].astype(float).mean(axis=0)                    # (src_w, 3)
-    lum = strip.sum(axis=1) / 3.0
-    alpha = smooth(d["light"] - lum, 0, d["soft"])
-    prof = np.dstack([strip[None], (alpha * 255)[None, :, None]])[0]      # (src_w, 4)
-    im = Image.fromarray(prof[None].astype(np.uint8), "RGBA").resize((e, 1), Image.LANCZOS)
-    prof = np.array(im)[0].astype(np.uint8)                               # (e, 4), outer edge first
-    size = 2 * e + m
-    out = np.zeros((size, size, 4), np.uint8)
-    for y in range(size):
-        for x in range(size):
-            k = min(x, y, size - 1 - x, size - 1 - y)
-            if k < e:
-                out[y, x] = prof[k]
-    save("frame", out, "rail %d px (source %d px, grown %.1fx)" % (e, x1 - x0, e / float(x1 - x0)))
-    MEASURED["frame"] = {"w": size, "h": size, "edge": e, "mid": m}
-
-
-def make_frame_corner():
-    """The page frame's corner: the mockup's own bottom-left corner (carved stone, the stud, the first curl of scrollwork) at native size, keyed like the strip so the parchment
-    is transparent. CSS mirrors it to the other three corners (the mockup's four differ in noise only)."""
-    d = R["frame_corner"]
-    x0, y0, x1, y1 = d["box"]
-    rgb = A[y0:y1, x0:x1].astype(float)
-    lum = rgb.sum(axis=2) / 3.0
-    alpha = smooth(d["light"] - lum, 0, d["soft"])
-    out = np.dstack([rgb, alpha * 255]).astype(np.uint8)
-    save("frame-corner", out, "bottom-left corner %dx%d" % (out.shape[1], out.shape[0]))
-    MEASURED["frame-corner"] = {"w": out.shape[1], "h": out.shape[0]}
 
 
 def make_holder(bar):
@@ -541,8 +503,6 @@ def main():
     make_chevron("chevron-open")
     make_header()
     make_lobe()
-    make_frame()
-    make_frame_corner()
     make_holder(bar)
     for n in R["textures"]:
         make_texture(n)
