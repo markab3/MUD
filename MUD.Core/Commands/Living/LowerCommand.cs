@@ -17,6 +17,16 @@ namespace MUD.Core.Commands
             return new object[] { this.StripKeyword(input) };
         }
 
+        // The rules of lowering: the item must be held; it goes back to what the living is carrying. Never produces text.
+        internal EquipResult Apply(Living holder, InventoryItem item)
+        {
+            HeldItem held = holder.HeldItems.FirstOrDefault(h => h != null && ReferenceEquals(h.Item, item));
+            if (held == null) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            holder.HeldItems.Remove(held);
+            holder.Inventory.Add(item);
+            return EquipResult.Done(item);
+        }
+
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             string requested = (string)commandArgs[0];
@@ -37,7 +47,7 @@ namespace MUD.Core.Commands
             foreach (InventoryItem item in matched)
             {
                 string name = item.ShortDescription.GetArticle() + " " + item.ShortDescription;
-                if (commandIssuer.Lower(item).Succeeded)
+                if (Apply(commandIssuer, item).Succeeded)
                 {
                     changed = true;
                     commandIssuer.ReceiveMessage(string.Format("You lower {0}.", name));

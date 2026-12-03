@@ -143,7 +143,7 @@ namespace MUD.Tests
             living.Inventory.Add(Item("black leather boots", 0, 0, "feet"));
             living.Inventory.Add(Item("green cloak", 0, 0, "robe"));
             living.Inventory.Add(Trinket("gold necklace"));
-            foreach (InventoryItem item in living.Inventory.ToList()) { Assert.True(living.Wear(item).Succeeded); }
+            foreach (InventoryItem item in living.Inventory.ToList()) { Assert.True(new WearCommand().Apply(living, item).Succeeded); }
         }
 
         [Fact]
@@ -154,27 +154,27 @@ namespace MUD.Tests
             Assert.Equal(6, living.WornItems.Count);
 
             living.Inventory.Add(Item("steel breastplate", 0, 0, "torso armor"));
-            EquipResult second = living.Wear(living.Inventory[0]);
+            EquipResult second = new WearCommand().Apply(living, living.Inventory[0]);
             Assert.Equal(EquipOutcome.SlotTaken, second.Outcome);
             Assert.Equal("steel breastplate", second.Blocker.ShortDescription);
             Assert.Equal("torso armor", second.Slot);
 
             InventoryItem halfPlate = Item("half-plate", 0, 0, "torso armor", "arms armor");
             living.Inventory.Add(halfPlate);
-            Assert.Equal(EquipOutcome.SlotTaken, living.Wear(halfPlate).Outcome);
+            Assert.Equal(EquipOutcome.SlotTaken, new WearCommand().Apply(living, halfPlate).Outcome);
 
             InventoryItem necklace = Trinket("silver necklace");
             living.Inventory.Add(necklace);
-            Assert.True(living.Wear(necklace).Succeeded);
+            Assert.True(new WearCommand().Apply(living, necklace).Succeeded);
 
             InventoryItem gauntlets = Item("leather gauntlets", 0, 0, "hands armor");
             living.Inventory.Add(gauntlets);
-            Assert.True(living.Wear(gauntlets).Succeeded);
+            Assert.True(new WearCommand().Apply(living, gauntlets).Succeeded);
 
             // The half-plate stays refused while ANY worn item has torso armor or arms armor; the breastplate is the only one.
             InventoryItem breastplate = living.WornItems.First(w => w.ShortDescription == "steel breastplate");
-            Assert.True(living.Remove(breastplate).Succeeded);
-            Assert.True(living.Wear(halfPlate).Succeeded);
+            Assert.True(new RemoveCommand().Apply(living, breastplate).Succeeded);
+            Assert.True(new WearCommand().Apply(living, halfPlate).Succeeded);
         }
 
         [Fact]
@@ -183,10 +183,10 @@ namespace MUD.Tests
             var living = new Onlooker(null);
             InventoryItem armsGuard = Item("arm guards", 0, 0, "arms armor");
             living.Inventory.Add(armsGuard);
-            Assert.True(living.Wear(armsGuard).Succeeded);
+            Assert.True(new WearCommand().Apply(living, armsGuard).Succeeded);
             InventoryItem halfPlate = Item("half-plate", 0, 0, "torso armor", "arms armor");
             living.Inventory.Add(halfPlate);
-            EquipResult refused = living.Wear(halfPlate);
+            EquipResult refused = new WearCommand().Apply(living, halfPlate);
             Assert.Equal(EquipOutcome.SlotTaken, refused.Outcome);
             Assert.Equal("arms armor", refused.Slot);
             Assert.Contains(halfPlate, living.Inventory);
@@ -241,9 +241,9 @@ namespace MUD.Tests
             InventoryItem a = Sword("short sword"), b = Sword("wooden shield"), c = Sword("dagger");
             living.Inventory.AddRange(new[] { a, b, c });
 
-            Assert.Equal(Grip.Right, living.Wield(a, null).Grip);
-            Assert.Equal(Grip.Left, living.Wield(b, null).Grip);
-            EquipResult third = living.Wield(c, null);
+            Assert.Equal(Grip.Right, new WieldCommand().Apply(living, a, null).Grip);
+            Assert.Equal(Grip.Left, new WieldCommand().Apply(living, b, null).Grip);
+            EquipResult third = new WieldCommand().Apply(living, c, null);
             Assert.Equal(EquipOutcome.HandsBusy, third.Outcome);
             Assert.Same(a, third.Blocker);
             Assert.Contains(c, living.Inventory);
@@ -255,8 +255,8 @@ namespace MUD.Tests
             var living = new Onlooker(null) { DominantHand = Hand.Left };
             InventoryItem a = Sword("short sword"), b = Sword("dagger");
             living.Inventory.AddRange(new[] { a, b });
-            Assert.Equal(Grip.Left, living.Wield(a, null).Grip);
-            Assert.Equal(Grip.Right, living.Wield(b, null).Grip);
+            Assert.Equal(Grip.Left, new WieldCommand().Apply(living, a, null).Grip);
+            Assert.Equal(Grip.Right, new WieldCommand().Apply(living, b, null).Grip);
         }
 
         [Fact]
@@ -265,11 +265,11 @@ namespace MUD.Tests
             var living = new Onlooker(null);
             InventoryItem a = Sword("short sword"), b = Sword("dagger");
             living.Inventory.AddRange(new[] { a, b });
-            Assert.Equal(Grip.Left, living.Wield(a, Hand.Left).Grip);
-            EquipResult busy = living.Wield(b, Hand.Left);
+            Assert.Equal(Grip.Left, new WieldCommand().Apply(living, a, Hand.Left).Grip);
+            EquipResult busy = new WieldCommand().Apply(living, b, Hand.Left);
             Assert.Equal(EquipOutcome.HandsBusy, busy.Outcome);
             Assert.Same(a, busy.Blocker);
-            Assert.Equal(Grip.Right, living.Wield(b, Hand.Right).Grip);
+            Assert.Equal(Grip.Right, new WieldCommand().Apply(living, b, Hand.Right).Grip);
         }
 
         [Fact]
@@ -280,22 +280,22 @@ namespace MUD.Tests
             InventoryItem dagger = Sword("dagger");
             living.Inventory.AddRange(new[] { axe, dagger });
 
-            Assert.True(living.Wield(dagger, null).Succeeded);
-            EquipResult refused = living.Wield(axe, null);
+            Assert.True(new WieldCommand().Apply(living, dagger, null).Succeeded);
+            EquipResult refused = new WieldCommand().Apply(living, axe, null);
             Assert.Equal(EquipOutcome.HandsBusy, refused.Outcome);
             Assert.Same(dagger, refused.Blocker);
 
-            Assert.True(living.Lower(dagger).Succeeded);
-            EquipResult both = living.Wield(axe, Hand.Left); // the side is ignored
+            Assert.True(new LowerCommand().Apply(living, dagger).Succeeded);
+            EquipResult both = new WieldCommand().Apply(living, axe, Hand.Left); // the side is ignored
             Assert.Equal(Grip.Both, both.Grip);
             Assert.Single(living.HeldItems);
             Assert.Same(axe, living.HeldIn(Hand.Right).Item);
             Assert.Same(axe, living.HeldIn(Hand.Left).Item);
 
-            Assert.Equal(EquipOutcome.HandsBusy, living.Wield(dagger, null).Outcome);
-            Assert.True(living.Lower(axe).Succeeded);
+            Assert.Equal(EquipOutcome.HandsBusy, new WieldCommand().Apply(living, dagger, null).Outcome);
+            Assert.True(new LowerCommand().Apply(living, axe).Succeeded);
             Assert.Empty(living.HeldItems);
-            Assert.True(living.Wield(dagger, null).Succeeded);
+            Assert.True(new WieldCommand().Apply(living, dagger, null).Succeeded);
         }
 
         [Fact]
@@ -304,11 +304,11 @@ namespace MUD.Tests
             var living = new Onlooker(null);
             InventoryItem rope = Item("rope");
             living.Inventory.Add(rope);
-            Assert.Equal(EquipOutcome.NotWieldable, living.Wield(rope, null).Outcome);
-            Assert.Equal(EquipOutcome.NotWearable, living.Wear(rope).Outcome);
-            Assert.Equal(EquipOutcome.NotAvailable, living.Wield(Sword(), null).Outcome);
-            Assert.Equal(EquipOutcome.NotAvailable, living.Lower(rope).Outcome);
-            Assert.Equal(EquipOutcome.NotAvailable, living.Remove(rope).Outcome);
+            Assert.Equal(EquipOutcome.NotWieldable, new WieldCommand().Apply(living, rope, null).Outcome);
+            Assert.Equal(EquipOutcome.NotWearable, new WearCommand().Apply(living, rope).Outcome);
+            Assert.Equal(EquipOutcome.NotAvailable, new WieldCommand().Apply(living, Sword(), null).Outcome);
+            Assert.Equal(EquipOutcome.NotAvailable, new LowerCommand().Apply(living, rope).Outcome);
+            Assert.Equal(EquipOutcome.NotAvailable, new RemoveCommand().Apply(living, rope).Outcome);
         }
 
         [Fact]
@@ -389,7 +389,7 @@ namespace MUD.Tests
             Scene scene = NewScene();
             scene.Watcher.Inventory.Add(Item("rope"));
             scene.Watcher.Inventory.Add(Sword("short sword"));
-            scene.Watcher.Wield(scene.Watcher.Inventory[1], null);
+            new WieldCommand().Apply(scene.Watcher, scene.Watcher.Inventory[1], null);
 
             Say(scene, "look bob");
             Assert.Equal("Here stands bob, a prime example of a human.\r\nHolding: a short sword (right hand)\r\nCarrying: a rope", Last(scene));
@@ -539,9 +539,32 @@ namespace MUD.Tests
             InventoryItem sword = Sword();
             InventoryItem cloak = Item("cloak", 0, 0, "robe");
             npc.Inventory.AddRange(new[] { sword, cloak });
-            Assert.True(npc.Wield(sword, null).Succeeded);
-            Assert.True(npc.Wear(cloak).Succeeded);
+            Assert.True(new WieldCommand().Apply(npc, sword, null).Succeeded);
+            Assert.True(new WearCommand().Apply(npc, cloak).Succeeded);
             Assert.Equal("Holding: a short sword (right hand)\r\nWearing: a cloak", npc.DescribeBelongings());
+        }
+
+        // ---- an NPC issues the commands through normal command resolution ----
+
+        [Fact]
+        public void AnNpcWearsAndWieldsThroughLivingResolveCommand()
+        {
+            Scene scene = NewScene();
+            var npc = new NPC(scene.World) { Id = "n.guard", ShortDescription = "a guard", Race = "human", KnownCommands = new string[0] };
+            scene.Room.EnterRoom(npc, "a guard arrives");
+            npc.CurrentLocation = scene.Room;
+            InventoryItem sword = Sword();
+            InventoryItem cloak = Item("cloak", 0, 0, "robe");
+            npc.Inventory.AddRange(new[] { sword, cloak });
+
+            foreach (string line in new[] { "wield sword", "wear cloak" })
+            {
+                ICommand command = npc.ResolveCommand(line);
+                Assert.NotNull(command);
+                command.DoCommand(npc, command.ParseCommand(npc, line));
+            }
+            Assert.Equal("Holding: a short sword (right hand)\r\nWearing: a cloak", npc.DescribeBelongings());
+            Assert.Contains("a guard wears a cloak.", scene.Player.Messages);
         }
 
         [Fact]

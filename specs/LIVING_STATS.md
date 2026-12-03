@@ -75,11 +75,13 @@ A `Living` (player or NPC) has three lists: `Inventory` (carried), `WornItems` a
 - **Dominant hand**: `Living.DominantHand`, `Right` or `Left`, stored as the string. A document without it loads as `Right`. No command or page changes it yet.
 - **Held items**: `HeldItems` is a list of `HeldItem { Grip, Item }`, `Grip` being `Right`, `Left` or `Both`. A two-handed item is ONE entry with `Both`.
   Old documents had an empty list, which still loads.
-- **Rules** (on `Living`; each returns an `EquipResult` with the outcome, item, blocking item and slot, never text):
-  - `Wear(item)`: item must be carried and `wearable`; refused when any worn item has any of its slots (exact name; the first conflicting worn item and the slot are reported). A wearable item with no slots always fits.
-  - `Remove(item)`: worn back to carried.
-  - `Wield(item, side)`: item must be carried and `hands` 1 or 2. Two-handed needs both hands free (side ignored). One-handed goes to the named side, else the dominant hand if free, else the other; a busy hand refuses and names its item.
-  - `Lower(item)`: held back to carried.
+- **Rules** live in the commands, not on `Living` (`Living` keeps only the data and the accessor `HeldIn(hand)`). Each command class has an
+  `Apply` method that moves the item between the lists and returns an `EquipResult` with the outcome, item, blocking item and slot, never
+  text; `DoCommand` words it. An NPC issues the same commands through `Living.ResolveCommand`:
+  - `WearCommand`: item must be carried and `wearable`; refused when any worn item has any of its slots (exact name; the first conflicting worn item and the slot are reported). A wearable item with no slots always fits.
+  - `RemoveCommand`: worn back to carried.
+  - `WieldCommand` (item, side): item must be carried and `hands` 1 or 2. Two-handed needs both hands free (side ignored). One-handed goes to the named side, else the dominant hand if free, else the other; a busy hand refuses and names its item.
+  - `LowerCommand`: held back to carried.
 - **Weight**: carried weight is the sum over carried, held and worn items (no weight = 0). `Living.MaxCarriedWeight` = 6400 (40 lb, units of 0.1 oz). Only `get` enforces it, in the commit step after the item.take Before chain: an item that would take the total over 6400 stays ("You can't carry any more: a x is too heavy."); several items are taken in order, those that fit. Search rewards and the creator `clone` command bypass it.
 - **On the living**: `MatchObjects` (look, get/drop matching), item verbs (eat, zap) and the command.entered snapshot cover carried, held and worn items. `drop` takes carried items only and tells the player to `lower` or `remove` a held or worn one.
 - **Commands**: `wear <item>`, `remove|unwear <item>`, `wield|hold <item> [left|right]`, `lower|unwield|unhold <item>`. Each saves a player; the room is told in the third person. No new hooks or events.
