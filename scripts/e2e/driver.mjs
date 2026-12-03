@@ -922,7 +922,7 @@ async function pinbarPhase(browser) {
 // At 360x640 and 1024x768, device scale 3 (so the crops are 3x): logs in, then for Area edit (every section open, scrolled mid-page), Modules, the Style guide's
 // confirm dialog and the header, writes viewport shots plus crops to OUT/seams/<label>/: corner-*.png (an open section's top-left corner), header-*.png (the whole
 // bar), header-centre-*.png (the centre piece and its two joins), pinbar-bottom-*.png and pinbar-strip-*.png (the area under the pinned bar). It MEASURES the strip
-// under the bar (the lowest --mud-frame px of the viewport, where the frame rail is drawn): the elements 3px above the viewport bottom, and whether the strip's pixels change while the page scrolls (they must not: nothing may show through),
+// under the bar (the lowest 8px of the viewport: the bar's bottom padding): the elements 3px above the viewport bottom, and whether the strip's pixels change while the page scrolls (they must not: nothing may show through),
 // at 0 and at a 34px safe-area inset (env(safe-area-inset-bottom) is replaced in the served css). E2E_SEAMS_LABEL names the run (before/after); E2E_CSS_FILE serves a
 // stylesheet in place of mobile.css. Writes OUT/seams/<label>/seams.json.
 async function seamsPhase(browser) {
@@ -951,8 +951,8 @@ async function seamsPhase(browser) {
         await page.waitForTimeout(300);
         const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
         const geo = await page.evaluate(() => { const b = document.querySelector('.mud-pinbar').getBoundingClientRect(); return { l: b.left, r: b.right, top: b.top, bottom: b.bottom, vh: innerHeight }; });
-        const frameH = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.mud-frame')).borderBottomWidth));
-        const stripClip = { x: Math.round(geo.l + 4), y: Math.floor(geo.vh - frameH), width: Math.round(geo.r - geo.l - 8), height: Math.ceil(frameH) };   // the lowest frame-height of the viewport: the band the frame rail is drawn over
+        const frameH = 8;
+        const stripClip = { x: Math.round(geo.l + 4), y: Math.floor(geo.vh - frameH), width: Math.round(geo.r - geo.l - 8), height: Math.ceil(frameH) };   // the lowest 8px of the viewport: the bar's bottom padding
         const hashes = []; const under = [];
         const stops = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(f => Math.round(max * f));
         for (const y of stops) {
@@ -962,7 +962,7 @@ async function seamsPhase(browser) {
         }
         await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), stops[3]); await page.waitForTimeout(300);
         await page.screenshot({ path: path.join(dir, `area-edit-${tag}.png`) });
-        const pr = await page.evaluate(() => { const b = document.querySelector('.mud-pinbar').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: innerHeight, frame: getComputedStyle(document.documentElement).getPropertyValue('--mud-frame').trim() }; });
+        const pr = await page.evaluate(() => { const b = document.querySelector('.mud-pinbar').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: innerHeight }; });
         const y0 = Math.max(0, pr.bottom - 40), y1 = pr.vh;
         await page.screenshot({ path: path.join(dir, `pinbar-bottom-${tag}.png`), clip: { x: 0, y: y0, width: viewport.width, height: y1 - y0 } });
         const body = page.locator('.mud-collapse > .mud-section-body').first();
@@ -999,6 +999,69 @@ async function seamsPhase(browser) {
   fs.writeFileSync(path.join(dir, 'seams.json'), JSON.stringify(report, null, 1));
 }
 
+// ---- shade and frame (card t_d6414b83): before/after sheets, and the middle of each element against its ends -----------------
+// At 360x640 and 1024x768 (device scale 1 for the page shots, 3 for the element crops): logs in, then writes OUT/shade/<label>/ page shots of Usage, Area edit (scrolled, pinned
+// bar), Modules and the style guide, and 3x crops of a header, a Section bar, a teal button, a long teal button and a red button (E2E_SHADE_LABEL names the run: before/after).
+// It MEASURES each element: the mean colour of the vertical middle band at the left end, the centre and the right end, in the element's own pixels (no text: the sampled band is the strip
+// between the text and the edge, found from the element's box), so the middle can be compared with the ends in numbers. Writes shade.json.
+async function shadePhase(browser) {
+  const label = process.env.E2E_SHADE_LABEL || 'run';
+  const dir = path.join(OUT, 'shade', label); fs.mkdirSync(dir, { recursive: true });
+  const sizes = { 360: { width: 360, height: 640 }, 1024: { width: 1024, height: 768 } };
+  const report = [];
+  for (const [w, viewport] of Object.entries(sizes)) {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: +w < 600, hasTouch: +w < 600 });
+    const page = await ctx.newPage();
+    await step('shade' + w, `shade ${label} ${w}: login`, page, async () => {
+      await page.goto(BASE + '/login'); await page.fill('#login-name', USER); await page.fill('#login-password', PW);
+      await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
+    });
+    const shot = async (name, url, prep) => step('shade' + w, `shade ${label} ${w}: ${name}`, page, async () => {
+      await page.goto(BASE + url); await page.waitForSelector('.mud-topbar', { timeout: 15000 }); await page.waitForTimeout(1500);
+      if (prep) await prep();
+      await page.screenshot({ path: path.join(dir, `${name}-${w}.png`) });
+    });
+    await shot('usage', '/admin/usage');
+    await shot('area-edit', '/creator/areas/edit?id=default', async () => {
+      await page.waitForSelector('.mud-pinbar', { timeout: 15000 });
+      await page.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; }));
+      await page.waitForTimeout(300);
+      const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), Math.round(max * 0.45)); await page.waitForTimeout(300);
+    });
+    await shot('modules', '/creator/modules', async () => { await page.evaluate(() => { const d = document.querySelector('main details'); if (d) d.open = true; }); });
+    await step('shade' + w, `shade ${label} ${w}: style guide`, page, async () => {
+      await page.goto(BASE + '/admin/style-guide'); await page.waitForSelector('.mud-sg-header', { timeout: 15000 }); await page.waitForTimeout(1200);
+      await page.screenshot({ path: path.join(dir, `style-guide-${w}.png`) });
+      await page.screenshot({ path: path.join(dir, `style-guide-full-${w}.png`), fullPage: true });
+      const targets = {
+        'header': '.mud-sg-header',
+        'section-bar': '.mud-sg-bar > summary',
+        'teal-button': '#sg-group-buttons .mud-btn-primary:not(.mud-btn-block)',
+        'long-teal-button': '#sg-group-buttons .mud-btn-primary.mud-btn-block',
+        'red-button': '#sg-group-buttons .mud-btn-danger',
+        'silver-button': '#sg-group-buttons .mud-btn-silver',
+      };
+      for (const [key, sel] of Object.entries(targets)) {
+        const el = page.locator(sel).first(); await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(150);
+        const bb = await el.boundingBox();
+        const clip = { x: Math.max(0, bb.x - 4), y: Math.max(0, bb.y - 4), width: Math.min(viewport.width - Math.max(0, bb.x - 4), bb.width + 8), height: bb.height + 8 };
+        const buf = await page.screenshot({ clip, path: path.join(dir, `crop-${key}-${w}.png`) });
+        // sample: three columns of the 3x PNG (left end = 10% of the width, centre = 50%, right end = 90%), rows 8%..22% of the height (above the text)
+        const px = await page.evaluate(async ([b64, fx, fy0, fy1]) => {
+          const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+          return fx.map(f => { const d = g.getImageData(Math.round(img.width * f) - 6, Math.round(img.height * fy0), 12, Math.max(1, Math.round(img.height * (fy1 - fy0))) ).data; let r = 0, gg = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; } return [r / n, gg / n, b / n].map(v => Math.round(v * 10) / 10); });
+        }, [buf.toString('base64'), [0.10, 0.5, 0.90], 0.26, 0.36]);
+        report.push({ w, key, box: [Math.round(bb.width), Math.round(bb.height)], leftEnd: px[0], centre: px[1], rightEnd: px[2] });
+      }
+      return 'crops written';
+    });
+    await ctx.close();
+  }
+  fs.writeFileSync(path.join(dir, 'shade.json'), JSON.stringify(report, null, 1));
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
@@ -1011,6 +1074,7 @@ try {
   if (PHASES.includes('sweep')) for (const vp of Object.keys(VIEWPORTS)) await sweepPhase(browser, vp);
   if (PHASES.includes('pinbar')) await pinbarPhase(browser);
   if (PHASES.includes('seams')) await seamsPhase(browser);
+  if (PHASES.includes('shade')) await shadePhase(browser);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');

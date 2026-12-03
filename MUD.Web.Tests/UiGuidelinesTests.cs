@@ -63,9 +63,9 @@ public class UiGuidelinesTests
     {
         var css = Read("MUD.Web/wwwroot/css/mobile.css");
         var bar = Regex.Match(css, @"^\.mud-pinbar \{[^}]*\}", RegexOptions.Multiline).Value;
-        // The bar's own opaque ground reaches the viewport bottom (bottom: 0), behind the frame's rail, which is not opaque: a bar that stopped at the frame's inner edge let the page show through under it.
+        // The bar's own opaque ground reaches the viewport bottom (bottom: 0): nothing scrolling behind it shows through the strip under the button.
         Assert.Contains("position: fixed; bottom: 0;", bar);
-        Assert.Contains("width: min(100% - 2 * var(--mud-frame), 1100px)", bar);     // the .mud-main max-width inside the frame
+        Assert.Contains("width: min(100%, 1100px)", bar);     // the .mud-main max-width
         Assert.Contains("env(safe-area-inset-bottom)", bar);
         Assert.Contains("max-width: 1100px", Regex.Match(css, @"^\.mud-main \{[^}]*\}", RegexOptions.Multiline).Value);
         Assert.Contains("scroll-padding-bottom", css);
@@ -84,7 +84,7 @@ public class UiGuidelinesTests
         // 8px + 52px Long teal Save button + 8px, no border: the bar is 68px (the spacer was 1px short once while this said 61px for 62).
         Assert.Contains("--mud-pinbar-h: 68px;", css);
         Assert.Contains("min-height: 52px;", Regex.Match(css, @"^\.mud-btn-primary\.mud-btn-block, \.mud-pinbar \.mud-btn-primary \{[^}]*\}", RegexOptions.Multiline).Value);   // the Long teal button
-        Assert.Contains("calc(8px + var(--mud-frame) + env(safe-area-inset-bottom))", bar);   // 8px, then the frame's height so the button stays on the frame's inner edge
+        Assert.Contains("calc(8px + env(safe-area-inset-bottom))", bar);   // 8px, plus the safe-area inset: the bar sits at the bottom of the screen
         Assert.Contains("border-top: 0 solid", bar);
         // No transform on the fixed bar (centred with left/right 0 and auto margins), so the bottom edge is the visible bottom.
         Assert.DoesNotContain("transform", bar);
