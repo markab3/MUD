@@ -21,6 +21,35 @@ namespace MUD.Core.Commands
             return new object[] { remaining, side };
         }
 
+        // The rules of wielding: the item must be carried and have hands 1 or 2. A two-handed item needs both hands free (the side is
+        // ignored). A one-handed item goes to the named hand, or with none named to the dominant hand if free, else the other.
+        // Never produces text.
+        internal EquipResult Apply(Living holder, InventoryItem item, Hand? side)
+        {
+            if (!holder.Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            if (item.Hands <= 0) { return EquipResult.Failed(EquipOutcome.NotWieldable, item); }
+
+            Grip grip;
+            if (item.Hands >= 2)
+            {
+                HeldItem inTheWay = holder.HeldIn(Hand.Right) ?? holder.HeldIn(Hand.Left);
+                if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
+                grip = Grip.Both;
+            }
+            else
+            {
+                Hand other = holder.DominantHand == Hand.Right ? Hand.Left : Hand.Right;
+                // With no side named: the dominant hand if free, else the other if free; with both busy the refusal names the dominant hand's item.
+                Hand chosen = side ?? (holder.HeldIn(holder.DominantHand) != null && holder.HeldIn(other) == null ? other : holder.DominantHand);
+                HeldItem inTheWay = holder.HeldIn(chosen);
+                if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
+                grip = chosen == Hand.Right ? Grip.Right : Grip.Left;
+            }
+            holder.Inventory.Remove(item);
+            holder.HeldItems.Add(new HeldItem(item, grip));
+            return EquipResult.DoneHolding(item, grip);
+        }
+
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             string requested = (string)commandArgs[0];
@@ -41,7 +70,7 @@ namespace MUD.Core.Commands
             foreach (InventoryItem item in matched)
             {
                 string name = item.ShortDescription.GetArticle() + " " + item.ShortDescription;
-                EquipResult result = commandIssuer.Wield(item, side);
+                EquipResult result = Apply(commandIssuer, item, side);
                 switch (result.Outcome)
                 {
                     case EquipOutcome.Done:

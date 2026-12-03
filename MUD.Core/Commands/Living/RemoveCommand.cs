@@ -17,6 +17,14 @@ namespace MUD.Core.Commands
             return new object[] { this.StripKeyword(input) };
         }
 
+        // The rules of removing: the item must be worn; it goes back to what the living is carrying. Never produces text.
+        internal EquipResult Apply(Living wearer, InventoryItem item)
+        {
+            if (!wearer.WornItems.Remove(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            wearer.Inventory.Add(item);
+            return EquipResult.Done(item);
+        }
+
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             string requested = (string)commandArgs[0];
@@ -36,7 +44,7 @@ namespace MUD.Core.Commands
             foreach (InventoryItem item in matched)
             {
                 string name = item.ShortDescription.GetArticle() + " " + item.ShortDescription;
-                if (commandIssuer.Remove(item).Succeeded)
+                if (Apply(commandIssuer, item).Succeeded)
                 {
                     changed = true;
                     commandIssuer.ReceiveMessage(string.Format("You remove {0}.", name));

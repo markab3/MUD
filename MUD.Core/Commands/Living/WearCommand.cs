@@ -17,6 +17,22 @@ namespace MUD.Core.Commands
             return new object[] { this.StripKeyword(input) };
         }
 
+        // The rules of wearing (specs/LIVING_STATS.md "Equipment"): the item must be carried and wearable, and is refused when any worn
+        // item already covers any of its slots (the first conflicting worn item and the slot are reported). Never produces text.
+        internal EquipResult Apply(Living wearer, InventoryItem item)
+        {
+            if (!wearer.Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
+            if (!item.Wearable) { return EquipResult.Failed(EquipOutcome.NotWearable, item); }
+            foreach (string slot in item.Slots)
+            {
+                InventoryItem covering = wearer.WornItems.FirstOrDefault(worn => worn.Slots.Contains(slot));
+                if (covering != null) { return EquipResult.SlotBlocked(item, covering, slot); }
+            }
+            wearer.Inventory.Remove(item);
+            wearer.WornItems.Add(item);
+            return EquipResult.Done(item);
+        }
+
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             string requested = (string)commandArgs[0];
@@ -36,7 +52,7 @@ namespace MUD.Core.Commands
             foreach (InventoryItem item in matched)
             {
                 string name = item.ShortDescription.GetArticle() + " " + item.ShortDescription;
-                EquipResult result = commandIssuer.Wear(item);
+                EquipResult result = Apply(commandIssuer, item);
                 switch (result.Outcome)
                 {
                     case EquipOutcome.Done:

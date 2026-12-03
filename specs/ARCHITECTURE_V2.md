@@ -134,7 +134,8 @@ How behaviour is attached today:
   (21 + 17 + 2). 33 contain an `ICommand` implementation; 6 are **empty files** (0 bytes: `ShutdownCommand`, `DestCommand`,
   `EditCommand`, `LSCommand`, `ProtoCommand`, `RMCommand`) and 1 is a helper (`BuildFeatureEditor`). Plus
   `AnonymousCommand`. I could not reproduce 44; the migration table in section 9 uses the 33 real ones. Of those,
-  `Wear`, `Remove`, `Wield`, `Lower` (and `ApplyStatus`) have empty `DoCommand` bodies (stubs).
+  `ApplyStatus` has an empty `DoCommand` body (a stub). (`Wear`, `Remove`, `Wield` and `Lower` were stubs when this was written; they
+  are built now and hold the equipment rules, see specs/LIVING_STATS.md.)
 - Output: commands call `Living.ReceiveMessage(string)`. `Player.ReceiveMessage` runs the message through the
   player's selected `ITerminalHandler` (`AnsiTerminal`, `GMudTerminal`, `DefaultTerminal`), which replaces
   `%^Name%^` markup tokens (`EFormatOptions`) with escape sequences, then `Connection.Send`. So **rendering happens
@@ -604,11 +605,11 @@ The seven phases are in scope (D35). The full plan, with deliverables, risks, si
 
 | Class | Category | V2 home |
 |---|---|---|
-| Look, Search, Get, Drop, Inventory, Say, Tell, Chat, Who, Status, Help, Commands, Save, Stop | Default | core built-in (search stays baked in, D2) |
+| Look, Search, Get, Drop, Inventory, Say, Tell, Chat, Who, Status, Help, Commands, Save, Stop (Attack and Yield too) | Default | core built-in (search stays baked in, D2). Look, Get, Drop, Inventory, Attack, Yield and Stop are in `Commands/Living/` (any living, player or NPC, issues them); the rest are in `Commands/Player/` |
 | Quit | Default | core built-in (ends session; front end closes) |
 | Chpwd | Default | core built-in (`ISensitiveInputCommand` redaction stays in core; the front end must not echo or log the argument) |
 | Term | Default | front-end-local setting (selects the markup converter); the preference stays stored in `Account` |
-| Wear, Remove, Wield, Lower | Default | stubs today; core built-ins when implemented (`Body` slots) |
+| Wear, Remove, Wield, Lower | Default | core built-ins in `Commands/Living/`; the equipment rules live in the command classes (specs/LIVING_STATS.md) |
 | Build, Create, Clone, CD, Navigate, Terraform, Trans, Import, Export, GenMap | Creator | core built-ins (creator tools; Import/Export keep their optional one-off role, D39) |
 | ApplyStatus | Creator | stub; not migrated until a use is specified |
 | Promote | Admin | core built-in (role rules) |

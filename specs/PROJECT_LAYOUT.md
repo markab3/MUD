@@ -81,7 +81,8 @@ Files directly in `MUD.Core/`: `World.cs` (the composition of the game and the `
 | `MUD.Core/Behaviors/Rooms/` | Core behaviors that attach to rooms | Item or living behaviors | `SecretExitBehavior` |
 | `MUD.Core/Behaviors/Livings/` | Core behaviors that attach to players and NPCs, with their own data class | Anything attaching to an item or room | `BleedingBehavior`, `BleedingStatus` |
 | `MUD.Core/Commands/` | The command machinery: `ICommand`, queue, execution, source, categories | One command's code (the subfolders) | `ICommand`, `CommandQueue`, `CommandExecution` |
-| `MUD.Core/Commands/Player/` | Commands every player has (look, get, say, ...) | Creator or admin commands | `LookCommand`, `SayCommand` |
+| `MUD.Core/Commands/Living/` | Commands any living, player or NPC, can issue (wear, remove, wield, lower, get, drop, inventory, look, attack, yield, stop); the rules of the action live in the command | Commands that need a player (saving, passwords, chat, terminal) | `WearCommand`, `GetCommand` |
+| `MUD.Core/Commands/Player/` | Commands only a player has (say, tell, chat, who, score, save, ...) | Creator or admin commands; commands an NPC can issue | `SayCommand`, `SaveCommand` |
 | `MUD.Core/Commands/Creator/` | Commands for creators (build, edit, import, export, generate, modules, ...) | Player commands; rules the web page also needs (those go to `Administration/` or the entity's folder, so the command and the rpc share one implementation) | `BuildCommand`, `ImportCommand`, `GenMapCommand` |
 | `MUD.Core/Commands/Admin/` | Commands for admins only (promote, shutdown) | Creator commands | `PromoteCommand`, `ShutdownCommand` |
 | `MUD.Core/Components/` | Component machinery only (the owner is reconsidering whether components stay): registry, names, kinds, `Roles`, `Search` | Behaviors (`Behaviors/`); per-entity data classes | `ComponentRegistry`, `Roles` |

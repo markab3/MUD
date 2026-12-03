@@ -159,67 +159,6 @@ namespace MUD.Core.GameObjects
             return HeldItems.FirstOrDefault(h => h != null && h.Occupies(hand));
         }
 
-        // ---- Equipment rules (specs/LIVING_STATS.md "Equipment"). They move items between the lists and report what happened. ----
-
-        // Wears a carried item. Refused when it is not wearable, or when a worn item already covers any of its slots.
-        public EquipResult Wear(InventoryItem item)
-        {
-            if (!Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
-            if (!item.Wearable) { return EquipResult.Failed(EquipOutcome.NotWearable, item); }
-            foreach (string slot in item.Slots)
-            {
-                InventoryItem covering = WornItems.FirstOrDefault(worn => worn.Slots.Contains(slot));
-                if (covering != null) { return EquipResult.SlotBlocked(item, covering, slot); }
-            }
-            Inventory.Remove(item);
-            WornItems.Add(item);
-            return EquipResult.Done(item);
-        }
-
-        public EquipResult Remove(InventoryItem item)
-        {
-            if (!WornItems.Remove(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
-            Inventory.Add(item);
-            return EquipResult.Done(item);
-        }
-
-        // Wields a carried item. A two-handed item needs both hands free (the side is ignored). A one-handed item goes to the named
-        // hand, or with none named to the dominant hand if free, else the other.
-        public EquipResult Wield(InventoryItem item, Hand? side)
-        {
-            if (!Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
-            if (item.Hands <= 0) { return EquipResult.Failed(EquipOutcome.NotWieldable, item); }
-
-            Grip grip;
-            if (item.Hands >= 2)
-            {
-                HeldItem inTheWay = HeldIn(Hand.Right) ?? HeldIn(Hand.Left);
-                if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
-                grip = Grip.Both;
-            }
-            else
-            {
-                Hand other = DominantHand == Hand.Right ? Hand.Left : Hand.Right;
-                // With no side named: the dominant hand if free, else the other if free; with both busy the refusal names the dominant hand's item.
-                Hand chosen = side ?? (HeldIn(DominantHand) != null && HeldIn(other) == null ? other : DominantHand);
-                HeldItem inTheWay = HeldIn(chosen);
-                if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
-                grip = chosen == Hand.Right ? Grip.Right : Grip.Left;
-            }
-            Inventory.Remove(item);
-            HeldItems.Add(new HeldItem(item, grip));
-            return EquipResult.DoneHolding(item, grip);
-        }
-
-        public EquipResult Lower(InventoryItem item)
-        {
-            HeldItem held = HeldItems.FirstOrDefault(h => h != null && ReferenceEquals(h.Item, item));
-            if (held == null) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
-            HeldItems.Remove(held);
-            Inventory.Add(item);
-            return EquipResult.Done(item);
-        }
-
         // The Holding, Wearing and Carrying lines (each omitted when empty), one per line; empty when the living has nothing.
         // Inventory and looking at a living show this same text.
         public string DescribeBelongings()
