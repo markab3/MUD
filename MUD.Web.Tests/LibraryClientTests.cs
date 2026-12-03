@@ -12,7 +12,7 @@ namespace MUD.Web.Tests;
 // The terrain library calls of the web's client: GrpcTerrainLibraryClient over a real Unix socket against a stand-in for core's Admin service,
 // and the FakeTerrainLibraryClient the page tests use. Every result branch of core's reply is passed through unchanged; the transport
 // statuses map onto the two exceptions.
-public class LibraryGrpcClientTests : IDisposable
+public class LibraryGrpcClientTests : IAsyncLifetime
 {
     private sealed class StandIn : Admin.AdminBase
     {
@@ -133,9 +133,11 @@ public class LibraryGrpcClientTests : IDisposable
         return new GrpcTerrainLibraryClient(new Admin.AdminClient(CoreSocket.OpenChannel(socket)));
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
-        _app?.StopAsync().GetAwaiter().GetResult();
+        if (_app != null) { await _app.StopAsync(); }
         try { Directory.Delete(_directory, true); } catch (Exception) { }
     }
 
