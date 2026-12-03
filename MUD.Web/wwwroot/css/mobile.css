@@ -479,6 +479,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 @media (min-width: 600px) { .mud-sg-entry { flex-direction: row; align-items: flex-start; gap: 16px; } .mud-sg-sample { flex: 1 1 60%; } .mud-sg-text { flex: 1 1 40%; } }
 .mud-sg-pair, .mud-sg-row, .mud-sg-states { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .mud-sg-pair > * { flex: 1 1 140px; min-width: 0; }
+.mud-sg-pair-bars > * { flex-basis: 220px; }
 .mud-sg-stack { display: flex; flex-direction: column; gap: 8px; }
 .mud-sg-stack > * { margin: 0; flex: 0 0 auto; min-width: 0; }
 .mud-sg-row label { display: inline-flex; align-items: center; gap: 6px; min-height: var(--mud-hit); }
