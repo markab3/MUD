@@ -393,11 +393,12 @@ form > .mud-scope { margin-bottom: 16px; }
 .mud-bottom-actions { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 8px; }
 .mud-btn-block { display: flex; width: 100%; min-height: var(--mud-hit); }
 .mud-static { display: block; padding: 8px 0; min-height: var(--mud-hit); box-sizing: border-box; }
-/* Pinned Save bar (PinnedSave.razor): fixed to the bottom of the viewport, on the frame's inner bottom edge (bottom: --mud-frame), as wide as the content column (.mud-main) inside the frame, below the pull-out
+/* Pinned Save bar (PinnedSave.razor): fixed to the bottom of the viewport, its button on the frame's inner bottom edge, as wide as the content column (.mud-main) inside the frame, below the pull-out
    menu (z 40) and the confirm dialogs (z 25), above the page. The spacer in the page flow keeps the end of the content clear of it, and
-   scroll-padding keeps a focused field out from under it (the browser scrolls a focused field into the padded area). */
+   scroll-padding keeps a focused field out from under it (the browser scrolls a focused field into the padded area). The bar's own opaque ground runs down to the viewport bottom (bottom: 0, the
+   bottom padding grows by --mud-frame so the button stays where it was): the frame's bottom rail (z 35) is not opaque, so a bar that stopped above it let the scrolling page show through the strip under it. */
 html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + var(--mud-frame) + env(safe-area-inset-bottom) + 8px); }
-.mud-pinbar { position: fixed; bottom: var(--mud-frame); left: 0; right: 0; margin: 0 auto; width: min(100% - 2 * var(--mud-frame), 1100px); z-index: 20; box-sizing: border-box; padding: 8px calc(var(--mud-corner-w) - var(--mud-frame) + 2px) calc(8px + env(safe-area-inset-bottom)); background-color: var(--mud-page); background-image: var(--mud-tex-ground), var(--mud-grain); background-size: 170px 154px, 160px 160px; border-top: 0 solid transparent; box-shadow: var(--mud-lift-up); }
+.mud-pinbar { position: fixed; bottom: 0; left: 0; right: 0; margin: 0 auto; width: min(100% - 2 * var(--mud-frame), 1100px); z-index: 20; box-sizing: border-box; padding: 8px calc(var(--mud-corner-w) - var(--mud-frame) + 2px) calc(8px + var(--mud-frame) + env(safe-area-inset-bottom)); background-color: var(--mud-page); background-image: var(--mud-tex-ground), var(--mud-grain); background-size: 170px 154px, 160px 160px; border-top: 0 solid transparent; box-shadow: var(--mud-lift-up); }
 .mud-pinbar .mud-btn { margin: 0; }
 /* The Save button of the pinned bar is the Long teal button (the rule in the buttons block above: 52px, caps 30px each side, the middle repeats), so the strip stays 70px. */
 .mud-pinbar .mud-btn:disabled, .mud-pinbar .mud-btn:disabled:hover { color: var(--mud-silver); }
