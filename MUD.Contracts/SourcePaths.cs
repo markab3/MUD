@@ -14,7 +14,7 @@ namespace MUD.Contracts
     {
         public const int MaxLength = 200;
 
-        /// <summary>The file this is called from, relative to the repository root ("MUD.Core/Behaviors/Items/FoodBehavior.cs"); empty when it cannot be told.</summary>
+        /// <summary>The file this is called from, relative to the repository root ("MUD.Core/Behaviors/Livings/BleedingBehavior.cs"); empty when it cannot be told.</summary>
         public static string Capture([CallerFilePath] string absolutePath = "")
         {
             return Relative(absolutePath);

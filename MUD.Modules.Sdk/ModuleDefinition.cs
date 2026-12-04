@@ -13,6 +13,7 @@ namespace MUD.Modules.Sdk
         private readonly List<string> _capabilities = new List<string>();
         private readonly List<string> _requiredCapabilities = new List<string>();
         private readonly Dictionary<string, BehaviorRegistration> _behaviors = new Dictionary<string, BehaviorRegistration>(StringComparer.Ordinal);
+        private readonly Dictionary<string, ModuleCommand> _commands = new Dictionary<string, ModuleCommand>(StringComparer.Ordinal);
 
         private ModuleDefinition(string name, string version)
         {
@@ -36,6 +37,9 @@ namespace MUD.Modules.Sdk
         public IReadOnlyList<string> RequiredCapabilities { get { return _requiredCapabilities; } }
 
         public IReadOnlyDictionary<string, BehaviorRegistration> Behaviors { get { return _behaviors; } }
+
+        /// <summary>The commands the module provides, by name (first keyword, lower case).</summary>
+        public IReadOnlyDictionary<string, ModuleCommand> Commands { get { return _commands; } }
 
         /// <summary>Runs once after the connection is accepted and before Ready: read the state document, reconcile, schedule timers (idempotent, D13).</summary>
         public Func<ModuleContext, Task> OnStart { get; private set; }
@@ -89,6 +93,16 @@ namespace MUD.Modules.Sdk
             if (string.IsNullOrWhiteSpace(behavior.Type)) { throw new ArgumentException("A behavior needs a type name.", nameof(behavior)); }
             if (_behaviors.ContainsKey(behavior.Type)) { throw new InvalidOperationException("The behavior type '" + behavior.Type + "' is already registered."); }
             _behaviors[behavior.Type] = new BehaviorRegistration(behavior.Type, behavior.Hooks ?? new string[0], behavior.HandleAsync, behavior.Metadata, behavior.SourceFile);
+            return this;
+        }
+
+        /// <summary>Provides one command (MODULES 5.4). The SDK declares it to core at start and after a hand-over. One command per name.</summary>
+        public ModuleDefinition Command(ModuleCommand command)
+        {
+            if (command == null) { throw new ArgumentNullException(nameof(command)); }
+            if (command.Keywords == null || command.Keywords.Count == 0 || string.IsNullOrWhiteSpace(command.Keywords[0])) { throw new ArgumentException("A command needs at least one keyword.", nameof(command)); }
+            if (_commands.ContainsKey(command.Name)) { throw new InvalidOperationException("The command '" + command.Name + "' is already registered."); }
+            _commands[command.Name] = command;
             return this;
         }
 

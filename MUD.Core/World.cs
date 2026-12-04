@@ -173,7 +173,7 @@ namespace MUD.Core
                 // Load all commands 
                 .Scan(scan => scan
                     .FromAssemblies(libAssemblies)
-                    .AddClasses(classes => classes.AssignableTo<ICommand>().Where(t => t.Name != "AnonymousCommand"))
+                    .AddClasses(classes => classes.AssignableTo<ICommand>().Where(t => t.Name != "AnonymousCommand" && t.Name != "ModuleCommandProxy"))
                     .AsImplementedInterfaces()
                     .WithSingletonLifetime()
                 )
@@ -332,7 +332,7 @@ namespace MUD.Core
         {
             if (_moduleDispatcher != null) { throw new InvalidOperationException("Modules are already attached."); }
             var store = new MUD.Core.Modules.ModuleStateStore(_serviceProvider.GetService<IModuleStateRepository>(), options, Clock);
-            _moduleDispatcher = new MUD.Core.Modules.ModuleDispatcher(registry, Events, store, options, Clock, FindEntity);
+            _moduleDispatcher = new MUD.Core.Modules.ModuleDispatcher(registry, Events, store, options, Clock, FindEntity, null, AllCommands);
             // The resolver and the action table belong to the game thread; the host calls this while the loop may already run.
             Action apply = () =>
             {
@@ -470,6 +470,12 @@ namespace MUD.Core
         public IPlayerRepository GetPlayerRepository()
         {
             return _serviceProvider.GetService<IPlayerRepository>();
+        }
+
+        /// <summary>The item template library, for the one-time UsableItemMigration.</summary>
+        public IItemTemplateRepository GetItemTemplateRepository()
+        {
+            return _serviceProvider.GetService<IItemTemplateRepository>();
         }
 
         /// <summary>The room repository (live rooms), for the Admin service.</summary>

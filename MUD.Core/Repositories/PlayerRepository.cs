@@ -43,6 +43,16 @@ namespace MUD.Core.Repositories {
             return found.Count == 0 ? null : found[0];
         }
 
+        public List<BsonDocument> ListGuildCommandsAndBehaviors()
+        {
+            return FindDocuments(new BsonDocument(), new BsonDocument { { "guild", 1 }, { "KnownCommands", 1 }, { "behaviors", 1 } });
+        }
+
+        public List<BsonDocument> ListStoredItems()
+        {
+            return FindDocuments(new BsonDocument(), new BsonDocument { { "Inventory", 1 }, { "WornItems", 1 }, { "HeldItems", 1 } });
+        }
+
         public int CountAdmins()
         {
             return CountDocuments(new BsonDocument(PlayerFields.RolesAdmin, true));

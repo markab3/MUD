@@ -227,6 +227,24 @@ namespace MUD.Main
             {
                 Console.WriteLine("Player account preparation failed: " + ex.Message);
             }
+            try
+            {
+                // One-time step (ThievesGuildHideMigration): delete it, and this call, once it has run on the live database.
+                new MUD.Core.Repositories.ThievesGuildHideMigration(_gameWorld.GetPlayerRepository(), Console.WriteLine).Run();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ThievesGuildHideMigration failed: " + ex.Message);
+            }
+            try
+            {
+                // One-time step (UsableItemMigration): delete it, and this call, once it has run on the live database.
+                new MUD.Core.Repositories.UsableItemMigration(_gameWorld.GetPlayerRepository(), _gameWorld.GetRoomRepository(), _gameWorld.GetItemTemplateRepository(), Console.WriteLine).Run();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("UsableItemMigration failed: " + ex.Message);
+            }
             _gameWorld.LoginThrottle = _loginThrottle;
             Thread gameWorldThread = new Thread(_gameWorld.Start);
             gameWorldThread.Start();

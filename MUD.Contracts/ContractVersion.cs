@@ -6,6 +6,6 @@ namespace MUD.Contracts
     /// </summary>
     public static class ContractVersion
     {
-        public const uint Current = 1;
+        public const uint Current = 2;
     }
 }

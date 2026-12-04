@@ -1,7 +1,8 @@
 # Stealth: the hidden state
 
 The core half of hiding (owner request 2026-11-30: a hidden living does not appear in the room description, cannot be targeted by normal
-commands such as `look`, and stops hiding when it moves or talks). The guild module and its `hide` command are a separate card; this
+commands such as `look`, and stops hiding when it moves or talks). The `hide` command is a learned command of the thievesguild module
+(MODULE_THIEVESGUILD.md, MODULES 5.4): a living can use it when `hide` is in its known commands, and nothing about the guild string is checked. This
 document is what core provides to it.
 
 ## The flag
@@ -39,7 +40,8 @@ The living is told once, "You are no longer hidden." Nothing else reveals: get, 
 the target is missing or is not a living. Gated by the grant `emit:living.conceal`; runs on the game thread like the other actions; it is not a
 Before/After event and writes nothing to the log beyond the usual refusal line. SDK: `ModuleEvents.ConcealLiving(id)` and
 `ModuleContext.ConcealLivingAsync(id)`. There is no reveal action. A new string-named event is additive under MODULES.md (any other event name is
-accepted as a plain event; core adds actions without a contract version bump), so the contract version is unchanged.
+accepted as a plain event; core adds actions without a contract version bump), so this action did not change the contract version. The hide command
+(a module command, MODULES 5.4) emits it from its verdict, and the grant `emit:living.conceal` is the only one the command path needs.
 
 ## What it does not do
 

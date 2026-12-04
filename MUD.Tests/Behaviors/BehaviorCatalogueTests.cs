@@ -21,7 +21,6 @@ using BehaviorHookInfo = MUD.Core.Behaviors.Catalogue.BehaviorHookInfo;
 using BehaviorConfigField = MUD.Core.Behaviors.Catalogue.BehaviorConfigField;
 using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
 using MUD.Core.Behaviors.Catalogue;
-using MUD.Core.Behaviors.Items;
 using MUD.Core.Behaviors.Rooms;
 using MUD.Core.Behaviors.Livings;
 
@@ -59,16 +58,16 @@ namespace MUD.Tests
             {
                 Assert.Empty(BehaviorSchema.CompletenessProblems(info));
             }
-            Assert.Equal(new[] { "food.Food", "secretexit.SecretExit", "status.Bleeding", "wand.Wand" }, catalogue.Select(i => i.Module + "." + i.Type).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(new[] { "secretexit.SecretExit", "status.Bleeding" }, catalogue.Select(i => i.Module + "." + i.Type).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         }
 
         [Fact]
         public void ARegistrationWithIncompleteMetadataIsRefused()
         {
             var registry = new InProcessBehaviorRegistry();
-            Assert.Throws<ArgumentNullException>(() => registry.Register((BehaviorInfo)null, new FoodBehavior()));
+            Assert.Throws<ArgumentNullException>(() => registry.Register((BehaviorInfo)null, new SecretExitBehavior()));
             var bare = new BehaviorInfo { Module = "m", Type = "T", Title = "T" };
-            ArgumentException refused = Assert.Throws<ArgumentException>(() => registry.Register(bare, new FoodBehavior()));
+            ArgumentException refused = Assert.Throws<ArgumentException>(() => registry.Register(bare, new SecretExitBehavior()));
             Assert.Contains("summary is missing", refused.Message);
             Assert.False(registry.TryResolve("m", "T", out _));
         }
@@ -96,25 +95,21 @@ namespace MUD.Tests
             BehaviorInfo info = SecretExitBehavior.Info();
             Assert.Equal(read.ToArray(), info.Config.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
 
-            // The three others read no config at all, and their schemas have no fields.
-            foreach (string file in new[] { "Items/FoodBehavior.cs", "Items/WandBehavior.cs", "Items/ItemVerbBehavior.cs", "Livings/BleedingBehavior.cs", "Livings/BleedingStatus.cs" })
+            // The other reads no config at all, and their schemas have no fields.
+            foreach (string file in new[] { "Livings/BleedingBehavior.cs", "Livings/BleedingStatus.cs" })
             {
                 Assert.DoesNotContain(".Config", Source("MUD.Core/Behaviors/" + file));
                 Assert.DoesNotContain("Entry.Config", Source("MUD.Core/Behaviors/" + file));
             }
-            Assert.Empty(FoodBehavior.Info().Config);
-            Assert.Empty(WandBehavior.Info().Config);
             Assert.Empty(BleedingBehavior.Info().Config);
         }
 
         [Fact]
         public void CoreHookNotesMatchWhatTheCodeActsOn()
         {
-            // SecretExit needs both hooks, as the class comment and code say; Food and Wand are command.entered only; Bleeding is heartbeat only.
+            // SecretExit needs both hooks, as the class comment and code say; Bleeding is heartbeat only.
             Assert.All(SecretExitBehavior.Info().Hooks, h => Assert.True(h.Required));
             Assert.Equal(new[] { "command.entered", "heartbeat" }, SecretExitBehavior.Info().Hooks.Select(h => h.Hook).OrderBy(h => h, StringComparer.Ordinal).ToArray());
-            Assert.Equal(new[] { "command.entered" }, FoodBehavior.Info().Hooks.Select(h => h.Hook).ToArray());
-            Assert.Equal(new[] { "command.entered" }, WandBehavior.Info().Hooks.Select(h => h.Hook).ToArray());
             Assert.Equal(new[] { "heartbeat" }, BleedingBehavior.Info().Hooks.Select(h => h.Hook).ToArray());
         }
 
@@ -290,7 +285,7 @@ namespace MUD.Tests
         [Fact]
         public void TheContractVersionIsUnchangedByTheOptionalPart()
         {
-            Assert.Equal(1u, ContractVersion.Current);
+            Assert.Equal(2u, ContractVersion.Current); // 2 since module commands (MODULES 5.4); the optional describe part itself changed nothing
             Assert.Equal(ContractVersion.Current, Parse(ModuleRunner.Describe(HelloModule.Define())).ContractVersion);
         }
 
@@ -444,26 +439,25 @@ namespace MUD.Tests
             Api a = Build();
             a.Rooms.BehaviorDocuments.Add(RoomWith("t.start", "secretexit.SecretExit", "status.Bleeding"));
             a.Rooms.BehaviorDocuments.Add(RoomWith("t.hall", "secretexit.SecretExit"));
-            a.Templates.Items["t.apple"] = new ItemTemplate { Id = "t.apple", Area = "t", Behaviors = { new BehaviorRef("command.entered", "food", "Food") } };
+            a.Templates.Items["t.apple"] = new ItemTemplate { Id = "t.apple", Area = "t", Behaviors = { new BehaviorRef("heartbeat", "status", "Bleeding") } };
             ListBehaviorsReply reply = a.Value.ListBehaviors(new TokenRequest { Token = a.Creator });
             Assert.False(reply.UsageUnavailable);
             BehaviorSourceInfo core = reply.Sources[0];
             Assert.Equal("core", core.Source);
             Assert.Equal(BehaviorSourceState.Available, core.State);
-            Assert.Equal(new[] { "Food", "SecretExit", "Bleeding", "Wand" }.OrderBy(x => x).ToArray(), reply.Behaviors.Where(b => b.Source == "core").Select(b => b.Type).OrderBy(x => x).ToArray());
+            Assert.Equal(new[] { "SecretExit", "Bleeding" }.OrderBy(x => x).ToArray(), reply.Behaviors.Where(b => b.Source == "core").Select(b => b.Type).OrderBy(x => x).ToArray());
             BehaviorEntry secret = reply.Behaviors.Single(b => b.Type == "SecretExit");
             Assert.Equal(2, secret.Usage.RoomCount);
             Assert.Equal(new[] { "t.hall", "t.start" }, secret.Usage.RoomKeys.ToArray());
             Assert.Equal(0, secret.Usage.ItemTemplateCount);
             Assert.Equal(11, secret.Config.Count);
             Assert.True(secret.Config.Single(c => c.Name == "open_for_s").HasMin);
-            Assert.Equal(1, reply.Behaviors.Single(b => b.Type == "Food").Usage.ItemTemplateCount);
-            Assert.Equal(new[] { "t.apple" }, reply.Behaviors.Single(b => b.Type == "Food").Usage.ItemTemplateIds.ToArray());
-            Assert.Equal(0, reply.Behaviors.Single(b => b.Type == "Wand").Usage.RoomCount);
+            Assert.Equal(1, reply.Behaviors.Single(b => b.Type == "Bleeding").Usage.ItemTemplateCount);
+            Assert.Equal(new[] { "t.apple" }, reply.Behaviors.Single(b => b.Type == "Bleeding").Usage.ItemTemplateIds.ToArray());
             Assert.All(reply.Behaviors.Where(b => b.Source == "core"), b => Assert.True(b.HasMetadata));
             // the declaring file travels on the wire (captured at build time, relative to the repository root)
             Assert.Equal("MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs", secret.SourceFile);
-            Assert.Equal("MUD.Core/Behaviors/Items/FoodBehavior.cs", reply.Behaviors.Single(b => b.Type == "Food").SourceFile);
+            Assert.Equal("MUD.Core/Behaviors/Livings/BleedingBehavior.cs", reply.Behaviors.Single(b => b.Type == "Bleeding").SourceFile);
         }
 
         [Fact]

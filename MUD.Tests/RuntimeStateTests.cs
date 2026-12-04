@@ -45,6 +45,7 @@ namespace MUD.Tests
         public List<BsonDocument> ListDefinitions() { return new List<BsonDocument>(); }
         public List<string> IdsWithExitTo(string key) { return new List<string>(); }
         public List<BsonDocument> ListBehaviors() { return new List<BsonDocument>(); }
+        public List<BsonDocument> ListStoredItems() { return new List<BsonDocument>(); }
         public List<BsonDocument> WithTemplateReward(string templateId) { return new List<BsonDocument>(); }
     }
 
@@ -53,6 +54,8 @@ namespace MUD.Tests
         public void CreateNameKeyIndex() { }
         public List<BsonDocument> ListSummaries(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
         public BsonDocument FindSummary(string nameKey) { return null; }
+        public List<BsonDocument> ListGuildCommandsAndBehaviors() { return new List<BsonDocument>(); }
+        public List<BsonDocument> ListStoredItems() { return new List<BsonDocument>(); }
         public int CountAdmins() { return 0; }
     }
 

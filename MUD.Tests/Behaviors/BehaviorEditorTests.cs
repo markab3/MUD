@@ -14,7 +14,6 @@ using BehaviorHookInfo = MUD.Core.Behaviors.Catalogue.BehaviorHookInfo;
 using BehaviorConfigField = MUD.Core.Behaviors.Catalogue.BehaviorConfigField;
 using BehaviorRef = MUD.Core.Behaviors.BehaviorRef;
 using MUD.Core.Behaviors.Catalogue;
-using MUD.Core.Behaviors.Items;
 using MUD.Core.Behaviors.Rooms;
 
 namespace MUD.Tests
@@ -48,6 +47,19 @@ namespace MUD.Tests
             };
         }
 
+        // An item behavior of a made-up module, standing in for the core item behaviors that no longer exist.
+        internal static BehaviorInfo ItemSample()
+        {
+            return new BehaviorInfo
+            {
+                Module = "snack", Type = "Snack", Title = "Snack", Summary = "s", Description = "d",
+                Hooks = new List<BehaviorHookInfo> { new BehaviorHookInfo { Hook = "command.entered", Required = true } },
+                AppliesTo = new List<string> { "item" },
+                Config = new List<BehaviorConfigField>(),
+                ExampleJson = "{}",
+            };
+        }
+
         private static Func<string, string, BehaviorInfo> Lookup(params BehaviorInfo[] infos)
         {
             return (m, t) => infos.FirstOrDefault(i => i.Module == m && i.Type == t);
@@ -60,7 +72,7 @@ namespace MUD.Tests
 
         private static BehaviorCheck Check(string kind, BehaviorRef[] stored, params BehaviorRef[] sent)
         {
-            return BehaviorValidator.Check(kind, stored, sent, Lookup(Sample(), FoodBehavior.Info(), SecretExitBehavior.Info()));
+            return BehaviorValidator.Check(kind, stored, sent, Lookup(Sample(), ItemSample(), SecretExitBehavior.Info()));
         }
 
         [Fact]
@@ -102,7 +114,7 @@ namespace MUD.Tests
             BehaviorCheck r = Check("item", null, Entry("{\"label\":\"a\"}"));
             Assert.Equal("Behaviors[0].Type", Assert.Single(r.Problems).Field);
             Assert.Contains("item template", r.Problems[0].Message);
-            Assert.Single(Check("room", null, new BehaviorRef("command.entered", "food", "Food")).Problems);   // Food is an item behavior
+            Assert.Single(Check("room", null, new BehaviorRef("command.entered", "snack", "Snack")).Problems);   // Snack is an item behavior
         }
 
         [Fact]
@@ -212,6 +224,7 @@ namespace MUD.Tests
                 var hall = new Room(Rooms) { Id = "t.hall", ShortDescription = "hall", LongDescription = "long", Area = "t" };
                 Rooms.Cache["t.hall"] = hall;
                 Rooms.Stored["t.hall"] = hall.ToBsonDocument();
+                ModuleList.Statuses.Add(new ModuleStatus { Name = "snack", State = ModuleState.Stopped, EverStarted = true, Catalogue = new[] { BehaviorValidatorTests.ItemSample() } });
                 Creator = Login("Cora", true);
                 Player = Login("Pat", false);
             }
@@ -291,7 +304,7 @@ namespace MUD.Tests
             f.Hall.Behaviors.Add(new BehaviorRef("heartbeat", "secretexit", "SecretExit", 0, BsonDocument.Parse(SecretConfig)));
             f.Hall.Behaviors.Add(new BehaviorRef("heartbeat", "gone", "Old"));
             f.Rooms.Stored["t.hall"] = f.Hall.ToBsonDocument();
-            // changed config on the secret exit, the dormant one removed, a Food-free new entry added (core secret exit's companion)
+            // changed config on the secret exit, the dormant one removed, a new entry added (core secret exit's companion)
             RoomEditReply reply = f.Api.UpdateRoom(f.Edit(f.Creator, true, Secret("heartbeat", "{\"discovery\":\"lever\",\"to\":\"t.cellar\",\"open_for_s\":99}"), Secret("command.entered")));
             Assert.Equal(AdminResult.Ok, reply.Result);
             List<AuditRecord> rows = f.Audit.Rows.Where(r => r.Field == "behaviors").ToList();
@@ -321,7 +334,7 @@ namespace MUD.Tests
         public void RoomValidationRefusesTheWholeSaveNamingTheEntryAndField()
         {
             var f = new Fixture();
-            RoomEditRequest request = f.Edit(f.Creator, true, Secret("heartbeat"), Secret("command.entered", "{\"to\":\"t.x\"}"), Rb("heartbeat", "food", "Food"));
+            RoomEditRequest request = f.Edit(f.Creator, true, Secret("heartbeat"), Secret("command.entered", "{\"to\":\"t.x\"}"), Rb("heartbeat", "snack", "Snack"));
             request.ShortDescription = "edited";
             RoomEditReply reply = f.Api.UpdateRoom(request);
             Assert.Equal(AdminResult.Invalid, reply.Result);
@@ -405,13 +418,13 @@ namespace MUD.Tests
             var f = new Fixture();
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator, Template())).Result);
             f.Audit.Rows.Clear();
-            ItemTemplateRecord edit = Template(Rb("command.entered", "food", "Food"));
+            ItemTemplateRecord edit = Template(Rb("command.entered", "snack", "Snack"));
             edit.ComponentsJson = "{\"food\":{\"servings\":{\"servings\":3}}}";
             ItemTemplateEditReply reply = f.Api.UpdateItemTemplate(Save(f.Creator, edit));
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Empty(reply.Warnings);
             Assert.Equal(new[] { "components", "behaviors", "version" }, f.Audit.Rows.Select(r => r.Field));
-            Assert.Equal("food", f.Audit.Rows[1].New.AsBsonDocument["module"].AsString);
+            Assert.Equal("snack", f.Audit.Rows[1].New.AsBsonDocument["module"].AsString);
             Assert.True(f.Audit.Rows[1].Old.IsBsonNull);
         }
 
@@ -420,8 +433,8 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator, Template(
-                Rb("command.entered", "food", "Food", "{\"bites\":2}"),
-                Rb("heartbeat", "food", "Food"),
+                Rb("command.entered", "snack", "Snack", "{\"bites\":2}"),
+                Rb("heartbeat", "snack", "Snack"),
                 Secret("heartbeat"))));
             Assert.Equal(AdminResult.Invalid, reply.Result);
             Assert.Equal(new[] { "Behaviors[0].Config", "Behaviors[1].Hook", "Behaviors[2].Type" }, reply.Errors.Select(e => e.Field));
@@ -455,16 +468,16 @@ namespace MUD.Tests
         public void ItemTemplateRolesNotFoundAuditFailureAndUnavailable()
         {
             var f = new Fixture();
-            Assert.Equal(AdminFailure.Forbidden, Assert.Throws<AdminCallException>(() => f.Api.UpdateItemTemplate(Save(f.Player, Template(Rb("command.entered", "food", "Food"))))).Failure);
-            Assert.Equal(AdminResult.NotFound, f.Api.UpdateItemTemplate(Save(f.Creator, Template(Rb("command.entered", "food", "Food")))).Result);
+            Assert.Equal(AdminFailure.Forbidden, Assert.Throws<AdminCallException>(() => f.Api.UpdateItemTemplate(Save(f.Player, Template(Rb("command.entered", "snack", "Snack"))))).Failure);
+            Assert.Equal(AdminResult.NotFound, f.Api.UpdateItemTemplate(Save(f.Creator, Template(Rb("command.entered", "snack", "Snack")))).Result);
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator, Template())).Result);
             f.Audit.Rows.Clear();
             f.Audit.Fail = true;
-            Assert.Equal(AdminResult.AuditFailed, f.Api.UpdateItemTemplate(Save(f.Creator, Template(Rb("command.entered", "food", "Food")))).Result);
+            Assert.Equal(AdminResult.AuditFailed, f.Api.UpdateItemTemplate(Save(f.Creator, Template(Rb("command.entered", "snack", "Snack")))).Result);
             Assert.Empty(f.Items.Items["t.apple"].Behaviors);
             f.Audit.Fail = false;
             f.Items.FailReads = true;
-            Assert.Equal(AdminResult.Failed, f.Api.UpdateItemTemplate(Save(f.Creator, Template(Rb("command.entered", "food", "Food")))).Result);
+            Assert.Equal(AdminResult.Failed, f.Api.UpdateItemTemplate(Save(f.Creator, Template(Rb("command.entered", "snack", "Snack")))).Result);
         }
 
         [Fact]

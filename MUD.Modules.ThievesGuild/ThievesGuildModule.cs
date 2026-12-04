@@ -4,26 +4,23 @@ using MUD.Modules.Sdk;
 namespace MUD.Modules.ThievesGuild
 {
     /// <summary>
-    /// The thieves guild module (specs/MODULE_THIEVESGUILD.md): one command, hide, for members of the guild.
-    /// This class is the wiring: the module name, the one capability it requests, and the registration of its one behavior (Behaviors/).
+    /// The thieves guild module (specs/MODULE_THIEVESGUILD.md): one command, hide, of the category Learned.
+    /// This class is the wiring: the module name, the one capability it requests, and the registration of its one command (Commands/).
     ///
-    /// Behavior type (a creator attaches it to a player; having it is what makes the player a guild member):
-    ///   ThievesGuildHide   Behaviors/ThievesGuildHideBehavior.cs   hook command.entered. The line hide hides the actor.
+    ///   hide   Commands/HideCommand.cs   The line hide puts the actor in the hidden state. A living can use it once it has been taught the word.
     ///
-    /// Capabilities requested: emit:living.conceal. The module has no state and no timers. It is flavor only: when it is down
-    /// or the grant is missing, no line is handled and core answers as if the module were not there (D60, fail open).
+    /// Capabilities requested: emit:living.conceal. The module has no state and no timers and provides no behavior types.
     /// </summary>
     public sealed class ThievesGuildModule
     {
         public const string ModuleName = "thievesguild";
-        public const string HideType = ThievesGuildHideBehavior.TypeName;
-        public const string ConcealCapability = ThievesGuildHideBehavior.ConcealCapability;
+        public const string ConcealCapability = HideCommand.ConcealCapability;
 
         public static ModuleDefinition Define()
         {
             return ModuleDefinition.Create(ModuleName, "1.0.0")
                 .Request(ConcealCapability)
-                .Behavior(new ThievesGuildHideBehavior())
+                .Command(new HideCommand())
                 .Start(OnStartAsync);
         }
 

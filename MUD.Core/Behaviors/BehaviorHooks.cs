@@ -13,8 +13,9 @@ namespace MUD.Core.Behaviors
         public const string LivingEnter = "living.enter";
         public const string ItemDrop = "item.drop";
         public const string ItemTake = "item.take";
+        public const string ItemUsed = "item.used";
 
-        public static readonly IReadOnlyList<string> All = new[] { Heartbeat, CommandEntered, LivingExit, LivingEnter, ItemDrop, ItemTake };
+        public static readonly IReadOnlyList<string> All = new[] { Heartbeat, CommandEntered, LivingExit, LivingEnter, ItemDrop, ItemTake, ItemUsed };
 
         public static bool IsKnown(string hook)
         {

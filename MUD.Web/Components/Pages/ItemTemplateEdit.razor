@@ -96,6 +96,25 @@ else
             </div>
         </details>
 
+        <details class="mud-section mud-collapse" id="it-usable-section" open="@(p.IsUsable || p.UsableProblemsShown)">
+            <summary><h2>Usable item</h2></summary>
+            <div class="mud-section-body">
+                <div class="mud-field"><label for="it-usable">Type</label>
+                    <select id="it-usable" @onchange="e => p.Usable = e.Value?.ToString()">
+                        @foreach (var t in ItemTemplateEditPresenter.UsableTypes) { <option value="@t.Value" selected="@((p.Usable ?? string.Empty) == t.Value)">@t.Label</option> }
+                    </select></div>
+                @if (p.IsUsable)
+                {
+                    <div class="mud-field"><label for="it-uses">Uses</label>
+                        <input id="it-uses" type="number" inputmode="numeric" min="0" step="1" value="@p.Uses" @oninput="e => p.Uses = e.Value?.ToString()" aria-describedby="it-uses-hint" />
+                        <span class="mud-hint" id="it-uses-hint">(servings or charges a new item starts with)</span></div>
+                    <div class="mud-field"><label for="it-maxuses">Maximum uses</label>
+                        <input id="it-maxuses" type="number" inputmode="numeric" min="0" step="1" value="@p.MaxUses" @oninput="e => p.MaxUses = e.Value?.ToString()" /></div>
+                    <p class="mud-hint">To give the item an effect when it is used, add a behavior on the item.used hook below.</p>
+                }
+            </div>
+        </details>
+
         <details class="mud-section mud-collapse" open="@(p.Behaviors.Count > 0 || p.Problems.Any(m => m.StartsWith("Behavior", StringComparison.Ordinal)))">
             <summary><h2>Behaviors (@p.Behaviors.Count)</h2></summary>
             <div class="mud-section-body">

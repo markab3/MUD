@@ -65,7 +65,7 @@ namespace MUD.Core.Administration
             var provided = new HashSet<string>(StringComparer.Ordinal);
 
             // ---- core ----
-            reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Built into the game", State = BehaviorSourceState.Available, Described = true });
+            reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Core", State = BehaviorSourceState.Available, Described = true });
             foreach (BehaviorInfo info in InProcessBehaviorRegistry.Shared.Catalogue())
             {
                 provided.Add(Pair(info.Module, info.Type));

@@ -323,7 +323,23 @@ namespace MUD.Core.Events
             if (parties == null) { throw new ArgumentNullException(nameof(parties)); }
             if (onComplete == null) { throw new ArgumentNullException(nameof(onComplete)); }
 
-            List<BeforeCandidate> candidates = CollectCandidates(parties, sequential);
+            return StartBefore(name, parties, payload, sequential, onComplete, CollectCandidates(parties, sequential));
+        }
+
+        // A sequential Before chain of one: the given handler is asked directly, with no behavior entry stored on any party (a module
+        // command's proxy, MODULES 5.4). The entry only names who is asking (module and type) for the miss count, the fail policy and the cause chain.
+        public BeforeChain BeginBeforeFor(string name, IReadOnlyList<EventParty> parties, IReadOnlyDictionary<string, object> payload, EventParty asking, BehaviorRef entry, string hook, IBeforeHandler handler, Action<BeforeOutcome> onComplete)
+        {
+            if (string.IsNullOrEmpty(name)) { throw new ArgumentException("An event needs a name.", nameof(name)); }
+            if (parties == null) { throw new ArgumentNullException(nameof(parties)); }
+            if (onComplete == null) { throw new ArgumentNullException(nameof(onComplete)); }
+
+            var candidates = new List<BeforeCandidate> { new BeforeCandidate { Party = asking, Entry = entry, Hook = hook, Handler = handler } };
+            return StartBefore(name, parties, payload, true, onComplete, candidates);
+        }
+
+        private BeforeChain StartBefore(string name, IReadOnlyList<EventParty> parties, IReadOnlyDictionary<string, object> payload, bool sequential, Action<BeforeOutcome> onComplete, List<BeforeCandidate> candidates)
+        {
             if (candidates == null)
             {
                 onComplete(BeforeOutcome.AllowedWithoutHandlers);

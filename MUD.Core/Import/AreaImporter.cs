@@ -358,6 +358,9 @@ namespace MUD.Core.Import
                     reward.Plurals = new List<string>(template.Plurals ?? new List<string>());
                     reward.Components = template.ComponentsForItem();
                     reward.Behaviors = template.BehaviorsForItem();
+                    reward.Usable = template.Usable;
+                    reward.Uses = template.Uses;
+                    reward.MaxUses = template.MaxUses;
                     // The template's item properties, with the keys the file gave on top.
                     var properties = reward.PropertiesOver(template.Properties);
                     var propertiesProblem = properties.Check();
@@ -520,6 +523,26 @@ namespace MUD.Core.Import
 
         private static BsonValue SearchEntryId(BsonDocument doc) { return doc.GetValue("id", BsonNull.Value); }
 
+        // The stored reward: a Food or a Wand with its uses when the definition (copied from a template) says so, else an ordinary item.
+        private static InventoryItem ToRewardItem(SearchPropertyDefinition def)
+        {
+            InventoryItem item = UsableItem.Create(def.Reward.Usable) ?? new InventoryItem();
+            var usable = item as UsableItem;
+            if (usable != null) { usable.Uses = def.Reward.Uses; usable.MaxUses = def.Reward.MaxUses; }
+            item.Id = def.Id + ".reward";
+            item.ShortDescription = def.Reward.Short;
+            item.LongDescription = def.Reward.Long;
+            item.Handles = new List<string>(def.Reward.Handles);
+            item.Adjectives = new List<string>(def.Reward.Adjectives);
+            item.Plurals = new List<string>(def.Reward.Plurals);
+            item.Components = def.Reward.Components ?? new Dictionary<string, Dictionary<string, BsonDocument>>();
+            item.Behaviors = new List<MUD.Core.Behaviors.BehaviorRef>(def.Reward.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>());
+            item.TemplateId = def.Reward.TemplateId;
+            item.TemplateVersion = def.Reward.TemplateVersion;
+            item.Properties = def.Reward.PropertiesOver(null).Normalised();
+            return item;
+        }
+
         private static MUD.Core.Components.SearchEntry ToSearchEntry(SearchPropertyDefinition def)
         {
             return new MUD.Core.Components.SearchEntry
@@ -527,20 +550,7 @@ namespace MUD.Core.Import
                 EntryId = def.Id,
                 Target = def.Target,
                 RefreshMilliseconds = def.RefreshMs,
-                Reward = def.Reward == null ? null : new InventoryItem
-                {
-                    Id = def.Id + ".reward",
-                    ShortDescription = def.Reward.Short,
-                    LongDescription = def.Reward.Long,
-                    Handles = new List<string>(def.Reward.Handles),
-                    Adjectives = new List<string>(def.Reward.Adjectives),
-                    Plurals = new List<string>(def.Reward.Plurals),
-                    Components = def.Reward.Components ?? new Dictionary<string, Dictionary<string, BsonDocument>>(),
-                    Behaviors = new List<MUD.Core.Behaviors.BehaviorRef>(def.Reward.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>()),
-                    TemplateId = def.Reward.TemplateId,
-                    TemplateVersion = def.Reward.TemplateVersion,
-                    Properties = def.Reward.PropertiesOver(null).Normalised()
-                },
+                Reward = def.Reward == null ? null : ToRewardItem(def),
                 Discovery = def.Discovery == null ? null : new MUD.Core.Components.SearchDiscovery { FlagId = def.Discovery.Id, Found = def.Discovery.Found, Again = def.Discovery.Again }
             };
         }

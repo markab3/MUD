@@ -6,7 +6,11 @@ using MongoDB.Bson.Serialization;
 using MUD.Contracts;
 using MUD.Core.Administration;
 using MUD.Core.Areas;
+using BehaviorHookInfo = MUD.Core.Behaviors.Catalogue.BehaviorHookInfo;
+using BehaviorConfigField = MUD.Core.Behaviors.Catalogue.BehaviorConfigField;
+using BehaviorInfo = MUD.Core.Behaviors.Catalogue.BehaviorInfo;
 using MUD.Core.GameObjects;
+using MUD.Core.Modules;
 using MUD.Core.ItemTemplates;
 using MUD.Core.Repositories.Interfaces;
 using MUD.Data;
@@ -122,6 +126,24 @@ namespace MUD.Tests
             public bool IsOnline(Player player) { return false; }
         }
 
+        // A module catalogue with one item behavior, standing in for the core item behaviors that no longer exist.
+        private class SnackModule : IModuleControl
+        {
+            public IReadOnlyList<ModuleStatus> GetStatuses()
+            {
+                var info = new BehaviorInfo
+                {
+                    Module = "snack", Type = "Snack", Title = "Snack", Summary = "s", Description = "d",
+                    Hooks = new List<BehaviorHookInfo> { new BehaviorHookInfo { Hook = "command.entered", Required = true } },
+                    AppliesTo = new List<string> { "item" }, Config = new List<BehaviorConfigField>(), ExampleJson = "{}",
+                };
+                return new[] { new ModuleStatus { Name = "snack", State = ModuleState.Stopped, EverStarted = true, Catalogue = new[] { info } } };
+            }
+            public string RequestStart(string name) { return null; }
+            public string RequestStop(string name) { return null; }
+            public string RequestRestart(string name) { return null; }
+        }
+
         private class Audit : IAuditRepository
         {
             public List<AuditRecord> Rows = new List<AuditRecord>();
@@ -155,7 +177,7 @@ namespace MUD.Tests
 
             public Fixture(bool withStore = true, bool withAreas = true)
             {
-                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null,
+                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, new SnackModule(), null, null, null,
                     withAreas ? Areas : null, withStore ? Items : null);
             }
 
@@ -182,6 +204,108 @@ namespace MUD.Tests
         private static SaveItemTemplateRequest Save(string token, ItemTemplateRecord record) { return new SaveItemTemplateRequest { Token = token, Template = record }; }
 
         private static ItemTemplate Entry(string id, string area, string shortText = "s") { return new ItemTemplate { Id = id, Area = area, Short = shortText, Long = "l" }; }
+
+        // ---------------------------------------------------------------- usable items (food and wand)
+
+        [Fact]
+        public void AFoodTemplateIsSavedWithItsUsesAndComesBackInTheRecord()
+        {
+            var f = new Fixture();
+            ItemTemplateRecord record = Record("t.bread", shortText: "a loaf of bread");
+            record.Usable = "food"; record.Uses = 3; record.MaxUses = 3;
+
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
+
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            ItemTemplate stored = f.Items.Items["t.bread"];
+            Assert.Equal(("food", 3, 3), (stored.Usable, stored.Uses, stored.MaxUses));
+            Assert.Equal(("food", 3, 3), (reply.Template.Usable, reply.Template.Uses, reply.Template.MaxUses));
+        }
+
+        [Fact]
+        public void AnOrdinaryTemplateStoresNoUsableFieldsEvenIfUsesAreSent()
+        {
+            var f = new Fixture();
+            ItemTemplateRecord record = Record();
+            record.Uses = 5; record.MaxUses = 5;
+
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator(), record)).Result);
+
+            BsonDocument stored = f.Items.Items["t.sword"].ToBsonDocument();
+            Assert.False(stored.Contains("usable")); Assert.False(stored.Contains("uses")); Assert.False(stored.Contains("maxUses"));
+        }
+
+        [Theory]
+        [InlineData("potion", 1, 1)]   // not a usable type
+        [InlineData("wand", -1, 3)]    // negative
+        [InlineData("wand", 1, -3)]
+        [InlineData("wand", 4, 3)]     // uses above the maximum
+        public void ABadUsableTypeOrUsesIsRefusedNamingTheField(string usable, int uses, int maxUses)
+        {
+            var f = new Fixture();
+            ItemTemplateRecord record = Record();
+            record.Usable = usable; record.Uses = uses; record.MaxUses = maxUses;
+
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
+
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal("Usable", Assert.Single(reply.Errors).Field);
+            Assert.Empty(f.Items.Items);
+        }
+
+        [Fact]
+        public void ChangingTheUsesRaisesTheVersionAndIsAudited()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            ItemTemplateRecord record = Record("t.wand", shortText: "a wand");
+            record.Usable = "wand"; record.Uses = 2; record.MaxUses = 2;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            f.Audit.Rows.Clear();
+
+            record.Uses = 1;
+            ItemTemplateEditReply reply = f.Api.UpdateItemTemplate(Save(token, record));
+
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            Assert.Equal(2, reply.Template.Version);
+            Assert.Equal(new[] { "uses", "version" }, f.Audit.Rows.Select(r => r.Field));
+        }
+
+        [Fact]
+        public void ToItemMakesAFoodOrAWandWithTheUsesAndAnOrdinaryItemOtherwise()
+        {
+            Food food = Assert.IsType<Food>(new ItemTemplate { Id = "t.b", Short = "bread", Long = "l", Usable = "food", Uses = 2, MaxUses = 3 }.ToItem());
+            Assert.Equal((2, 3), (food.Uses, food.MaxUses));
+            Wand wand = Assert.IsType<Wand>(new ItemTemplate { Id = "t.w", Short = "wand", Long = "l", Usable = "wand", Uses = 1, MaxUses = 4 }.ToItem());
+            Assert.Equal((1, 4), (wand.Uses, wand.MaxUses));
+            Assert.Equal(typeof(InventoryItem), new ItemTemplate { Id = "t.s", Short = "sword", Long = "l" }.ToItem().GetType());
+        }
+
+        [Fact]
+        public void ATemplateGoldenDocumentWithUsableFieldsRoundTrips()
+        {
+            var golden = new BsonDocument
+            {
+                { "_id", "default.bread" }, { "area", "default" }, { "short", "loaf of bread" }, { "long", "A tasty loaf of fresh bread." },
+                { "handles", new BsonArray { "bread", "loaf" } }, { "adjectives", new BsonArray() }, { "plurals", new BsonArray { "loaves" } },
+                { "behaviors", new BsonArray() }, { "usable", "food" }, { "uses", 3 }, { "maxUses", 3 },
+                { "version", 2 }, { "updatedAt", new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc) }, { "updatedBy", "Cora" },
+            };
+
+            ItemTemplate template = BsonSerializer.Deserialize<ItemTemplate>(golden);
+            BsonDocument back = template.ToBsonDocument(typeof(ItemTemplate));
+
+            Assert.Equal(("food", 3, 3), (template.Usable, template.Uses, template.MaxUses));
+            Assert.Equal(golden.Names.OrderBy(n => n, StringComparer.Ordinal), back.Names.OrderBy(n => n, StringComparer.Ordinal));
+            foreach (BsonElement e in golden) { Assert.Equal(e.Value, back[e.Name]); }
+        }
+
+        [Fact]
+        public void AnOldTemplateDocumentWithoutUsableFieldsLoadsAsOrdinary()
+        {
+            ItemTemplate template = BsonSerializer.Deserialize<ItemTemplate>(new BsonDocument { { "_id", "a.b" }, { "area", "a" } });
+            Assert.Equal((null, 0, 0), (template.Usable, template.Uses, template.MaxUses));
+        }
 
         // ---------------------------------------------------------------- roles and tokens
 
@@ -383,15 +507,15 @@ namespace MUD.Tests
             var record = Record(" t.sword ", " t ", "  a sword  ", "Line one.   \r\nLine two.  ");
             record.Version = 99;   // ignored
             record.ComponentsJson = "{\"weight\": 3}";
-            // A new entry must be in the catalogue (the editor card): core's Food, which takes no config keys.
-            record.Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "food", Type = "Food", Priority = 2, ConfigJson = "{}" });
+            // A new entry must be in the catalogue (the editor card): a module behavior that takes no config keys.
+            record.Behaviors.Add(new RoomBehavior { Hook = "command.entered", Module = "snack", Type = "Snack", Priority = 2, ConfigJson = "{}" });
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(token, record));
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(("t.sword", "t", "a sword", "Line one.\nLine two.", 1), (reply.Template.Id, reply.Template.Area, reply.Template.Short, reply.Template.Long, reply.Template.Version));
             ItemTemplate stored = f.Items.Items["t.sword"];
             Assert.Equal(1, stored.Version);
             Assert.Equal(3, stored.Components["weight"].AsInt32);
-            Assert.Equal(("food", 2), (Assert.Single(stored.Behaviors).Module, stored.Behaviors[0].Priority));
+            Assert.Equal(("snack", 2), (Assert.Single(stored.Behaviors).Module, stored.Behaviors[0].Priority));
             AuditRecord row = Assert.Single(f.Audit.Rows);
             Assert.Equal((AdminApi.ItemTemplateEntity, "t.sword", "*create*", true, "Cora"), (row.Entity, row.EntityId, row.Field, row.Applied, row.ActorName));
         }

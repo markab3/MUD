@@ -155,10 +155,13 @@ namespace MUD.Core.Events
         // Hands one candidate its delivery. False when it has no Before handler. A handler that throws is a miss.
         private bool Ask(BeforeCandidate candidate)
         {
-            IEventHandler resolved;
-            if (!_dispatcher.TryResolveHandler(candidate.Entry, out resolved)) { return false; }
-            candidate.Handler = resolved as IBeforeHandler;
-            if (candidate.Handler == null) { return false; }
+            if (candidate.Handler == null)
+            {
+                IEventHandler resolved;
+                if (!_dispatcher.TryResolveHandler(candidate.Entry, out resolved)) { return false; }
+                candidate.Handler = resolved as IBeforeHandler;
+                if (candidate.Handler == null) { return false; }
+            }
 
             candidate.Delivery = _dispatcher.RegisterDelivery(this, candidate, _snapshots);
             try

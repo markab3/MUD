@@ -26,11 +26,11 @@ The repository has 16 project folders. `MUD.sln` lists 15 of them: **`MUD.Data` 
 | `MUD.Telnet.Host` | The telnet front end as its own executable: connects to core over gRPC (`GrpcCoreConnection`, `ReconnectingCoreApi`) and runs `MUD.Telnet` | `MUD.Telnet`, `MUD.CoreApi`, `MUD.CoreApi.Client`, `MUD.Contracts` |
 | `MUD.Main` | The core executable and composition root: `Program.cs` builds `World`, hosts Kestrel on the Unix sockets (`ModuleHostRunner`), starts the module supervisor, carries `Content/` | `MUD.Contracts`, `MUD.Core`, `MUD.Data`, `MUD.CoreApi`, `MUD.Telnet` |
 | `MUD.Web` | The website: Blazor Server (interactive server rendering) with Fluent UI. Talks to core only over the Admin and Session gRPC services; no database access | `MUD.Data` (validation rules only), `MUD.Contracts` |
-| `MUD.Modules.Sdk` | What a module author builds against: `ModuleDefinition`, `ModuleBehavior`, `ModuleContext`, `ModuleRunner` (gRPC client to core), payload and event types | `MUD.Contracts` |
+| `MUD.Modules.Sdk` | What a module author builds against: `ModuleDefinition`, `ModuleBehavior`, `ModuleCommand`, `ModuleContext`, `ModuleRunner` (gRPC client to core), payload and event types | `MUD.Contracts` |
 | `MUD.Modules.Hello` | Sample module, one behavior | `MUD.Modules.Sdk` |
 | `MUD.Modules.Desert` | Module: desert storm (two behaviors, state) | `MUD.Modules.Sdk` |
 | `MUD.Modules.Temple` | Module: temple lever and trap (two behaviors, state) | `MUD.Modules.Sdk` |
-| `MUD.Modules.ThievesGuild` | Module: thieves guild, the hide command (one behavior, no state; MODULE_THIEVESGUILD.md) | `MUD.Modules.Sdk` |
+| `MUD.Modules.ThievesGuild` | Module: thieves guild, the hide command (one learned command, no state; MODULE_THIEVESGUILD.md) | `MUD.Modules.Sdk` |
 | `MUD.Tests` | xunit tests for everything except the website | `MUD.Core`, `MUD.Data`, `MUD.CoreApi`, `MUD.PlanarRealms`, `MUD.Telnet`, `MUD.Main`, `MUD.Contracts`, `MUD.CoreApi.Client`, `MUD.Telnet.Host`, `MUD.Modules.Sdk`, `.Hello`, `.Desert`, `.Temple`, `.ThievesGuild` |
 | `MUD.Web.Tests` | xunit tests for the website (components, presenters, services) | `MUD.Web`, `MUD.Core` |
 
@@ -77,7 +77,7 @@ Files directly in `MUD.Core/`: `World.cs` (the composition of the game and the `
 | `MUD.Core/Areas/` | The `Area` entity and what makes the default area and backfills it | Room, item or terrain content; import of an area file (`Import/`) | `Area`, `DefaultArea` |
 | `MUD.Core/Behaviors/` | Behavior plumbing: `BehaviorRef` (the entry stored on an entity), hook names, who holds entries, the in-process registry. Subfolders hold the core behaviors by what they attach to | A behavior of a module (that is in the module project); component machinery (`Components/`); event dispatch (`Events/`) | `BehaviorRef`, `IBehaviorHolder`, `InProcessBehaviorRegistry` |
 | `MUD.Core/Behaviors/Catalogue/` | Describing and validating behaviors: `BehaviorInfo`, the description parser, `BehaviorValidator` (BEHAVIOR_CATALOGUE.md) | A behavior's own code | `BehaviorInfo`, `BehaviorValidator` |
-| `MUD.Core/Behaviors/Items/` | Core behaviors that attach to items; the shared base for item verbs | Room or living behaviors | `ItemVerbBehavior`, `FoodBehavior` |
+| `MUD.Core/GameObjects/UsableItem.cs` | The usable item type and its subclasses `Food` and `Wand` (state, verb, what happens when the uses run out) | Command rules | `UsableItem`, `Food`, `Wand` |
 | `MUD.Core/Behaviors/Rooms/` | Core behaviors that attach to rooms | Item or living behaviors | `SecretExitBehavior` |
 | `MUD.Core/Behaviors/Livings/` | Core behaviors that attach to players and NPCs, with their own data class | Anything attaching to an item or room | `BleedingBehavior`, `BleedingStatus` |
 | `MUD.Core/Commands/` | The command machinery: `ICommand`, queue, execution, source, categories | One command's code (the subfolders) | `ICommand`, `CommandQueue`, `CommandExecution` |
