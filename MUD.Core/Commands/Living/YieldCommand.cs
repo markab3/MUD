@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "yield" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Yield to end a fight. Either side yielding stops the fight for both.\r\n \r\nSyntax: yield [target]\r\nWith no target, every fight you are in ends."; }
 

@@ -37,6 +37,7 @@ public sealed class NavMenu
             {
                 new NavItem("World", WebRoutes.World),
                 new NavItem("Behaviors", WebRoutes.Behaviors),
+                new NavItem("Commands", WebRoutes.Commands),
                 new NavItem("Modules", WebRoutes.Modules),
                 new NavItem("Create room", WebRoutes.Creator, ExactMatch: true),
             }));

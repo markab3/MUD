@@ -25,6 +25,7 @@ builder.Services.AddSingleton<IRoomClient, GrpcRoomClient>();
 builder.Services.AddSingleton<IPlayerClient, GrpcPlayerClient>();
 builder.Services.AddSingleton<IModuleClient, GrpcModuleClient>();
 builder.Services.AddSingleton<IBehaviorClient, GrpcBehaviorClient>();
+builder.Services.AddSingleton<ICommandClient, GrpcCommandClient>();
 builder.Services.AddSingleton<IGenerationClient, GrpcGenerationClient>();
 builder.Services.AddSingleton<ISeedMapClient, GrpcSeedMapClient>();
 builder.Services.AddSingleton<IDeploymentClient, GrpcDeploymentClient>();

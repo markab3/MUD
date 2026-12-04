@@ -18,6 +18,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "search" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Search for things in the specified spot. If no additional arguments are provided, search the room in general.\r\n \r\nSyntax: search <optional item>"; }
 

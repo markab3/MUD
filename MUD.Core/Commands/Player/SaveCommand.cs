@@ -7,6 +7,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "save" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Saves your precious player information.\r\n \r\nSyntax: save"; }
 

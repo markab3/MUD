@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "remove", "unwear" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Remove an item you are currently wearing. It goes back to what you are carrying.\r\n \r\nSyntax: remove <item>"; }
 

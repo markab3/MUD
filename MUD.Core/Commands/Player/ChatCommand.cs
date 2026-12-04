@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "chat" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Send a message to all other players.\r\n \r\nSyntax: chat <message>"; }
 

@@ -13,6 +13,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "genmap" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Generate an area file from an ASCII map. Reads <content directory>/maps/<map>.map.yaml and writes <content directory>/<prefix>.yaml, which 'import' then loads. Rooms are built from the terrain library (MongoDB) and carry generator provenance; the same map, seed and library give identical output. Then 'import <prefix>' regenerates every room of the map (see 'import').\r\n\r\nSyntax: genmap <map> [dry]"; }
 

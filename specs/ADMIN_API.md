@@ -38,7 +38,7 @@ Messages are fixed sentences. No token, password or stored value is put in a sta
 |---|---|
 | `WebAuthenticate`, `Logout` | none |
 | `GetSession`, `GetOwnPlayer`, `ChangePassword` | any signed-in player |
-| `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `GetModuleLog`, `ListBehaviors`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
+| `ExportArea`, `ListRooms`, `GetRoom`, `CreateRoom`, `UpdateRoom`, `DeleteRoom`, `MoveRoom`, `ListModules`, `GetModuleLog`, `ListBehaviors`, `ListCommands`, `ListAreas`, `GetArea`, `CreateArea`, `UpdateArea`, `DeleteArea`, `ListItemTemplates`, `GetItemTemplate`, `CreateItemTemplate`, `UpdateItemTemplate`, `DeleteItemTemplate`, `ListItemTemplateReferences`, `ListNpcTemplates`, `GetNpcTemplate`, `CreateNpcTemplate`, `UpdateNpcTemplate`, `DeleteNpcTemplate` | creator or admin |
 | `ListPlayers`, `GetPlayer`, `UpdatePlayer`, `ListAudit`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleHandOver`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` | admin only |
 
 ## The web's view of the Admin service: one interface per area
@@ -59,6 +59,7 @@ uses. All the classes share one `Admin.AdminClient` (one channel); `Program.cs` 
 | `ITerrainLibraryClient` (`TerrainLibraryClient.cs`) | terrain types, fragments, feature templates, neighbor phrases, `ListTerrainColors` |
 | `ISeedMapClient` (`SeedMapClient.cs`) | the seed map calls, `ValidateSeedMap`, `RegenerateMap` |
 | `IBehaviorClient` (`BehaviorClient.cs`) | `ListBehaviors` |
+| `ICommandClient` (`CommandClient.cs`) | `ListCommands` |
 | `IGenerationClient` (`GenerationClient.cs`) | `RegenerateRooms`, `UpdateRooms` |
 | `IModuleClient` (`ModuleClient.cs`) | `ListModules`, `GetModuleLog`, `StartModule`, `StopModule`, `RestartModule`, `StartModuleUpdate`, `StartModulesUpdateAll` |
 | `IDeploymentClient` (`DeploymentClient.cs`) | `GetDeploymentStatus`, `GetUpdateStatus`, `StartUpdate`, `AbortUpdate`, `SetUpdateBranch` |
@@ -585,6 +586,17 @@ Card t_76412a51; the model, sources and rules are in `specs/BEHAVIOR_CATALOGUE.m
   no message cap beyond those limits.
 - A module that is stopped keeps its last successful `--describe`: its behaviors show with the state `Stopped` or `Not started`, never as dormant.
 - Tests: `MUD.Tests/BehaviorCatalogueTests.cs`, `ModuleSupervisorTests.cs`. Not verified here: `RoomRepository.ListBehaviors` (no MongoDB in the sandbox).
+
+## Command catalogue (`ListCommands`)
+
+Card t_f9ca1102; the rules are in `specs/COMMAND_CATALOGUE.md`. Logic: `MUD.Core/Administration/AdminApi.Commands.cs`. Touch points: `admin.proto` (`ListCommands`,
+`ListCommandsReply`, `CommandSourceGroup`, `CommandEntry`, `CommandCategoryKind`; additive, no contract version bump), `AdminService.cs`, the web client `ICommandClient.ListCommandsAsync`, and one new optional
+constructor parameter of `AdminApi`, `commands` (what `World` passes: every command of `AllCommands`).
+
+- **`ListCommands(TokenRequest) -> ListCommandsReply`**: creator or admin, read-only, no audit. Runs on the game thread (the token check and the read in one hop), like the calls that read live world state.
+- `sources[]`: the first is `core` (label "Built into the game", state `AVAILABLE`), then one per module the supervisor lists, by name, with the module's state (the `BehaviorSourceState` words of `ListBehaviors`). A module that provides no commands has an empty `commands`. A command that names a module the supervisor does not list gets a group of its own (state `UNSPECIFIED`) instead of being lost.
+- `commands[]` (inside a source, by first keyword): `keywords` (all aliases, in the command's order), `category` (`DEFAULT`, `LEARNED`, `CREATOR`, `ADMIN`), `help_text` (as written, `\r\n` kept, cut at 4000 characters), `source_file` (repo-relative with `/`, empty when the command does not say or the path is not a safe relative one).
+- Tests: `MUD.Tests/CommandCatalogueTests.cs`. Not verified here: the gRPC wire itself and a live module command (see COMMAND_CATALOGUE.md).
 
 ## Not verified here
 

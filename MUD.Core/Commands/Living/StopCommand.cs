@@ -8,6 +8,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "stop" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Clear your current command queue.\r\n \r\nSyntax: stop"; }
 

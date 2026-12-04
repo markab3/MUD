@@ -80,6 +80,8 @@ namespace MUD.Core.Administration
         private readonly IAdminHost _host;
         // The keywords of the commands of the category Learned (what a player's list of known commands may hold).
         private readonly Func<IEnumerable<string>> _learnedCommands;
+        // Every command the game has (the world's AllCommands, module commands included once they are registered there); what ListCommands lists.
+        private readonly Func<IEnumerable<MUD.Core.Commands.ICommand>> _commands;
         private readonly IPlayerRepository _players;
         private readonly IRoomRepository _rooms;
         private readonly IAuditRepository _audit;
@@ -92,9 +94,10 @@ namespace MUD.Core.Administration
 
         public AdminApi(IAdminHost host, IPlayerRepository players, IRoomRepository rooms, IAuditRepository audit,
             AdminSessions sessions, IClock clock, Action<string> log, Func<int, int> random = null, IModuleControl modules = null,
-            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null, Func<IEnumerable<string>> learnedCommands = null)
+            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null, Func<IEnumerable<string>> learnedCommands = null, Func<IEnumerable<MUD.Core.Commands.ICommand>> commands = null)
         {
             _learnedCommands = learnedCommands ?? (() => new string[0]);
+            _commands = commands ?? (() => new MUD.Core.Commands.ICommand[0]);
             _seedMaps = seedMaps;
             _areas = areas;
             _itemTemplates = itemTemplates;

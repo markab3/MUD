@@ -754,3 +754,7 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-usage-axis { fill: var(--mud-text-soft); font-size: 10px; }
 .mud-usage-summary { margin: 4px 0 0; }
 .mud-usage-chart table { overflow: hidden; }
+
+/* Commands catalogue (read-only): the entries reuse the behavior entry rules (.mud-bh); the help text keeps its line breaks and wraps, never a horizontal scroll at 360px. The category row wraps and its buttons are full height targets. */
+.mud-cmd-help { margin: 4px 0 8px; padding: 8px; max-width: 100%; box-sizing: border-box; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; font-size: 0.875rem; }
+.mud-cmd-categories { margin-bottom: 8px; }

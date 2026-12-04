@@ -8,6 +8,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "score" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Show your race, guild, experience, ability scores and condition (health, fatigue and alacrity).\r\n \r\nSyntax: score"; }
 

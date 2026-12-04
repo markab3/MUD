@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "term", "terminal" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => string.Format("Set your terminal type. Current types include: {0}\r\n \r\nSyntax: term <terminal type>", TerminalTypes.GetListText()); }
 

@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords => new string[] { "look", "l", "examine", "exa" };
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Look at your surroundings or at a particular object.\r\n \r\nSyntax: look <optional object>"; }
 

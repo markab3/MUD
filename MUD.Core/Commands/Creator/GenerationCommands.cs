@@ -23,6 +23,7 @@ namespace MUD.Core.Commands
 
         public abstract string[] CommandKeywords { get; }
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
         public abstract string HelpText { get; }
         protected abstract bool IsUpdate { get; }
         protected abstract string Verb { get; }

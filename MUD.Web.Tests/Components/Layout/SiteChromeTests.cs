@@ -33,7 +33,7 @@ public class NavMenuTests
     public void ACreator_GetsPlayerCreatorAndAreas_AndNoAdminSection()
     {
         Assert.Equal(new[] { "Player", "Creator", "Areas" }, Headings(true, false));
-        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Behaviors", "Create room", "Modules", "World" }, Array.Empty<string>() }, Labels(true, false));
+        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Behaviors", "Commands", "Create room", "Modules", "World" }, Array.Empty<string>() }, Labels(true, false));
         Assert.DoesNotContain(NavMenu.SectionsFor(true, false).SelectMany(s => s.Items), i => i.Label == "Players");
     }
 
@@ -41,7 +41,7 @@ public class NavMenuTests
     public void AnAdmin_GetsPlayerCreatorAreasAndAdminSections_InThatOrder()
     {
         Assert.Equal(new[] { "Player", "Creator", "Areas", "Admin" }, Headings(true, true));
-        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Behaviors", "Create room", "Modules", "World" }, Array.Empty<string>(), new[] { "Players", "Style guide", "Update", "Usage" } }, Labels(true, true));
+        Assert.Equal(new[] { new[] { "Change password", "Character" }, new[] { "Behaviors", "Commands", "Create room", "Modules", "World" }, Array.Empty<string>(), new[] { "Players", "Style guide", "Update", "Usage" } }, Labels(true, true));
     }
 
     [Fact]

@@ -44,6 +44,7 @@ From the repo at `d5ed91a` (`hermes`).
 | `/creator/players` | `PlayerList` (71) | AdminOnly | `ListPlayers` (`q`, `sort`, `page`, 50 per page) |
 | `/creator/players/{nameKey}` | `PlayerEdit` (184) | AdminOnly | `GetPlayer`, `UpdatePlayer`; `PlayerRules` hides controls |
 | `/creator/behaviors` | `Behaviors` | CreatorOrAdmin | `ListBehaviors` (read-only catalogue; see BEHAVIOR_CATALOGUE.md and WEB.md "Behaviors page") |
+| `/creator/commands` | `Commands` | CreatorOrAdmin | `ListCommands` (read-only catalogue; see COMMAND_CATALOGUE.md and WEB.md "Commands page") |
 | `/creator/modules` | `Modules` (108) | CreatorOrAdmin (buttons admin only) | `ListModules`; `GetModuleLog`; `Start/Stop/RestartModule`; `TempData["Notice"]` |
 | `/creator/terrain` | `TerrainList` (145) | CreatorOrAdmin | tabs + filters over fragments / features / phrases; Delete per row |
 | `/creator/terrain/edit?kind=&id=` | `TerrainEdit` (194) + `TerrainLibrary.cs` (56) | CreatorOrAdmin | Get / Create / Update one library entity; `TempData["Notice"]` |

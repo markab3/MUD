@@ -12,6 +12,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "get" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Get an object from your current surroundings.\r\n \r\nSyntax: get <object>"; }
 
