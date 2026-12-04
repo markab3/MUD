@@ -519,7 +519,7 @@ Details and cost: CORE_API.md 2.3 and 6.
 | Inseparable from world model | core built-ins | look, search, get, drop, inventory, say, tell, chat, who, status, score, help, commands, save, stop |
 | Account/session | core built-ins (session verbs the front end forwards) | quit, chpwd (+ `term` as a front-end-local setting, 7.2) |
 | Creator/admin tooling | core built-ins | build, create, clone, cd, navigate, terraform, trans, teach, import, export, genmap, promote |
-| Learned commands | commands of the category `Learned`, found only through the living's own `KnownCommands`; a creator teaches one with `teach` (2.3a) | (none in core yet; `hide` comes from the thievesguild module) |
+| Learned commands | commands of the category `Learned`, found only through the living's own `KnownCommands`; a creator teaches one with `teach` (2.3a) | (none in core; `hide` is declared by the thievesguild module and core keeps a proxy for it, MODULES 5.4) |
 | Movement | core built-in generated from `Exits` (as today, `Room.RebuildExitCommands`), producing an `entity.move` event | north, n, ... |
 | Behavior-handled verbs | a `command.entered` behavior on the living or the room (CORE_API 2.4, G7) | pull (lever) |
 

@@ -122,6 +122,14 @@ namespace MUD.Core.Modules
             return await RunOnGameThread(() => _dispatcher.Emit(connection, request), context);
         }
 
+        public override async Task<DeclareCommandsReply> DeclareCommands(DeclareCommandsRequest request, ServerCallContext context)
+        {
+            if (_dispatcher == null) { return await base.DeclareCommands(request, context); }
+            ModuleConnection connection = Require(request.ConnectionId);
+            // The command set belongs to the game thread: registration runs there, in the module-call queue.
+            return await RunOnGameThread(() => _dispatcher.DeclareCommands(connection, request), context);
+        }
+
         public override Task<Ack> SetState(SetStateRequest request, ServerCallContext context)
         {
             if (_dispatcher == null) { return base.SetState(request, context); }

@@ -26,11 +26,11 @@ The repository has 16 project folders. `MUD.sln` lists 15 of them: **`MUD.Data` 
 | `MUD.Telnet.Host` | The telnet front end as its own executable: connects to core over gRPC (`GrpcCoreConnection`, `ReconnectingCoreApi`) and runs `MUD.Telnet` | `MUD.Telnet`, `MUD.CoreApi`, `MUD.CoreApi.Client`, `MUD.Contracts` |
 | `MUD.Main` | The core executable and composition root: `Program.cs` builds `World`, hosts Kestrel on the Unix sockets (`ModuleHostRunner`), starts the module supervisor, carries `Content/` | `MUD.Contracts`, `MUD.Core`, `MUD.Data`, `MUD.CoreApi`, `MUD.Telnet` |
 | `MUD.Web` | The website: Blazor Server (interactive server rendering) with Fluent UI. Talks to core only over the Admin and Session gRPC services; no database access | `MUD.Data` (validation rules only), `MUD.Contracts` |
-| `MUD.Modules.Sdk` | What a module author builds against: `ModuleDefinition`, `ModuleBehavior`, `ModuleContext`, `ModuleRunner` (gRPC client to core), payload and event types | `MUD.Contracts` |
+| `MUD.Modules.Sdk` | What a module author builds against: `ModuleDefinition`, `ModuleBehavior`, `ModuleCommand`, `ModuleContext`, `ModuleRunner` (gRPC client to core), payload and event types | `MUD.Contracts` |
 | `MUD.Modules.Hello` | Sample module, one behavior | `MUD.Modules.Sdk` |
 | `MUD.Modules.Desert` | Module: desert storm (two behaviors, state) | `MUD.Modules.Sdk` |
 | `MUD.Modules.Temple` | Module: temple lever and trap (two behaviors, state) | `MUD.Modules.Sdk` |
-| `MUD.Modules.ThievesGuild` | Module: thieves guild, the hide command (one behavior, no state; MODULE_THIEVESGUILD.md) | `MUD.Modules.Sdk` |
+| `MUD.Modules.ThievesGuild` | Module: thieves guild, the hide command (one learned command, no state; MODULE_THIEVESGUILD.md) | `MUD.Modules.Sdk` |
 | `MUD.Tests` | xunit tests for everything except the website | `MUD.Core`, `MUD.Data`, `MUD.CoreApi`, `MUD.PlanarRealms`, `MUD.Telnet`, `MUD.Main`, `MUD.Contracts`, `MUD.CoreApi.Client`, `MUD.Telnet.Host`, `MUD.Modules.Sdk`, `.Hello`, `.Desert`, `.Temple`, `.ThievesGuild` |
 | `MUD.Web.Tests` | xunit tests for the website (components, presenters, services) | `MUD.Web`, `MUD.Core` |
 

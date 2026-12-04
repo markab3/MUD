@@ -4,46 +4,41 @@ Project `MUD.Modules.ThievesGuild`, assembly name `thievesguild`, so it publishe
 `scripts/deploy.sh` by convention; core starts it when `thievesguild` is in `ModuleHost:EnabledModules` (shipped value `desert,temple,thievesguild`).
 
 Files: `ThievesGuildModule.cs` (wiring: name, the one capability, a log line at start if the grant is missing),
-`Behaviors/ThievesGuildHideBehavior.cs` (the one behavior: class, catalogue metadata, handler). No state, no timers, no settings.
+`Commands/HideCommand.cs` (the one command: class, keywords, help text, parse and do). No behavior types, no state, no timers, no settings.
+The module is assumed to be running and available (MODULES 5.4).
 
 ## Purpose
 
-One command, `hide`, for members of the guild. A member who types it goes into the hidden state of core (see STEALTH.md).
+One command, `hide`, of the category `Learned` (MODULES 5.4, CORE_API 2.3a). A thief who types it goes into the hidden state of core (see STEALTH.md).
 
-## Membership
+## Who can hide
 
-A living is a guild member when BOTH hold:
+A living can hide when `hide` is in its known commands (`Living.KnownCommands`, LIVING_STATS.md). Nothing else is checked, by core or by the module:
 
-1. its guild (`Living.Guild`, see LIVING_STATS.md) is `Thieves Guild`, compared ignoring case (nothing else matches: not `Thieves`, not `Thieves Guild of the East`); and
-2. its behavior list carries the entry `command.entered thievesguild ThievesGuildHide`.
+- A creator teaches it with the `teach` command (`teach <player name> hide`), or an admin adds `hide` on the player's edit page (the known commands field).
+- A living that was never taught it has no record of it: typing `hide` answers "Command not recognized.", and `hide` is in none of its lists (`commands`, `help hide`).
+- The guild string on the living (`Living.Guild`, display and `score`) gates nothing. A thief is a thief because `hide` is in its known commands.
+- An NPC works the same way: it has the command when its known commands name it.
 
-The guild is what the module checks. Core sends it in the actor's snapshot as `components.guild` (a string, omitted when the living has no guild), so the module needs
-no `read` grant. The entry is only the delivery mechanism: core hands a typed line to the behaviors on the actor and to nothing else, so without the entry the
-module never sees the line. With the entry but another guild, or none, the module answers Allow and does not handle the line (core's normal "Command not recognized").
+There is no join command in game (the owner asked for none).
 
-Making a member is therefore two steps (this is a known wart, see "Proposal" below):
-
-1. set the player's guild to `Thieves Guild` on the website player edit page (admin only); and
-2. add the entry: `behavior <player> add command.entered thievesguild ThievesGuildHide` (a creator command; a config such as `{"verb":"lurk"}` is allowed).
-
-Removing the guild or the entry ends the membership. There is no join command in game (the owner asked for none).
-
-**D57 and the snapshot.** D57 says snapshots carry core components only. The guild is a core component (it is a property of `Living`, not data owned by a module), so
-adding it to the snapshot's `components` Struct next to `shortDescription` and `locationId` is within D57. It is an additive field of an existing free-form Struct:
-no proto change and no contract version change (the strict-equality version in MODULES.md section 5 covers the Hello contract, which is untouched).
-
-**Proposal, not built.** The second step could go away if core delivered a typed line to a module-declared verb (the module's manifest names `hide`, core offers the
-line to that module with the actor's snapshot, and the module checks the guild). That is a change to core's `command.entered` delivery and the manifest, so it is a
-separate card.
+**Retired.** `hide` used to be the behavior `ThievesGuildHide` (a `command.entered` entry on the player) plus a check that the guild was `Thieves Guild`. Both are gone: the behavior class, its
+catalogue entry and its tests were removed. A one-time start-up step, `ThievesGuildHideMigration` (`MUD.Core/Repositories`), moves the stored players over: it teaches `hide` to every player whose guild is exactly
+`Thieves Guild` and removes `ThievesGuildHide` behavior entries from players. It is idempotent (a second run writes nothing), logs one line with its counts when it changed anything, and is meant to be
+deleted, with its call in `MUD.Main/Program.cs`, by a later card once it has run on the live database. It handles stored players only, not NPCs or rooms. When it was written the live database had one player,
+no guild set and no `ThievesGuildHide` entry anywhere, so on the live data it changes nothing.
 
 ## The command
 
-| Behavior type | Hook | Config | What it does |
+| Command | Category | Keywords | What it does |
 |---|---|---|---|
-| `ThievesGuildHide` | `command.entered` (required), applies to a living | `{ "verb": "hide" }` (`verb` defaults to `hide`; nothing else) | The actor is a member (guild `Thieves Guild`, any case, see Membership) and the line is exactly the verb (any case): the line is handled, the actor is told `You slip into the shadows.` and the module emits `living.conceal` for the actor named by the event (never a name from the line). Any other line, including `hide sword`, and any line from an actor whose guild is not `Thieves Guild`, is answered Allow and not handled. |
+| `hide` | Learned | `hide` | The line is exactly the verb (any case): the line is handled, the actor is told `You slip into the shadows.` and the module emits `living.conceal` for the actor named by the delivery (never a name from the line). Any other line, including `hide sword`, is not taken, and core answers "Command not recognized." |
 
 Hiding while already hidden is handled with the same message: core's `living.conceal` is idempotent and the module keeps no state.
 The message is the handled verdict's message, which core shows the actor, so the module needs no `emit:message.send` grant.
+`help hide` (for a living that knows it) shows the help text from the module's declaration.
+
+While the module is down or restarting the command stays known and answers "That command is unavailable right now." (MODULES 5.4). A hand-over repoints it to the new build with no gap.
 
 ## Capability and the grants file
 
@@ -55,12 +50,12 @@ modules:
     - emit:living.conceal
 ```
 
-(next to the entries of the other modules, as in MODULE_DESERT.md). Until it is there the module cannot hide anyone. It fails open (D60): at start it logs one line naming the
-missing capability, and it answers Allow for every line, so `hide` is "Command not recognized". Core reads the grants file when a module connects, so restart the
-module (or core) after changing it.
+(next to the entries of the other modules, as in MODULE_DESERT.md). This card does not touch the file, and the command path needs no capability beyond it. Until it is there the module cannot hide
+anyone: at start it logs one line naming the missing capability, and it answers every `hide` as not taken, so the living hears "Command not recognized." Core reads the grants file when a module
+connects, so restart the module (or core) after changing it.
 
 ## What hide does and does not do
 
-Does: puts the member into the hidden state; the others in the room no longer see or find them (STEALTH.md has the exact rule).
+Does: puts the thief into the hidden state; the others in the room no longer see or find them (STEALTH.md has the exact rule).
 Does not: reveal anyone (core reveals on move and on say, tell and chat), keep any record of who is hidden, roll any skill or chance, or check the room.
 See [STEALTH.md](STEALTH.md).

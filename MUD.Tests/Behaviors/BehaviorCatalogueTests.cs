@@ -290,7 +290,7 @@ namespace MUD.Tests
         [Fact]
         public void TheContractVersionIsUnchangedByTheOptionalPart()
         {
-            Assert.Equal(1u, ContractVersion.Current);
+            Assert.Equal(2u, ContractVersion.Current); // 2 since module commands (MODULES 5.4); the optional describe part itself changed nothing
             Assert.Equal(ContractVersion.Current, Parse(ModuleRunner.Describe(HelloModule.Define())).ContractVersion);
         }
 

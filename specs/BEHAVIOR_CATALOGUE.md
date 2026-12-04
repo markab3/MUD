@@ -54,6 +54,9 @@ that reads config in a way the test's patterns do not see needs its pattern adde
 Metadata exists for `status.Bleeding`, `food.Food`, `wand.Wand` and `secretexit.SecretExit`. Food, Wand and Bleeding have no settings: their state is in
 components (`food.servings`, `wand.charges`, `status.bleeding`), named in the notes.
 
+**Module commands are not in the catalogue.** A command a module declares (MODULES 5.4) is not a behavior: it has no entry on any entity and no config, so nothing is described here. The thievesguild module's `ThievesGuildHide`
+behavior used to be listed in this catalogue; it was removed together with its class when `hide` became a learned command (MODULE_THIEVESGUILD.md), and the module now provides no behavior type.
+
 ## Source 2: modules (`--describe`)
 
 The `--describe` document gains an **optional** array `behaviors`:
@@ -68,7 +71,7 @@ The `--describe` document gains an **optional** array `behaviors`:
 
 - `behavior_types` is unchanged and **still wins for the list of names**: an entry in `behaviors` for a type that is not listed is dropped with a log
   line; a listed type with no entry appears in the catalogue with its name only and the text "No description provided."
-- **No contract version bump.** `ContractVersion` is the strict-equality number of the wire contract between core and a module (`Hello`, D24;
+- **No contract version bump for this part.** (Module commands, MODULES 5.4, raised the number to 2 later; the describe document is still not part of it.) `ContractVersion` is the strict-equality number of the wire contract between core and a module (`Hello`, D24;
   MODULES section 5). The `--describe` document is not part of it: it is read by core's scan (D67), whose parser has always ignored properties it does
   not know and treats `arguments`, `behavior_types` and `required` as optional. Adding an optional property changes nothing an old module sends and
   nothing a new module's old counterpart reads, and the proto decisions so far (new optional fields, new RPCs) have been additive without a bump.

@@ -45,7 +45,7 @@ namespace MUD.Tests
             try { Directory.Delete(_directory, true); } catch (Exception) { }
         }
 
-        private static string Describe(string name, uint contractVersion = 1, bool required = false, string extra = "")
+        private static string Describe(string name, uint contractVersion = MUD.Contracts.ContractVersion.Current, bool required = false, string extra = "")
         {
             return "{\"name\":\"" + name + "\",\"version\":\"1.0\",\"contract_version\":" + contractVersion + ",\"required\":" + (required ? "true" : "false") + extra + "}";
         }
@@ -309,7 +309,7 @@ namespace MUD.Tests
             Assert.True(WaitFor(() => StatusOf(supervisor, "old") != null && StatusOf(supervisor, "old").Problem != null));
             ModuleStatus status = StatusOf(supervisor, "old");
             Assert.Contains("reports version 7", status.Problem);
-            Assert.Contains("core speaks version 1", status.Problem);
+            Assert.Contains("core speaks version " + MUD.Contracts.ContractVersion.Current, status.Problem);
             Assert.Equal(ModuleState.Stopped, status.State);
             Assert.Equal(0, status.ProcessId);
         }

@@ -121,6 +121,8 @@ namespace MUD.Tests
 
         public BsonDocument FindSummary(string nameKey) { return Stored.Values.Where(d => d["NameKey"].AsString == nameKey).Select(Strip).FirstOrDefault(); }
 
+        public List<BsonDocument> ListGuildCommandsAndBehaviors() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
+
         public int CountAdmins()
         {
             return Stored.Values.Count(d => d.Contains("roles") && d["roles"].AsBsonDocument.Contains("admin") && d["roles"]["admin"].AsBoolean);

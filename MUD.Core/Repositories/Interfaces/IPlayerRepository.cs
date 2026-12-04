@@ -18,6 +18,10 @@ namespace MUD.Core.Repositories.Interfaces
         // One stored player document (same fields as the listing), or null.
         BsonDocument FindSummary(string nameKey);
 
+        // Stored documents of every player reduced to _id, guild, KnownCommands and behaviors, for the one-time ThievesGuildHideMigration.
+        // Reads stored documents only: it never makes a stored player live.
+        List<BsonDocument> ListGuildCommandsAndBehaviors();
+
         // How many players hold the admin flag in their roles component.
         int CountAdmins();
     }
