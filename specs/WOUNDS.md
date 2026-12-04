@@ -1,0 +1,276 @@
+# Wounds: combat by wounds, derived vitals, body parts, armor, death and the wound library
+
+Status: **specification only, nothing is built.** Written by card t_c0717acb (card 1 of 6). The build cards are, in merge order:
+2 wounds core, derived vitals, library repository, `condition`, a test wound command; 3 combat rounds, body parts, armor, weapon wound
+bands in items; 4 death, corpse, `raise`; 5 website wound library; 6 website item fields for armor and weapon wounds.
+
+How to read this document. Everything under **Owner decisions** is the owner's, stated 2026-12-04 and recorded in substance.
+Everything marked **(chosen)** was chosen by the author of this spec because the owner gave no value or no rule; the owner may change
+it. Anything unclear is in **Open points**; nothing there is decided.
+
+The existing documents stay valid and are pointed here: specs/COMBAT.md (fights, `attack`, `yield`, the tick), specs/LIVING_STATS.md
+(Health, Stamina, Alacrity, equipment), specs/ITEM_TEMPLATES.md (item properties, slots).
+
+## 1. Owner decisions
+
+1. All damage is **indirect**. It comes only from **wounds**. A hit never subtracts a number from health.
+2. A wound has a **type**. Each type has effects on health, fatigue and alacrity, lasts a set time, then heals. Fatigue is the stored
+   `Stamina` value (`score` already calls it Fatigue). The size of a wound is the same whatever the level or skill of the one wounded.
+3. **Current vitals = the maximum minus the sum of the effects of all active wounds** (derived, never below 0).
+4. Starting wound library (effects are the owner's, durations are not, see section 2):
+   - SCRATCH: health -10.
+   - GASH: health -100, fatigue -50.
+   - NASTY SLASH: health -300, plus a bleed: each heartbeat while the slash lasts it applies one more wound of the type BLOOD LOSS.
+   - BLOOD LOSS: health -30, fatigue -40. Blood loss wounds can be applied many times: they stack, each lasts its own time.
+5. Combat happens in **rounds**, every so many heartbeats (the existing `Combat.HeartbeatsPerRound`, 3). In a round each fighter attacks.
+6. **Attack roll**: an integer 0..100. Below 30 is a **miss**. Otherwise a **body part** is picked at random, weighted (extra weight to
+   torso and limbs). Body parts: head, neck, torso, left arm, right arm, hands, legs, feet.
+7. **Armor**: the armor values of all worn items that cover that body part add up (clothing stacks on the same part).
+   **Adjusted roll = roll minus total armor.** An adjusted roll below 30 (for a roll that was not a miss) is **deflected** by the armor.
+   Otherwise the adjusted roll picks the wound: the attacker's **weapon** has wound bands over 0..100 (for example scratch 30-50, gash
+   51-70, nasty slash 71-100), and the wound **also depends on the body part hit**. 71 is not a limit on armor: more armor simply
+   deflects more.
+8. **Not now**: skill and level do not enter the roll; only the first weapon is used. See section 11 (Deferred).
+9. Wounds are **not** listed in `score` or `look`. A new command `condition` lists a living's wounds (and eventually status effects).
+10. The **wound library**: the wound types are data that the owner edits on the website (like terrain types and seed maps), stored in
+    Mongo with defaults seeded from the repo.
+11. **Death**: health reaching 0 is death. A dead living shows (dead) after its name. When a player dies a corpse is created in the room;
+    an NPC that dies is replaced by the corpse on the ground. The corpse is a simple item named corpse with no special properties. A
+    creator command `raise` removes the death effect.
+
+## 2. The starting wound library
+
+Seeded from the repo (section 8). Effects are negative numbers subtracted from the maximum (section 4). The duration is counted in
+heartbeats (one heartbeat is 2 seconds: a tick is 100 ms and a heartbeat every 20 ticks).
+
+| id | name | health | fatigue | alacrity | duration (heartbeats) | each heartbeat applies |
+|---|---|---|---|---|---|---|
+| `scratch` | scratch | -10 | 0 | 0 | 15 (30 s), chosen, owner may change | nothing |
+| `gash` | gash | -100 | -50 | 0 | 45 (90 s), chosen, owner may change | nothing |
+| `nasty_slash` | nasty slash | -300 | 0 | 0 | 20 (40 s), chosen, owner may change | `blood_loss` |
+| `blood_loss` | blood loss | -30 | -40 | 0 | 15 (30 s), chosen, owner may change | nothing |
+
+Owner numbers: the effects, and the bleed rule. Chosen: the ids, the alacrity column being 0 (the owner named no alacrity effect), and all
+four durations. Consequence of the chosen durations (arithmetic, not a rule): a nasty slash applies one blood loss per heartbeat for its
+20 heartbeats and each blood loss lasts 15, so up to 15 blood losses are active at once: health -450 and fatigue -600 from the bleed,
+on top of the slash's -300 (health -750 in all at the peak, from a maximum of 1000). The slash alone is not lethal at default maximums;
+a slash plus further wounds can be.
+
+## 3. Body parts and their weights
+
+The body part names are the owner's. The weights are **chosen, owner may change**: torso and limbs heavier.
+
+| body part (stored name) | weight |
+|---|---|
+| `head` | 2 |
+| `neck` | 1 |
+| `torso` | 4 |
+| `left arm` | 3 |
+| `right arm` | 3 |
+| `hands` | 2 |
+| `legs` | 4 |
+| `feet` | 2 |
+| total | 21 |
+
+A part is picked with probability weight / 21. Names are lower-case with a single space between words, like slot names. `hands`, `legs`
+and `feet` are one part each (no left/right split): the owner listed them so. The set of body parts is fixed (not part of the library).
+
+## 4. Derived vitals
+
+- A living's stored maximums (`MaxHealth`, `MaxStamina`, `MaxAlacrity`) are unchanged. Wounds never change a maximum.
+- **Current Health = MaxHealth minus the sum of the health effects of all the living's active wounds, never below 0.** Fatigue (the
+  `Stamina` value) and Alacrity likewise with the fatigue and alacrity effects.
+- Active wounds are the wounds stored on the living (section 7). When a wound's remaining heartbeats reach 0 it is removed and its effect
+  ends: that is healing. There is no other healing and no regeneration (none is decided).
+- Because the vitals are derived, a hit never writes a vital. Stored `Health`, `Stamina` and `Alacrity` fields of a living, which
+  specs/LIVING_STATS.md describes as stored values, are superseded by the derived values once card 2 lands. What happens to the stored
+  fields (kept, ignored, removed) is Open point 1.
+- Wounds are not listed by `score` or `look` (decision 9). `score` and `status` show the derived vitals, since they read the vitals.
+
+## 5. The wound clock
+
+Wounds age on heartbeats. **(chosen)** Each heartbeat, for every active wound of the living, in this order: (1) if its type names a
+per-heartbeat wound, one wound of that type is added to the living with that type's full duration; (2) its remaining heartbeats go down
+by 1; (3) a wound at 0 remaining is removed. A wound added in step (1) is not aged in the same heartbeat. So a nasty slash of duration 20
+applies blood loss on each of its 20 heartbeats, including the last, and a blood loss of duration 15 is present for 15 heartbeats after
+the one that applied it.
+
+The heartbeat today reaches only players (specs/ARCHITECTURE_V2.md, `World.doHeartbeat`); `Combat.Heartbeat()` already runs for fights
+with NPCs. NPCs carry wounds too (decision 2 applies to a living), so the wound clock must run for NPCs; how is for card 2 (Open point 4).
+
+## 6. The roll procedure
+
+Run once per fighter per fight round (section 9). "Attacker" and "defender" are the two fighters of one fight; the same procedure
+applies to both.
+
+1. **Roll.** The attacker rolls an integer 0..100 (both ends possible). Skill and level play no part (section 11).
+2. **Miss.** If the roll is below 30, it is a miss. Nothing else happens.
+3. **Body part.** Otherwise pick one body part of the defender at random using the weights of section 3.
+4. **Armor.** Total armor = the sum of the armor values of every item the defender is wearing whose coverage list contains that body part
+   (section 7.3). Worn items that do not cover it add nothing.
+5. **Adjusted roll** = roll minus total armor. It may be negative.
+6. **Deflected.** If the adjusted roll is below 30, the armor deflected the blow. Nothing else happens.
+7. **Weapon.** The weapon is the attacker's first weapon (section 7.3, Open point 5). With no weapon, no wound is inflicted (section 9.2).
+8. **Wound.** Look in the weapon's bands for the body part hit (section 7.3) for the band that contains the adjusted roll (band edges
+   are inclusive). If there is one, the wound type named by that band is **inflicted** on the defender: a wound of that type with its
+   full duration is added to the defender's wounds. If the weapon has no band for that body part, or none contains the adjusted roll,
+   no wound is inflicted.
+9. A wound inflicted in step 8 is not applied at once: all of a round's wounds are applied together after both fighters have resolved
+   (section 9.1).
+
+A band starts at 30 or above in practice because an adjusted roll below 30 never reaches step 8. The adjusted roll never exceeds 100
+minus the total armor, so more armor makes the top bands unreachable.
+
+### Worked examples
+
+Weapon used in all three (an example, not a library): a sword with these bands on `torso`: scratch 30-50, gash 51-70, nasty slash 71-100.
+
+**Example A: a miss.** Roll 22. 22 is below 30: miss. No body part is picked, no armor counted. Nothing is inflicted.
+
+**Example B: a deflection by stacked armor.** Roll 64. Not a miss. The body part picked is the torso. The defender wears a shirt (armor
+10, covers torso) and a breastplate (armor 40, covers torso): total armor 10 + 40 = 50. Adjusted roll = 64 - 50 = 14. 14 is below 30:
+deflected. Nothing is inflicted. (Without the breastplate the adjusted roll would be 54, a gash.)
+
+**Example C: a slash on the torso.** Roll 88. Not a miss. The body part picked is the torso. The defender wears only the shirt (armor
+10): adjusted roll = 88 - 10 = 78. The sword's torso bands: 78 falls in 71-100, nasty slash. The defender (MaxHealth 1000, no other
+wounds) gets a nasty slash: Health 1000 - 300 = 700. Each heartbeat for the next 20 a blood loss is added: after the first, Health
+700 - 30 = 670 and Fatigue (MaxStamina 1000) 1000 - 40 = 960; after the second, Health 640, Fatigue 920; they keep falling until blood
+losses begin to expire (section 2).
+
+## 7. Stored shapes the later cards add
+
+Names are the chosen field names, in the style of existing documents; card 2, 3 and 6 build them. Nothing here changes a stored shape
+today.
+
+### 7.1 Wound type document (the library, card 2)
+
+Collection **(chosen)** `wound_type`, one document per type.
+
+| field | meaning |
+|---|---|
+| `id` (`_id`) | string, never changes; the seed ids of section 2 |
+| `name` | display name |
+| `health`, `fatigue`, `alacrity` | the effects, integers; a negative number lowers the vital; default 0 |
+| `duration` | heartbeats the wound lasts when inflicted, 1 or more |
+| `perHeartbeat` | optional id of another wound type added each heartbeat while this wound lasts (the bleed); absent = none |
+| `messages` | texts for this type, see below |
+| `version` | integer, 1 on create, +1 on each update that changes a field (like item templates) |
+
+`messages` **(chosen)**: `inflictedActor` (to the attacker), `inflictedTarget` (to the one wounded), `inflictedRoom` (to the rest of the
+room) and `healed` (to the one wounded when it heals). The owner asked only for "messages"; this set and the placeholders are the card's
+reading and are for card 2 to word.
+
+### 7.2 Wound on a living (card 2)
+
+A living stores its active wounds as a list, each entry `{ type, remaining }`: `type` the wound type id and `remaining` the heartbeats left.
+Absent or empty = no wounds, so stored livings load unchanged. A wound stores no effect numbers: the effects are read from the library, so
+an edit of a type changes every wound of it already on a living (Open point 3).
+
+### 7.3 Item: armor, coverage, weapon bands (cards 3 and 6)
+
+- `armor`: integer 0 or more, the item's armor value; absent = 0. Armor counts only while the item is **worn**.
+- `covers`: list of body part names (section 3), no repeats; absent = none. **A new list, separate from `slots`.**
+- `wounds` (the weapon's bands): a map from body part name to a list of bands, each band `{ from, to, wound }` with `from` and `to` integers
+  in 0..100, `from` not above `to`, and `wound` a wound type id. Bands for one part do not overlap. Absent = the item is not a weapon.
+  An example:
+
+  ```
+  wounds:
+    torso:
+      - { from: 30, to: 50,  wound: scratch }
+      - { from: 51, to: 70,  wound: gash }
+      - { from: 71, to: 100, wound: nasty_slash }
+    head:
+      - { from: 51, to: 100, wound: gash }
+  ```
+
+  This sword inflicts nothing on a part it lists no bands for (the arm, say), and on the head nothing below 51.
+- Whether an item is a weapon at all is whether it has wound bands; held items are the weapon candidates (Open point 5).
+- Item templates (specs/ITEM_TEMPLATES.md) carry the same fields; `ToItem()` copies them like the other item properties. The website
+  fields are card 6 (section 10).
+
+### 7.4 Armor coverage versus Slots
+
+**Slots stay exactly as they are**: free-text names that decide only **wear conflicts** (`WearCommand` refuses an item when a worn item has
+any of the same slot names). Coverage is **separate**: `covers` says which body parts an item protects and plays no part in wear
+conflicts; `slots` play no part in armor. The reason: a shirt in slot `torso` and a breastplate in slot `torso armor` are different slots
+and can be worn together, and both cover the torso, so both armor values count there (Example B). An item may have slots and no
+coverage (a ring), or coverage and no slots. Neither is derived from the other.
+
+## 8. The wound library on the website and in Mongo
+
+- **Storage.** Mongo collection `wound_type` (7.1), with a repository (`IWoundTypeRepository`, an in-memory fake in tests), like the
+  other libraries.
+- **Seeding.** **(chosen)** Following the terrain library (specs/ADMIN_API.md): the four starting types are an embedded file in the repo,
+  loaded when the library has not been seeded, never overwriting later edits, so the owner's website edits survive restarts.
+- **Website (card 5).** The owner edits wound types on the website: a list page, create, edit and delete of a wound type, with the fields
+  of 7.1 (id fixed after creation; the per-heartbeat wound chosen from the existing types). The pages follow the website UI guidelines
+  (specs/WEB_BLAZOR.md and the standing owner rules: pinned Save bar, save returns to the parent list, native `<select>` for choosing
+  an existing record, collapsible sections). The admin calls need a creator or admin, audited first, as for the other libraries
+  (card 5 follows the existing Admin API pattern).
+- **Item fields (card 6).** The item template edit page gets the armor value, the covered body parts and the weapon's wound bands.
+- Out of this scope: nothing about who may use which wound type; nothing that checks a wound type is in use before it is deleted
+  (Open point 7).
+
+## 9. Fight rounds, simultaneity, unarmed attacks
+
+Fights themselves (the `Fight` concept, `attack`, `yield`, the counter and the silent state when the two are in different rooms) are as
+in specs/COMBAT.md and do not change.
+
+1. **A round.** Every `Combat.HeartbeatsPerRound` heartbeats (3), each fight whose two are in the same room has a round (the existing
+   counter). In a round **both fighters attack in the same round**: each runs the roll procedure of section 6 against the other. The
+   wounds either one inflicts are **applied only after both have resolved**, so a fighter who is dealt a deadly wound still attacks
+   in that round, and **both can die in the same round**. The order of the two attacks does not matter to the result.
+2. **No weapon.** A fighter with no weapon (holding no item with wound bands) **inflicts no wound**: its attack can miss, be deflected
+   or reach step 7, where it ends with nothing. There is no unarmed damage and no unarmed wound. (Whether an unarmed attacker even rolls
+   is of no consequence.)
+3. **No matching band.** A weapon with no band for the adjusted roll on the body part hit inflicts no wound.
+4. A round replaces the existing "continues fighting" lines; the messages for a miss, a deflection and an inflicted wound are for card 3
+   (the inflicted ones come from the wound type, 7.1; Open point 6).
+
+## 10. Death
+
+1. **Health 0 is death.** When a living's derived Health is 0 (checked after a round's wounds are applied) it is dead.
+2. **The dead flag.** The living stays where it is and carries a dead flag. It shows **(dead)** after its name **wherever a name is shown**.
+3. **Fights end.** All the fights of a dead living end (`Combat.EndFightsOf`).
+4. **Not attackable.** A dead living cannot be attacked: `attack` answers `<name> is already dead.`
+5. **A player's death** creates a **corpse** item in the room the player is in.
+6. **An NPC's death** removes the NPC and puts the corpse on the ground of its room.
+7. **The corpse** is a simple item named corpse with no special properties.
+8. **`raise <player>`** is a creator command. It removes the dead flag **and clears all the player's wounds**. This clearing is the
+   concierge's reading, **not the owner's: flagged for the owner**. The reason: if only the flag were removed, the wounds that caused
+   the death would still hold Health at 0 and the player would die again at once.
+9. **Nothing else about death is decided**: no loss of items or experience, no respawn, and a dead player may still type commands.
+
+## 11. Deferred (owner TODO)
+
+Not now, by the owner's decision, to be returned to (a parked card exists):
+
+1. **Skill and level in the hit roll**, for the attacker and for the defender.
+2. **Using more than the first weapon**: dual wield, and the weapon choice.
+
+## 12. Open points
+
+Unclear in the owner's words; nothing here is decided and the build cards should not guess silently.
+
+1. **Stored vitals.** With derived vitals, do the stored `Health`, `Stamina`, `Alacrity` fields stay (and what do they mean), get ignored
+   or get removed? Today they are stored values that other code reads and the Admin API does not carry yet.
+2. **Fatigue and alacrity at 0.** specs/LIVING_STATS.md describes UNCONSCIOUS, EXHAUSTED and STUNNED for these values at 0. The owner
+   did not say they now take effect; they are not part of this spec.
+3. **Editing a wound type** changes wounds already on livings, since a wound stores only type and remaining time. Intended?
+4. **Wounds on NPCs and offline players.** The heartbeat reaches only players. Do the wounds of a player who is not logged in age?
+   (As stated they are stored with remaining heartbeats, so they would not.) How the NPC clock runs is for card 2.
+5. **"The first weapon".** Read here as the first entry of `HeldItems` that has wound bands; the owner may mean the first held item at all
+   (so a held lantern means no weapon). Weapons that are worn rather than held are not considered.
+6. **Messages** for a miss, a deflection, a round with no wound and for a death are not decided (only the per-type wound messages are
+   offered, 7.1).
+7. **Deleting a wound type** that weapons, wounds or other types still name: left undecided (no safeguard added).
+8. **Maximum armor and band values** (the range of `armor`; whether a band may use values outside 30..100) are not limited here.
+9. **Does a dead living still attack or take part in rounds?** Its fights end (section 10), so no round runs; whether a dead living
+   may start one with `attack` is not decided (a dead living cannot be attacked, which says nothing of attacking).
+10. **A corpse's contents.** The corpse has no special properties; what becomes of a dead player's carried, held and worn items and of
+    an NPC's belongings is not decided.
+11. **A dead player whose wounds heal** (health would rise above 0) stays dead until `raise`, as the dead flag is separate from the vitals.
+    The owner did not say.
+12. **Which body part names a weapon must list**: a weapon that lists only some parts never wounds on the others (section 7.3). A
+    default band set for "any part" would be a convenience the owner did not ask for.

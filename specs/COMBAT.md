@@ -49,4 +49,4 @@ With no words, every fight the actor is in ends. With a target, only the fight w
 
 ## Deliberately missing
 
-Damage and stat changes, death, fleeing, Before/After hooks and events, NPC creation, surrender terms. `look`, `who`, `status` and the website do not show fights.
+Damage and stat changes (specified, not built: wounds, rounds, armor and death are in specs/WOUNDS.md), death (also there), fleeing, Before/After hooks and events, NPC creation, surrender terms. `look`, `who`, `status` and the website do not show fights.

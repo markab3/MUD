@@ -6,6 +6,8 @@
 unconsciousness behaviour, no damage, no regeneration, no stat effects and no command that changes these values. The fields
 exist so a later card can build on them. The readers are the `status` command (the numbers as they are) and the `score` command (below).
 
+**Planned change (specs/WOUNDS.md, not built):** Health, Stamina (Fatigue) and Alacrity become derived: the maximum minus the effects of the living's active wounds, never below 0. Damage comes only from wounds, and health reaching 0 is death as specified there. What becomes of the stored current values is an open point in that spec. The text on this page describes what is built until the wounds cards land.
+
 Meanings the owner has set (for the future behaviour):
 
 - **Health** works as HP does. Health at 0 means **death**.
