@@ -926,6 +926,12 @@ message ItemTemplateRecord {
   int32 hands = 12;
   bool wearable = 13;
   repeated string slots = 14;
+  // Usable items (specs/ITEM_TEMPLATES.md "Usable items"): usable is "food", "wand" or empty (an ordinary item). uses is what a new item
+  // starts with, max_uses the most it can have; both are 0 and ignored for an ordinary item. Added after the first release: a client that
+  // does not send them leaves an ordinary item.
+  string usable = 15;
+  int32 uses = 16;
+  int32 max_uses = 17;
 }
 
 // area empty = every area.

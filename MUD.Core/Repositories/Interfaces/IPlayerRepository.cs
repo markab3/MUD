@@ -22,6 +22,10 @@ namespace MUD.Core.Repositories.Interfaces
         // Reads stored documents only: it never makes a stored player live.
         List<BsonDocument> ListGuildCommandsAndBehaviors();
 
+        // Stored documents of every player reduced to _id, Inventory, WornItems and HeldItems, for the one-time UsableItemMigration.
+        // Reads stored documents only: it never makes a stored player live.
+        List<BsonDocument> ListStoredItems();
+
         // How many players hold the admin flag in their roles component.
         int CountAdmins();
     }

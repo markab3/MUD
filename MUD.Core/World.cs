@@ -472,6 +472,12 @@ namespace MUD.Core
             return _serviceProvider.GetService<IPlayerRepository>();
         }
 
+        /// <summary>The item template library, for the one-time UsableItemMigration.</summary>
+        public IItemTemplateRepository GetItemTemplateRepository()
+        {
+            return _serviceProvider.GetService<IItemTemplateRepository>();
+        }
+
         /// <summary>The room repository (live rooms), for the Admin service.</summary>
         public IRoomRepository GetRoomRepository()
         {

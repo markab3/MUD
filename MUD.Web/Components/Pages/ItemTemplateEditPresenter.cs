@@ -21,7 +21,7 @@ public sealed class ItemTemplateEditPresenter
     // The component data limit of core (BehaviorRef.MaxConfigBytes); core is the judge, this only tells the user.
     public const int MaxComponentBytes = 4096;
     // The hooks core knows (BehaviorHooks.All), offered as suggestions only: core validates the hook.
-    public static readonly IReadOnlyList<string> KnownHooks = new[] { "heartbeat", "command.entered", "living.exit", "living.enter", "item.drop", "item.take" };
+    public static readonly IReadOnlyList<string> KnownHooks = new[] { "heartbeat", "command.entered", "living.exit", "living.enter", "item.drop", "item.take", "item.used" };
 
     private readonly IAreaClient _areaClient;
     private readonly IBehaviorClient _behaviorClient;
@@ -103,6 +103,41 @@ public sealed class ItemTemplateEditPresenter
             }
             if (slots.Distinct().Count() != slots.Count) { problems.Add("Slots: a slot is listed twice."); }
         }
+        return problems;
+    }
+    // ---- usable item (specs/ITEM_TEMPLATES.md "Usable items"): the type and the uses as form text. Core is the judge; the page applies the same rules first.
+    // The types core offers, as (value, label); the empty value is an ordinary item.
+    public static readonly IReadOnlyList<(string Value, string Label)> UsableTypes = new[] { (string.Empty, "Ordinary item"), ("food", "Food (eat; the last serving removes it)"), ("wand", "Wand (zap or use; stays when empty)") };
+
+    // "", "food" or "wand".
+    public string? Usable { get; set; }
+    // Uses a new item starts with, and the most it can have, as typed (empty = 0).
+    public string? Uses { get; set; }
+    public string? MaxUses { get; set; }
+
+    public bool IsUsable => !string.IsNullOrEmpty(Usable);
+    public int UsesValue => ParseUses(Uses);
+    public int MaxUsesValue => ParseUses(MaxUses);
+    private static int ParseUses(string? text) => int.TryParse((text ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
+
+    // The Usable section starts open when the template is usable or one of its problems is listed.
+    public bool UsableProblemsShown => Problems.Any(m => m.StartsWith("Usable", StringComparison.Ordinal) || m.StartsWith("Uses", StringComparison.Ordinal) || m.StartsWith("Maximum uses", StringComparison.Ordinal));
+
+    // Problems with the type and uses the page can see before sending (fixed sentences naming the field). Uses are not looked at for an ordinary item.
+    public IReadOnlyList<string> UsableProblems()
+    {
+        var problems = new List<string>();
+        if (!IsUsable) { return problems; }
+        if (!UsableTypes.Any(t => t.Value == Usable)) { problems.Add("Usable: choose an ordinary item, food or a wand."); return problems; }
+        foreach (var (label, text) in new[] { ("Uses", Uses), ("Maximum uses", MaxUses) })
+        {
+            var typed = (text ?? string.Empty).Trim();
+            if (typed.Length > 0 && !int.TryParse(typed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
+            {
+                problems.Add(label + ": must be a whole number, 0 or more.");
+            }
+        }
+        if (problems.Count == 0 && UsesValue > MaxUsesValue) { problems.Add("Uses: cannot be more than the maximum uses."); }
         return problems;
     }
     // The (module, type) pairs core or a module provides, for the catalogue link under each behavior. Null when the catalogue could not be read.
@@ -285,6 +320,9 @@ public sealed class ItemTemplateEditPresenter
         Hands = item.Hands;
         Wearable = item.Wearable;
         Slots = string.Join("\n", item.Slots);
+        Usable = item.Usable;
+        Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        MaxUses = item.MaxUses == 0 ? string.Empty : item.MaxUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Version = item.Version;
     }
 
@@ -304,6 +342,7 @@ public sealed class ItemTemplateEditPresenter
             foreach (var p in Behaviors[i].FieldProblems) { Problems.Add("Behavior " + (i + 1) + " " + p.Key + " " + p.Value); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
         }
         Problems.AddRange(EquipmentProblems());
+        Problems.AddRange(UsableProblems());
         if (Problems.Count > 0) { return ItemTemplateEditOutcome.Invalid; }
 
         var record = new ItemTemplateRecord
@@ -313,6 +352,7 @@ public sealed class ItemTemplateEditPresenter
             Weight = WeightValue, Hands = Hands, Wearable = Wearable,
         };
         if (Wearable) { record.Slots.AddRange(SlotList); }
+        if (IsUsable) { record.Usable = Usable!; record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));
         record.Plurals.AddRange(ItemTemplateWords.Split(Plurals));

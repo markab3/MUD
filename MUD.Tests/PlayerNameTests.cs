@@ -33,6 +33,7 @@ namespace MUD.Tests
         public List<BsonDocument> ListSummaries(string nameFilter, bool descending, int page, int pageSize, out int total) { total = 0; return new List<BsonDocument>(); }
         public BsonDocument FindSummary(string nameKey) { return null; }
         public List<BsonDocument> ListGuildCommandsAndBehaviors() { return new List<BsonDocument>(); }
+        public List<BsonDocument> ListStoredItems() { return new List<BsonDocument>(); }
         public int CountAdmins() { return 0; }
 
         public void Insert(Player model)

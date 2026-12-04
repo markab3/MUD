@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "usable", "uses", "maxUses" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -215,6 +215,15 @@ namespace MUD.Core.Administration
             if (errors.All(e => e.Field != "Weight" && e.Field != "Hands"))
             {
                 entry.Properties = new ItemProperties { Weight = record.Weight, Hands = record.Hands, Wearable = record.Wearable, Slots = slots }.Normalised();
+            }
+
+            string usable = (record.Usable ?? string.Empty).Trim();
+            Add(errors, "Usable", ItemTemplateRules.CheckUsable(usable, record.Uses, record.MaxUses));
+            if (usable.Length > 0 && errors.All(e => e.Field != "Usable"))
+            {
+                entry.Usable = usable;
+                entry.Uses = record.Uses;
+                entry.MaxUses = record.MaxUses;
             }
 
             if (record.Behaviors != null && record.Behaviors.Count > ItemTemplateRules.MaxBehaviors)
@@ -308,6 +317,7 @@ namespace MUD.Core.Administration
                 ComponentsJson = e.Components == null ? string.Empty : CompactJson(e.Components), Version = e.Version,
             };
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
+            record.Usable = e.Usable ?? string.Empty; record.Uses = e.Uses; record.MaxUses = e.MaxUses;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Handles.AddRange(e.Handles ?? new List<string>());
             record.Adjectives.AddRange(e.Adjectives ?? new List<string>());

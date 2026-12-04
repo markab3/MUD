@@ -120,6 +120,7 @@ records (D4). "Named" means a decision text uses that name; "proposed" means thi
 |---|---|---|---|---|
 | `entity.move` | living enters/exits room | mover, from-room (role `from`), to-room (role `to`) | from, to, via_exit, reason (walk, trans, spawn, login, trap, ...) | named (D4). One event covers exit and enter; separate After notifications to mover and both rooms |
 | `item.move` | item dropped; item taken | item, source holder, destination holder, room | from, to, reason (walk/drop/get/give/spawn), actor | named (D4) |
+| `item.used` | `eat`, `zap` or `use` spent one use of a Food or Wand (After only) | item, actor (both under the hook `item.used`) | actor (id), item (id), uses_left (0 after the last use) | named; the effect spot of usable items, specs/ITEM_TEMPLATES.md "Usable items" |
 | `command.entered` | command entered | actor, actor's room (see G7) | raw line, verb, args | hook named (D3); event name proposed |
 | `heartbeat` | heartbeat | the entity itself | tick number | hook named (D3); recipients G8 |
 | `component.set`, `component.remove` | hookable, no D3 hook yet (G18) | target entity | component name, data | `component.set` named (D9); remove proposed |

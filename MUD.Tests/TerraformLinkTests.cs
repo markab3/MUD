@@ -69,6 +69,7 @@ namespace MUD.Tests
         public List<BsonDocument> ListDefinitions() { return new List<BsonDocument>(); }
         public List<string> IdsWithExitTo(string key) { return new List<string>(); }
         public List<BsonDocument> ListBehaviors() { return new List<BsonDocument>(); }
+        public List<BsonDocument> ListStoredItems() { return new List<BsonDocument>(); }
         public List<BsonDocument> WithTemplateReward(string templateId) { return new List<BsonDocument>(); }
         public new Room Get(string id) { return Target != null && id == Target.Id ? Target : null; }
     }

@@ -116,7 +116,7 @@ MUD.Data.Entity                    (abstract; string Id ↔ ObjectId)
     │   └── NPC                    (empty stub)
     ├── Room                       Items, Features, Exits, Occupants,
     │                              RoomCommandSource, EnterRoom/ExitRoom
-    ├── InventoryItem              (food, wand: behaviors, see ARCHITECTURE_V2)
+    ├── InventoryItem              (food, wand: UsableItem subclasses, see ARCHITECTURE_V2)
     └── Feature                    (furniture referenced in descriptions)
 Exit                               (Name, DestinationId; not a GameObject)
 ```

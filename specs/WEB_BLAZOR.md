@@ -671,6 +671,14 @@ the slot names other wearable templates use listed under it (`#it-slots-known`, 
 no suggestions; there is no `<datalist>` because a textarea cannot take one). Before sending, the presenter applies the same rules as core and shows the
 problem as `Weight: ...`, `Hands: ...` or `Slots: ...` (slots are ignored while not wearable); core's `FieldError`s for the same fields are shown the same way.
 The list shows `ItemTemplateListPresenter.EquipmentLine` ("Weight 4 oz; one-handed; worn on torso armor, arms") in a muted `p.mud-equipline` when any is set.
+**Usable item (card t_ebaf27f2).** A second collapsible `<details id="it-usable-section" class="mud-section mud-collapse">` "Usable item" (arrow at the left,
+closed unless the template is usable or one of its problems is listed) after Equipment: `#it-usable` (native select: Ordinary item / Food / Wand) and, only
+while a type is chosen, `#it-uses` and `#it-maxuses` (number inputs, min 0, step 1, `inputmode="numeric"`, full width like the other fields) with a hint that
+an effect is added as a behavior on the `item.used` hook (`item.used` is also in `ItemTemplateEditPresenter.KnownHooks`). Before sending, the presenter
+applies core's rules and shows `Usable: ...`, `Uses: ...` or `Maximum uses: ...` next to the section (not for an ordinary item); core's `Usable` field errors
+are shown the same way. The list shows nothing new. Rendered HTML and the presenter are asserted in `ItemTemplateUsableTests` and
+`ItemTemplatePageRenderTests`. Not verified here: the layout at 360px and touch targets in a real browser.
+
 The item template page keeps no browser draft, so there is no draft format to extend.
 
 Not verified here: layout at 360px and touch targets in a real browser (none in the run); the rendered HTML is asserted in `ItemTemplateWebTests`.

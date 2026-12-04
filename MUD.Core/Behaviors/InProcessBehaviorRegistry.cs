@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using MUD.Core.Behaviors.Catalogue;
-using MUD.Core.Behaviors.Items;
 using MUD.Core.Behaviors.Livings;
 using MUD.Core.Behaviors.Rooms;
 
@@ -115,9 +114,7 @@ namespace MUD.Core.Behaviors
         {
             var registry = new InProcessBehaviorRegistry();
             registry.Register(BleedingBehavior.Info(), new BleedingBehavior());
-            registry.Register(FoodBehavior.Info(), new FoodBehavior());
             registry.Register(SecretExitBehavior.Info(), new SecretExitBehavior());
-            registry.Register(WandBehavior.Info(), new WandBehavior());
             return registry;
         }
     }

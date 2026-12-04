@@ -54,21 +54,38 @@ namespace MUD.Core.ItemTemplates
 
         public bool ShouldSerializeSlots() { return Wearable && Slots.Count > 0; }
 
+        // Usable items (specs/ITEM_TEMPLATES.md "Usable items"): "food" or "wand"; null = an ordinary item. Uses and maxUses are not stored
+        // when 0 (and are only meant for a usable template).
+        [BsonElement("usable", Order = 13)]
+        [BsonIgnoreIfNull]
+        public string Usable { get; set; }
+
+        [BsonElement("uses", Order = 14)]
+        [BsonDefaultValue(0)]
+        [BsonIgnoreIfDefault]
+        public int Uses { get; set; }
+
+        [BsonElement("maxUses", Order = 15)]
+        [BsonDefaultValue(0)]
+        [BsonIgnoreIfDefault]
+        public int MaxUses { get; set; }
+
         // A new item (new id) holding a copy of everything the template defines (specs/ITEM_TEMPLATES.md "References"). Used by the importer
-        // (reward) and the clone command. The copy is independent of the template afterwards.
+        // (reward) and the clone command. The copy is independent of the template afterwards. A usable template makes a Food or a Wand.
         public InventoryItem ToItem()
         {
-            return new InventoryItem
-            {
-                ShortDescription = Short,
-                LongDescription = Long,
-                Handles = new List<string>(Handles),
-                Adjectives = new List<string>(Adjectives),
-                Plurals = new List<string>(Plurals),
-                Components = ComponentsForItem(),
-                Behaviors = BehaviorsForItem(),
-                Properties = Properties.Normalised(),
-            };
+            InventoryItem item = UsableItem.Create(Usable) ?? new InventoryItem();
+            var usable = item as UsableItem;
+            if (usable != null) { usable.Uses = Uses; usable.MaxUses = MaxUses; }
+            item.ShortDescription = Short;
+            item.LongDescription = Long;
+            item.Handles = new List<string>(Handles);
+            item.Adjectives = new List<string>(Adjectives);
+            item.Plurals = new List<string>(Plurals);
+            item.Components = ComponentsForItem();
+            item.Behaviors = BehaviorsForItem();
+            item.Properties = Properties.Normalised();
+            return item;
         }
 
         // The free component object read in the GameObject shape { module: { name: { ... } } }. Entries that do not fit that shape (not an object,

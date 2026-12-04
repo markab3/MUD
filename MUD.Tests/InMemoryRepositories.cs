@@ -57,6 +57,7 @@ namespace MUD.Tests
         {
             return Stored.Where(p => p.Value.Contains("Exits") && p.Value["Exits"].AsBsonArray.Any(e => e["DestinationId"].AsString == key)).Select(p => p.Key).ToList();
         }
+        public List<BsonDocument> ListStoredItems() { return Stored.Select(p => { var d = p.Value.DeepClone().AsBsonDocument; d["_id"] = p.Key; return d; }).ToList(); }
         public List<BsonDocument> ListBehaviors()
         {
             if (FailListings) { throw new InvalidOperationException("db down"); }
@@ -122,6 +123,7 @@ namespace MUD.Tests
         public BsonDocument FindSummary(string nameKey) { return Stored.Values.Where(d => d["NameKey"].AsString == nameKey).Select(Strip).FirstOrDefault(); }
 
         public List<BsonDocument> ListGuildCommandsAndBehaviors() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
+        public List<BsonDocument> ListStoredItems() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
 
         public int CountAdmins()
         {
