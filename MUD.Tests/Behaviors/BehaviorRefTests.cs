@@ -231,10 +231,10 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void AllSixDecidedHookNamesAreKnownAndNoOthers()
+        public void TheDecidedHookNamesAreKnownAndNoOthers()
         {
             Assert.Equal(
-                new[] { "heartbeat", "command.entered", "living.exit", "living.enter", "item.drop", "item.take" },
+                new[] { "heartbeat", "command.entered", "living.exit", "living.enter", "item.drop", "item.take", "item.used" },
                 BehaviorHooks.All.ToArray());
             Assert.False(BehaviorHooks.IsKnown("living.move"));
         }

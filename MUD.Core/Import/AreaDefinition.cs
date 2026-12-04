@@ -169,6 +169,13 @@ namespace MUD.Core.Import
 
         public int? TemplateVersion { get; set; }
 
+        // Copied from the template by the importer (a Food or Wand template makes a Food or Wand reward); null and 0 for an inline reward.
+        public string Usable { get; set; }
+
+        public int Uses { get; set; }
+
+        public int MaxUses { get; set; }
+
         // Copied from the template by the importer; empty for an inline reward.
         public Dictionary<string, Dictionary<string, MongoDB.Bson.BsonDocument>> Components { get; set; }
 

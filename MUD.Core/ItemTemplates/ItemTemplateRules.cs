@@ -46,6 +46,17 @@ namespace MUD.Core.ItemTemplates
             return properties == null ? null : properties.Check();
         }
 
+        // The type and uses of a usable template: the type is empty (an ordinary item), "food" or "wand"; uses and maxUses are not negative
+        // and uses does not exceed maxUses. Returns the first problem or null. Uses of an ordinary item are not looked at (they are not stored).
+        public static string CheckUsable(string usable, int uses, int maxUses)
+        {
+            if (string.IsNullOrEmpty(usable)) { return null; }
+            if (UsableItem.Create(usable) == null) { return "type must be empty, " + string.Join(" or ", UsableItem.Kinds) + "."; }
+            if (uses < 0 || maxUses < 0) { return "uses and maximum uses cannot be negative."; }
+            if (uses > maxUses) { return "uses cannot be more than the maximum uses."; }
+            return null;
+        }
+
         // Component data: empty = none; otherwise a JSON object no larger than MaxComponentBytes once stored.
         public static string ParseComponents(string json, out BsonDocument parsed)
         {

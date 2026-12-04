@@ -4,7 +4,6 @@ using System.Linq;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MUD.Core;
-using MUD.Core.Behaviors.Items;
 using MUD.Core.Commands;
 using MUD.Core.GameObjects;
 using Xunit;
@@ -415,12 +414,8 @@ namespace MUD.Tests
         public void LookDropAndVerbsFindHeldAndWornItems()
         {
             Scene scene = NewScene();
-            InventoryItem wand = Item("wand of missiles", 0, 1);
-            WandBehavior.Attach(wand, 3, 3);
-            wand.Handles = new List<string> { "wand" };
-            InventoryItem bread = Item("loaf of bread", 0, 0, "mouth");
-            bread.Handles = new List<string> { "bread" };
-            FoodBehavior.Attach(bread, 1);
+            Wand wand = new Wand { Id = "i.wand", ShortDescription = "wand of missiles", Handles = new List<string> { "wand" }, Plurals = new List<string>(), Properties = new ItemProperties { Hands = 1 }, Uses = 3, MaxUses = 3 };
+            Food bread = new Food { Id = "i.bread", ShortDescription = "loaf of bread", Handles = new List<string> { "bread" }, Plurals = new List<string>(), Properties = new ItemProperties { Wearable = true, Slots = new List<string> { "mouth" } }, Uses = 1, MaxUses = 1 };
             scene.Player.Inventory.Add(wand);
             scene.Player.Inventory.Add(bread);
 
@@ -430,7 +425,7 @@ namespace MUD.Tests
 
             Say(scene, "zap wand");
             Assert.Contains("You zap the wand of missiles. Nothing happens.", scene.Player.Messages);
-            Assert.Equal(2, WandBehavior.Charges(wand));
+            Assert.Equal(2, wand.Uses);
             Assert.Single(scene.Player.HeldItems);
 
             Say(scene, "look wand");

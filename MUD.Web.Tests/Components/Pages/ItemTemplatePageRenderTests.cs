@@ -294,6 +294,34 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
+    public async Task EditPage_UsableSection_IsAClosedDetailsWithTheTypeSelect_AndTheUsesOnlyWhenUsable()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query());
+        var html = await page.Html();
+        Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-usable-section\">", html);   // closed: no open attribute
+        Assert.Contains("<summary><h2>Usable item</h2></summary>", html);
+        Assert.Contains("<select id=\"it-usable\"", html);
+        Assert.Contains("Ordinary item", html); Assert.Contains("Food (eat; the last serving removes it)", html); Assert.Contains("Wand (zap or use; stays when empty)", html);
+        Assert.DoesNotContain("id=\"it-uses\"", html);
+        Assert.DoesNotContain("id=\"it-maxuses\"", html);
+    }
+
+    [Fact]
+    public async Task EditPage_AUsableTemplate_OpensTheSection_SelectsTheTypeAndShowsTheUses()
+    {
+        var core = Seeded().AddItemTemplate("a.bread", "a loaf of bread");
+        var bread = core.ItemTemplate.ItemTemplates["a.bread"];
+        bread.Usable = "food"; bread.Uses = 3; bread.MaxUses = 3;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.bread"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-usable-section\" open", html);
+        Assert.Matches("<option value=\"food\" selected", html);
+        Assert.Contains("id=\"it-uses\" type=\"number\"", html);
+        Assert.Contains("id=\"it-maxuses\" type=\"number\"", html);
+        Assert.Contains("item.used hook", html);
+    }
+
+    [Fact]
     public async Task EditPage_ATemplateWithEquipment_OpensTheSection_ShowsTheHint_TheSlots_AndTheNamesOtherTemplatesUse()
     {
         var core = Seeded().AddItemTemplate("a.plate", "a steel breastplate");

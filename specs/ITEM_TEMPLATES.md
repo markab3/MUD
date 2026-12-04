@@ -46,6 +46,42 @@ website fields card 3. The decisions are the concierge's reading; the owner can 
   templates"); the item template edit page has a collapsible Equipment section and the list shows a muted line for a template that has any
   of them (`specs/WEB_BLAZOR.md` Appendix G).
 
+## Usable items (Food and Wand)
+
+Owner direction 2026-12-03 (card 4 of 4 of the commands series): "Wand and food probably should go back to core as types with a behavior spot for
+their effects." They had been item subclasses, were turned into attachable behaviors (commit 7bc79b5, "Turn Food and Wand into attachable item
+behaviors ... remove the Food and Wand subclasses and their dead registrations": the subclasses were not registered for DI and could not be stored),
+and are now item types again, this time stored and registered. The decisions below are the card's reading; the owner can change any.
+
+- **Type.** `UsableItem` (MUD.Core/GameObjects) is an abstract `InventoryItem` with `Uses` (left), `MaxUses`, the verb, the text of an empty one
+  (`EmptyText()`) and what happens when the uses run out (`RunOut(user)`). `Food` (verb `eat`) and `Wand` (verbs `zap`, `use`) are its two subclasses:
+  Food is removed from its holder after the last serving ("You finish the X."); a Wand stays and fizzles. Stored flat as `uses` and `maxUses` on the item
+  document with the class discriminator (`_t`) naming `Food` or `Wand` (the same way a stored `Player` or `NPC` is told apart); an ordinary item has none
+  of the three, so stored ordinary items are unchanged.
+- **Commands.** `eat <item>` (`EatCommand`) and `zap <item>` / `use <item>` (`ZapCommand`) in `Commands/Living`, category Default. Each looks for the first
+  item of its type among everything on the person (carried, held, worn) that matches the noun; no noun asks "Eat what? Syntax: eat <object>" /
+  "Use what? Syntax: zap <object>"; nothing matching of that type answers "You aren't carrying any X to eat." / "... to zap."; an item with no uses left
+  answers "There is nothing left of the X." / "The X fizzles; it has no charges left."; otherwise one use is spent and the messages are the ones the
+  behaviors gave ("You eat some of the X." with "A eats some of the X." to the room, "You finish the X." and a player save after the last serving; "You zap
+  the X. Nothing happens."). The grammar is unchanged: no target.
+- **Effect spot: `item.used`.** After a use is spent core raises one After event `item.used` (hook `item.used`, in `BehaviorHooks.All`). Parties: `item` and
+  `actor`, each with the hook `item.used`, so a behavior entry on the item or on the actor is delivered it. Payload: `actor` (id), `item` (id),
+  `uses_left` (int, 0 after the last use). The built-in Food and Wand do nothing beyond the messages; the effect (heal, message, anything) is a behavior
+  on the hook, from a creator (item template behaviors) or a module. The use is spent whatever the effect does, and a failing effect costs the use.
+  It is not raised for an empty item, for no noun or for no match.
+- **Template fields.** `usable` (`"food"`, `"wand"` or absent = ordinary), `uses`, `maxUses` (not stored when 0, never negative, `uses` not above
+  `maxUses`; not looked at, not stored and not copied for an ordinary template). `ToItem()` and a search reward copied from a template make a `Food` or
+  `Wand` with the same uses; the area-file reward definition carries the three through the import (they are not keys of the file form).
+- **Admin API.** `ItemTemplateRecord` carries `usable` (string = 15), `uses` (int32 = 16) and `max_uses` (int32 = 17), additive (specs/ADMIN_API.md). A
+  bad type or number is `INVALID`, field `Usable`. The audit lists `usable`, `uses` and `maxUses` as fields like the equipment ones.
+- **Website.** The item template edit page has a collapsible "Usable item" section (specs/WEB_BLAZOR.md "Item template pages").
+- **Migration (one-time, to be deleted).** `UsableItemMigration` (MUD.Core/Repositories), run at start-up by MUD.Main right after
+  `ThievesGuildHideMigration`: stored items (players: carried, held, worn; rooms: floor items and search rewards) and item templates that carry the
+  component `food.servings` or `wand.charges` or the entry `food/Food` or `wand/Wand` become Food or Wand (the same uses; Food gets `maxUses` equal to its
+  servings, a missing component is 0), and the component and the entry are removed. Idempotent. The behaviors `food.Food` and `wand.Wand`, their classes
+  and their catalogue entries are removed.
+- **Modules shipping their own item templates** is not part of this card.
+
 ## Relation to areas
 
 The area is the key prefix, exactly as for rooms, so templates are organised by area without a separate grouping field: the list groups by `area`, and a

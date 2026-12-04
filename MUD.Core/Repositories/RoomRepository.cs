@@ -37,6 +37,11 @@ namespace MUD.Core.Repositories {
             return FindDocuments(new BsonDocument(), new BsonDocument { { "_id", 1 }, { "behaviors", 1 } });
         }
 
+        public List<BsonDocument> ListStoredItems()
+        {
+            return FindDocuments(new BsonDocument(), new BsonDocument { { "_id", 1 }, { "Items", 1 }, { "search", 1 } });
+        }
+
         public List<BsonDocument> WithTemplateReward(string templateId)
         {
             var filter = new BsonDocument("search.entries", new BsonDocument("$elemMatch", new BsonDocument("reward.templateId", templateId)));

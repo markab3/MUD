@@ -384,11 +384,11 @@ namespace MUD.Tests
             using (var harness = new ModuleTestHarness("thievesguild", Granted))
             {
                 ICommand look = null;
-                await harness.StartAsync(ModuleDefinition.Create("thievesguild", "1").Request(Granted).Command(new Lookalike()).Command(new Word("zap")));
+                await harness.StartAsync(ModuleDefinition.Create("thievesguild", "1").Request(Granted).Command(new Lookalike()).Command(new Word("whistle")));
 
                 look = harness.World.AllCommands.Commands["look"];
                 Assert.IsNotType<ModuleCommandProxy>(look); // core wins
-                Assert.IsType<ModuleCommandProxy>(harness.World.AllCommands.Commands["zap"]);
+                Assert.IsType<ModuleCommandProxy>(harness.World.AllCommands.Commands["whistle"]);
                 Assert.Contains(harness.LogLines(), l => l.Contains("'look' was refused") && l.Contains("a core command already uses that word"));
                 Assert.Contains(harness.LogLines(), l => l.Contains("Core refused the command 'look'"));
             }

@@ -12,7 +12,6 @@ using MUD.Modules.Sdk;
 using MUD.Modules.Temple;
 using Xunit;
 using MUD.Core.Behaviors.Catalogue;
-using MUD.Core.Behaviors.Items;
 using MUD.Core.Behaviors.Livings;
 using MUD.Core.Behaviors.Rooms;
 
@@ -33,7 +32,7 @@ namespace MUD.Tests
         [Theory]
         [InlineData(@"C:\Users\mark\source\MUD\MUD.Core\Components\SecretExitBehavior.cs", "MUD.Core/Components/SecretExitBehavior.cs")]
         [InlineData(@"D:\a\1\s\MUD.Modules.Desert\DesertModule.cs", "MUD.Modules.Desert/DesertModule.cs")]
-        [InlineData("/home/mark/Repos/MUD/MUD.Core/Components/FoodBehavior.cs", "MUD.Core/Components/FoodBehavior.cs")]
+        [InlineData("/home/mark/Repos/MUD/MUD.Core/Components/BleedingBehavior.cs", "MUD.Core/Components/BleedingBehavior.cs")]
         [InlineData("/home/mark/Repos/MUD/.worktrees/t_30857e54/MUD.Modules.Temple/TempleModule.cs", "MUD.Modules.Temple/TempleModule.cs")]
         public void Relative_StripsEverythingBeforeTheProjectFolder_ForWindowsAndLinuxPaths(string absolute, string expected)
         {
@@ -53,7 +52,7 @@ namespace MUD.Tests
         }
 
         [Theory]
-        [InlineData("MUD.Core/Components/FoodBehavior.cs", true)]
+        [InlineData("MUD.Core/Components/BleedingBehavior.cs", true)]
         [InlineData("MUD.Modules.Desert/DesertModule.cs", true)]
         [InlineData("/etc/passwd", false)]
         [InlineData("MUD.Core/../secret.cs", false)]
@@ -79,9 +78,7 @@ namespace MUD.Tests
             var expected = new[]
             {
                 ("status", "Bleeding", "MUD.Core/Behaviors/Livings/BleedingBehavior.cs"),
-                ("food", "Food", "MUD.Core/Behaviors/Items/FoodBehavior.cs"),
                 ("secretexit", "SecretExit", "MUD.Core/Behaviors/Rooms/SecretExitBehavior.cs"),
-                ("wand", "Wand", "MUD.Core/Behaviors/Items/WandBehavior.cs"),
             };
             var catalogue = InProcessBehaviorRegistry.Shared.Catalogue();
             foreach (var (module, type, path) in expected)

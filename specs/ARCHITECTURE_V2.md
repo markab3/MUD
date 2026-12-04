@@ -85,7 +85,9 @@ MUD.Data.Entity            string Id (Mongo _id), Clone<T>()               MUD.D
  |    |                    RoomCommandSource built from Exits, TellRoom/EnterRoom/ExitRoom, Save/SaveState,
  |    |                    ApplyDefinition, ApplyWebEdit                    Room.cs
  |    +-- InventoryItem    empty                                           InventoryItem.cs
- |    |    (the Food and Wand subclasses are retired: they are now the food and wand behaviors, see section 5)
+ |    |    +-- UsableItem   uses, maxUses, verb       UsableItem.cs
+ |    |         +-- Food    eat; removed at 0     Food.cs
+ |    |         +-- Wand    zap, use; fizzles at 0  Wand.cs
  |    +-- Feature          RoomLine, one look text (Long), virtual getters    Feature.cs
  +-- Exit (plain class)    Name, DestinationId                             Exit.cs
  +-- ExtendedProperty (abstract, an Entity) objectContext, InitializeProperty(), RemoveProperty()   Properties/ExtendedProperty.cs
@@ -98,7 +100,7 @@ See [LIVING_STATS.md](LIVING_STATS.md), section "Vitals and conditions".
 
 How behaviour is attached today:
 
-- **Inheritance**: `Living` -> `Player`/`NPC`; `GameObject` -> `Room`, `InventoryItem` (the former `Food`/`Wand` subclasses are now behaviors, below). Subclass
+- **Inheritance**: `Living` -> `Player`/`NPC`; `GameObject` -> `Room`, `InventoryItem` (`UsableItem` with `Food` and `Wand`: item types with uses, the `eat` and `zap` commands and the `item.used` event; specs/ITEM_TEMPLATES.md "Usable items"). Subclass
   behaviour is by `virtual` overrides (`Examine`, `GetRoomLine`, ...). Mongo persists the class through the BSON
   discriminator, with class maps registered by `MongoDBClassMapManager` and objects constructed through DI
   (`World.LoadTypes()` registers every non-abstract `Entity` as a transient).
@@ -337,7 +339,7 @@ core-owned operations apply to it.
 | `room` | `Room` | `Description`, `Exits`, `Position` (area, X/Y/Z), `Contents` | Occupants derived from location, not stored. Carries behavior list. The `secretexit` behavior (`SecretExit`, hooks `command.entered` + `heartbeat`; see ROOM_FILES 4.6) gives a room a per-player hidden control (player component `search.found`, granted by a core search entry with a `discovery`) and a timed runtime-only exit (`Room.OpenTemporaryExit`, not stored) |
 | `player` | `Player` | `Description`, `Location`, `Container`, `Account`, `Roles`, `Body` | Carries behavior list. Account holds name, NameKey, password (plaintext for now), Retired, term preference |
 | `npc` | `NPC` | `Description`, `Location`, `Container`, `Body` | No Account. Carries behavior list |
-| `item` | `InventoryItem` | `Description`, `Location` | Carries behavior list. Food and wand are behaviors on an item: component `food.servings` `{servings}` with a `command.entered` entry (`food`, `Food`; verb `eat`), and component `wand.charges` `{current, max}` with a `command.entered` entry (`wand`, `Wand`; verbs `zap`, `use`). Both ship in core (`InProcessBehaviorRegistry`); the verb works only while the item is in the player's inventory |
+| `item` | `InventoryItem` | `Description`, `Location` | Carries behavior list. Food and wand are item types (`Food`, `Wand`, subclasses of `UsableItem`, stored with `uses` and `maxUses`); the commands `eat` and `zap`/`use` act on the matching item on the person and raise the After event `item.used`, which behaviors answer to do an effect |
 | `feature` | `Feature` | `Description`, `FeatureText` | **Inert (D14): no behavior list.** Stays attached to a room (embedded or child entity: not decided, see G14) |
 
 `Living` disappears as a type: "living" becomes a query ("has `Location` and `Body`"). `if (x is Living)` becomes `if (x.Has<Body>())`.
@@ -448,7 +450,7 @@ MUD.Core/Behaviors/                  everything about behaviors in core
   IBehaviorHolder.cs,                  the in-process (module, type) -> handler registry
   InProcessBehaviorRegistry.cs
   Catalogue/                           BehaviorInfo (+ field/hook/schema types), BehaviorDescriptionParser, BehaviorValidator
-  Items/                               ItemVerbBehavior (base), FoodBehavior, WandBehavior
+  Items/                               (empty: Food and Wand are item types now, in GameObjects)
   Rooms/                               SecretExitBehavior
   Livings/                             BleedingBehavior, BleedingStatus (the data class of the behavior)
 MUD.Core/Components/                 component machinery only: ComponentRegistry, ComponentName, ComponentKind, Roles, Search
@@ -491,7 +493,7 @@ documents; purging orphaned module data is deferred (open item).
 |---|---|
 | `Living` : `Player`, `NPC` | kinds + components; `Living` = "has Location + Body" |
 | `Room` subclass via `class:` | plain `room` kind + behavior entries; ROOM_FILES 8 `class:` is superseded (D39) |
-| `InventoryItem` : `Food`, `Wand` | `item` kind + components (`food.servings`, `wand.charges`) and behavior entries (done: `FoodBehavior`, `WandBehavior`, hook `command.entered`) |
+| `InventoryItem` : `Food`, `Wand` | item types `Food` and `Wand` under `UsableItem` (done: `eat`, `zap`, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
 | `AdminProperty`, `CreatorProperty` | `Roles` core component |
 | `BleedingProperty` (heartbeat) | a behavior entry on the living: `Hook = heartbeat`, `Type = "Bleeding"` with a component for its remaining duration; timed effects time themselves out (D11) |
 | `BasicSearchProperty` | search stays baked into core like look (D2); its per-room configuration (reward, cooldown) becomes a core component, so ROOM_FILES 7.4's "cooldowns reset on every boot" gap is fixed by moving `_nextReward` into component state. No extension slot is created for search |
@@ -653,7 +655,7 @@ CORE_API.md section 9.
 
 1. `Living.ResolveCommand` checks `CreatorCommands` for Admins instead of `AdminCommands` (`MUD.Core/GameObjects/Living.cs`, Admin branch).
 2. `ExtendedProperty.InitializeProperty/RemoveProperty` have no caller outside the property classes (grep in this revision found only overrides and `BleedingProperty`'s own `RemoveProperty()` call).
-3. ~~`Food`/`Wand` are not registered for DI~~ Resolved: the subclasses and the commented-out registrations are removed. Food and wand are behaviors (a component plus a `command.entered` entry) on any `InventoryItem`, so they load from Mongo as plain items.
+3. ~~`Food`/`Wand` are not registered for DI~~ Resolved twice: they were turned into behaviors (commit 7bc79b5), then back into item types `Food` and `Wand` (card t_ebaf27f2), which are registered like every `Entity` subclass and stored with a class discriminator.
 4. Six empty command source files (0 bytes: `Admin/ShutdownCommand.cs`, `Creator/{Dest,Edit,LS,Proto,RM}Command.cs`); the original card's "44 command classes" does not match the code (33 real).
 5. Heartbeats only reach players, not NPCs or rooms (`World.doHeartbeat`, `MUD.Core/World.cs:633`).
 6. `CommandSource.GetCommandFromInput` is a prefix match whose first-match order depends on dictionary enumeration.

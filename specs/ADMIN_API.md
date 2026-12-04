@@ -356,6 +356,10 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
   are trimmed); slots sent for a template that is not wearable are not an error and are not stored. The update audit has one row per changed
   field among `weight`, `hands`, `wearable` and `slots` (old -> new; a default is not stored, so its old or new value is null) and bumps the
   version like any other field; the create row carries them in the whole document.
+  `usable` (string = 15: `food`, `wand` or empty), `uses` (int32 = 16) and `max_uses` (int32 = 17): additive, so a client that does not know them
+  sends and reads an ordinary item. `INVALID` with `FieldError` field `Usable` (a type that is not food or wand, a negative number, or `uses` above
+  `max_uses`); for an empty `usable` the numbers are ignored and not stored. The update audit adds the fields `usable`, `uses` and `maxUses`
+  (specs/ITEM_TEMPLATES.md "Usable items").
 - **Reads** answer from the stored documents. With no store the list is empty and `GetItemTemplate` says not found; if the database throws, the
   call answers gRPC `Unavailable`. Lists are never null: a stored document with a missing or null list is returned with an empty list.
 - **Fields** (`INVALID` lists every broken field; messages are fixed sentences, nothing echoed): `Id` is `<area>.<local>` with the area prefix
@@ -633,7 +637,7 @@ Logic: `MUD.Core/Administration/AdminApi.Generation.cs` over `MUD.Core/Generatio
 
 ### `BehaviorEntry.source_file` (card t_30857e54)
 
-`string source_file = 16` on `BehaviorEntry`: the file that declares the behavior, relative to the repository root with `/` separators (`MUD.Core/Behaviors/Items/FoodBehavior.cs`). Optional and additive (a client built before it ignores it, an entry from an older module leaves it empty); empty for dormant entries; capped at 200 characters; core only forwards a module's value when it is a plain relative path. Captured at build time (see `specs/BEHAVIOR_CATALOGUE.md` "Source file"), never typed by hand.
+`string source_file = 16` on `BehaviorEntry`: the file that declares the behavior, relative to the repository root with `/` separators (`MUD.Core/Behaviors/Livings/BleedingBehavior.cs`). Optional and additive (a client built before it ignores it, an entry from an older module leaves it empty); empty for dormant entries; capped at 200 characters; core only forwards a module's value when it is a plain relative path. Captured at build time (see `specs/BEHAVIOR_CATALOGUE.md` "Source file"), never typed by hand.
 
 ## Claude usage (`GetClaudeUsage`)
 
