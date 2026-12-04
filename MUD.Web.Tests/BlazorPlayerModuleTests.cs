@@ -430,7 +430,7 @@ public class PlayerEditPresenterTests
     {
         Assert.Null(typeof(PlayerEditPresenter).GetProperty("NameKey")!.SetMethod);
         var settable = typeof(PlayerEditPresenter).GetProperties().Where(p => p.SetMethod is { IsPublic: true }).Select(p => p.Name).OrderBy(n => n).ToArray();
-        Assert.Equal(new[] { "Class", "Gender", "Guild", "Long", "Notice", "Race", "Retired", "Role", "Short" }, settable);
+        Assert.Equal(new[] { "Class", "Gender", "Guild", "KnownCommands", "Long", "Notice", "Race", "Retired", "Role", "Short" }, settable);
     }
 
     [Fact]

@@ -133,7 +133,7 @@ namespace MUD.Tests
 
             public Fixture()
             {
-                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, Modules);
+                Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, Modules, learnedCommands: () => new[] { "whistle", "hide" });
                 AddRoom("t.start", "t.hall");
                 AddRoom("t.hall", "t.start");
             }
@@ -954,6 +954,54 @@ namespace MUD.Tests
                 Assert.StartsWith("Guild ", error.Message);
             }
             Assert.Equal("Thieves Guild", pat.Guild);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void AnAdminSetsThePlayersKnownCommands_TheListKeepsItsOrder_AuditReadsOldToNew_AndTheLivePlayerFollows()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            Person pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+            UpdatePlayerRequest request = PlayerEdit(token, "pat");
+            request.KnownCommands.AddRange(new[] { " Hide ", "whistle", "hide", "" });
+
+            UpdatePlayerReply reply = f.Api.UpdatePlayer(request);
+
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            Assert.Equal(new[] { "hide", "whistle" }, reply.Player.KnownCommands.ToArray());
+            Assert.Equal(new[] { "hide", "whistle" }, pat.KnownCommands);
+            Assert.Equal(new BsonArray { "hide", "whistle" }, f.Players.Stored[pat.Id]["KnownCommands"]);
+            AuditRecord row = Assert.Single(f.Audit.Rows);
+            Assert.Equal("KnownCommands", row.Field);
+            Assert.Equal(new BsonArray(), row.Old);
+            Assert.Equal(new BsonArray { "hide", "whistle" }, row.New);
+            Assert.Empty(pat.Messages); // a list-only edit does not say the description changed
+
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdatePlayer(request).Result);
+            Assert.Equal(new[] { "hide", "whistle" }, f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" }).Player.KnownCommands.ToArray());
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(token, "pat")).Result); // none sent clears the list
+            Assert.Empty(pat.KnownCommands);
+        }
+
+        [Fact]
+        public void AKnownCommandThatIsNotALearnedCommandIsRejectedWithAFieldErrorAndNothingIsSaved()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            Person pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+            UpdatePlayerRequest request = PlayerEdit(token, "pat");
+            request.KnownCommands.AddRange(new[] { "whistle", "look", "nonsuch" });
+
+            UpdatePlayerReply reply = f.Api.UpdatePlayer(request);
+
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal(new[] { "There is no learned command called look.", "There is no learned command called nonsuch." }, reply.Errors.Select(e => e.Message).ToArray());
+            Assert.All(reply.Errors, e => Assert.Equal("KnownCommands", e.Field));
+            Assert.Empty(pat.KnownCommands);
             Assert.Empty(f.Audit.Rows);
         }
 

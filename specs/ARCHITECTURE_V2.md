@@ -121,7 +121,7 @@ How behaviour is attached today:
   (`World.LoadTypes()`), then `World` builds `AllCommands`, `DefaultCommands`, `CreatorCommands`, `AdminCommands`
   `CommandSource`s by `CommandCategory`.
 - Resolution (`Living.ResolveCommand`): room exit commands (`Room.RoomCommandSource`, built from `Exits` as
-  `AnonymousCommand`s) -> the living's `KnownCommands` subset -> (if Admin property) Creator commands (note: the Admin
+  `AnonymousCommand`s) -> the living's `KnownCommands` subset (the only way a command of the category Learned is found) -> (if Admin property) Creator commands (note: the Admin
   branch checks `CreatorCommands`, not `AdminCommands`; `AdminCommands` is only used by the `commands` listing, so
   admin-category commands such as `promote` resolve only through `AllCommands` and `KnownCommands`; **existing
   behaviour that this design does not fix; recommended as a backlog item**) -> (if Creator property) Creator commands -> `DefaultCommands`.
@@ -140,6 +140,23 @@ How behaviour is attached today:
   player's selected `ITerminalHandler` (`AnsiTerminal`, `GMudTerminal`, `DefaultTerminal`), which replaces
   `%^Name%^` markup tokens (`EFormatOptions`) with escape sequences, then `Connection.Send`. So **rendering happens
   inside core on the player object**, and `Player` holds an `IClientConnection` from `MUD.Telnet`.
+
+### 2.3a Learned commands (card t_d1c97979)
+
+- `Living.KnownCommands` (`string[]`, never null; none stored reads as empty) is stored with every living: the player document and an NPC's
+  document carry the array `KnownCommands`, in the order the words were learned. `Living.LearnCommand(word)` appends a word; one already
+  there is a no-op. Before this card the property was not stored with anything and nothing set it.
+- A command of `CommandCategories.Learned` is in `World.AllCommands` only. `ResolveCommand` finds it through `GetKnownCommandSource()`, the
+  subset of `AllCommands` named by the living's list, and never through `DefaultCommands`, `CreatorCommands` or `AdminCommands`.
+  Creators and admins are treated like everyone else: they type a learned command only when they know it. Anyone else gets `Command not
+  recognized.`
+- `commands` lists the living's own list under "Known Commands" and the Default, Creator and Admin commands as before. `help <word>` resolves
+  the word through `ResolveCommand`, so a learned command the living does not know answers exactly as an unknown word (nothing is said).
+- `teach <player name> <command word>` (`Commands/Creator/TeachCommand.cs`, creator role) teaches an online player: refusals are `<name> is not
+  online. Only online players can be taught.` and `There is no learned command called <word>.`; a word already known says `<name> already knows
+  the <word> command.`; otherwise the word is added, the player is saved, the player is told `You have learned the <word> command.` and the
+  creator `<name> has learned the <word> command.` Offline players are taught on the website.
+- The Admin service's player edit carries the whole list (`UpdatePlayerRequest.known_commands`, `PlayerDetail.known_commands`; specs/ADMIN_API.md).
 
 ### 2.4 Game loop (specs/GAME_LOOP.md, merged and implemented)
 
@@ -501,7 +518,8 @@ Details and cost: CORE_API.md 2.3 and 6.
 |---|---|---|
 | Inseparable from world model | core built-ins | look, search, get, drop, inventory, say, tell, chat, who, status, score, help, commands, save, stop |
 | Account/session | core built-ins (session verbs the front end forwards) | quit, chpwd (+ `term` as a front-end-local setting, 7.2) |
-| Creator/admin tooling | core built-ins | build, create, clone, cd, navigate, terraform, trans, import, export, genmap, promote |
+| Creator/admin tooling | core built-ins | build, create, clone, cd, navigate, terraform, trans, teach, import, export, genmap, promote |
+| Learned commands | commands of the category `Learned`, found only through the living's own `KnownCommands`; a creator teaches one with `teach` (2.3a) | (none in core yet; `hide` comes from the thievesguild module) |
 | Movement | core built-in generated from `Exits` (as today, `Room.RebuildExitCommands`), producing an `entity.move` event | north, n, ... |
 | Behavior-handled verbs | a `command.entered` behavior on the living or the room (CORE_API 2.4, G7) | pull (lever) |
 
@@ -610,7 +628,7 @@ The seven phases are in scope (D35). The full plan, with deliverables, risks, si
 | Chpwd | Default | core built-in (`ISensitiveInputCommand` redaction stays in core; the front end must not echo or log the argument) |
 | Term | Default | front-end-local setting (selects the markup converter); the preference stays stored in `Account` |
 | Wear, Remove, Wield, Lower | Default | core built-ins in `Commands/Living/`; the equipment rules live in the command classes (specs/LIVING_STATS.md) |
-| Build, Create, Clone, CD, Navigate, Terraform, Trans, Import, Export, GenMap | Creator | core built-ins (creator tools; Import/Export keep their optional one-off role, D39) |
+| Build, Create, Clone, CD, Navigate, Terraform, Trans, Teach, Import, Export, GenMap | Creator | core built-ins (creator tools; Import/Export keep their optional one-off role, D39) |
 | ApplyStatus | Creator | stub; not migrated until a use is specified |
 | Promote | Admin | core built-in (role rules) |
 | (empty files) Shutdown, Dest, Edit, LS, Proto, RM | - | not implemented; not migrated |

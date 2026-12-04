@@ -1,0 +1,78 @@
+using System;
+using System.Linq;
+using MUD.Core.GameObjects;
+using MUD.Core.Repositories;
+
+namespace MUD.Core.Commands
+{
+    // Teaches an online player a command of the category Learned: the word goes on the end of the player's KnownCommands and the player is saved.
+    public class TeachCommand : ICommand
+    {
+        private const string Usage = "Syntax: teach <player name> <command word>";
+
+        public string[] CommandKeywords { get => new string[] { "teach" }; }
+
+        public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+
+        public string HelpText
+        {
+            get => "Teach an online player a learned command.\r\n \r\n" + Usage + "\r\n \r\n" +
+                "The word is added to the commands the player knows and the player is saved. Only commands of the category Learned can be taught.\r\n" +
+                "The player must be online (names match exactly, ignoring case). The website's player page edits the list of an offline player.";
+        }
+
+        private World _world;
+
+        public TeachCommand(World world)
+        {
+            _world = world;
+        }
+
+        public object[] ParseCommand(Living commandIssuer, string input)
+        {
+            var remainder = this.StripKeyword(input);
+            if (string.IsNullOrWhiteSpace(remainder)) { return null; }
+
+            var tokens = remainder.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length != 2) { return null; }
+
+            return tokens.Cast<object>().ToArray();
+        }
+
+        public void DoCommand(Living commandIssuer, object[] commandArgs)
+        {
+            if (commandArgs == null || commandArgs.Length != 2)
+            {
+                commandIssuer.ReceiveMessage(Usage);
+                return;
+            }
+
+            string typedName = (string)commandArgs[0];
+            string word = ((string)commandArgs[1]).ToLowerInvariant();
+
+            string nameKey = PlayerAccounts.Normalize(typedName);
+            Player target = _world.Players.FirstOrDefault(p => p.NameKey == nameKey);
+            if (target == null)
+            {
+                commandIssuer.ReceiveMessage(string.Format("{0} is not online. Only online players can be taught.", typedName));
+                return;
+            }
+
+            if (!_world.AllCommands.LearnedKeywords().Contains(word))
+            {
+                commandIssuer.ReceiveMessage(string.Format("There is no learned command called {0}.", word));
+                return;
+            }
+
+            if (!target.LearnCommand(word))
+            {
+                commandIssuer.ReceiveMessage(string.Format("{0} already knows the {1} command.", target.PlayerName, word));
+                return;
+            }
+
+            target.Save(true);
+            target.ReceiveMessage(string.Format("You have learned the {0} command.", word));
+            commandIssuer.ReceiveMessage(string.Format("{0} has learned the {1} command.", target.PlayerName, word));
+        }
+    }
+}

@@ -87,6 +87,10 @@ CORE_API 7.2, not needed by any page). Each is a later addition if a page turns 
   gender and class are free text, 32 characters, no control characters. `guild` (`UpdatePlayerRequest.guild`, `PlayerDetail.guild`, field 10, additive) follows
   `GuildName`: trimmed, at most 40 characters, letters digits spaces and hyphens, empty clears it; a bad value is `INVALID` with a field error named `Guild`;
   the audit row is field `guild`, old -> new (null when none).
+  `known_commands` (`UpdatePlayerRequest.known_commands`, `PlayerDetail.known_commands`, field 11, additive) is always the whole list: each word is trimmed
+  and lower-cased, blanks and repeats are dropped, the order is kept, and an empty list clears it. Every word must be a command of the category Learned
+  (`World.AllCommands`); otherwise the call is `INVALID` with one field error named `KnownCommands` per word (`There is no learned command called <word>.`)
+  and nothing is saved. The audit row is field `KnownCommands`, old -> new as arrays. The live player follows the saved list at once.
 - An editor may edit only players of strictly lower role. Only an admin sets roles or retires, nobody grants above their own role, and the last
   admin cannot be demoted.
 - Exits to a room that does not exist need `confirm_dangling`.

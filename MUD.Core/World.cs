@@ -553,7 +553,8 @@ namespace MUD.Core
                 areaStore,
                 itemTemplateStore,
                 npcTemplateStore,
-                seedMapStore);
+                seedMapStore,
+                () => AllCommands.LearnedKeywords());
         }
 
         // Runs work on the game thread and waits for it, at most ApiCallTimeout. Called on the game thread itself the

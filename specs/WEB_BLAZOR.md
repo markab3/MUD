@@ -856,3 +856,14 @@ Round 3 (review; details in `specs/STYLE_GUIDE.md`): the bar slice is 136x79 and
 ## Appendix J. Style guide page as built (card t_b9ccdf98)
 
 `/admin/style-guide` (`StyleGuide.razor`; `AdminOnly`); menu item Style guide in Admin. Behaviour spec: specs/WEB.md "Style guide page"; the names: specs/STYLE_GUIDE.md "Names" (this page is where a name is added). Pattern: a static page with no presenter, no client and no state: each entry is `StyleGuideEntry` (name, one-line use, the sample as child content) and the four button states are `StyleGuideButtonStates`. The samples use the site's own classes; `.mud-sg-*` (end of `mobile.css`) only lays them out, makes the sticky / fixed pieces (Stone header, Pinned Save bar, Drawer menu) static, holds hover and pressed on with `.mud-sg-hover` / `.mud-sg-pressed`, and cuts Panel corner and Panel edge out of `panel-border.webp` with `background-position`. The groups are `<details class="mud-section mud-collapse">` (arrow left by the shared rule). Because `StyleGuidePageTests` compares the page's names with the STYLE_GUIDE.md table, the two cannot drift.
+
+## Appendix K. Known commands on the player edit page (card t_d1c97979)
+
+`PlayerEdit.razor` has a collapsible section `<details class="mud-section mud-collapse" id="pe-commands">` "Known commands" (arrow at the left, closed
+unless the player knows something or core reported a bad word) holding one `<textarea id="pe-known">` of command words, one per line, inside the
+form so the pinned Save sends it. The page is admin only, as before. The presenter (`PlayerEditPresenter.KnownCommands`) splits the text on line
+breaks, trims, drops blanks and sends the words in `UpdatePlayerRequest.known_commands`; core validates them against the learned commands and
+a bad word comes back as a field message (`There is no learned command called <word>.`) while the typed text stays in the box. The draft keeps
+the text. No new control, colour or CSS: the section and field use `.mud-collapse` (52px summary) and `.mud-field` (full-width textarea), so the
+44px and 360px rules hold by the shared classes. Tests: `PlayerKnownCommandsTests` (presenter, rendered section, source guards). Not verified
+here: the layout at 360px and the touch targets in a real browser (none in the run).

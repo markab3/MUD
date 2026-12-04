@@ -27,7 +27,7 @@ namespace MUD.Core.Commands
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             string returnString = string.Empty;
-            var knownCommandList = commandIssuer.KnownCommands.GetListText();
+            var knownCommandList = commandIssuer.KnownCommands.Length == 0 ? string.Empty : commandIssuer.KnownCommands.GetListText();
             if (!string.IsNullOrWhiteSpace(knownCommandList))
             {
                 returnString += string.Format("Known Commands:\r\n\r\n{0}\r\n\r\n", knownCommandList);

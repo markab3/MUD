@@ -57,6 +57,14 @@ else
                 <input id="pe-class" value="@p.Class" @onchange="e => Edit(() => p.Class = e.Value?.ToString())" maxlength="32" /></div>
             <div class="mud-field"><label for="pe-guild">Guild</label>
                 <input id="pe-guild" value="@p.Guild" @onchange="e => Edit(() => p.Guild = e.Value?.ToString())" maxlength="40" /></div>
+            <details class="mud-section mud-collapse" id="pe-commands" open="@(!string.IsNullOrWhiteSpace(p.KnownCommands) || p.Problems.Any(m => m.Contains("learned command")))">
+                <summary><h2>Known commands</h2></summary>
+                <div class="mud-section-body">
+                    <div class="mud-field"><label for="pe-known">Learned commands this player knows</label>
+                        <textarea id="pe-known" value="@p.KnownCommands" @onchange="e => Edit(() => p.KnownCommands = e.Value?.ToString())" rows="4" aria-describedby="pe-known-hint"></textarea>
+                        <span class="mud-hint" id="pe-known-hint">(One command word per line. Only learned commands can be listed.)</span></div>
+                </div>
+            </details>
             @if (p.CanSetRole)
             {
                 <div class="mud-field"><label for="pe-role">Role</label>

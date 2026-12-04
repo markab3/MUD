@@ -14,6 +14,7 @@ namespace MUD.Data
         public const string Gender = "Gender";
         public const string Class = "Class";
         public const string Guild = "guild";
+        public const string KnownCommands = "KnownCommands";
         public const string Retired = "Retired";
 
         // The roles component (decisions D45, G30): an embedded document { creator, admin, currentDirectory }. The Admin
