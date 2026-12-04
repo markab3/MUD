@@ -1,6 +1,7 @@
 # Wounds: combat by wounds, derived vitals, body parts, armor, death and the wound library
 
-Status: **specification only, nothing is built.** Written by card t_c0717acb (card 1 of 6). The build cards are, in merge order:
+Status: **card 2 (wounds core) is built; cards 3 to 6 are not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
+differs (marked **Built**). The build cards are, in merge order:
 2 wounds core, derived vitals, library repository, `condition`, a test wound command; 3 combat rounds, body parts, armor, weapon wound
 bands in items; 4 death, corpse, `raise`; 5 website wound library; 6 website item fields for armor and weapon wounds.
 
@@ -82,9 +83,9 @@ and `feet` are one part each (no left/right split): the owner listed them so. Th
   `Stamina` value) and Alacrity likewise with the fatigue and alacrity effects.
 - Active wounds are the wounds stored on the living (section 7). When a wound's remaining heartbeats reach 0 it is removed and its effect
   ends: that is healing. There is no other healing and no regeneration (none is decided).
-- Because the vitals are derived, a hit never writes a vital. Stored `Health`, `Stamina` and `Alacrity` fields of a living, which
-  specs/LIVING_STATS.md describes as stored values, are superseded by the derived values once card 2 lands. What happens to the stored
-  fields (kept, ignored, removed) is Open point 1.
+- Because the vitals are derived, a hit never writes a vital. **Built (Open point 1 settled by card 2):** `Health`, `Stamina` and `Alacrity`
+  are read-only properties of `Living` and are not stored. A stored document that still carries them loads (extra elements are ignored) and
+  they are dropped when it is next written. Nothing can set a current vital; only wounds change it.
 - Wounds are not listed by `score` or `look` (decision 9). `score` and `status` show the derived vitals, since they read the vitals.
 
 ## 5. The wound clock
@@ -96,7 +97,15 @@ applies blood loss on each of its 20 heartbeats, including the last, and a blood
 the one that applied it.
 
 The heartbeat today reaches only players (specs/ARCHITECTURE_V2.md, `World.doHeartbeat`); `Combat.Heartbeat()` already runs for fights
-with NPCs. NPCs carry wounds too (decision 2 applies to a living), so the wound clock must run for NPCs; how is for card 2 (Open point 4).
+with NPCs. NPCs carry wounds too (decision 2 applies to a living), so the wound clock must run for NPCs.
+
+**Built:** `Living.AgeWounds()` is the clock, called from `Living.DoHeartbeat` (so for every player on the world heartbeat). NPCs have no
+heartbeat entry, so `World.WoundedNpcs` (runtime only) holds the NPCs that carry wounds; `Living.AddWound` adds an NPC to it, and
+`World.doHeartbeat` calls `AgeWounds` on each member, after `Combat.Heartbeat`, dropping an NPC when its last wound has ended. `NPC.RemoveFromWorld`
+also drops it. Differences from the order above, none in the result: the bleed wound is added before the ticking wound is aged and a wound added
+heartbeat. A wound whose type is missing from the library is removed without a message.
+When a wound heals, its type's `healed` text (if any) goes to the living. An NPC would only be aged if it was given a wound in this run: no NPC
+is stored today, so an NPC loaded with stored wounds is not in the set (Open point 4 for NPCs is therefore only the runtime case).
 
 ## 6. The roll procedure
 
@@ -157,8 +166,10 @@ Collection **(chosen)** `wound_type`, one document per type.
 | `version` | integer, 1 on create, +1 on each update that changes a field (like item templates) |
 
 `messages` **(chosen)**: `inflictedActor` (to the attacker), `inflictedTarget` (to the one wounded), `inflictedRoom` (to the rest of the
-room) and `healed` (to the one wounded when it heals). The owner asked only for "messages"; this set and the placeholders are the card's
-reading and are for card 2 to word.
+room) and `healed` (to the one wounded when it heals). The owner asked only for "messages"; this set is the spec author's reading.
+**Built:** all four are text, an empty text is not sent, and the placeholders are `{actor}` and `{target}` (the names of the two livings). The
+seed words them (for example gash: "You gash {target}." / "You are gashed!" / "{target} is gashed." / "Your gash heals."); blood loss has no
+texts, because it is added every heartbeat. `effects` are stored as `health`, `fatigue`, `alacrity` (int16 values, BSON int32), `duration` as int32.
 
 ### 7.2 Wound on a living (card 2)
 
@@ -201,8 +212,13 @@ coverage (a ring), or coverage and no slots. Neither is derived from the other.
 
 - **Storage.** Mongo collection `wound_type` (7.1), with a repository (`IWoundTypeRepository`, an in-memory fake in tests), like the
   other libraries.
-- **Seeding.** **(chosen)** Following the terrain library (specs/ADMIN_API.md): the four starting types are an embedded file in the repo,
-  loaded when the library has not been seeded, never overwriting later edits, so the owner's website edits survive restarts.
+- **Seeding.** **(chosen)** The four starting types are an embedded file in the repo (`MUD.Core/Wounds/wound-types.json`), never overwriting
+  later edits, so the owner's website edits survive restarts. **Built (a decision of card 2):** it follows the seed maps (`SeedMapSeeder`), not the
+  terrain library: at each start every type of the file that has no record with its id is inserted, and an existing record is never touched. The
+  terrain library seeds only a fresh install (a meta document); the per-record rule was taken because the wound types are a handful of records the
+  owner edits, so a seed map style "insert what is missing" is idempotent without a meta document. A type the owner deletes comes back at the
+  next start. The core reads the library into a snapshot (`WoundLibrary`) at start and on `Refresh()`; **the website card (5) must make the core
+  refresh it after an edit, since nothing does that yet.**
 - **Website (card 5).** The owner edits wound types on the website: a list page, create, edit and delete of a wound type, with the fields
   of 7.1 (id fixed after creation; the per-heartbeat wound chosen from the existing types). The pages follow the website UI guidelines
   (specs/WEB_BLAZOR.md and the standing owner rules: pinned Save bar, save returns to the parent list, native `<select>` for choosing
@@ -249,12 +265,23 @@ Not now, by the owner's decision, to be returned to (a parked card exists):
 1. **Skill and level in the hit roll**, for the attacker and for the defender.
 2. **Using more than the first weapon**: dual wield, and the weapon choice.
 
+## 11b. The commands of card 2 (built)
+
+- `condition` (default command, `Commands/Living/ConditionCommand.cs`): lists the issuer's wounds in the order they were added, each as
+  `  <name>: <time left> left`, the time in plain words from the heartbeats left at 2 seconds each ("30 seconds", "1 minute", "1 minute 30
+  seconds"), under the header `Your condition:`. With none (or only wounds whose type is gone) it says `You have no wounds.` Status effects are
+  not invented; the header will be extended when the first exists.
+- `wound <living> <wound type>` (creator command, `Commands/Living/WoundCommand.cs`): puts a wound of the library, with its full duration, on a
+  living in the room (hidden ones too, `me` for the creator) or on an online player named exactly, tells the creator `You give <name> a <wound
+  type>.`, the one wounded the type's `inflictedTarget` text and the rest of the room the `inflictedRoom` text. The wound type is its id or its
+  name, either of which may be several words; an unknown type is refused (`There is no wound type '<text>'.`) and so is an unknown living. The same
+  type can be given again and stacks. It does not save the player: the wounds are stored with the next save.
+
 ## 12. Open points
 
 Unclear in the owner's words; nothing here is decided and the build cards should not guess silently.
 
-1. **Stored vitals.** With derived vitals, do the stored `Health`, `Stamina`, `Alacrity` fields stay (and what do they mean), get ignored
-   or get removed? Today they are stored values that other code reads and the Admin API does not carry yet.
+1. **Stored vitals.** *Settled by card 2:* the stored fields are ignored on read and removed on the next write (section 4).
 2. **Fatigue and alacrity at 0.** specs/LIVING_STATS.md describes UNCONSCIOUS, EXHAUSTED and STUNNED for these values at 0. The owner
    did not say they now take effect; they are not part of this spec.
 3. **Editing a wound type** changes wounds already on livings, since a wound stores only type and remaining time. Intended?

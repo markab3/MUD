@@ -62,6 +62,12 @@ namespace MUD.Core
         /// <summary>The active fights (runtime only; specs/COMBAT.md).</summary>
         public MUD.Core.Fighting.Combat Combat { get; } = new MUD.Core.Fighting.Combat();
 
+        /// <summary>The wound types (specs/WOUNDS.md): the library the vitals and the wound clock read.</summary>
+        public MUD.Core.Wounds.WoundLibrary WoundTypes { get; set; }
+
+        /// <summary>The NPCs that carry wounds, so the wound clock reaches them without a heartbeat entry (runtime only).</summary>
+        public MUD.Core.Wounds.WoundedNpcs WoundedNpcs { get; } = new MUD.Core.Wounds.WoundedNpcs();
+
         private PersistenceWorker _persistence;
 
         // Everything below is touched only on the game thread (specs/GAME_LOOP.md section 3).
@@ -120,6 +126,9 @@ namespace MUD.Core
             AdminCommands = new CommandSource(loadedCommands.Where(c => c.CommandCategory == CommandCategories.Admin).ToList());
 
             _commandQueue = _serviceProvider.GetService<CommandQueue>();
+
+            // Read on first use, so building a world touches no database.
+            WoundTypes = new MUD.Core.Wounds.WoundLibrary(_serviceProvider.GetService<IWoundTypeRepository>());
 
             Players = new List<Player>();
 
@@ -521,6 +530,17 @@ namespace MUD.Core
                 Console.WriteLine("The seed maps are not available (" + ex.GetType().Name + ").");
                 seedMapStore = null;
                 mapSource = new MUD.Core.Generation.FileMapSource(_settings.ContentDirectory);
+            }
+            // Wound types (specs/WOUNDS.md): the four starting types of the embedded wound-types.json are inserted when they have no record;
+            // an existing record is NEVER overwritten (website edits win). If the database fails, wounds simply have no effect.
+            try
+            {
+                MUD.Core.Wounds.WoundTypeSeeder.Run(_serviceProvider.GetService<IWoundTypeRepository>(), MUD.Core.Wounds.WoundTypeSeeder.ReadEmbedded(), Console.WriteLine);
+                WoundTypes.Refresh();
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                Console.WriteLine("The wound types are not available (" + ex.GetType().Name + ").");
             }
             // The terrain library (specs/TERRAIN_GENERATORS.md section 6): seeded from the embedded YAML on a fresh install only.
             // If the database or the seed fails, the Admin service still starts without a library (library calls answer REFUSED).
@@ -1024,6 +1044,9 @@ namespace MUD.Core
 
             // Fights are driven here, not by the livings, so a fight with an NPC needs no NPC heartbeat entry.
             if (Combat != null) { Combat.Heartbeat(); }
+
+            // Players age their own wounds in DoHeartbeat; an NPC has no heartbeat entry for that, so its wounds are aged here.
+            if (WoundedNpcs != null) { WoundedNpcs.Heartbeat(); }
         }
     }
 }

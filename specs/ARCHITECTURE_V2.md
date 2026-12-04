@@ -94,9 +94,12 @@ MUD.Data.Entity            string Id (Mongo _id), Clone<T>()               MUD.D
       BleedingProperty (IHeartbeat) | AdminProperty | CreatorProperty | BasicSearchProperty (ISearchable)
 ```
 
-Vitals and conditions: `Living` stores Health, Stamina, Alacrity (each 0..Max, Max 1..1000, default 1000), Experience (long) and six
-ability scores (byte, default 10). They are stored values only: no death, exhaustion, stun or unconsciousness behaviour exists yet.
-See [LIVING_STATS.md](LIVING_STATS.md), section "Vitals and conditions".
+Vitals and conditions: `Living` stores MaxHealth, MaxStamina, MaxAlacrity (Max 1..1000, default 1000), Experience (long), six
+ability scores (byte, default 10) and its active wounds (`wounds`: a list of `{ type, remaining }`). Health, Stamina and Alacrity are
+derived when read: the Max minus the effects of the active wounds (types from the `wound_type` library, `WoundLibrary`), within 0..Max, never
+stored. The wound clock ages the wounds each heartbeat (`Living.AgeWounds`): a player in `DoHeartbeat`, an NPC through `World.WoundedNpcs`
+(see below). No death, exhaustion, stun or unconsciousness behaviour exists yet.
+See [LIVING_STATS.md](LIVING_STATS.md) and [WOUNDS.md](WOUNDS.md).
 
 How behaviour is attached today:
 
@@ -111,7 +114,10 @@ How behaviour is attached today:
   `InitializeProperty()`/`RemoveProperty()` exist but nothing in the audited code calls them on add (**not fully
   verified**; grep found no caller outside the class bodies).
 - `IHeartbeat` is only invoked for **players** (`World.doHeartbeat` iterates `Players`); NPCs and rooms never get a
-  heartbeat today (`MUD.Core/World.cs:633`).
+  heartbeat today (`MUD.Core/World.cs:633`). The one thing core does for NPCs is the **wound clock**: `World.WoundedNpcs` (runtime only) holds the
+  NPCs that carry wounds (added by `Living.AddWound`, dropped when their last wound ends or `NPC.RemoveFromWorld` runs) and `World.doHeartbeat`
+  calls `AgeWounds` on each, the same way `Combat.Heartbeat` drives fights without an NPC heartbeat entry. An NPC loaded with stored wounds
+  would not be in the set (no NPC is stored today, specs/NPC_TEMPLATES.md), see WOUNDS.md Open point 4.
 - State inside properties is private and unpersisted (`BasicSearchProperty._nextReward`, ROOM_FILES.md 7.4).
 
 ### 2.3 Commands
