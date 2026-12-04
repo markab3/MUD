@@ -26,7 +26,7 @@ public class BehaviorsPageTests
     private static ListBehaviorsReply Reply()
     {
         var reply = new ListBehaviorsReply();
-        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Built into the game", State = BehaviorSourceState.Available, Described = true });
+        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Core", State = BehaviorSourceState.Available, Described = true });
         reply.Sources.Add(new BehaviorSourceInfo { Source = "module:ghostly", Label = "ghostly", State = BehaviorSourceState.NotStarted, Described = false });
         reply.Sources.Add(new BehaviorSourceInfo { Source = "module:temple", Label = "temple", State = BehaviorSourceState.Running, Version = "1.0.0", Described = true });
 
@@ -71,7 +71,7 @@ public class BehaviorsPageTests
     {
         await using var page = await Open(Core());
         var html = await page.Html();
-        var core = html.IndexOf("Built into the game", StringComparison.Ordinal);
+        var core = html.IndexOf("Core", StringComparison.Ordinal);
         var ghostly = html.IndexOf("data-source=\"module:ghostly\"", StringComparison.Ordinal);
         var temple = html.IndexOf("data-source=\"module:temple\"", StringComparison.Ordinal);
         var dormant = html.IndexOf("Not provided (dormant)", StringComparison.Ordinal);
@@ -231,7 +231,7 @@ public class BehaviorsPageTests
     private static ListBehaviorsReply Grouped()
     {
         var reply = new ListBehaviorsReply();
-        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Built into the game", State = BehaviorSourceState.Available, Described = true });
+        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Core", State = BehaviorSourceState.Available, Described = true });
         reply.Sources.Add(new BehaviorSourceInfo { Source = "module:zeta", Label = "zeta", State = BehaviorSourceState.Running, Described = true });
         reply.Sources.Add(new BehaviorSourceInfo { Source = "module:alpha", Label = "alpha", State = BehaviorSourceState.Stopped, Described = true });
         foreach (var (module, type, path) in new[] { ("wand", "Wand", "MUD.Core/Components/WandBehavior.cs"), ("status", "Bleeding", "MUD.Core/Components/BleedingBehavior.cs"), ("secretexit", "SecretExit", "MUD.Core/Components/SecretExitBehavior.cs"), ("food", "Food", "MUD.Core/Components/FoodBehavior.cs") })
@@ -254,7 +254,7 @@ public class BehaviorsPageTests
         var p = new BehaviorsPresenter(new FakeBehaviorClient { BehaviorsReply = Grouped() }, "t");
         await p.LoadAsync();
         Assert.Equal(new[] { "core", "module:alpha", "module:zeta", "dormant" }, p.Groups.Select(g => g.Source).ToArray());
-        Assert.Equal("Built into the game", p.Groups[0].Heading);
+        Assert.Equal("Core", p.Groups[0].Heading);
         Assert.Equal(new[] { "food.Food", "secretexit.SecretExit", "status.Bleeding", "wand.Wand" }, p.Groups[0].Entries.Select(e => e.Module + "." + e.Type).ToArray());
         Assert.Equal(new[] { "Aardvark thing", "Beta thing" }, p.Groups[2].Entries.Select(e => e.Title).ToArray());
     }

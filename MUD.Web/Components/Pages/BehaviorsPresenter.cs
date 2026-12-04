@@ -7,7 +7,7 @@ namespace MUD.Web.Components.Pages;
 // One group of the Behaviors page: the behaviors of one source (core, one module, or the dormant ones).
 public sealed record BehaviorGroup(string Source, string Heading, string Note, IReadOnlyList<BehaviorEntry> Entries, bool IsModule, BehaviorSourceState State);
 
-// The behavior catalogue page logic (specs/BEHAVIOR_CATALOGUE.md, WEB_BLAZOR.md): groups by source ('Built into the game', one group per module,
+// The behavior catalogue page logic (specs/BEHAVIOR_CATALOGUE.md, WEB_BLAZOR.md): groups by source ('Core', one group per module,
 // 'Not provided (dormant)'), a live text filter over title, type, module, summary and config names, and the helpers the razor page shows.
 // Read-only. Free of the renderer.
 public sealed class BehaviorsPresenter
@@ -15,7 +15,7 @@ public sealed class BehaviorsPresenter
     public const string UnavailableError = Messages.Unavailable;
     public const string ForbiddenError = Messages.ModuleForbidden;
     public const string FailedError = Messages.BehaviorsFailed;
-    public const string CoreHeading = "Built into the game";
+    public const string CoreHeading = "Core";
     public const string DormantHeading = "Not provided (dormant)";
     public const string DormantNote = "Stored on rooms or item templates, but neither core nor any module provides them. They are skipped when the game runs. Check for a typo or a module that was removed.";
     public const string AddHint = "To add a behavior, open a room or an item template and use Add behavior in its Behaviors section. The `behavior` creator command in the game still works too.";
@@ -61,7 +61,7 @@ public sealed class BehaviorsPresenter
         return false;
     }
 
-    // The matches of the filter as groups, module being the primary grouping: 'Built into the game' first (core behaviors of different module names such as
+    // The matches of the filter as groups, module being the primary grouping: 'Core' first (core behaviors of different module names such as
     // bleeding, food, secretexit and wand are ONE group, listed by module then type), then one group per module by name, then the dormant group. Inside a
     // module group the entries are by title. A group with no match is left out while filtering; without a filter a module that has no behaviors (stopped
     // and never described, or none) still shows, with its note. Computed on every call from the filter, never cached.

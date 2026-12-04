@@ -63,6 +63,15 @@ public class DisclosureArrowTests
     }
 
     [Fact]
+    public void TheBarCount_IsABoldNumberInTheBarColour_AndTheBarState_IsPlainSmallerText()
+    {
+        var css = Css();
+        Assert.Matches("\\.mud-collapse > summary \\.mud-itemgroup-count \\{[^}]*color: inherit;[^}]*background: none;[^}]*border: 0;[^}]*font-weight: 700;", css);
+        Assert.Matches("\\.mud-itemgroup-title > \\.mud-badge, \\.mud-module > summary > \\.mud-badge \\{[^}]*border: 0;[^}]*border-radius: 0;[^}]*background: none;[^}]*color: inherit;[^}]*font-size: 0\\.9rem;", css);
+        Assert.DoesNotContain("var(--mud-metal)", css.Substring(css.IndexOf(".mud-collapse > summary .mud-itemgroup-count", StringComparison.Ordinal), 300));
+    }
+
+    [Fact]
     public void TheSpaceBetweenSummary_KeepsItsTitleGrowing_SoTheArrowStaysLeftAndTheCountRight()
     {
         var css = Css();

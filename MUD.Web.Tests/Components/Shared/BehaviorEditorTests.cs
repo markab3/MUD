@@ -68,7 +68,7 @@ public class BehaviorEditorModelTests
     internal static ListBehaviorsReply Catalogue(params BehaviorEntry[] entries)
     {
         var reply = new ListBehaviorsReply();
-        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Built into the game", State = BehaviorSourceState.Available, Described = true });
+        reply.Sources.Add(new BehaviorSourceInfo { Source = "core", Label = "Core", State = BehaviorSourceState.Available, Described = true });
         reply.Sources.Add(new BehaviorSourceInfo { Source = "module:demo", Label = "demo", State = BehaviorSourceState.Running, Described = true });
         reply.Behaviors.AddRange(entries);
         return reply;
@@ -278,13 +278,13 @@ public class BehaviorEditorPageTests
         Assert.DoesNotContain("<select id=\"re-bh-add-select\"", first);
         // Open the select through the component (the button only flips local state).
         var html = await RenderEditor(p, adding: true);
-        Assert.Contains("<optgroup label=\"Built into the game\">", html);
+        Assert.Contains("<optgroup label=\"Core\">", html);
         Assert.Contains("<optgroup label=\"demo\">", html);
         Assert.Contains(">Secret exit (secretexit.SecretExit)</option>", html);
         Assert.Contains(">Gadget (demo.Gadget)</option>", html);
         Assert.DoesNotContain("Food (food.Food)", html);
         Assert.DoesNotContain("Wand (wand.Wand)", html);
-        Assert.True(html.IndexOf("Built into the game", StringComparison.Ordinal) < html.IndexOf("optgroup label=\"demo\"", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("Core", StringComparison.Ordinal) < html.IndexOf("optgroup label=\"demo\"", StringComparison.Ordinal));
     }
 
     // Renders the editor alone with the add select open (the "Add behavior" button only flips local state).

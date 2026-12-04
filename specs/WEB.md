@@ -640,7 +640,7 @@ One shared component, `Components/Shared/BehaviorEditor.razor`, in the existing 
 Card t_76412a51 (`Components/Pages/Behaviors.razor`, `BehaviorsPresenter`). Policy `CreatorOrAdmin`; menu label "Behaviors" in the Creator section (alphabetical in
 code). Read-only; the call is `ListBehaviorsAsync` (`specs/ADMIN_API.md` "Behavior catalogue"; the data model is `specs/BEHAVIOR_CATALOGUE.md`).
 
-- Groups in this order: "Built into the game", one group per module (by name, with its state badge and a note when it was never described), "Not provided (dormant)".
+- Groups in this order: "Core", one group per module (by name, with its state badge and a note when it was never described), "Not provided (dormant)".
 - Each behavior is a collapsed `<details id="bh-<module>--<type>">`; the `<summary>` holds the title, `module.type`, a state badge, the summary line, the hooks as small
   labels and the kinds it applies to. A link ending in `#bh-<module>--<type>` opens that entry (the page reads the fragment on load).
 - Expanded: description paragraphs, the hooks table (required or optional, note), the settings (name, type, required, default, range or allowed values, description) as a table from
