@@ -84,7 +84,7 @@ public class SweepContrastTests
                 }
             }
         }
-        Assert.True(checkedRules > 20, "the parser found only " + checkedRules + " rules: it no longer reads the stylesheet");
+        Assert.True(checkedRules > 19, "the parser found only " + checkedRules + " rules: it no longer reads the stylesheet");
         Fail(bad);
     }
 

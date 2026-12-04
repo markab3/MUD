@@ -91,7 +91,7 @@ New variables of this card (all in `:root`, next to the others): `--mud-red-deep
 | `p.mud-ok`, `p.mud-error`, `.mud-draft`, `.mud-confirm`, `.mud-link-warn` | A parchment (warning wash for draft, confirm and warn) block with a thick left edge: green, red or antique gold. Text keeps the AA ok / error / ink colours. | Notices and the confirm dialog. A bare `.mud-ok` / `.mud-error` on a span stays coloured text. |
 | `.mud-row-card`, `.mud-cardlist li`, `.mud-behavior`, `.mud-refs li`, `.mud-character`, `.mud-phase` | Parchment cards: steel edge, a pale hairline just inside, a small lift. | Lists of records and rows. |
 | `.mud-table` | Teal head with small-caps light text, zebra parchment rows, hover shade. | Players, modules (from 600px; stacked cards below). |
-| `.mud-label`, `.mud-badge` (+ `-ok`, `-warn`, `-bad`, `.mud-label-hook`) | Pills with a steel edge and a bevel; the colour is in the edge and the text, and the text says the state. | Hooks, kinds, states. |
+| `.mud-label`, `.mud-badge` (+ `-ok`, `-warn`, `-bad`, `.mud-label-hook`) | Pills with a steel edge and a bevel in page bodies; the colour is in the edge and the text, and the text says the state. In a Section bar (`.mud-itemgroup-title > .mud-badge`, `.mud-module > summary > .mud-badge`) the badge is plain text, 0.9rem, in the bar colour, no oval, no colour cue (card t_532b1420). The bar count `.mud-itemgroup-count` is a bold number in the bar colour, no box (the metal plate of earlier rows is gone). | Hooks, kinds, states. |
 | `.mud-example`, `.mud-updatelog`, `.mud-modlog-lines`, `.mud-config pre`, `.mud-gridpreview` | Monospace on parchment-dark, a darker edge, inset shadow. | Code, YAML, logs, the grid preview. |
 | `.mud-usage-bar` / `-fill` | Inset parchment track; fill is the teal gradient with a silver end; warn is antique gold, high is red. | The usage page. Chart: grid in silver / steel, line teal, last dot gold. |
 | `.mud-map` | The canvas keeps its colours; the frame gets a gold-light inner line and the sheet a gold top edge. | The room map page. |
@@ -345,12 +345,12 @@ The admin page **Style guide** (`/admin/style-guide`, `StyleGuide.razor`, `Admin
 | **Checkbox** | `input[type="checkbox"]` | Yes / no options |
 | **Notice** | `p.mud-ok` (ok), `.mud-link-warn` (warning), `p.mud-error` (error) | Messages above or inside a page |
 | **Confirm dialog** | `.mud-confirm` (`ConfirmDialog`) | The box that asks before a destructive action |
-| **Badge** | `.mud-badge` (`-ok`, `-warn`, `-bad`) | Small pills for a state or kind |
+| **Badge** | `.mud-badge` (`-ok`, `-warn`, `-bad`) | Plain smaller text in a Section bar (module and behavior source state; the bar count beside it is a bold number, no box); small pills for a state or kind in page bodies |
 | **Link** | `a` | Text links; deep blue, underlined |
 | **Progress bar** | `.mud-usage-bar` / `-fill` | The usage bar (Usage page) |
 | **Drawer menu** | `.mud-drawer` | The pull-out menu |
 
-Earlier rows of this document that say "section bar", "panel", "button" or "danger" mean the names above. Not named yet because no page shows them as their own element: the logo, the count plate in a Section bar, the cards and rows of lists, tables, the autocomplete list. When one is needed, add it to the page first.
+Earlier rows of this document that say "section bar", "panel", "button" or "danger" mean the names above. Not named yet because no page shows them as their own element: the logo, the cards and rows of lists, tables, the autocomplete list. When one is needed, add it to the page first.
 
 ### Seam fixes (card t_817a30bc)
 Owner feedback on a phone: content showed through under the pinned Save bar, the Panel corners were darker grey squares, and the header centre was a lighter plate. Measured first with the `seams` phase of `scripts/e2e/driver.mjs` (360x640 and 1024x768, 3x), then fixed:
