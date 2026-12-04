@@ -8,6 +8,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { Wand.VerbWord, "use" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Zap a wand you are carrying, holding or wearing, spending one charge. A wand with no charges left fizzles and stays with you.\r\n \r\nSyntax: zap <item>   (or: use <item>)"; }
 

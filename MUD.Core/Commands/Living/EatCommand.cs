@@ -8,6 +8,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { Food.VerbWord }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Eat one serving of a food item you are carrying, holding or wearing. The last serving finishes the item.\r\n \r\nSyntax: eat <item>"; }
 

@@ -175,10 +175,24 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public void ARealModuleCommandProxy_IsListedUnderItsModule_WithNoSourceFile()
+        {
+            var proxy = new MUD.Core.Modules.ModuleCommandProxy(null, "thievesguild", new[] { "hide", "sneak" }, "Hide in the shadows.\r\n \r\nSyntax: hide");
+            Api a = Build(new QuitCommand(), proxy);
+            a.Modules.Statuses.Add(new ModuleStatus { Name = "thievesguild", State = ModuleState.Ready });
+            ListCommandsReply reply = a.Value.ListCommands(new TokenRequest { Token = a.Creator });
+            Assert.Equal(new[] { "quit" }, reply.Sources[0].Commands.Select(c => c.Keywords[0]).ToArray());
+            CommandEntry hide = Assert.Single(reply.Sources.Single(s => s.Source == "module:thievesguild").Commands);
+            Assert.Equal(new[] { "hide", "sneak" }, hide.Keywords.ToArray());
+            Assert.Equal(CommandCategoryKind.Learned, hide.Category);
+            Assert.Equal(string.Empty, hide.SourceFile);
+        }
+
+        [Fact]
         public void EveryCoreCommandClassDeclaresItsOwnFile_ByCapturingIt()
         {
             var types = typeof(ICommand).Assembly.GetTypes()
-                .Where(t => typeof(ICommand).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract && t.Name != "AnonymousCommand").ToList();
+                .Where(t => typeof(ICommand).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract && t.Name != "AnonymousCommand" && t.Name != "ModuleCommandProxy").ToList();
             Assert.NotEmpty(types);
             foreach (Type type in types)
             {
