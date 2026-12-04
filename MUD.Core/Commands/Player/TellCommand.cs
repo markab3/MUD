@@ -10,6 +10,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "tell", "t" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Send a message to a specific person.\r\n \r\nSyntax: tell <person> <message>"; }
 

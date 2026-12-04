@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "wield", "hold" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Hold an item you are carrying: one item per hand, and a two-handed item takes both. Without a side it goes in your dominant hand if that is free, otherwise the other hand.\r\n \r\nSyntax: wield <item> [left|right]"; }
 

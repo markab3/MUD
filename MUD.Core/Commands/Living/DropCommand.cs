@@ -12,6 +12,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "drop" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Drop an item in your inventory.\r\n \r\nSyntax: drop <object>"; }
 

@@ -17,6 +17,7 @@ public sealed class FakeCore
     public FakePlayerClient Player { get; } = new();
     public FakeModuleClient Module { get; } = new();
     public FakeBehaviorClient Behavior { get; } = new();
+    public FakeCommandClient Command { get; } = new();
     public FakeGenerationClient Generation { get; } = new();
     public FakeSeedMapClient SeedMap { get; } = new();
     public FakeDeploymentClient Deployment { get; } = new();
@@ -31,7 +32,7 @@ public sealed class FakeCore
     {
         set
         {
-            Usage.Unavailable = Session.Unavailable = Room.Unavailable = Player.Unavailable = Module.Unavailable = Behavior.Unavailable = Generation.Unavailable = value;
+            Usage.Unavailable = Session.Unavailable = Room.Unavailable = Player.Unavailable = Module.Unavailable = Behavior.Unavailable = Command.Unavailable = Generation.Unavailable = value;
             SeedMap.Unavailable = Deployment.Unavailable = TerrainLibrary.Unavailable = Area.Unavailable = ItemTemplate.Unavailable = NpcTemplate.Unavailable = value;
         }
     }
@@ -43,12 +44,12 @@ public sealed class FakeCore
     public bool RefuseRoomCalls { set { Room.RefuseRoomCalls = Generation.RefuseRoomCalls = SeedMap.RefuseRoomCalls = value; } }
 
     // Core refused the module, behavior and deployment calls.
-    public bool RefuseModuleCalls { set { Module.RefuseModuleCalls = Behavior.RefuseModuleCalls = Deployment.RefuseModuleCalls = value; } }
+    public bool RefuseModuleCalls { set { Module.RefuseModuleCalls = Behavior.RefuseModuleCalls = Command.RefuseModuleCalls = Deployment.RefuseModuleCalls = value; } }
 
     // Whether a refusal says the session ended.
     public bool RefuseBecauseSessionEnded
     {
-        set { Room.RefuseBecauseSessionEnded = Player.RefuseBecauseSessionEnded = Module.RefuseBecauseSessionEnded = Behavior.RefuseBecauseSessionEnded = Generation.RefuseBecauseSessionEnded = SeedMap.RefuseBecauseSessionEnded = Deployment.RefuseBecauseSessionEnded = value; }
+        set { Room.RefuseBecauseSessionEnded = Player.RefuseBecauseSessionEnded = Module.RefuseBecauseSessionEnded = Behavior.RefuseBecauseSessionEnded = Command.RefuseBecauseSessionEnded = Generation.RefuseBecauseSessionEnded = SeedMap.RefuseBecauseSessionEnded = Deployment.RefuseBecauseSessionEnded = value; }
     }
 
     public FakeCore AddArea(string id, string name = "", string description = "", int rooms = 0) { Area.AddArea(id, name, description, rooms); return this; }
@@ -76,6 +77,7 @@ public sealed class FakeCore
         services.AddSingleton<IPlayerClient>(Player);
         services.AddSingleton<IModuleClient>(Module);
         services.AddSingleton<IBehaviorClient>(Behavior);
+        services.AddSingleton<ICommandClient>(Command);
         services.AddSingleton<IGenerationClient>(Generation);
         services.AddSingleton<ISeedMapClient>(SeedMap);
         services.AddSingleton<IDeploymentClient>(Deployment);

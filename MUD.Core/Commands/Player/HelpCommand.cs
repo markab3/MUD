@@ -7,6 +7,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "help" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Displays information about the usage of a command.\r\n \r\nSyntax: help <command>"; }
 

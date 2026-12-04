@@ -18,6 +18,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "export" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Export database rooms to area YAML (the format 'import' reads). Only definition fields are written; items and other runtime state are not.\r\n\r\nSyntax: export area <prefix>   writes <content directory>/<prefix>.yaml\r\n        export room <full key>   shows one room's YAML (not written to a file)"; }
 

@@ -17,6 +17,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "chpwd" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Changes your password. You are prompted for your current password, the new one and a confirmation; nothing you type is echoed.\r\n \r\nSyntax: chpwd"; }
 

@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "say", "'" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Send a message to everyone in the same room.\r\n \r\nSyntax: say <message>"; }
 

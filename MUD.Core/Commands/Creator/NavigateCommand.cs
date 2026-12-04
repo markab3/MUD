@@ -8,6 +8,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "navigate" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Navigate to a specific room using the magic of database ObjectIds.\r\n \r\nFormat: navigate <room Id>"; }
 

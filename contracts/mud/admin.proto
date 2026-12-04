@@ -40,6 +40,8 @@ service Admin {
   rpc GetModuleLog(ModuleLogRequest) returns (ModuleLogReply);
   // The behavior catalogue (specs/BEHAVIOR_CATALOGUE.md): every behavior core ships and every module describes, plus the stored (module, type) pairs nothing provides. Read-only, no audit.
   rpc ListBehaviors(TokenRequest) returns (ListBehaviorsReply);
+  // Every command the game knows, by source: core, then one group per module (specs/COMMAND_CATALOGUE.md). Read-only, no audit, creator or admin.
+  rpc ListCommands(TokenRequest) returns (ListCommandsReply);
 
   // Admin only.
   rpc ListAudit(ListAuditRequest) returns (ListAuditReply);
@@ -1222,6 +1224,39 @@ message ListBehaviorsReply {
   repeated BehaviorEntry behaviors = 1;
   repeated BehaviorSourceInfo sources = 2;
   bool usage_unavailable = 3;
+}
+
+// ---- ListCommands (specs/COMMAND_CATALOGUE.md) ----
+
+// The category of a command, as ICommand.CommandCategory.
+enum CommandCategoryKind {
+  COMMAND_CATEGORY_KIND_DEFAULT = 0;
+  COMMAND_CATEGORY_KIND_LEARNED = 1;
+  COMMAND_CATEGORY_KIND_CREATOR = 2;
+  COMMAND_CATEGORY_KIND_ADMIN = 3;
+}
+
+message CommandEntry {
+  // Every keyword of the command (its aliases), in the order the command lists them.
+  repeated string keywords = 1;
+  CommandCategoryKind category = 2;
+  // The full help text as written, line breaks included (\r\n today).
+  string help_text = 3;
+  // The file of the command class, relative to the repository root with "/" separators; empty when the command does not say.
+  string source_file = 4;
+}
+
+message CommandSourceGroup {
+  // "core" or "module:<name>".
+  string source = 1;
+  string label = 2;
+  BehaviorSourceState state = 3;
+  repeated CommandEntry commands = 4;
+}
+
+// Core first, then one group per module in name order (a module that provides no commands has an empty group). Small: a few dozen commands.
+message ListCommandsReply {
+  repeated CommandSourceGroup sources = 1;
 }
 
 // ---- GetClaudeUsage (specs/ADMIN_API.md "Claude usage") ----

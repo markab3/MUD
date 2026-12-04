@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "apply" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Apply a given status to a living object. Syntax: apply <status name> to <living>"; }
 

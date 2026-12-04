@@ -13,6 +13,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "build" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Build a room. 'build feature list|add|set|remove' edits the features of the room you are in."; }
 

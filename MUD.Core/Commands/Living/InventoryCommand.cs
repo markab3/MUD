@@ -7,6 +7,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "inventory", "i", "eq", "equipment" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "See what you are holding, wearing and carrying.\r\n \r\nSyntax: inventory"; }
 

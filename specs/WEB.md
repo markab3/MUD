@@ -655,6 +655,16 @@ code). Read-only; the call is `ListBehaviorsAsync` (`specs/ADMIN_API.md` "Behavi
 - Phone layout: palette variables, 44px summary and links, no horizontal scroll at 360px (text wraps; only the example block scrolls inside itself).
 - Tests: `MUD.Web.Tests/BehaviorsPageTests.cs`.
 
+## Commands page (`/creator/commands`)
+
+Card t_f9ca1102 (`Components/Pages/Commands.razor`, `CommandsPresenter`). Policy `CreatorOrAdmin`; menu label "Commands" in the Creator section, next to Behaviors (alphabetical in code); title "Commands - Planar Realms".
+Read-only; the call is `ListCommandsAsync` (`specs/ADMIN_API.md` "Command catalogue"; the rules are `specs/COMMAND_CATALOGUE.md`). It shows what exists, never who knows a command.
+
+- Groups: "Built into the game", then one group per module by name, each with its state badge and the count at the right of the bar (`mud-itemgroup-count`); a module with no commands says "This module provides no commands."
+- Each command is a collapsed `<details class="mud-collapse mud-bh mud-cmd">` (arrow at the left): the title is every keyword (`cd, chdir`), the summary is the first line of the help text that has text. Expanded: "Category:" in words (Default, Learned, Creator, Admin), "File:" with the repo path (or "path not provided"), and the full help text in a `<pre class="mud-cmd-help">` (line breaks kept, wraps, never scrolls sideways).
+- Live filter (`LiveFilter`, 100 characters, same result count text as Behaviors: "N commands") over keywords, category word and help text. Under it a row of five plain buttons (`mud-actions`, `aria-pressed`), All, Default, Learned, Creator, Admin, as the Usage page's range buttons; the text and the category apply together. Entries are open while either narrows the list; groups with no match drop out.
+- Phone: the buttons are the shared 44px `.mud-btn`; the row wraps; the group and entry rules are the Behaviors ones.
+
 ## Usage page (`/admin/usage`)
 
 Card t_65d91276. Policy `AdminOnly`; menu item Usage in Admin (between Update and the end: Players, Update, Usage). Title `Claude usage - Planar Realms`. Backend: `specs/ADMIN_API.md` "Claude usage"; the page reaches it through `IUsageClient.GetClaudeUsageAsync(token, range)`. The page shows **percentages only**: the log the usage cron job writes holds no token counts and no cost, so the page cannot say those. It does carry the reset time of each limit and the Kanban queue count (card t_0e453b88; see the Now section).

@@ -11,6 +11,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "promote" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Admin; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => string.Format("Promote the specified player to the provided rank. Available ranks include {0}.\nSyntax: promote <player> to <rank>", _ranks.GetListText()); }
 

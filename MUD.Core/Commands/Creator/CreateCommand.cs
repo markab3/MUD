@@ -11,6 +11,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "create" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Create an item of a specific type.\r\n\r\nSyntax: create <object type> [options]"; }
 

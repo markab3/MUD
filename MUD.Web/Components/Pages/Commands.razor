@@ -1,0 +1,83 @@
+@page "/creator/commands"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject ICommandClient CommandClient
+<PageTitle>Commands - Planar Realms</PageTitle>
+<h1>Commands</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else
+{
+    var p = _presenter;
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="cmd-error">@p.Error</p> }
+    else
+    {
+        <p class="mud-hint">Every command in the game: the commands built into the game and those the modules provide, with their category and help text. This page only shows what exists.</p>
+        <div class="mud-filter">
+            <LiveFilter Id="cmd-filter" Applied="@(() => { })" Label="Filter" Value="@p.Filter" MaxLength="@CommandsPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
+                        Hint="(matches the keywords, category and help text)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "command")" />
+        </div>
+        <div class="mud-actions mud-cmd-categories" role="group" aria-label="Category">
+            @foreach (var category in CommandsPresenter.Categories)
+            {
+                <button type="button" id="@("cmd-cat-" + category.ToLowerInvariant())" class="mud-btn @(category == p.Category ? "mud-btn-primary" : string.Empty)" aria-pressed="@(category == p.Category ? "true" : "false")" @onclick="@(() => p.Category = category)">@category</button>
+            }
+        </div>
+
+        var groups = p.Groups;
+        @if (p.Total == 0)
+        {
+            <p class="mud-empty" id="cmd-empty">There are no commands to show.</p>
+        }
+        else if (p.Filtering && groups.Count == 0)
+        {
+            <p class="mud-empty" id="cmd-nomatch">No command matches the filter.</p>
+        }
+        @foreach (var g in groups)
+        {
+            <details class="mud-section mud-collapse mud-itemgroup mud-bh-group" data-source="@g.Source" open @key="@("group|" + g.Source)">
+                <summary>
+                    <span class="mud-itemgroup-title"><h2 id="@CommandsPresenter.AnchorId("group", g.Source)">@g.Heading</h2> <span class="@CommandsPresenter.StateClass(g.State)">@CommandsPresenter.StateText(g.State)</span></span>
+                    <span class="mud-itemgroup-count" aria-label="@LiveFilterRunner.Count(g.Entries.Count, "command")">@g.Entries.Count</span>
+                </summary>
+                <div class="mud-section-body">
+                @if (g.Entries.Count == 0) { <p class="mud-empty">This module provides no commands.</p> }
+                @foreach (var c in g.Entries)
+                {
+                    <details class="mud-collapse mud-bh mud-cmd" id="@CommandsPresenter.AnchorId("entry", g.Source + "--" + c.Keywords.FirstOrDefault())" open="@p.Filtering" @key="@(g.Source + "|" + CommandsPresenter.Title(c))">
+                        <summary>
+                            <span class="mud-bh-main">
+                                <span class="mud-bh-head"><strong class="mud-bh-title">@CommandsPresenter.Title(c)</strong></span>
+                                @if (CommandsPresenter.Summary(c).Length > 0) { <span class="mud-bh-summary">@CommandsPresenter.Summary(c)</span> }
+                            </span>
+                        </summary>
+                        <div class="mud-section-body">
+                            <p><strong>Category:</strong> @CommandsPresenter.CategoryText(c.Category)</p>
+                            <p class="mud-bh-file"><strong>File:</strong> <code>@CommandsPresenter.PathText(c)</code></p>
+                            <pre class="mud-cmd-help">@c.HelpText</pre>
+                        </div>
+                    </details>
+                }
+                </div>
+            </details>
+        }
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private CommandsPresenter? _presenter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        var presenter = new CommandsPresenter(CommandClient, token);
+        await presenter.LoadAsync();
+        _presenter = presenter;
+    }
+
+    private Task<Action?> ApplyFilterAsync(string text, CancellationToken cancellation) =>
+        Task.FromResult<Action?>(() => { if (_presenter != null) { _presenter.Filter = text; } });
+}

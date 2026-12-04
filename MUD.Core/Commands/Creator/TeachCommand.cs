@@ -13,6 +13,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "teach" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText
         {

@@ -10,6 +10,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "status" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Show your health, stamina, alacrity, experience and ability scores.\r\n \r\nSyntax: status"; }
 

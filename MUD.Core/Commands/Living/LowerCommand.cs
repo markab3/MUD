@@ -9,6 +9,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "lower", "unwield", "unhold" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Lower an item you are currently holding. It goes back to what you are carrying.\r\n \r\nSyntax: lower <item>"; }
 

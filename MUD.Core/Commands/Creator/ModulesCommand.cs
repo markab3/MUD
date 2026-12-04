@@ -26,6 +26,7 @@ namespace MUD.Core.Commands
         public string[] CommandKeywords { get => new string[] { "modules" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Creator; }
+        public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
         public string HelpText { get => "Admin only. Show and control the out-of-process modules. `list` shows every module and its state; `rescan` looks in the modules directory for new or changed modules (it never restarts a running one); `start`, `stop` and `restart` act on one module; `grants reload` re-reads the grants file and restarts the running modules whose grants changed (a module that is not running uses the new grants when it starts).\r\n\r\n" + Syntax; }
 
