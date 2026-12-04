@@ -118,7 +118,7 @@ namespace MUD.Tests
             World.Events.Resolver = NoEventHandlers.Instance;
             StateRepository = new FakeStateRepository();
             var store = new ModuleStateStore(StateRepository, _options, Clock);
-            Dispatcher = new ModuleDispatcher(Registry, World.Events, store, _options, Clock, id => { GameObject found; return _entities.TryGetValue(id, out found) ? found : null; }, Log);
+            Dispatcher = new ModuleDispatcher(Registry, World.Events, store, _options, Clock, id => { GameObject found; return _entities.TryGetValue(id, out found) ? found : null; }, Log, World.AllCommands);
             World.Events.Resolver = Dispatcher;
             ModuleEmitActions.Register(World.Events);
 

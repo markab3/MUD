@@ -134,7 +134,7 @@ namespace MUD.Tests
             string folder = Path.Combine(_modulesDirectory, name);
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, name);
-            string describe = "{\"name\":\"" + name + "\",\"version\":\"1.0\",\"contract_version\":1}";
+            string describe = "{\"name\":\"" + name + "\",\"version\":\"1.0\",\"contract_version\":" + MUD.Contracts.ContractVersion.Current + "}";
             File.WriteAllText(path, "#!/bin/bash\nif [ \"$1\" = \"--describe\" ]; then\ncat <<'JSON'\n" + describe + "\nJSON\nexit 0\nfi\n" + runBody + "\n");
             File.SetUnixFileMode(path, (UnixFileMode)0x1ED);
         }

@@ -200,6 +200,7 @@ namespace MUD.Modules.Sdk
                 Task pings = PingLoopAsync(client, reply.ConnectionId, lost);
 
                 if (_definition.OnStart != null) { await _definition.OnStart(context); }
+                await DeclareCommandsAsync(context, lost.Token);
                 await ReadyWhenSubscribedAsync(client, reply.ConnectionId, lost.Token);
                 _log("Module '" + _definition.Name + "' is ready.");
                 _ready.TrySetResult(true);
@@ -274,6 +275,12 @@ namespace MUD.Modules.Sdk
                     // refused. Run the start-up again, live (idempotent, D13): read the state the old instance left, reconcile, recreate timers.
                     _log("Core made this instance the live one; running the start-up again.");
                     if (_definition.OnStart != null) { await _definition.OnStart(context); }
+                    await DeclareCommandsAsync(context, cancel);
+                    return;
+                }
+                if (delivery.Command.Length > 0)
+                {
+                    await HandleCommandAsync(delivery, context, cancel);
                     return;
                 }
                 if (delivery.Name == "timer.fired" && delivery.Behavior == null)
@@ -327,6 +334,42 @@ namespace MUD.Modules.Sdk
             {
                 Interlocked.Increment(ref _handled);
             }
+        }
+
+        // ---- module commands (MODULES 5.4) ----
+
+        // Tells core which commands the module provides. Runs at start (before Ready) and when core activates this instance after a hand-over;
+        // a standby candidate is refused, which is expected and only logged. A command core refuses (its word is taken) is logged.
+        private async Task DeclareCommandsAsync(ModuleContext context, CancellationToken cancel)
+        {
+            if (_definition.Commands.Count == 0) { return; }
+            var request = new DeclareCommandsRequest { ConnectionId = context.ConnectionId };
+            foreach (ModuleCommand command in _definition.Commands.Values) { request.Commands.Add(command.ToDeclaration()); }
+            DeclareCommandsReply reply = await context.Client.DeclareCommandsAsync(request, cancellationToken: cancel);
+            if (!reply.Ok) { _log("Core did not take the command declaration: " + reply.Error); }
+            foreach (CommandRefusal refusal in reply.Refusals) { _log("Core refused the command '" + refusal.Keyword + "': " + refusal.Reason); }
+        }
+
+        // A typed line for one of the module's commands: Before, answered by SubmitVerdict. A line the command does not read is answered Allow, not handled.
+        private async Task HandleCommandAsync(CoreEvent delivery, ModuleContext context, CancellationToken cancel)
+        {
+            BehaviorResult result = BehaviorResult.Allow();
+            ModuleCommand command;
+            if (_definition.Commands.TryGetValue(delivery.Command, out command))
+            {
+                string[] arguments = command.ParseCommand(Payloads.GetText(delivery.Payload, "line") ?? string.Empty);
+                if (arguments != null) { result = await command.DoCommandAsync(new BehaviorCall(delivery), arguments, context) ?? BehaviorResult.Allow(); }
+            }
+            else
+            {
+                _log("A delivery named the command '" + delivery.Command + "', which this module does not provide: answered as not taken.");
+            }
+
+            var verdict = new VerdictRequest { ConnectionId = context.ConnectionId, EventId = delivery.EventId, Decision = result.Decision, Message = result.Message, Handled = result.Handled };
+            verdict.Emitted.AddRange(result.Emitted);
+            VerdictReply reply = await context.Client.SubmitVerdictAsync(verdict, cancellationToken: cancel);
+            if (!reply.Ok) { _log("Core did not count the verdict for '" + delivery.EventId + "': " + reply.Error); }
+            foreach (EmitRefusal refusal in reply.Refusals) { _log("core refused emitted event " + refusal.Index + " '" + refusal.EventName + "': " + refusal.Reason); }
         }
 
         // ---- the socket ----

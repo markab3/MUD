@@ -38,8 +38,8 @@ says so and exits with status 3.
 
 1. `Hello` with the token, `ContractVersion.Current`, the module version and the manifest built from the definition (D17, D24, D18).
    A refusal is logged with core's reason and the process exits with status 2.
-2. Opens `Subscribe`, runs `ModuleDefinition.Start` (the module reconciles), then calls `Ready` (retrying briefly until the stream is open),
-   so core's required-module gate (D21) opens only after reconciliation.
+2. Opens `Subscribe`, runs `ModuleDefinition.Start` (the module reconciles), declares the module's commands with `DeclareCommands` (when it has any, see "ModuleCommand" below), then calls `Ready` (retrying briefly until the stream is open),
+   so core's required-module gate (D21) opens only after reconciliation and registration.
 3. Pings every `PingInterval` (5 s by default; core treats 30 s of silence as hung). If pings keep failing for `ConnectionLossGrace` (15 s,
    a flagged default; the owner has not set the grace period, D20) or the stream ends, the process exits with status 1 and core's supervisor
    restarts it with backoff.
@@ -124,7 +124,7 @@ as a child process with its token in the environment.
 When core hands a running module over to a new build (MODULES 5.3b) the new process starts on *standby*: it says Hello, subscribes, runs `OnStart` and calls `Ready` like any start, but core refuses
 its `Emit` and `SetState` calls until it points the game at it (`GetState`, `ScheduleTimer` and `Ping` work). `ModuleContext.EmitAsync` and the helpers on it therefore return refusals and `SetStateAsync`
 throws `ModuleCallException` during that time, which every shipped module already handles (Desert and Temple log "state document ... was not saved" and go on). The first delivery after the switch is a
-`CoreEvent` named `module.activated` (no behavior); `ModuleRunner` answers it by running `OnStart` once more, now live. **Rule for module authors:** keep `OnStart` idempotent (it already must be, D13) and
+`CoreEvent` named `module.activated` (no behavior); `ModuleRunner` answers it by running `OnStart` once more, now live, and by declaring its commands again (a standby candidate's declaration is refused: core registers a command only from the live instance). **Rule for module authors:** keep `OnStart` idempotent (it already must be, D13) and
 do the world-changing part of the start-up in it, because it runs twice in a hand-over: once on standby (writes refused) and once live. Nothing else changes: the definition, the manifest, `Hello` and the
 contract number are the same. A module built with the previous SDK logs one "ignored" line for the message and keeps its standby state (see MODULES 5.3b).
 
@@ -180,6 +180,23 @@ MUD.Modules.<Name>/
   Today Hello holds 1 behavior, Desert 2 and Temple 2.
 - The module class keeps what is not one behavior's: the start-up reconciliation (D13, D74) and the timers, because they work on the state of all behaviors.
 - The wire contract and `--describe` do not depend on the layout: only the `source_file` of each behavior changes when a behavior moves (it names the file of the class).
+
+## ModuleCommand: a command the module provides (card t_3cf93e7a)
+
+A module can provide a command of the category `Learned` (MODULES 5.4; the only category there is). A command is one class, `ModuleCommand` (abstract), next to `ModuleBehavior`:
+
+| Member | Meaning |
+|---|---|
+| `Keywords` | The words that select the command. The first is its name (lower case); the rest are aliases. |
+| `HelpText` | What `help <word>` shows a living that knows the command. |
+| `Category` | `CommandCategory.Learned` (the default and the only one). |
+| `ParseCommand(line)` | Reads the typed line. Returns the arguments, or `null` when the line is not this command's (for example the verb with more words): the SDK then answers Allow, not handled, and core says "Command not recognized." |
+| `DoCommandAsync(call, arguments, context)` | Runs it for the actor (`call.Party("actor")`). Answers a `BehaviorResult`: normally `AllowAndHandled(message)` with `WithEmitted(...)` events, exactly as for a `command.entered` behavior. A null answer counts as Allow. |
+
+Register it in `Define` with `ModuleDefinition.Command(ModuleCommand)`; a second command with the same name throws. The module project keeps one file per command in a `Commands/` folder (as `Behaviors/` for behaviors; `HideCommand.cs` is the example).
+The runner declares the commands to core before `Ready` and again on `module.activated`; the delivery for a typed line has `CoreEvent.command` set instead of `behavior`, and the runner answers it with `SubmitVerdict` (handled, message, emitted events).
+The command runs one delivery at a time like every handler (D62). It must not assume the actor may use it: core only delivers the line of a living that knows the command. A refusal of a keyword (a core command or an earlier module already uses it) is logged by the runner as `Core refused the command '<word>': <reason>`.
+A module's `--describe` output lists no commands; they are declared on the wire. The harness (`ModuleTestHarness`) gives the world's command set to the dispatcher, so a test types a line through `Living.ResolveCommand` as `ThievesGuildModuleTests` does.
 
 ## Source file of a behavior (card t_30857e54)
 

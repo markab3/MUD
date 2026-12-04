@@ -73,8 +73,8 @@ namespace MUD.Core.Commands
             var commandTypes = assemblyToLoad.DefinedTypes.Where(t => t.ImplementedInterfaces.Any(i => i == typeof(ICommand)));
             foreach (TypeInfo currentType in commandTypes)
             {
-                // Skip AnonymousCommand. It is not intended to be an actual command without being instantiated and given delegates.
-                if (currentType.Name == "AnonymousCommand") { continue; }
+                // Skip AnonymousCommand and ModuleCommandProxy. Neither is a command without being instantiated and given its delegates or its module.
+                if (currentType.Name == "AnonymousCommand" || currentType.Name == "ModuleCommandProxy") { continue; }
                 ICommand newCommand = (ICommand)Activator.CreateInstance(currentType);
                 AddCommand(newCommand);
             }

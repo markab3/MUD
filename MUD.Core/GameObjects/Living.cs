@@ -414,8 +414,14 @@ namespace MUD.Core.GameObjects
         // once: inline when the answer is immediate, otherwise later on the game thread (parking has ended by then).
         internal void RunBefore(string eventName, IReadOnlyList<EventParty> parties, IReadOnlyDictionary<string, object> payload, bool sequential, Action<BeforeOutcome> afterwards)
         {
+            RunBefore(onComplete => _world.Events.BeginBefore(eventName, parties, payload, sequential, onComplete), afterwards);
+        }
+
+        // The same parking for a chain the caller starts itself (a module command's proxy starts its chain with BeginBeforeFor).
+        internal void RunBefore(Func<Action<BeforeOutcome>, BeforeChain> begin, Action<BeforeOutcome> afterwards)
+        {
             BeforeChain chain = null;
-            chain = _world.Events.BeginBefore(eventName, parties, payload, sequential, outcome =>
+            chain = begin(outcome =>
             {
                 if (chain != null) { _waitingChains.Remove(chain); }
                 afterwards(outcome);

@@ -4,6 +4,7 @@ using System.Linq;
 using Google.Protobuf.WellKnownTypes;
 using MongoDB.Bson;
 using MUD.Contracts;
+using MUD.Core.Commands;
 using MUD.Core.Events;
 using MUD.Core.GameObjects;
 using MUD.Data;
@@ -60,9 +61,19 @@ namespace MUD.Core.Modules
             public Struct Payload;
         }
 
+        /// <summary>What a living is told when a module command cannot be run now: the module is not connected and ready, or it did not answer in time.</summary>
+        public const string UnavailableMessage = "That command is unavailable right now.";
+
+        /// <summary>What a living is told when the module did not take the line of a command it declared (for example the verb with more words).</summary>
+        public const string NotRecognizedMessage = "Command not recognized.";
+
+        // The world's command set (World.AllCommands): module commands are registered here as proxies (MODULES 5.4). Null: the host has no world.
+        private readonly CommandSource _commands;
+
         public ModuleDispatcher(ModuleRegistry registry, EventDispatcher events, ModuleStateStore state, ModuleHostOptions options, IClock clock,
-            Func<string, GameObject> findEntity, Action<string> log = null)
+            Func<string, GameObject> findEntity, Action<string> log = null, CommandSource commands = null)
         {
+            _commands = commands;
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _events = events ?? throw new ArgumentNullException(nameof(events));
             _state = state ?? throw new ArgumentNullException(nameof(state));
@@ -225,18 +236,156 @@ namespace MUD.Core.Modules
             // delivery makes the call throw, which the Before chain counts as a miss under the hook's fail policy (D60).
             public void Begin(BeforeDelivery delivery)
             {
-                string eventId = delivery.DeliveryId.ToString();
-                TimeSpan deadline = _owner._events.Limits.BeforeChainDeadline;
-                CoreEvent message = _owner.BuildDelivery(eventId, delivery.Event, Phase.Before, delivery.Party, delivery.Entry, delivery.Hook, (uint)deadline.TotalMilliseconds);
-                lock (_owner._lock)
+                _owner.SendBefore(_connection, delivery, string.Empty);
+            }
+        }
+
+        // Writes one Before delivery to the connection's stream and remembers it until its verdict arrives. A queue that cannot take it
+        // makes the call throw. command is the name of the module command the line is for, or empty for a behavior entry.
+        private void SendBefore(ModuleConnection connection, BeforeDelivery delivery, string command)
+        {
+            string eventId = delivery.DeliveryId.ToString();
+            TimeSpan deadline = _events.Limits.BeforeChainDeadline;
+            CoreEvent message = BuildDelivery(eventId, delivery.Event, Phase.Before, delivery.Party, command.Length == 0 ? delivery.Entry : null, delivery.Hook, (uint)deadline.TotalMilliseconds);
+            message.Command = command;
+            lock (_lock)
+            {
+                _pending[eventId] = new Pending { Delivery = delivery, Connection = connection, ForgetAfter = _clock.Now + deadline + PendingGrace };
+            }
+            if (!connection.TryEnqueue(message))
+            {
+                lock (_lock) { _pending.Remove(eventId); }
+                DroppedDeliveries++;
+                throw new InvalidOperationException("module '" + connection.ModuleName + "' cannot take the delivery: its queue is full or its stream has ended");
+            }
+        }
+
+        // ---- module commands (MODULES 5.4) ----
+
+        /// <summary>
+        /// Game thread. Registers a proxy command in the world's command set for each command the module declares (CORE_API 7.8). A keyword that a core
+        /// command or another module's command already uses refuses that declaration (core wins), logged; declaring again the same command of the same
+        /// module only replaces its help text. Nothing is ever unregistered: a command stays known while its module is down or being replaced.
+        /// A standby candidate of a hand-over is refused (its SDK declares again when core activates it).
+        /// </summary>
+        public DeclareCommandsReply DeclareCommands(ModuleConnection connection, DeclareCommandsRequest request)
+        {
+            if (_commands == null) { return new DeclareCommandsReply { Ok = false, Error = "Core has no command set to register module commands in." }; }
+            if (connection.IsStandby) { return new DeclareCommandsReply { Ok = false, Error = StandbyRefusal }; }
+
+            var reply = new DeclareCommandsReply { Ok = true };
+            foreach (CommandDecl declared in request.Commands)
+            {
+                CommandRefusal refusal = RegisterCommand(connection.ModuleName, declared);
+                if (refusal == null) { continue; }
+                _registry.Logs.Report(connection.ModuleName, "Module '" + connection.ModuleName + "' command '" + refusal.Keyword + "' was refused: " + refusal.Reason);
+                reply.Refusals.Add(refusal);
+            }
+            return reply;
+        }
+
+        // Null when the declaration is registered (or replaced its own earlier one), otherwise the refusal.
+        private CommandRefusal RegisterCommand(string module, CommandDecl declared)
+        {
+            var keywords = new List<string>();
+            foreach (string keyword in declared.Keywords)
+            {
+                string word = (keyword ?? string.Empty).Trim().ToLowerInvariant();
+                if (word.Length == 0 || word.Any(char.IsWhiteSpace)) { return new CommandRefusal { Keyword = keyword ?? string.Empty, Reason = "a keyword must be one word" }; }
+                if (!keywords.Contains(word)) { keywords.Add(word); }
+            }
+            if (keywords.Count == 0) { return new CommandRefusal { Keyword = string.Empty, Reason = "a command needs at least one keyword" }; }
+            if (declared.Category != CommandCategory.Learned) { return new CommandRefusal { Keyword = keywords[0], Reason = "only the category Learned is supported" }; }
+
+            ModuleCommandProxy own = null;
+            foreach (string word in keywords)
+            {
+                ICommand existing;
+                if (!_commands.Commands.TryGetValue(word, out existing)) { continue; }
+                var proxy = existing as ModuleCommandProxy;
+                if (proxy != null && proxy.Module == module && proxy.Name == keywords[0]) { own = proxy; continue; }
+                return new CommandRefusal { Keyword = word, Reason = proxy == null ? "a core command already uses that word" : "module '" + proxy.Module + "' declared that word first" };
+            }
+
+            if (own != null) { own.HelpText = declared.HelpText ?? string.Empty; return null; }
+            _commands.AddCommand(new ModuleCommandProxy(this, module, keywords.ToArray(), declared.HelpText ?? string.Empty));
+            return null;
+        }
+
+        /// <summary>
+        /// Game thread. Runs a line for a module command (the proxy's DoCommand). The module is found by name now, so a hand-over's switch is followed
+        /// without a gap. The living is parked on a one-handler Before chain while the module answers, so its further lines wait in order (CommandQueue).
+        /// </summary>
+        internal void RunCommand(ModuleCommandProxy command, Living actor, string line)
+        {
+            ModuleConnection connection = _registry.FindByModule(command.Module);
+            if (connection == null || connection.IsClosed || !connection.IsReady || !connection.IsSubscribed)
+            {
+                actor.ReceiveMessage(UnavailableMessage);
+                return;
+            }
+
+            var parties = new List<EventParty>();
+            var asking = new EventParty("actor", actor);
+            parties.Add(asking);
+            if (actor.CurrentLocation != null) { parties.Add(new EventParty("room", actor.CurrentLocation)); }
+            var payload = new Dictionary<string, object> { { "line", line } };
+            var entry = new MUD.Core.Behaviors.BehaviorRef(BehaviorHooks.CommandEntered, command.Module, CommandTypePrefix + command.Name);
+            var handler = new CommandHandler(this, command);
+
+            actor.RunBefore(onComplete => _events.BeginBeforeFor(EventNames.CommandEntered, parties, payload, asking, entry, BehaviorHooks.CommandEntered, handler, onComplete), outcome =>
+            {
+                switch (outcome.Result)
                 {
-                    _owner._pending[eventId] = new Pending { Delivery = delivery, Connection = _connection, ForgetAfter = _owner._clock.Now + deadline + PendingGrace };
+                    case BeforeResult.Cancelled:
+                        actor.ReceiveMessage("You stop.");
+                        break;
+                    case BeforeResult.Refused:
+                        actor.ReceiveMessage(UnavailableMessage);
+                        break;
+                    case BeforeResult.Denied:
+                        if (!string.IsNullOrEmpty(outcome.Message)) { actor.ReceiveMessage(outcome.Message); }
+                        break;
+                    default:
+                        if (outcome.Handled) { if (!string.IsNullOrEmpty(outcome.Message)) { actor.ReceiveMessage(outcome.Message); } }
+                        else { actor.ReceiveMessage(outcome.TimedOut > 0 || handler.CouldNotAsk ? UnavailableMessage : NotRecognizedMessage); }
+                        break;
                 }
-                if (!_connection.TryEnqueue(message))
+            });
+        }
+
+        // The type the proxy's chain names for the miss count and the fail policy ("command:" and the command's name); never stored on an entity.
+        private const string CommandTypePrefix = "command:";
+
+        // The handler of a module command's chain: it finds the module's connection by name each time it is asked.
+        private sealed class CommandHandler : IEventHandler, IBeforeHandler
+        {
+            private readonly ModuleDispatcher _owner;
+            private readonly ModuleCommandProxy _command;
+
+            public CommandHandler(ModuleDispatcher owner, ModuleCommandProxy command)
+            {
+                _owner = owner;
+                _command = command;
+            }
+
+            // True when the line could not be given to the module (it is gone or its queue is full): the chain counts a miss and the living is told so.
+            public bool CouldNotAsk { get; private set; }
+
+            public void Handle(EventDelivery delivery) { }
+
+            public void Begin(BeforeDelivery delivery)
+            {
+                ModuleConnection connection = _owner._registry.FindByModule(_command.Module);
+                try
                 {
-                    lock (_owner._lock) { _owner._pending.Remove(eventId); }
-                    _owner.DroppedDeliveries++;
-                    throw new InvalidOperationException("module '" + _connection.ModuleName + "' cannot take the delivery: its queue is full or its stream has ended");
+                    if (connection == null || connection.IsClosed) { throw new InvalidOperationException("module '" + _command.Module + "' is not connected"); }
+                    _owner.SendBefore(connection, delivery, _command.Name);
+                }
+                catch (InvalidOperationException)
+                {
+                    CouldNotAsk = true;
+                    throw;
                 }
             }
         }

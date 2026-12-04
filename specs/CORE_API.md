@@ -194,6 +194,7 @@ the authentication and capability checks of section 1.
 | `SetState` / `GetState` | Module-state document (D12): key -> document; read on start | `SetState` is the wire form of a `state.set` event (G1) |
 | `ScheduleTimer` / `CancelTimer` | Core calls back later with `timer.fired` | Wire form of `timer.schedule` (D11); minimum interval and count **not set** |
 | `Log` | Structured line into core's log with module and trace id | Rate limit **not set** |
+| `DeclareCommands` | Contract version 2 (7.6): the commands the module provides (keywords, help text, category `Learned`) | Registered as proxies in `World.AllCommands` on the game thread; refused one by one on a collision (core wins); a standby instance is refused; sent before `Ready` and again on `module.activated` |
 
 Reads of world state beyond the snapshot a delivery carries (`GetEntity`, area queries) are **not decided** (G11): D16 lists
 "verdicts, state, timers, emit" only. The worked examples therefore use only what deliveries carry plus the module's own state
@@ -430,7 +431,7 @@ Mapping between today's web types and these RPCs is intentional: `RoomDetail`, `
 
 Strict equality. Every module (and front end) sends a contract version number in its first call; core refuses any mismatch with a
 clear error logging both versions. The field exists from day one so additive-only or a range can replace strict equality later.
-Contract changes are expected to be infrequent (generic string events, data-driven behaviors), with churn mostly in phases 3-5.
+Contract changes are expected to be infrequent (generic string events, data-driven behaviors), with churn mostly in phases 3-5. The number is 2 since module commands (7.6).
 Module data schema versions are the module's business: they travel in `BehaviorRef.SchemaVersion` and inside component data (D10).
 
 ### 7.5 Deadlines, backpressure, reconnect
@@ -440,6 +441,14 @@ Module data schema versions are the module's business: they travel in `BehaviorR
 - The stream has no deadline; `deadline_ms` on Before deliveries is a field. A verdict arriving after it is dropped (2.5).
 - Modules exit after a grace period if the core connection is lost (D20). Core restart: the child is killed with core; a surviving
   module fails to connect and exits. Front ends close connections with "world is restarting" and clients reconnect (D29).
+
+### 7.6 Module commands (contract version 2, card t_3cf93e7a)
+
+`ContractVersion.Current` is 2. Additions, all in `module.proto`: the rpc `DeclareCommands(DeclareCommandsRequest) returns (DeclareCommandsReply)`; the messages `CommandDecl` (`keywords`, `help_text`, `category`), `CommandRefusal`
+and the enum `CommandCategory` (`COMMAND_CATEGORY_LEARNED`); and `CoreEvent.command` (field 12), set instead of `behavior` on the Before delivery of a typed line for a module command (`name` `command.entered`, `hook` `command.entered`,
+`payload.line`, parties actor and room). Nothing earlier changed. Core keeps one `ModuleCommandProxy` per declared command in `World.AllCommands`, category `Learned`, so command resolution, `commands`, `help` and learned-command matching
+(ARCHITECTURE_V2 2.3a) need no special case; running it parks the living on a one-handler Before chain (2.3), and the module's answer is a `SubmitVerdict` as for any `command.entered` handler. A module that is not connected and Ready answers
+"That command is unavailable right now."; the proxy is never unregistered. Full rules: MODULES.md 5.4.
 
 ## 8. .NET 8 specifics (what was verified and what was not)
 

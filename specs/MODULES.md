@@ -218,14 +218,14 @@ Not run: all of this was tested with shell-script stand-in modules and a real Un
 
 Owner request: a module that is running gets a new build (a component deploy puts it in a NEW release folder and switches `current`) without a gap: start the new
 process, make sure it starts, point the game at it, kill the old one. This is the 5.3a overlap with three differences: the new process starts from a different
-folder, it connects in STANDBY, and the switch is made on the game thread. Nothing in the Hello contract changes (`contract_version` stays 1, see "Contract" below).
+folder, it connects in STANDBY, and the switch is made on the game thread. Nothing in the Hello contract changes (see "Contract" below; the number is 2 since module commands, 5.4: a new instance declares its commands after the switch).
 
 **Request.** The admin rpc `StartModuleHandOver(ModuleRequest)` carries only a module name (`ModuleRequest` has a token and a name and nothing else). Core finds the new
 build itself: `<deploy root>/current` (`WorldSettings:Update:DeployRoot`) resolved to its release folder, then `modules/<name>/<name>`. No request field reaches a path or a command line.
 
 **Checks (all before anything starts; a refusal changes nothing).** The module must be known, `Ready` and running (a stopped, failed, starting or stopping module is not
 handed over; one that is not enabled and not running is "build only": the build exists in the release and nothing runs from it, and the rpc says so). The new folder must
-exist, the file must be executable, `--describe` must run and parse, name the module and carry contract version 1. If the running build and the new build are the same
+exist, the file must be executable, `--describe` must run and parse, name the module and carry the current contract version (2 since module commands, 5.4). If the running build and the new build are the same
 build (same release folder, or an equal source tree in the two manifests, or an equal commit in the two build stamps) the answer is `NO_CHANGE` "already the running version".
 One hand-over runs at a time (a second request is refused as busy; so is an overlapping `restart` of the same module, and the other way round). Core needs the game
 thread runner and the deploy root (`WorldSettings:Update:DeployRoot`, default `~/.local/share/mud`); without them hand-over is refused with a fixed message.
@@ -288,8 +288,9 @@ connection.
 
 **Contract.** No new proto message or field is used by modules: `module.activated` is an ordinary `CoreEvent` delivery (name, no behavior, After phase, empty payload) on the existing stream,
 `timer.fired` being the precedent. Section 5 of this file and D24 make `contract_version` the strict-equality number of the Hello contract; the Hello contract is unchanged, an old module
-still says Hello and Ready exactly as before (it does not know it is on standby; its refused writes are logged by its own error handling), and an old core never sends the message. So no
-version bump. `StartModuleHandOver` is an additive rpc on the admin service (website to core), which has its own forward-compatible rule (new rpcs are additive).
+still says Hello and Ready exactly as before (it does not know it is on standby; its refused writes are logged by its own error handling), and an old core never sends the message. So that
+message needed no version bump. (Contract version 2, module commands, 5.4, is a separate change: the activation message also makes the SDK declare its commands again, and a standby candidate's
+declaration is refused until the switch.) `StartModuleHandOver` is an additive rpc on the admin service (website to core), which has its own forward-compatible rule (new rpcs are additive).
 
 Not run with the real Desert and Temple modules against live state: see the pull request and DEPLOYMENT.md "Not verified".
 
@@ -306,7 +307,20 @@ The Modules page (`/creator/modules`) lists the modules of the configured branch
   (reported as "Deployed; not enabled, not started." / "Deployed; not running."). `SupervisorModuleControl.IsEnabled` answers the enabled question (a host with no list enables every module found).
 - **One at a time.** The update of several modules hands them over sequentially in alphabetical order, each finished (ok or failed) before the next; a failure leaves that module on its old build and the others go on.
 
-### 5.4 Data lifetimes in one sentence
+### 5.4 Module-declared commands (card t_3cf93e7a, owner direction 2026-12-03)
+
+Commands are the unit of behavior; a module can provide one. Core scans its own assemblies for `ICommand`, and a module is another process that cannot hand core a class, so the module **declares** its commands and core keeps a **proxy** for each. Modules such as thievesguild are assumed to be running and available; nothing here is designed for operating without one. The first module command is `hide` (MODULE_THIEVESGUILD.md).
+
+- **Contract version 2.** New rpc `DeclareCommands(DeclareCommandsRequest) -> DeclareCommandsReply` (`CommandDecl`: `keywords`, `help_text`, `category`; category `COMMAND_CATEGORY_LEARNED` is the only one), and a new string field `CoreEvent.command` (12). `ContractVersion.Current` is 2: the constant's own note says to raise it with every `.proto` change, and a module that declares commands needs a core that serves the rpc (a core of version 1 would answer `Unimplemented`). Every earlier message and field is unchanged and keeps its meaning; a module built for version 1 is refused at Hello (strict equality, D24), as the rule says. The shipped modules are rebuilt from the same commit.
+- **Declaring.** `ModuleRunner` calls `DeclareCommands` after `Subscribe` and `OnStart` and before `Ready` (so a required module is Ready only once its commands are registered), and again when the instance receives `module.activated` after a hand-over. A restart is a new start, so it declares again. A standby candidate's call is refused (`ok = false`, "standby"; the SDK logs it); its declaration after the switch is the one that counts. Core runs the call on the game thread through the module-call queue, so registration happens on the game thread.
+- **Proxy.** For each declared command core adds a `ModuleCommandProxy` (`MUD.Core/Modules`) to `World.AllCommands`, category `Learned`. So `ResolveCommand`, `commands`, `help` and the learned-command matching (CORE_API 2.3a) treat it with no special case: a living reaches it only through its own `KnownCommands`, creators and admins included. The proxy holds no connection: the module is found by name when a line is run, so a hand-over's switch (5.3b) is followed in one step with no gap and no second registration.
+- **Running a line.** `DoCommand` starts a one-handler sequential Before chain on the event `command.entered` (`EventDispatcher.BeginBeforeFor`) and parks the living on it exactly as a `command.entered` behavior chain does (`Living.RunBefore`): the living's further lines wait in order ("Command queued."), `stop` ends the wait ("You stop."), and the chain has the usual per-hop deadline. The delivery is a `CoreEvent` with `command` set to the command's name (its first keyword), `phase` BEFORE, `payload.line` the typed line and `parties` the actor and the room. The module answers with `SubmitVerdict`: `handled` with a message and emitted events, which go through the same capability checks, quota and refusals as any verdict (D61). A delivery with `handled` unset (the module did not take the line, for example `hide sword`) is answered "Command not recognized."; a miss (deadline, queue full) is answered "That command is unavailable right now."
+- **Module down.** A stop, a crash or a restart does **not** unregister anything: the keyword stays in the living's list and in `commands`, and a line for it is answered "That command is unavailable right now." at once, without parking, while the module is not connected and Ready. A thief does not lose a command because a process restarted.
+- **Collisions.** A declaration whose keyword is already used by a core command or by an earlier module is refused for that command only (core wins, then first come), logged in the module's log (`Module 'x' command 'y' was refused: ...`) and listed in the reply; the module's other commands are registered. Declaring again the same command of the same module only replaces its help text.
+- **Capabilities.** The command path needs nothing beyond what a behavior needs: the verdict's message is shown by core without `emit:message.send`, and the module's emitted events need their own `emit:<name>` grants as before. Hide needs `emit:living.conceal`, which the module already requests; `module-grants.yaml` is not touched.
+- **Behaviors are unaffected.** A command is not a behavior: it has no entry on any entity, appears in no behavior catalogue and has no dormant state. The `(Module, Type)` dictionary, `command.entered` entries and `SubmitVerdict.handled` work as before (D63).
+
+### 5.5 Data lifetimes in one sentence
 
 Module data belongs to the world, not to the process: stopping a module never deletes world data; the module's live effects simply stop being maintained.
 
@@ -625,6 +639,6 @@ fails its own fields) is dropped per entry with one log line and never stops the
 ## 12. Module project layout (card t_1e3bebce)
 
 Every module project has the same shape: `<Name>Module.cs` (wiring: name, capabilities, registration of its behaviors, its own start and timers), settings in a module-level file if it has any,
-and a `Behaviors/` folder with one `ModuleBehavior` file per behavior type; `State/` holds a state type only when several behaviors share it. The sections 7 and 8 above describe what the
-desert and temple modules do; the files are listed in MODULE_DESERT.md and MODULE_TEMPLE.md; the thieves guild module (one command, hide, for members) is in MODULE_THIEVESGUILD.md. The abstraction and the rules for subfolders are in MODULE_SDK.md ("ModuleBehavior and the
+a `Behaviors/` folder with one `ModuleBehavior` file per behavior type and a `Commands/` folder with one `ModuleCommand` file per command (5.4); `State/` holds a state type only when several behaviors share it. The sections 7 and 8 above describe what the
+desert and temple modules do; the files are listed in MODULE_DESERT.md and MODULE_TEMPLE.md; the thieves guild module (one command, hide, a learned command; 5.4) is in MODULE_THIEVESGUILD.md. The abstraction and the rules for subfolders are in MODULE_SDK.md ("ModuleBehavior and the
 module project layout"). The wire contract (manifest, `--describe`, deliveries) does not depend on the layout.

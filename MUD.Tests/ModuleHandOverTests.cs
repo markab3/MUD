@@ -58,7 +58,7 @@ namespace MUD.Tests
 
         private string ModulesOf(string release) { return Path.Combine(_deploy, "releases", release, "modules"); }
 
-        private static string Describe(string name, string version, uint contract = 1, string display = null)
+        private static string Describe(string name, string version, uint contract = MUD.Contracts.ContractVersion.Current, string display = null)
         {
             return "{\"name\":\"" + (display ?? name) + "\",\"version\":\"" + version + "\",\"contract_version\":" + contract + ",\"required\":false}";
         }

@@ -34,6 +34,9 @@ service ModuleHost {
   rpc QueryEntities(QueryEntitiesRequest) returns (QueryEntitiesReply);
   // Structured line into the core log.
   rpc Log(LogRequest) returns (Ack);
+  // The commands this module provides (contract version 2). Sent after Subscribe and before Ready, and again when core activates
+  // the instance after a hand-over. Core keeps a proxy command for each declared keyword; a standby instance is refused.
+  rpc DeclareCommands(DeclareCommandsRequest) returns (DeclareCommandsReply);
 }
 
 // ---- handshake ----
@@ -109,6 +112,9 @@ message CoreEvent {
   // Immutable snapshots with CORE components only (D57).
   repeated PartySnapshot parties = 10;
   google.protobuf.Struct payload = 11;
+  // Contract version 2. Set instead of behavior when the delivery is a typed line for one of the module's declared commands: the name
+  // (first keyword) of the command. The line is payload.line; the phase is BEFORE and the module answers with SubmitVerdict (handled).
+  string command = 12;
 }
 
 message BehaviorRef {
@@ -234,4 +240,38 @@ message LogRequest {
   string level = 2;
   string text = 3;
   string trace_id = 4;
+}
+
+// ---- module commands (contract version 2) ----
+
+// The category of a declared command. Only Learned exists: a living can use the command only when its known commands list names it.
+enum CommandCategory {
+  COMMAND_CATEGORY_UNSPECIFIED = 0;
+  COMMAND_CATEGORY_LEARNED = 1;
+}
+
+message CommandDecl {
+  // The words that select the command. The first one is its name: it is what a delivery's command field carries.
+  repeated string keywords = 1;
+  string help_text = 2;
+  CommandCategory category = 3;
+}
+
+message DeclareCommandsRequest {
+  string connection_id = 1;
+  // The module's whole list. Declaring again points core's commands for these keywords at this connection; it never removes a keyword.
+  repeated CommandDecl commands = 2;
+}
+
+message CommandRefusal {
+  string keyword = 1;
+  string reason = 2;
+}
+
+// ok is false only when the whole call was refused (a standby instance). A keyword that collides with a core command or another
+// module's command is refused on its own and listed; the rest are registered.
+message DeclareCommandsReply {
+  bool ok = 1;
+  string error = 2;
+  repeated CommandRefusal refusals = 3;
 }
