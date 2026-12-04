@@ -102,8 +102,8 @@ with NPCs. NPCs carry wounds too (decision 2 applies to a living), so the wound 
 **Built:** `Living.AgeWounds()` is the clock, called from `Living.DoHeartbeat` (so for every player on the world heartbeat). NPCs have no
 heartbeat entry, so `World.WoundedNpcs` (runtime only) holds the NPCs that carry wounds; `Living.AddWound` adds an NPC to it, and
 `World.doHeartbeat` calls `AgeWounds` on each member, after `Combat.Heartbeat`, dropping an NPC when its last wound has ended. `NPC.RemoveFromWorld`
-also drops it. Differences from the order above, none in the result: the bleed wound is added before the ticking wound is aged and a wound added
-heartbeat. A wound whose type is missing from the library is removed without a message.
+also drops it. The order is as specified: the bleed wound is added before the ticking wound is aged, and a wound added this way is not aged in
+that heartbeat. A wound whose type is missing from the library is removed without a message.
 When a wound heals, its type's `healed` text (if any) goes to the living. An NPC would only be aged if it was given a wound in this run: no NPC
 is stored today, so an NPC loaded with stored wounds is not in the set (Open point 4 for NPCs is therefore only the runtime case).
 
