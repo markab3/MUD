@@ -78,6 +78,8 @@ namespace MUD.Core.Administration
         }
 
         private readonly IAdminHost _host;
+        // The keywords of the commands of the category Learned (what a player's list of known commands may hold).
+        private readonly Func<IEnumerable<string>> _learnedCommands;
         private readonly IPlayerRepository _players;
         private readonly IRoomRepository _rooms;
         private readonly IAuditRepository _audit;
@@ -90,8 +92,9 @@ namespace MUD.Core.Administration
 
         public AdminApi(IAdminHost host, IPlayerRepository players, IRoomRepository rooms, IAuditRepository audit,
             AdminSessions sessions, IClock clock, Action<string> log, Func<int, int> random = null, IModuleControl modules = null,
-            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null)
+            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null, Func<IEnumerable<string>> learnedCommands = null)
         {
+            _learnedCommands = learnedCommands ?? (() => new string[0]);
             _seedMaps = seedMaps;
             _areas = areas;
             _itemTemplates = itemTemplates;
@@ -754,6 +757,25 @@ namespace MUD.Core.Administration
                 return invalid;
             }
 
+            // The whole list of known commands comes with every edit: words are trimmed and lower-cased, blanks and repeats dropped (order kept).
+            // Each must be a learned command.
+            var requestedWords = new List<string>();
+            var unknownWords = new List<string>();
+            List<string> learned = _learnedCommands().ToList();
+            foreach (string typed in request.KnownCommands)
+            {
+                string word = (typed ?? string.Empty).Trim().ToLowerInvariant();
+                if (word.Length == 0 || requestedWords.Contains(word)) { continue; }
+                requestedWords.Add(word);
+                if (!learned.Contains(word)) { unknownWords.Add(word); }
+            }
+            if (unknownWords.Count > 0)
+            {
+                var unknown = new UpdatePlayerReply { Result = AdminResult.Invalid, Player = current };
+                foreach (string word in unknownWords) { unknown.Errors.Add(AdminPlayerValidator.Error("KnownCommands", "There is no learned command called " + word + ".")); }
+                return unknown;
+            }
+
             var set = new BsonDocument();
             var rows = new List<AuditChange>();
             DiffOptionalText(rows, set, PlayerFields.ShortDescription, target.ShortDescription, checkedPlayer.Short);
@@ -763,6 +785,12 @@ namespace MUD.Core.Administration
             DiffOptionalText(rows, set, PlayerFields.Class, target.Class, checkedPlayer.Class);
             DiffOptionalText(rows, set, PlayerFields.Guild, target.Guild, checkedPlayer.Guild);
             bool textChanged = rows.Count > 0;
+            bool knownChanged = !target.KnownCommands.SequenceEqual(requestedWords);
+            if (knownChanged)
+            {
+                set[PlayerFields.KnownCommands] = new BsonArray(requestedWords);
+                rows.Add(new AuditChange(PlayerFields.KnownCommands, new BsonArray(target.KnownCommands), new BsonArray(requestedWords)));
+            }
             if (retiredChange.HasValue)
             {
                 set[PlayerFields.Retired] = retiredChange.Value;
@@ -786,6 +814,7 @@ namespace MUD.Core.Administration
             if (!written) { return new UpdatePlayerReply { Result = AdminResult.Failed, Player = current }; }
 
             // Persisted; now the live object follows. Player.Save never writes these fields, so a later save cannot undo the edit.
+            if (knownChanged) { target.KnownCommands = requestedWords.ToArray(); }
             if (textChanged)
             {
                 target.ShortDescription = checkedPlayer.Short;
@@ -1527,6 +1556,7 @@ namespace MUD.Core.Administration
                 Gender = player.Gender ?? string.Empty,
                 Class = player.Class ?? string.Empty,
                 Guild = player.Guild ?? string.Empty,
+                KnownCommands = { player.KnownCommands },
                 Retired = player.Retired,
                 Role = RoleOf(player)
             };

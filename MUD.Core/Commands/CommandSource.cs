@@ -34,6 +34,12 @@ namespace MUD.Core.Commands
             return new CommandSource(new Dictionary<string, ICommand>(Commands.Where(c => subset.Contains(c.Key))));
         }
 
+        // The keywords of the commands of the category Learned: the words a living can be taught.
+        public IEnumerable<string> LearnedKeywords()
+        {
+            return Commands.Where(c => c.Value.CommandCategory == CommandCategories.Learned).Select(c => c.Key);
+        }
+
         public ICommand GetCommand(string commandKeyword)
         {
             return Commands[commandKeyword];

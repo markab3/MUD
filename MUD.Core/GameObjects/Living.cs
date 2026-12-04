@@ -105,7 +105,18 @@ namespace MUD.Core.GameObjects
         public string Guild { get { return _guild; } set { _guild = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); } }
         private string _guild;
 
-        public string[] KnownCommands { get; set; }
+        // The command words this living knows, in the order they were learned. Commands of the category Learned are matched only against this
+        // list (Living.ResolveCommand). Stored with the living as "KnownCommands"; none stored (or a stored null) reads as empty.
+        public string[] KnownCommands { get { return _knownCommands ?? (_knownCommands = new string[0]); } set { _knownCommands = value ?? new string[0]; } }
+        private string[] _knownCommands;
+
+        /// <summary>Adds a command word at the end of the list. A word already in the list is left alone. True when it was added.</summary>
+        public bool LearnCommand(string word)
+        {
+            if (KnownCommands.Contains(word)) { return false; }
+            KnownCommands = KnownCommands.Concat(new[] { word }).ToArray();
+            return true;
+        }
 
         public List<InventoryItem> Inventory { get { return _inventory ?? (_inventory = new List<InventoryItem>()); } set { _inventory = value; } }
         private List<InventoryItem> _inventory;

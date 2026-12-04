@@ -388,6 +388,8 @@ message PlayerDetail {
   AdminRole role = 9;
   // The guild name; empty means none. Added after the other fields (additive).
   string guild = 10;
+  // The command words the player knows, in order. Added after the other fields (additive).
+  repeated string known_commands = 11;
 }
 
 message ListPlayersRequest {
@@ -430,6 +432,8 @@ message UpdatePlayerRequest {
   optional AdminRole role = 9;
   // The guild name; empty means none (as for class). Added after the other fields (additive).
   string guild = 10;
+  // The command words the player should know, in order; each must be a learned command. Always the whole list: empty clears it.
+  repeated string known_commands = 11;
 }
 
 message UpdatePlayerReply {

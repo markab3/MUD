@@ -43,6 +43,8 @@ public sealed class PlayerEditPresenter
     public string? Gender { get; set; }
     public string? Class { get; set; }
     public string? Guild { get; set; }
+    // The known commands as plain words, one per line (what the page's text box holds); core validates them against the learned commands.
+    public string? KnownCommands { get; set; }
     public bool Retired { get; set; }
     public AccountRole Role { get; set; }
 
@@ -113,7 +115,7 @@ public sealed class PlayerEditPresenter
         var d = DraftOffer;
         DraftOffer = null;
         if (d == null) { return; }
-        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class; Guild = d.Guild;
+        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class; Guild = d.Guild; KnownCommands = d.KnownCommands;
         // A role or retired flag the editor may not set is not taken from a draft; core would refuse it anyway.
         if (CanSetRetired) { Retired = d.Retired; }
         if (CanSetRole) { Role = d.Role == AccountRole.Admin ? Role : d.Role; }
@@ -148,6 +150,7 @@ public sealed class PlayerEditPresenter
                 Retired = Retired,
                 Role = ToAdminRole(Role),
             };
+            request.KnownCommands.AddRange((KnownCommands ?? string.Empty).Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0));
             var reply = await _playerClient.UpdatePlayerAsync(_token, request, cancellation);
             switch (reply.Result)
             {
@@ -209,6 +212,7 @@ public sealed class PlayerEditPresenter
         Gender = player.Gender;
         Class = player.Class;
         Guild = player.Guild;
+        KnownCommands = string.Join('\n', player.KnownCommands);
         Retired = player.Retired;
         Role = SessionAuthentication.RoleFrom(player.Role);
         Describe(player);

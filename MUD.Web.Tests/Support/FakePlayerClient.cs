@@ -74,6 +74,8 @@ public class FakePlayerClient : IPlayerClient
                 current.Gender = request.Gender;
                 current.Class = request.Class;
                 current.Guild = request.Guild;
+                current.KnownCommands.Clear();
+                current.KnownCommands.AddRange(request.KnownCommands);
                 if (request.HasRetired) { current.Retired = request.Retired; }
                 if (request.HasRole) { current.Role = request.Role; }
                 Players[request.NameKey] = current;
