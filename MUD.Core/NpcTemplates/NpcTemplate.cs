@@ -46,9 +46,6 @@ namespace MUD.Core.NpcTemplates
                 TemplateId = Id,
                 TemplateVersion = Version,
             };
-            npc.Health = npc.MaxHealth;
-            npc.Stamina = npc.MaxStamina;
-            npc.Alacrity = npc.MaxAlacrity;
             return npc;
         }
     }

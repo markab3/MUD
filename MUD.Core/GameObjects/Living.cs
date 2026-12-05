@@ -8,6 +8,7 @@ using MUD.CoreApi;
 using MUD.Core.Commands;
 using MUD.Core.Events;
 using MUD.Core.Formatting;
+using MUD.Core.Wounds;
 
 namespace MUD.Core.GameObjects
 {
@@ -37,33 +38,86 @@ namespace MUD.Core.GameObjects
 
         private MUD.Core.Components.Roles _roles;
 
-        // ---- Vitals, experience and ability scores (specs/ARCHITECTURE_V2.md, "Vitals and conditions") ----
-        // Plain stored properties; nothing uses them yet (no damage, regeneration, death or stat effects).
-        // A stored document without these fields must get the defaults, not zero: the driver would otherwise fill
-        // default(T), so each property carries [BsonDefaultValue] (which the class map applies for a missing element). Setters clamp rather than throw: a Max is kept within 1..1000, a current value within
-        // 0..its Max, experience at 0 or more. Ability scores are bytes, so 0..255 by type.
+        // ---- Vitals, experience and ability scores (specs/ARCHITECTURE_V2.md, "Vitals and conditions"; specs/WOUNDS.md) ----
+        // The maximums are stored. The current values are DERIVED and never stored: the maximum minus the sum of the effects of the active
+        // wounds, kept within 0..the maximum (specs/WOUNDS.md section 4). A stored document that still carries Health, Stamina or Alacrity
+        // loads (extra elements are ignored) and the values are dropped when it is next written.
+        // A stored document without the maximums must get the defaults, not zero: the driver would otherwise fill
+        // default(T), so each property carries [BsonDefaultValue] (which the class map applies for a missing element). Setters clamp rather than throw: a Max is kept within 1..1000,
+        // experience at 0 or more. Ability scores are bytes, so 0..255 by type.
         public const short VitalScale = 1000;
         public const byte DefaultAbilityScore = 10;
 
         private short _maxHealth = VitalScale, _maxStamina = VitalScale, _maxAlacrity = VitalScale;
-        private short _health = VitalScale, _stamina = VitalScale, _alacrity = VitalScale;
         private long _experience;
 
         private static short ClampMax(short value) { return value < 1 ? (short)1 : value > VitalScale ? VitalScale : value; }
-        private static short ClampCurrent(short value, short max) { return value < 0 ? (short)0 : value > max ? max : value; }
 
         [BsonDefaultValue((short)1000)]
-        public short MaxHealth { get { return _maxHealth; } set { _maxHealth = ClampMax(value); _health = ClampCurrent(_health, _maxHealth); } }
+        public short MaxHealth { get { return _maxHealth; } set { _maxHealth = ClampMax(value); } }
+        [BsonIgnore]
+        public short Health { get { return Vital(_maxHealth, type => type.Health); } }
         [BsonDefaultValue((short)1000)]
-        public short Health { get { return _health; } set { _health = ClampCurrent(value, _maxHealth); } }
+        public short MaxStamina { get { return _maxStamina; } set { _maxStamina = ClampMax(value); } }
+        // Fatigue, as `score` calls it.
+        [BsonIgnore]
+        public short Stamina { get { return Vital(_maxStamina, type => type.Fatigue); } }
         [BsonDefaultValue((short)1000)]
-        public short MaxStamina { get { return _maxStamina; } set { _maxStamina = ClampMax(value); _stamina = ClampCurrent(_stamina, _maxStamina); } }
-        [BsonDefaultValue((short)1000)]
-        public short Stamina { get { return _stamina; } set { _stamina = ClampCurrent(value, _maxStamina); } }
-        [BsonDefaultValue((short)1000)]
-        public short MaxAlacrity { get { return _maxAlacrity; } set { _maxAlacrity = ClampMax(value); _alacrity = ClampCurrent(_alacrity, _maxAlacrity); } }
-        [BsonDefaultValue((short)1000)]
-        public short Alacrity { get { return _alacrity; } set { _alacrity = ClampCurrent(value, _maxAlacrity); } }
+        public short MaxAlacrity { get { return _maxAlacrity; } set { _maxAlacrity = ClampMax(value); } }
+        [BsonIgnore]
+        public short Alacrity { get { return Vital(_maxAlacrity, type => type.Alacrity); } }
+
+        // ---- Wounds (specs/WOUNDS.md) ----
+        // The active wounds, stored with the living ("wounds"); none stored reads as empty. A wound whose type is not in the wound library
+        // contributes nothing and is dropped at the next heartbeat.
+        [BsonElement("wounds")]
+        public List<Wound> Wounds { get { return _wounds ?? (_wounds = new List<Wound>()); } set { _wounds = value; } }
+        private List<Wound> _wounds;
+
+        private short Vital(short max, Func<WoundType, short> effect)
+        {
+            int value = max;
+            WoundLibrary library = _world == null ? null : _world.WoundTypes;
+            // A living without wounds never consults the library.
+            if (library != null && Wounds.Count > 0)
+            {
+                foreach (Wound wound in Wounds.ToList())
+                {
+                    WoundType type = library.Get(wound.Type);
+                    if (type != null) { value += effect(type); }
+                }
+            }
+            return (short)(value < 0 ? 0 : value > max ? max : value);
+        }
+
+        /// <summary>Adds a wound of the type with its full duration. Adding the same type again stacks: each wound lasts its own time.</summary>
+        public void AddWound(WoundType type)
+        {
+            Wounds.Add(new Wound { Type = type.Id, Remaining = type.Duration });
+            if (this is NPC && _world != null && _world.WoundedNpcs != null) { _world.WoundedNpcs.Track((NPC)this); }
+        }
+
+        /// <summary>
+        /// One heartbeat of this living's wounds (specs/WOUNDS.md section 5). For each active wound in the order they were added: when its type
+        /// names a per-heartbeat wound, one wound of that type is added (not aged in this heartbeat); its remaining time goes down by one; at
+        /// zero it is removed and the living is told it healed. A wound whose type no longer exists is removed without a word.
+        /// </summary>
+        public void AgeWounds()
+        {
+            if (Wounds.Count == 0) { return; }
+            WoundLibrary library = _world == null ? null : _world.WoundTypes;
+            foreach (Wound wound in Wounds.ToList())
+            {
+                WoundType type = library == null ? null : library.Get(wound.Type);
+                if (type == null) { Wounds.Remove(wound); continue; }
+                WoundType bleed = type.PerHeartbeat == null ? null : library.Get(type.PerHeartbeat);
+                if (bleed != null) { Wounds.Add(new Wound { Type = bleed.Id, Remaining = bleed.Duration }); }
+                wound.Remaining--;
+                if (wound.Remaining > 0) { continue; }
+                Wounds.Remove(wound);
+                if (type.Messages.Healed.Length > 0) { ReceiveMessage(type.Messages.Healed); }
+            }
+        }
 
         [BsonDefaultValue((long)0)]
         public long Experience { get { return _experience; } set { _experience = value < 0 ? 0 : value; } }
@@ -249,6 +303,7 @@ namespace MUD.Core.GameObjects
 
         public virtual void DoHeartbeat()
         {
+            AgeWounds();
             // Delivers this living's own heartbeat entries through the dispatcher: each is resolved by (Module, Type), and
             // an entry nothing is registered for is dormant, skipped and counted (D10, D60). The world calls this for
             // every player; other entities with an entry are reached through the heartbeat index (D56). Without a bound

@@ -61,4 +61,6 @@ namespace MUD.Tests
     }
 
     public class FakeSeedMapRepository : FakeAuthoredRepository<SeedMap>, ISeedMapRepository { }
+
+    public class FakeWoundTypeRepository : FakeAuthoredRepository<MUD.Core.Wounds.WoundType>, IWoundTypeRepository { }
 }

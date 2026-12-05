@@ -2,11 +2,13 @@
 
 ## Vitals and conditions
 
-**Status: stored values only. None of the behaviour below is implemented yet.** There is no death, exhaustion, stun or
-unconsciousness behaviour, no damage, no regeneration, no stat effects and no command that changes these values. The fields
-exist so a later card can build on them. The readers are the `status` command (the numbers as they are) and the `score` command (below).
+**Status: the maximums are stored; the current values are derived from wounds (specs/WOUNDS.md, built by the wounds core card).** There is
+no death, exhaustion, stun or unconsciousness behaviour and no regeneration. The readers are the `status` command and the `score` command
+(below); `condition` lists the wounds.
 
-**Planned change (specs/WOUNDS.md, not built):** Health, Stamina (Fatigue) and Alacrity become derived: the maximum minus the effects of the living's active wounds, never below 0. Damage comes only from wounds, and health reaching 0 is death as specified there. What becomes of the stored current values is an open point in that spec. The text on this page describes what is built until the wounds cards land.
+**Derived current values (specs/WOUNDS.md, built):** Health, Stamina (Fatigue) and Alacrity are the maximum minus the sum of the effects of the
+living's active wounds, kept within 0..the maximum, computed each time they are read. They are read-only and are **not stored**. Damage comes only
+from wounds. Health reaching 0 as death is specified there and not built yet.
 
 Meanings the owner has set (for the future behaviour):
 
@@ -20,7 +22,8 @@ Meanings the owner has set (for the future behaviour):
 
 | Field | Type | Range and default |
 |---|---|---|
-| `Health`, `Stamina`, `Alacrity` | `short` | 0..its Max. Default: its Max |
+| `Health`, `Stamina`, `Alacrity` | `short`, read-only, not stored | The Max minus the effects of the active wounds, within 0..its Max. With no wounds: its Max |
+| `Wounds` | list of `{ type, remaining }`, stored as `wounds` | The active wounds (specs/WOUNDS.md 7.2). Default: none |
 | `MaxHealth`, `MaxStamina`, `MaxAlacrity` | `short` | 1..1000. Default 1000 |
 | `Experience` | `long` | 0 or more. Default 0 |
 | `Strength`, `Dexterity`, `Intelligence`, `Wisdom`, `Constitution`, `Charisma` | `byte` | 0..255 by type. Default 10 |
@@ -30,10 +33,11 @@ default maximum of 1000; experience is a `long`; the six ability scores are byte
 
 ## Invariants and persistence
 
-- Setters clamp instead of throwing. A current value is kept within 0..its Max; a Max is kept within 1..1000; setting a Max
-  re-clamps the current value (lowering a Max lowers the current value, raising it does not heal); experience below 0 becomes 0.
-- Stored as plain fields of the player or NPC document (`Health`, `MaxHealth`, ..., `Experience`, `Strength`, ...). `short` and `byte`
-  are BSON int32, `Experience` is int64; no custom serializer.
+- Setters clamp instead of throwing. A Max is kept within 1..1000; experience below 0 becomes 0. There is no setter for a current value: only
+  wounds change it, so lowering or raising a Max moves the current value with it (it is the Max minus the wound effects).
+- Stored as plain fields of the player or NPC document (`MaxHealth`, ..., `Experience`, `Strength`, ..., and `wounds`). `short` and `byte`
+  are BSON int32, `Experience` is int64; no custom serializer. The current values `Health`, `Stamina` and `Alacrity` are `[BsonIgnore]`: a
+  stored document that still carries them loads (extra elements are ignored) and they are dropped when the document is next written.
 - A stored document that lacks the fields loads with the defaults above (not zero, which would mean everyone is dead): each
   property carries `[BsonDefaultValue]`. Extra elements are still ignored (`BsonIgnoreExtraElements`, unchanged).
 - The Admin API and the website do not carry these fields yet; showing them on the Character page and in the player editor is follow-up work.

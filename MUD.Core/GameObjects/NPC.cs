@@ -23,6 +23,7 @@ namespace MUD.Core.GameObjects
         {
             Room room = CurrentLocation;
             MUD.Core.Events.EventDispatcher.Current?.Heartbeats.Untrack(this);
+            if (_world != null && _world.WoundedNpcs != null) { _world.WoundedNpcs.Untrack(this); }
             CurrentLocation = null;
             CurrentLocationId = null;
             if (room == null) { return false; }

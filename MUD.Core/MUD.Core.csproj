@@ -17,6 +17,7 @@
     <PackageReference Include="Scrutor" Version="3.2.2" />
     <InternalsVisibleTo Include="MUD.Tests" />
     <EmbeddedResource Include="Generation\Library\terrain-library.yaml" />
+    <EmbeddedResource Include="Wounds\wound-types.json" />
   </ItemGroup>
 
 </Project>

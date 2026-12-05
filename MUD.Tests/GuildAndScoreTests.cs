@@ -131,6 +131,19 @@ namespace MUD.Tests
 
         // ---- the score command ----
 
+        // A living of a world whose library has one wound type with these effects, wounded once: the way a vital below its maximum is made.
+        private static Listener Wounded(short health, short fatigue, short alacrity, System.Action<Listener> set = null)
+        {
+            var world = TestWorld.Create();
+            var store = new FakeWoundTypeRepository();
+            store.Insert(new MUD.Core.Wounds.WoundType { Id = "w", Name = "w", Health = health, Fatigue = fatigue, Alacrity = alacrity, Duration = 5 }, "t");
+            world.WoundTypes = new MUD.Core.Wounds.WoundLibrary(store);
+            var living = new Listener(world) { ShortDescription = "x" };
+            set?.Invoke(living);
+            living.Wounds.Add(new MUD.Core.Wounds.Wound { Type = "w", Remaining = 5 });
+            return living;
+        }
+
         private static (Listener living, string text) Score(Listener living)
         {
             new ScoreCommand().DoCommand(living, null);
@@ -140,13 +153,12 @@ namespace MUD.Tests
         [Fact]
         public void ScoreShowsEveryFieldInTheFixedLayout()
         {
-            var world = TestWorld.Create();
-            var living = new Listener(world)
+            var living = Wounded(-360, -375, 0, l =>
             {
-                ShortDescription = "Ann", Race = "elf", Guild = "Thieves Guild", Experience = 5_000_000_000L,
-                Strength = 14, Dexterity = 11, Intelligence = 12, Wisdom = 13, Constitution = 15, Charisma = 9,
-                MaxHealth = 1000, Health = 640, MaxStamina = 500, Stamina = 125, MaxAlacrity = 800, Alacrity = 800
-            };
+                l.ShortDescription = "Ann"; l.Race = "elf"; l.Guild = "Thieves Guild"; l.Experience = 5_000_000_000L;
+                l.Strength = 14; l.Dexterity = 11; l.Intelligence = 12; l.Wisdom = 13; l.Constitution = 15; l.Charisma = 9;
+                l.MaxHealth = 1000; l.MaxStamina = 500; l.MaxAlacrity = 800;
+            });
 
             string text = Score(living).text.Replace("\r\n", "\n");
 
@@ -177,7 +189,7 @@ namespace MUD.Tests
         [Fact]
         public void FatigueIsTheStaminaValue()
         {
-            var living = new Listener(null) { ShortDescription = "x", Stamina = 10 };
+            var living = Wounded(0, -990, 0);
             Assert.Contains("Fatigue: 10/1000 (1%)", Score(living).text);
         }
 
@@ -207,7 +219,7 @@ namespace MUD.Tests
         [Fact]
         public void ALivingWithMaximaBelowAThousandIsShownAgainstItsOwnMaxima()
         {
-            var living = new Listener(null) { ShortDescription = "x", MaxHealth = 300, Health = 100, MaxStamina = 7, Stamina = 7, MaxAlacrity = 1, Alacrity = 0 };
+            var living = Wounded(-200, 0, -1, l => { l.MaxHealth = 300; l.MaxStamina = 7; l.MaxAlacrity = 1; });
             string text = Score(living).text;
             Assert.Contains("Health: 100/300 (33%)", text);
             Assert.Contains("Fatigue: 7/7 (100%)", text);

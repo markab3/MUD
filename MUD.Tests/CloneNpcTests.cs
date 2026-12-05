@@ -322,8 +322,9 @@ namespace MUD.Tests
             List<NPC> npcs = p.CurrentLocation.Occupants.OfType<NPC>().ToList();
             Assert.Equal(2, npcs.Count);
             Assert.NotEqual(npcs[0].Id, npcs[1].Id);
-            npcs[0].Health = 1;
+            npcs[0].Wounds.Add(new MUD.Core.Wounds.Wound { Type = "gash", Remaining = 5 });
             npcs[0].Handles.Add("fat");
+            Assert.Empty(npcs[1].Wounds);
             Assert.Equal(npcs[1].MaxHealth, npcs[1].Health);
             Assert.DoesNotContain("fat", npcs[1].Handles);
         }

@@ -1,0 +1,24 @@
+{
+  "woundTypes": [
+    {
+      "_id": "scratch", "name": "scratch", "health": -10, "fatigue": 0, "alacrity": 0, "duration": 15,
+      "messages": { "inflictedActor": "You scratch {target}.", "inflictedTarget": "You are scratched.", "inflictedRoom": "{target} is scratched.", "healed": "Your scratch heals." },
+      "version": 1
+    },
+    {
+      "_id": "gash", "name": "gash", "health": -100, "fatigue": -50, "alacrity": 0, "duration": 45,
+      "messages": { "inflictedActor": "You gash {target}.", "inflictedTarget": "You are gashed!", "inflictedRoom": "{target} is gashed.", "healed": "Your gash heals." },
+      "version": 1
+    },
+    {
+      "_id": "nasty_slash", "name": "nasty slash", "health": -300, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
+      "messages": { "inflictedActor": "You slash {target} badly.", "inflictedTarget": "You are slashed badly!", "inflictedRoom": "{target} is slashed badly.", "healed": "Your nasty slash closes." },
+      "version": 1
+    },
+    {
+      "_id": "blood_loss", "name": "blood loss", "health": -30, "fatigue": -40, "alacrity": 0, "duration": 15,
+      "messages": { "inflictedActor": "", "inflictedTarget": "", "inflictedRoom": "", "healed": "" },
+      "version": 1
+    }
+  ]
+}
