@@ -1,6 +1,6 @@
 # Wounds: combat by wounds, derived vitals, body parts, armor, death and the wound library
 
-Status: **cards 2 (wounds core), 3 (combat rounds, section 10b), 4 (death, section 10c) and 5 (website wound library, section 8) are built; card 6 is not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
+Status: **cards 2 (wounds core), 3 (combat rounds, section 10b), 4 (death, section 10c) and 5 (website wound library, section 8) are built; card 6 (website item fields, section 8) is built.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
 differs (marked **Built**). The build cards are, in merge order:
 2 wounds core, derived vitals, library repository, `condition`, a test wound command; 3 combat rounds, body parts, armor, weapon wound
 bands in items; 4 death, corpse, `raise`; 5 website wound library; 6 website item fields for armor and weapon wounds.
@@ -198,7 +198,7 @@ an edit of a type changes every wound of it already on a living (Open point 3).
   This sword inflicts nothing on a part it lists no bands for (the arm, say), and on the head nothing below 51.
 - Whether an item is a weapon at all is whether it has wound bands; held items are the weapon candidates (Open point 5).
 - Item templates (specs/ITEM_TEMPLATES.md) carry the same fields; `ToItem()` copies them like the other item properties. The website
-  fields are card 6 (section 10).
+  fields are card 6 (section 8, built).
 
 ### 7.4 Armor coverage versus Slots
 
@@ -236,7 +236,16 @@ coverage (a ring), or coverage and no slots. Neither is derived from the other.
   another wound type names it as its per-heartbeat wound (listed as `wound type <id>`) or an item template's wound bands name it (listed as
   `item template <id>`). Nothing else is scanned: weapons that are already items in rooms, on players or in NPC inventories, and wounds of this type
   already on livings, are not looked at (a wound whose type is missing is removed without a message, section 5).
-- **Item fields (card 6).** The item template edit page gets the armor value, the covered body parts and the weapon's wound bands.
+- **Item fields (card 6, built).** The item template edit page (`/creator/items/edit`) has an **Armor** section, shown only while the template is
+  wearable (armor value as a number field, 0 or more; a checkbox for each of the eight body parts for covers), and a **Weapon wounds** section for
+  every template (a list of bands; each row has a body part `<select>` with `any` and the eight parts, a first and a last roll, and a wound type
+  `<select>` filled from the wound library via `ListWoundTypes`; Add wound band and Remove band buttons). They round trip through the
+  `armor`, `covers` and `wound_bands` fields of `ItemTemplateRecord` (specs/ADMIN_API.md). Decisions of card 6: a new band starts as `any`, 0 to
+  100 and the first type of the library; the order of the rows is kept (the first matching band wins); a band whose wound type is not in the library
+  (core does not check it when storing) stays selected and is labelled "(not in the library)"; when the wound library cannot be read the page still
+  loads and the selects offer only the types already on bands; armor and covers are not sent, and their problems not judged, while the template is
+  not wearable (as core does not store them then); the page shows the rules' sentences before sending (`Armor: ...`, `Covers: ...`,
+  `Wound band N: ...` on the row and in the list at the top) and core's own `Armor`, `Covers` and `WoundBands` field errors the same way.
 - Out of this scope: nothing about who may use which wound type; the delete check is the one described above and no more.
 
 ## 9. Fight rounds, simultaneity, unarmed attacks

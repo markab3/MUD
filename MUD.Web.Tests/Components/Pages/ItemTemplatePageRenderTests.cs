@@ -576,7 +576,145 @@ public class ItemTemplatePageRenderTests
         Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
     }
 
+    // ---- armor, covers and weapon wound bands
+
+    private static FakeCore WithWoundLibrary(FakeCore core)
+    {
+        core.WoundType.AddWoundType("scratch", "Scratch", health: -10).AddWoundType("gash", "Gash", health: -100);
+        return core;
+    }
+
+    [Fact]
+    public async Task EditPage_ANonWearableTemplate_HasNoArmorSection_AndAClosedWeaponWoundsSectionWithAnAddButton()
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(WithWoundLibrary(Seeded()), Query("a.sword"));
+        var html = await page.Html();
+        Assert.DoesNotContain("id=\"it-armor-section\"", html);
+        Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-wounds-section\">", html);   // closed: no open attribute
+        Assert.Contains("<summary><h2>Weapon wounds (0)</h2></summary>", html);
+        Assert.Contains("No wound bands.", html);
+        Assert.Matches("<button type=\"button\" class=\"mud-btn mud-btn-block\" id=\"it-wound-add\"[^>]*>Add wound band</button>", html);
+    }
+
+    [Fact]
+    public async Task EditPage_AWearableTemplate_ShowsTheArmorValueAndOneCheckboxPerBodyPart_WithTheCoveredOnesTicked()
+    {
+        var core = WithWoundLibrary(Seeded());
+        var sword = core.ItemTemplate.ItemTemplates["a.sword"];
+        sword.Wearable = true; sword.Armor = 12; sword.Covers.AddRange(new[] { "torso", "left arm" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-armor-section\" open", html);
+        Assert.Contains("<summary><h2>Armor</h2></summary>", html);
+        Assert.Matches("id=\"it-armor\" type=\"number\"[^>]*min=\"0\"[^>]*value=\"12\"", html);
+        foreach (var part in ItemTemplateEditPresenter.BodyPartNames)
+        {
+            Assert.Contains("id=\"it-covers-" + part.Replace(' ', '-') + "\" type=\"checkbox\"", html);
+        }
+        Assert.Matches("id=\"it-covers-torso\" type=\"checkbox\"[^>]*checked", html);
+        Assert.Matches("id=\"it-covers-left-arm\" type=\"checkbox\"[^>]*checked", html);
+        Assert.DoesNotMatch("id=\"it-covers-head\" type=\"checkbox\"[^>]*checked", html);
+    }
+
+    [Fact]
+    public async Task EditPage_AWeaponTemplate_OpensTheSection_AndEachRowHasTheNativeSelectsTheRollsAndARemoveButton()
+    {
+        var core = WithWoundLibrary(Seeded());
+        core.ItemTemplate.ItemTemplates["a.sword"].WoundBands.Add(new WoundBandRecord { BodyPart = "head", FirstRoll = 51, LastRoll = 100, WoundType = "gash" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-wounds-section\" open", html);
+        Assert.Contains("<summary><h2>Weapon wounds (1)</h2></summary>", html);
+        Assert.Contains("<select id=\"it-wound-0-part\"", html);
+        Assert.Matches("<option value=\"any\">any</option>", html);
+        foreach (var part in ItemTemplateEditPresenter.BodyPartNames) { Assert.Contains("<option value=\"" + part + "\"", html); }
+        Assert.Matches("<option value=\"head\" selected", html);
+        Assert.Matches("id=\"it-wound-0-first\" type=\"number\"[^>]*min=\"0\" max=\"100\"[^>]*value=\"51\"", html);
+        Assert.Matches("id=\"it-wound-0-last\" type=\"number\"[^>]*min=\"0\" max=\"100\"[^>]*value=\"100\"", html);
+        Assert.Contains("<select id=\"it-wound-0-wound\"", html);
+        Assert.Matches("<option value=\"gash\" selected[^>]*>Gash</option>", html);
+        Assert.Contains("<option value=\"scratch\">Scratch</option>", html);
+        Assert.Matches("class=\"mud-btn mud-btn-danger mud-btn-block\" id=\"it-wound-0-remove\"[^>]*>Remove band 1</button>", html);
+    }
+
+    [Fact]
+    public async Task EditPage_ABandWhoseTypeIsNotInTheLibrary_StaysSelectedAndSaysSo()
+    {
+        var core = WithWoundLibrary(Seeded());
+        core.ItemTemplate.ItemTemplates["a.sword"].WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 0, LastRoll = 10, WoundType = "gone" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        Assert.Contains("<option value=\"gone\" selected", await page.Html());
+        Assert.Contains("gone (not in the library)", await page.Html());
+    }
+
+    [Fact]
+    public async Task EditPage_AddAndRemoveBand_ChangeTheRows_AndASaveSendsThem()
+    {
+        var core = WithWoundLibrary(Seeded());
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.AddWoundBand();
+        page.Presenter.AddWoundBand();
+        page.Presenter.RemoveWoundBand(0);
+        await page.Invoke("SaveAsync");
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Single(sent.WoundBands);
+    }
+
+    [Fact]
+    public async Task EditPage_ABadBand_ShowsItsSentenceInlineOnTheRow_AndInTheListAtTheTop()
+    {
+        var core = WithWoundLibrary(Seeded());
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.AddWoundBand();
+        page.Presenter.WoundBands[0].First = "60"; page.Presenter.WoundBands[0].Last = "50";
+        await page.Invoke("SaveAsync");
+        var html = await page.Html();
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Contains("id=\"it-wounds-section\" open", html);
+        Assert.Matches("<p role=\"alert\" class=\"mud-error\" id=\"it-wound-0-problem\">Wound band 1: the first roll cannot be above the last roll.</p>", html);
+        Assert.Contains("<li>Wound band 1: the first roll cannot be above the last roll.</li>", html);
+    }
+
+    [Fact]
+    public async Task EditPage_ABadArmor_OpensTheArmorSection_AndShowsTheSentence()
+    {
+        var core = WithWoundLibrary(Seeded());
+        core.ItemTemplate.ItemTemplates["a.sword"].Wearable = true;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.Armor = "-3";
+        await page.Invoke("SaveAsync");
+        var html = await page.Html();
+        Assert.Contains("id=\"it-armor-section\" open", html);
+        Assert.Contains("<li>Armor: must be a whole number, 0 or more.</li>", html);
+    }
+
     // ---- phone layout rules (palette variables only; touch targets; no fixed widths)
+
+    [Fact]
+    public async Task TheArmorAndWoundFields_UseOnlyClassesThatAreAtLeast44pxHigh_AndNothingFixedWide()
+    {
+        var core = WithWoundLibrary(Seeded());
+        var sword = core.ItemTemplate.ItemTemplates["a.sword"];
+        sword.Wearable = true; sword.WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 0, LastRoll = 10, WoundType = "scratch" });
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        var markup = html.Substring(html.IndexOf("id=\"it-armor-section\"", StringComparison.Ordinal), html.IndexOf("id=\"it-usable-section\"", StringComparison.Ordinal) - html.IndexOf("id=\"it-armor-section\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("style=", markup);
+        Assert.DoesNotContain("<table", markup);
+        // Every control is an input, select or button, which the stylesheet makes 44px high; the checkboxes sit in a .mud-check label of 44px.
+        var css = File.ReadAllText(FindFile("MUD.Web/wwwroot/css/mobile.css"));
+        Assert.Matches(@"\.mud-btn, [^{]*\binput, select, textarea \{\s*min-height: var\(--mud-hit\)", css);
+        Assert.Contains("--mud-hit: 44px;", css);
+        Assert.Contains(".mud-check label { display: inline-flex; align-items: center; gap: 8px; min-height: var(--mud-hit); }", css);
+        Assert.Matches(@"\.mud-btn-block \{ display: flex; width: 100%; min-height: var\(--mud-hit\);", css);
+        // Rows stack their labelled fields one per line (.mud-field is a column that fills the card), so nothing sits side by side at 360px.
+        Assert.Matches(@"\.mud-field \{ max-width: 100%; \}", css);
+        Assert.Matches(@"\.mud-field textarea, \.mud-field select \{ width: 100%;", css);
+        Assert.Contains(".mud-field input { width: 100%; }", css);
+        Assert.Matches(@"\.mud-fieldset \{[^}]*min-width: 0;", css);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // armor value + part, first, last, wound type of the one band
+    }
+
 
     [Fact]
     public void TheNewCss_UsesPaletteVariablesOnly_AndNoHexColoursOrFixedWidths()

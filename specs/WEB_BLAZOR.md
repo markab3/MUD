@@ -682,6 +682,20 @@ applies core's rules and shows `Usable: ...`, `Uses: ...` or `Maximum uses: ...`
 are shown the same way. The list shows nothing new. Rendered HTML and the presenter are asserted in `ItemTemplateUsableTests` and
 `ItemTemplatePageRenderTests`. Not verified here: the layout at 360px and touch targets in a real browser.
 
+**Armor and weapon wounds (card t_417f0a4b).** `ItemTemplateEdit` also injects `IWoundTypeClient` (the presenter reads the wound library with `ListWoundTypes`; a
+failure leaves the type selects with only the types already on bands). After Equipment: while `#it-wearable` is ticked, a collapsible
+`<details id="it-armor-section">` "Armor" (open when an armor value or a cover is set or a problem is listed) with `#it-armor` (number, min 0, step 1) and a
+`fieldset#it-covers` of eight `.mud-check` checkboxes `#it-covers-<part>` (spaces become `-`, so `#it-covers-left-arm`). Then, for every template,
+`<details id="it-wounds-section">` "Weapon wounds (N)" (open when it has bands or a problem is listed): one `.mud-row-card` per band, fields stacked one per
+line (`.mud-field`: `#it-wound-<n>-part` native select `any` plus the eight parts, `#it-wound-<n>-first` and `-last` number inputs 0..100, `#it-wound-<n>-wound`
+native select of the library), a full width danger button `#it-wound-<n>-remove` and, under the rows, a full width `#it-wound-add`. A row with a problem has
+`.mud-bh-bad` and `p.mud-error#it-wound-<n>-problem`. Before sending, the presenter applies the rules of core (armor whole number 0 or more; each cover one of
+the eight names, no repeats; band part is `any` or one of the eight, rolls whole numbers 0..100, first not above last) and shows `Armor: ...`, `Covers: ...`,
+`Wound band N: ...` (also in the list at the top); core's `Armor`, `Covers` and `WoundBands` field errors are shown the same way. No new CSS: the rows reuse
+`.mud-row-card`, `.mud-field`, `.mud-check`, `.mud-btn-block` and the shared 44px control rule. Asserted in `ItemTemplateWoundsTests` (presenter) and
+`ItemTemplatePageRenderTests` (markup, and the stylesheet rules that give 44px targets and stacked full width fields). Not verified here: the layout at 360px
+and touch targets in a real browser (the phone rules are asserted on the markup and the CSS rules, not measured).
+
 The item template page keeps no browser draft, so there is no draft format to extend.
 
 Not verified here: layout at 360px and touch targets in a real browser (none in the run); the rendered HTML is asserted in `ItemTemplateWebTests`.

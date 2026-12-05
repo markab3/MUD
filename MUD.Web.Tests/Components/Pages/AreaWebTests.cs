@@ -708,12 +708,12 @@ public class DefaultAreaPreselectTests
     [Fact]
     public async Task NewItemTemplate_PreselectsDefault_UnlessALinkSuppliedAnArea()
     {
-        var p = new ItemTemplateEditPresenter(Core().Area, Core().Behavior, Core().ItemTemplate, "tok", null);
+        var p = new ItemTemplateEditPresenter(Core().Area, Core().Behavior, Core().ItemTemplate, Core().WoundType, "tok", null);
         await p.LoadAsync();
         Assert.Equal("default", p.NewArea);
         Assert.Equal("default.", p.KeyPrefix);
 
-        var linked = new ItemTemplateEditPresenter(Core().Area, Core().Behavior, Core().ItemTemplate, "tok", null) { NewArea = "desert" };
+        var linked = new ItemTemplateEditPresenter(Core().Area, Core().Behavior, Core().ItemTemplate, Core().WoundType, "tok", null) { NewArea = "desert" };
         await linked.LoadAsync();
         Assert.Equal("desert", linked.NewArea);
     }

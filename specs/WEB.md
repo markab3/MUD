@@ -607,7 +607,7 @@ The wound library (`specs/WOUNDS.md`), not scoped to an area. Policy `CreatorOrA
   a full-width button, `ConfirmDialog` inside the section, and core's refusal text verbatim (it names the wound types and item templates that use the type). The **pinned Save bar** ("Create wound type" /
   "Save wound type") saves; on success the page returns to the list with the notice ("Wound type created." / "Wound type saved." / "Nothing was changed."). No Cancel; a full-width "Back to the wound types" link.
   A number field that is not a whole number is refused on the page before anything is sent; core's field messages are listed above the form. An unknown id says "That wound type does not exist." with the back link.
-- **Not in this card:** the item template fields for armor and weapon wound bands (card 6).
+- **Item fields:** the armor value, covered body parts and weapon wound bands are on the item template edit page (card 6, specs/WEB_BLAZOR.md "Item template pages").
 
 ## Update page (`/admin/update`)
 

@@ -3,6 +3,7 @@
 @inject IAreaClient AreaClient
 @inject IBehaviorClient BehaviorClient
 @inject IItemTemplateClient ItemTemplateClient
+@inject IWoundTypeClient WoundTypeClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 <PageTitle>Item template - Planar Realms</PageTitle>
@@ -93,6 +94,60 @@ else
                             <span class="mud-hint" id="it-slots-known">Slots other templates use: @string.Join(", ", p.KnownSlots)</span>
                         }</div>
                 }
+            </div>
+        </details>
+
+        @if (p.Wearable)
+        {
+            <details class="mud-section mud-collapse" id="it-armor-section" open="@(p.ArmorSet || p.ArmorProblemsShown)">
+                <summary><h2>Armor</h2></summary>
+                <div class="mud-section-body">
+                    <div class="mud-field"><label for="it-armor">Armor value</label>
+                        <input id="it-armor" type="number" inputmode="numeric" min="0" step="1" value="@p.Armor" @oninput="e => p.Armor = e.Value?.ToString()" aria-describedby="it-armor-hint" />
+                        <span class="mud-hint" id="it-armor-hint">(whole number, 0 or more; added to the armor of everything else worn on the same body part)</span></div>
+                    <fieldset class="mud-fieldset" id="it-covers">
+                        <legend>Covers</legend>
+                        @foreach (var part in ItemTemplateEditPresenter.BodyPartNames)
+                        {
+                            var name = part;
+                            var cid = "it-covers-" + name.Replace(' ', '-');
+                            <div class="mud-check"><label for="@cid"><input id="@cid" type="checkbox" checked="@p.Covers.Contains(name)" @onchange="e => p.SetCovers(name, (bool)(e.Value ?? false))" /> @name</label></div>
+                        }
+                    </fieldset>
+                </div>
+            </details>
+        }
+
+        <details class="mud-section mud-collapse" id="it-wounds-section" open="@(p.WoundBands.Count > 0 || p.WoundBandProblemsShown)">
+            <summary><h2>Weapon wounds (@p.WoundBands.Count)</h2></summary>
+            <div class="mud-section-body">
+                <p class="mud-hint">When this item is used to hit, the first band that matches the body part and the adjusted roll decides the wound. An item with no bands is not a weapon.</p>
+                @if (p.WoundBands.Count == 0) { <p class="mud-empty" id="it-wounds-empty">No wound bands.</p> }
+                @for (var n = 0; n < p.WoundBands.Count; n++)
+                {
+                    var index = n;
+                    var band = p.WoundBands[index];
+                    var rid = "it-wound-" + index;
+                    <div class="mud-row-card mud-wound-row@(band.Problem != null ? " mud-bh-bad" : string.Empty)" data-row="@index">
+                        @if (band.Problem != null) { <p role="alert" class="mud-error" id="@(rid + "-problem")">@band.Problem</p> }
+                        <div class="mud-field"><label for="@(rid + "-part")">Body part</label>
+                            <select id="@(rid + "-part")" @onchange="e => band.Part = e.Value?.ToString() ?? string.Empty">
+                                <option value="@ItemTemplateEditPresenter.AnyPart" selected="@(band.Part == ItemTemplateEditPresenter.AnyPart)">any</option>
+                                @foreach (var part in ItemTemplateEditPresenter.BodyPartNames) { <option value="@part" selected="@(band.Part == part)">@part</option> }
+                            </select></div>
+                        <div class="mud-field"><label for="@(rid + "-first")">First roll</label>
+                            <input id="@(rid + "-first")" type="number" inputmode="numeric" min="0" max="100" step="1" value="@band.First" @oninput="e => band.First = e.Value?.ToString()" /></div>
+                        <div class="mud-field"><label for="@(rid + "-last")">Last roll</label>
+                            <input id="@(rid + "-last")" type="number" inputmode="numeric" min="0" max="100" step="1" value="@band.Last" @oninput="e => band.Last = e.Value?.ToString()" /></div>
+                        <div class="mud-field"><label for="@(rid + "-wound")">Wound type</label>
+                            <select id="@(rid + "-wound")" @onchange="e => band.Wound = e.Value?.ToString() ?? string.Empty">
+                                @if (!string.IsNullOrEmpty(band.Wound) && p.WoundTypes.All(t => t.Id != band.Wound)) { <option value="@band.Wound" selected="selected">@band.Wound (not in the library)</option> }
+                                @foreach (var t in p.WoundTypes) { <option value="@t.Id" selected="@(band.Wound == t.Id)">@(string.IsNullOrWhiteSpace(t.Name) ? t.Id : t.Name)</option> }
+                            </select></div>
+                        <div class="mud-actions"><button type="button" class="mud-btn mud-btn-danger mud-btn-block" id="@(rid + "-remove")" @onclick="() => p.RemoveWoundBand(index)">Remove band @(index + 1)</button></div>
+                    </div>
+                }
+                <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="it-wound-add" @onclick="() => p.AddWoundBand()">Add wound band</button></div>
             </div>
         </details>
 
@@ -196,7 +251,7 @@ else
 
     private async Task LoadAsync(string? notice)
     {
-        var presenter = new ItemTemplateEditPresenter(AreaClient, BehaviorClient, ItemTemplateClient, _token, Id);
+        var presenter = new ItemTemplateEditPresenter(AreaClient, BehaviorClient, ItemTemplateClient, WoundTypeClient, _token, Id);
         await presenter.LoadAsync();
         if (presenter.IsNew && presenter.Areas.Any(a => a.Id == AreaQuery)) { presenter.NewArea = AreaQuery; }
         presenter.Notice = notice;
