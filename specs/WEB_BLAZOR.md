@@ -51,7 +51,7 @@ From the repo at `d5ed91a` (`hermes`).
 | `/creator/areas` | `AreaList` | CreatorOrAdmin | `ListAreas`, `DeleteArea`, counts; New and Edit are links; `ConfirmDialog` on delete |
 | `/creator/areas/new`, `/creator/areas/edit?id=` | `AreaNew`, `AreaEdit` (`AreaFormPresenter`) | CreatorOrAdmin | `CreateArea`; `GetArea`, `UpdateArea`; pinned Save bar, `AreaNavService.Invalidate()` after a save |
 | `/creator/terrain-types?area=` | `TerrainTypeList` (`TerrainTypeListPresenter`) | CreatorOrAdmin | `ListAreas`, `ListTerrainTypes`, `ListFragments/FeatureTemplates/NeighborPhrases` (counts); read-only list, New and Open links |
-| `/creator/seed-maps?area=` | `SeedMapList` | CreatorOrAdmin | `ListAreas`, `ListSeedMaps` (specs/WEB.md "Seed maps pages") |
+| `/creator/seed-maps?area=` | `SeedMapList` | CreatorOrAdmin | `ListAreas`, `ListSeedMaps`, `ValidateSeedMap` and `CreateSeedMap` for the Upload button (`InputFile`, 200 KB) (specs/WEB.md "Seed maps pages") |
 | `/creator/wound-types` | `WoundTypeList` | CreatorOrAdmin | `ListWoundTypes` (specs/WEB.md "Wound types pages") |
 | `/creator/wound-types/edit` | `WoundTypeEdit` (new) | CreatorOrAdmin | `ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`, `DeleteWoundType`; one page for new and existing, `PinnedSave` (`wt-form`) |
 | `/creator/seed-maps/download?name=` | `SeedMapDownloadEndpoint` (`MUD.Web/Services`, mapped in `Program.cs` like `MapExportEndpoint`) | CreatorOrAdmin | `GetSeedMap`; the YAML as `<name>.map.yaml`; the edit page's `#sm-download` link (full width, not in the pinned bar) |

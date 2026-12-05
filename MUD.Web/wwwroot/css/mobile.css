@@ -371,6 +371,10 @@ form > .mud-scope { margin-bottom: 16px; }
 .mud-cardlist li { padding: 8px 12px; margin-bottom: 8px; }
 .mud-bottom-actions { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 8px; }
 .mud-btn-block { display: flex; width: 100%; min-height: var(--mud-hit); }
+/* Upload button (SeedMapList): the file input fills the button invisibly, so a tap or the keyboard opens the file picker; the halo shows on focus. */
+.mud-upload { position: relative; overflow: hidden; }
+.mud-upload-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.mud-upload:focus-within { box-shadow: 0 0 0 5px var(--mud-turquoise); }
 .mud-static { display: block; padding: 8px 0; min-height: var(--mud-hit); box-sizing: border-box; }
 /* Pinned Save bar (PinnedSave.razor): fixed to the bottom of the viewport, as wide as the content column (.mud-main), below the pull-out
    menu (z 40) and the confirm dialogs (z 25), above the page. The spacer in the page flow keeps the end of the content clear of it, and

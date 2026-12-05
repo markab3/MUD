@@ -3,6 +3,7 @@
 @inject IAreaClient AreaClient
 @inject ISeedMapClient SeedMapClient
 @inject NoticeService Notices
+@inject NavigationManager Navigation
 <PageTitle>Seed maps - Planar Realms</PageTitle>
 <h1>Seed maps</h1>
 @if (_presenter == null)
@@ -21,6 +22,14 @@ else
         {
             <p class="mud-hint">@SeedMapListPresenter.Help</p>
             <a class="mud-btn mud-btn-primary mud-btn-block" id="sm-new" href="@p.NewUrl">New seed map</a>
+            <label class="mud-btn mud-btn-block mud-upload" id="sm-upload-label">Upload a .map.yaml file<InputFile id="sm-upload" class="mud-upload-input" accept=".yaml" OnChange="UploadAsync" /></label>
+            @if (p.UploadError != null) { <p role="alert" class="mud-error" id="sm-upload-error">@p.UploadError</p> }
+            @if (p.UploadProblems.Count > 0)
+            {
+                <ul role="alert" class="mud-error" id="sm-upload-problems">
+                    @foreach (var m in p.UploadProblems) { <li>@(m.Line > 0 ? "Line " + m.Line + ": " : string.Empty)@m.Message</li> }
+                </ul>
+            }
             <p class="mud-hint" id="sm-count">@(p.Maps.Count == 1 ? "1 seed map" : p.Maps.Count + " seed maps")</p>
             @if (p.Maps.Count == 0) { <p class="mud-empty" id="sm-empty">There are no seed maps in this area yet.</p> }
             <ul class="mud-cardlist">
@@ -71,5 +80,22 @@ else
         await presenter.LoadAsync(Area);
         presenter.Notice = Notices.Take();
         _presenter = presenter;
+    }
+
+    private bool _busy;
+
+    // One upload at a time. The file is read only when it is within the limit; the new map opens on its edit page.
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try
+        {
+            var file = e.File;
+            await using var stream = file.Size > SeedMapListPresenter.MaxUploadBytes ? Stream.Null : file.OpenReadStream(SeedMapListPresenter.MaxUploadBytes);
+            var url = await _presenter.UploadAsync(file.Name, file.Size, stream);
+            if (url != null) { Navigation.NavigateTo(url); }
+        }
+        finally { _busy = false; }
     }
 }
