@@ -1,6 +1,6 @@
 # Wounds: combat by wounds, derived vitals, body parts, armor, death and the wound library
 
-Status: **card 2 (wounds core) is built; cards 3 to 6 are not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
+Status: **cards 2 (wounds core) and 3 (combat rounds, section 10b) are built; cards 4 to 6 are not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
 differs (marked **Built**). The build cards are, in merge order:
 2 wounds core, derived vitals, library repository, `condition`, a test wound command; 3 combat rounds, body parts, armor, weapon wound
 bands in items; 4 death, corpse, `raise`; 5 website wound library; 6 website item fields for armor and weapon wounds.
@@ -257,6 +257,27 @@ in specs/COMBAT.md and do not change.
    concierge's reading, **not the owner's: flagged for the owner**. The reason: if only the flag were removed, the wounds that caused
    the death would still hold Health at 0 and the player would die again at once.
 9. **Nothing else about death is decided**: no loss of items or experience, no respawn, and a dead player may still type commands.
+
+## 10b. The combat round (card 3, built)
+
+**Built** by card t_a9736984. Where it settles what the spec left open:
+
+- `BodyPart` (MUD.Core/Fighting/BodyPart.cs) is the one home of the eight names and the weights of section 3. A part is picked with one dice
+  call `Next(20)` (0..total weight - 1), the parts taking consecutive runs of that number in the order head, neck, torso, left arm, right arm,
+  hands, legs, feet.
+- `IDice.Next(max)` returns 0..max inclusive. A round asks, per attack: the roll `Next(100)`, then (not for a miss) the part `Next(20)`.
+- `Fight.Resolve` (one attack, nothing changed) and `Blow.Apply` (the texts and the wound) are the round; `Combat.Heartbeat` calls both
+  Resolves, then both Applies. The attacker of the fight resolves and applies first; the order does not change the result.
+- Armor counts the worn items (`Living.WornItems`) whose `covers` list has the part; the deflection text names the one with the most armor.
+- The weapon is the first entry of `HeldItems` whose item has wound bands (Open point 5 read as written in 5). Within the weapon, the first
+  band in list order whose part is the part hit (or `any`) and whose range holds the adjusted roll. Bands for a specific part and `any` bands
+  are not ranked against each other; list order decides.
+- A band naming a wound type that is not in the library inflicts nothing, and the message is the no-wound one.
+- The texts are in specs/COMBAT.md. Open point 6 (messages) is settled for miss, deflection and no wound as listed there; the
+  wound type's inflicted messages are not used by a round.
+- Item fields: section 7.3 as built is in specs/ITEM_TEMPLATES.md. Wound bands are stored as a **list of `{ part, from, to, wound }`**
+  (with `part` a body part name or `any`), not the map of 7.3, so that an `any` entry fits; this is a decision of this card.
+- No death: a wounded living whose Health reaches 0 is not handled (card 4).
 
 ## 11. Deferred (owner TODO)
 

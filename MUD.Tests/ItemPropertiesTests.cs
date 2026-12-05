@@ -192,6 +192,98 @@ namespace MUD.Tests
         }
     }
 
+    // Armor, covers and wound bands (specs/WOUNDS.md 7.3): rules, stored shape (golden documents), template copy.
+    public class ArmorAndWoundBandTests
+    {
+        [Fact]
+        public void TheRulesAcceptTheEightPartsAndRefuseTheRest()
+        {
+            Assert.Null(new ItemProperties { Armor = 0, Covers = { "head", "neck", "torso", "left arm", "right arm", "hands", "legs", "feet" } }.Check());
+            Assert.NotNull(new ItemProperties { Armor = -1 }.Check());
+            Assert.NotNull(new ItemProperties { Covers = { "tail" } }.Check());
+            Assert.NotNull(new ItemProperties { Covers = { "head", "head" } }.Check());
+        }
+
+        [Theory]
+        [InlineData("any", 0, 100, true)]
+        [InlineData("torso", 30, 30, true)]
+        [InlineData("left arm", 51, 70, true)]
+        [InlineData("tail", 30, 50, false)]
+        [InlineData("any", -1, 50, false)]
+        [InlineData("any", 0, 101, false)]
+        [InlineData("any", 51, 50, false)]
+        public void AWoundBandIsValidWhenThePartIsKnownTheRollsAreInRangeAndFirstIsNotAboveLast(string part, int from, int to, bool ok)
+        {
+            Assert.Equal(ok, new ItemProperties { WoundBands = { new MUD.Core.Fighting.WoundBand { Part = part, From = from, To = to, Wound = "gash" } } }.Check() == null);
+        }
+
+        [Fact]
+        public void AWoundTypeIdIsNotCheckedWhenStored()
+        {
+            Assert.Null(new ItemProperties { WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 0, To = 100, Wound = "no_such_wound" } } }.Check());
+        }
+
+        [Fact]
+        public void AnItemRoundTripsAGoldenDocument()
+        {
+            var golden = new BsonDocument
+            {
+                { "_id", "i.mail" }, { "ShortDescription", "a mail shirt" }, { "behaviors", new BsonArray() },
+                { "wearable", true }, { "armor", 25 }, { "covers", new BsonArray { "torso", "left arm" } },
+                { "woundBands", new BsonArray { new BsonDocument { { "part", "torso" }, { "from", 30 }, { "to", 50 }, { "wound", "scratch" } } } },
+            };
+            var item = BsonSerializer.Deserialize<InventoryItem>(golden);
+            Assert.Equal((25, true), (item.Armor, item.Wearable));
+            Assert.Equal(new[] { "torso", "left arm" }, item.Covers);
+            Assert.Equal((30, 50, "scratch"), (item.WoundBands[0].From, item.WoundBands[0].To, item.WoundBands[0].Wound));
+            BsonDocument back = item.ToBsonDocument();
+            foreach (BsonElement e in golden.Where(e => e.Name != "_id")) { Assert.Equal(e.Value, back[e.Name]); }
+        }
+
+        [Fact]
+        public void AnOldStoredItemHasNoArmorNoCoversNoBands_AndDefaultsStoreNone()
+        {
+            var item = BsonSerializer.Deserialize<InventoryItem>(new BsonDocument { { "_id", "i.old" }, { "ShortDescription", "a lamp" }, { "behaviors", new BsonArray() } });
+            Assert.Equal((0, 0, 0), (item.Armor, item.Covers.Count, item.WoundBands.Count));
+            BsonDocument doc = new InventoryItem { ShortDescription = "a lamp" }.ToBsonDocument();
+            foreach (string name in new[] { "armor", "covers", "woundBands" }) { Assert.False(doc.Contains(name), name); }
+        }
+
+        [Fact]
+        public void ArmorAndCoversAreNotStoredWhenNotWearable_ButBandsAre()
+        {
+            var doc = new InventoryItem { Armor = 4, Covers = { "head" }, WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 30, To = 100, Wound = "gash" } } }.ToBsonDocument();
+            Assert.False(doc.Contains("armor"));
+            Assert.False(doc.Contains("covers"));
+            Assert.True(doc.Contains("woundBands"));
+        }
+
+        [Fact]
+        public void ATemplateRoundTrips_AndToItemCopiesAsIndependentCopies()
+        {
+            var template = new ItemTemplate
+            {
+                Id = "t.a", Area = "t", Short = "a helm", Long = "l", Wearable = true, Armor = 9, Covers = { "head" },
+                WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "head", From = 51, To = 100, Wound = "gash" } },
+            };
+            var back = BsonSerializer.Deserialize<ItemTemplate>(template.ToDefinitionDocument());
+            Assert.Equal((9, "head", 51), (back.Armor, back.Covers.Single(), back.WoundBands.Single().From));
+            InventoryItem item = template.ToItem();
+            Assert.Equal((9, "head", "gash"), (item.Armor, item.Covers.Single(), item.WoundBands.Single().Wound));
+            template.Covers.Add("neck");
+            template.WoundBands[0].From = 0;
+            Assert.Single(item.Covers);
+            Assert.Equal(51, item.WoundBands[0].From);
+        }
+
+        [Fact]
+        public void ToItemClearsArmorAndCoversOfANonWearableTemplate()
+        {
+            InventoryItem item = new ItemTemplate { Id = "t.a", Area = "t", Armor = 3, Covers = { "head" } }.ToItem();
+            Assert.Equal((0, 0), (item.Armor, item.Covers.Count));
+        }
+    }
+
     public class ItemPropertiesAreaFileTests
     {
         private const string Header = @"

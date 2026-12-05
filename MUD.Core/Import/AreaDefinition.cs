@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 
 namespace MUD.Core.Import
@@ -139,6 +140,13 @@ namespace MUD.Core.Import
 
         public List<string> Slots { get; set; }
 
+        // Armor, covered body parts and wound bands (specs/WOUNDS.md 7.3) have no file keys; they are carried from an item template only.
+        public int Armor { get; set; }
+
+        public List<string> Covers { get; set; } = new List<string>();
+
+        public List<MUD.Core.Fighting.WoundBand> WoundBands { get; set; } = new List<MUD.Core.Fighting.WoundBand>();
+
         // The item properties these keys describe on top of base (null = none): each given key replaces the base value.
         public MUD.Core.GameObjects.ItemProperties PropertiesOver(MUD.Core.GameObjects.ItemProperties baseProperties)
         {
@@ -147,6 +155,13 @@ namespace MUD.Core.Import
             if (Hands.HasValue) { result.Hands = Hands.Value; }
             if (Wearable.HasValue) { result.Wearable = Wearable.Value; }
             if (Slots != null) { result.Slots = new List<string>(Slots); }
+            // No file key sets these: they come from the base (a template), or from this definition once the importer has stored them here.
+            if (baseProperties == null)
+            {
+                result.Armor = Armor;
+                result.Covers = new List<string>(Covers);
+                result.WoundBands = WoundBands.Select(b => b.Copy()).ToList();
+            }
             return result;
         }
 
@@ -157,6 +172,9 @@ namespace MUD.Core.Import
             Hands = properties.Hands;
             Wearable = properties.Wearable;
             Slots = new List<string>(properties.Slots);
+            Armor = properties.Armor;
+            Covers = new List<string>(properties.Covers);
+            WoundBands = properties.WoundBands.Select(b => b.Copy()).ToList();
         }
 
         // 'template: <area>.<local>' in a search reward (specs/ROOM_FILES.md): the id to resolve at import time. Null for an inline reward.

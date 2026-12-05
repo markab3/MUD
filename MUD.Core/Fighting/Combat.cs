@@ -9,8 +9,11 @@ namespace MUD.Core.Fighting
     /// </summary>
     public class Combat
     {
-        /// <summary>A round of "continues fighting" lines is sent on every this-many heartbeats the two spend in the same room.</summary>
+        /// <summary>A round (each fighter attacks once) happens on every this-many heartbeats the two spend in the same room.</summary>
         public const int HeartbeatsPerRound = 3;
+
+        /// <summary>The chance of the attack rolls and the body parts. Tests set a fake with fixed values.</summary>
+        public IDice Dice { get; set; } = new RandomDice();
 
         private readonly List<Fight> _fights = new List<Fight>();
 
@@ -47,7 +50,7 @@ namespace MUD.Core.Fighting
             foreach (Fight fight in FightsOf(living)) { End(fight); }
         }
 
-        /// <summary>Called from the world's heartbeat. For each fight whose two are together, counts a beat and sends a round every HeartbeatsPerRound.</summary>
+        /// <summary>Called from the world's heartbeat. For each fight whose two are together, counts a beat and runs a round every HeartbeatsPerRound.</summary>
         public void Heartbeat()
         {
             foreach (Fight fight in _fights.ToList())
@@ -59,8 +62,11 @@ namespace MUD.Core.Fighting
                 if (fight.BeatsTogether < HeartbeatsPerRound) { continue; }
                 fight.BeatsTogether = 0;
 
-                room.TellRoom(fight.Attacker.SentenceName + " continues fighting " + fight.Defender.ShortDescription + ".");
-                room.TellRoom(fight.Defender.SentenceName + " continues fighting " + fight.Attacker.ShortDescription + ".");
+                // Both sides attack in the same round: both are worked out first, then both are applied.
+                Blow first = fight.Resolve(fight.Attacker, Dice);
+                Blow second = fight.Resolve(fight.Defender, Dice);
+                first.Apply();
+                second.Apply();
             }
         }
     }

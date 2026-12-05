@@ -54,6 +54,22 @@ namespace MUD.Core.ItemTemplates
 
         public bool ShouldSerializeSlots() { return Wearable && Slots.Count > 0; }
 
+        // Armor, covered body parts and weapon wound bands (specs/WOUNDS.md 7.3), as on an InventoryItem.
+        [BsonElement("armor", Order = 16)]
+        public int Armor { get { return _properties.Armor; } set { _properties.Armor = value; } }
+
+        public bool ShouldSerializeArmor() { return Wearable && Armor != 0; }
+
+        [BsonElement("covers", Order = 17)]
+        public List<string> Covers { get { return _properties.Covers; } set { _properties.Covers = value; } }
+
+        public bool ShouldSerializeCovers() { return Wearable && Covers.Count > 0; }
+
+        [BsonElement("woundBands", Order = 18)]
+        public List<MUD.Core.Fighting.WoundBand> WoundBands { get { return _properties.WoundBands; } set { _properties.WoundBands = value; } }
+
+        public bool ShouldSerializeWoundBands() { return WoundBands.Count > 0; }
+
         // Usable items (specs/ITEM_TEMPLATES.md "Usable items"): "food" or "wand"; null = an ordinary item. Uses and maxUses are not stored
         // when 0 (and are only meant for a usable template).
         [BsonElement("usable", Order = 13)]

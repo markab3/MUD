@@ -46,6 +46,24 @@ website fields card 3. The decisions are the concierge's reading; the owner can 
   templates"); the item template edit page has a collapsible Equipment section and the list shows a muted line for a template that has any
   of them (`specs/WEB_BLAZOR.md` Appendix G).
 
+### Armor, covered body parts and wound bands (combat card 3, specs/WOUNDS.md 7.3)
+
+`ItemProperties` also holds `Armor` (a whole number, 0 or more), `Covers` (body part names, see `BodyPart` in MUD.Core/Fighting) and
+`WoundBands` (a list of `{ part, from, to, wound }`). `InventoryItem` and `ItemTemplate` store them flat as `armor`, `covers` and `woundBands`,
+each left out when default, so stored documents without them load as 0 / none / none.
+
+- `armor` and `covers` follow `slots`: they are only meaningful when the item is wearable and are **cleared on save** (not an error, not
+  stored, not copied by `ToItem`) when it is not. `woundBands` are stored whether or not the item is wearable (a weapon need not be worn).
+- Covers are separate from slots; slots stay as they were (wear conflicts only).
+- Rules (`ItemProperties.Check`): armor 0 or more; each cover is one of the eight names (`head`, `neck`, `torso`, `left arm`, `right arm`,
+  `hands`, `legs`, `feet`), no repeats; each band names a body part or `any`, has `from` and `to` in 0..100 with `from` not above `to`.
+  Bands may overlap and nothing limits their number; the first matching band in list order wins. The wound type id is **not** checked
+  when stored: an unknown id is looked up when the item is attacked with, and then inflicts nothing.
+- **No area-file keys.** Armor, covers and bands are not keys of a search reward in a room file; they reach an item through an item template
+  (`template:` rewards copy them) or the admin API. The area file exporter does not write them.
+- **No creator `edit` path.** `MUD.Core/Commands/Creator/EditCommand.cs` exists but is an empty file, so no creator command sets item
+  properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website in card 6.
+
 ## Usable items (Food and Wand)
 
 Owner direction 2026-12-03 (card 4 of 4 of the commands series): "Wand and food probably should go back to core as types with a behavior spot for

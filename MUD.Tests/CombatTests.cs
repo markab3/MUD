@@ -38,6 +38,7 @@ namespace MUD.Tests
             _world = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), new FakeClock());
             _hall = new Room(new FakeRoomRepo()) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A hall." };
             _cellar = new Room(new FakeRoomRepo()) { Id = "t.cellar", ShortDescription = "a cellar", LongDescription = "A cellar." };
+            _world.Combat.Dice = new FixedDice(0);
             _attack = new AttackCommand(_world);
             _yield = new YieldCommand(_world);
         }
@@ -130,8 +131,9 @@ namespace MUD.Tests
             Beats(Combat.HeartbeatsPerRound - 1);
             Assert.Empty(ann.Messages); Assert.Empty(bob.Messages);
             Beats(1);
-            Assert.Equal(new[] { "Ann continues fighting bob.", "Bob continues fighting ann." }, ann.Messages);
-            Assert.Equal(new[] { "Ann continues fighting bob.", "Bob continues fighting ann." }, bob.Messages);
+            // The dice always roll 0: both attacks miss (the round's texts are tested in CombatRoundTests).
+            Assert.Equal(new[] { "You miss bob.", "Bob misses you." }, ann.Messages);
+            Assert.Equal(new[] { "Ann misses you.", "You miss ann." }, bob.Messages);
             Beats(Combat.HeartbeatsPerRound);
             Assert.Equal(4, ann.Messages.Count);
         }
@@ -156,7 +158,7 @@ namespace MUD.Tests
             Assert.Contains("Maurlorn attacks you!", rat.Messages); // an NPC just records; real NPCs have no output
             Clear(ann);
             Beats(Combat.HeartbeatsPerRound);
-            Assert.Equal(new[] { "Maurlorn continues fighting giant rat.", "Giant rat continues fighting maurlorn." }, ann.Messages);
+            Assert.Equal(new[] { "You miss giant rat.", "Giant rat misses you." }, ann.Messages);
         }
 
         [Fact]

@@ -934,6 +934,21 @@ message ItemTemplateRecord {
   string usable = 15;
   int32 uses = 16;
   int32 max_uses = 17;
+  // Combat (specs/WOUNDS.md 7.3). armor is 0 or more and, like covers (body part names: head, neck, torso, left arm, right arm, hands,
+  // legs, feet), is not stored for a template that is not wearable. wound_bands is what a weapon inflicts. Added after the first
+  // release: a client that does not send them leaves 0 / none / none.
+  int32 armor = 18;
+  repeated string covers = 19;
+  repeated WoundBandRecord wound_bands = 20;
+}
+
+// One wound band of a weapon: a blow on body_part (a body part name, or "any") with an adjusted roll from first_roll to last_roll
+// (0..100, both included, first not above last) inflicts the wound type wound_type. The wound type id is not checked when stored.
+message WoundBandRecord {
+  string body_part = 1;
+  int32 first_roll = 2;
+  int32 last_roll = 3;
+  string wound_type = 4;
 }
 
 // area empty = every area.
