@@ -26,11 +26,12 @@ public sealed class ItemTemplateEditPresenter
     private readonly IAreaClient _areaClient;
     private readonly IBehaviorClient _behaviorClient;
     private readonly IItemTemplateClient _itemTemplateClient;
+    private readonly IWoundTypeClient _woundTypeClient;
     private readonly string _token;
 
-    public ItemTemplateEditPresenter(IAreaClient areaClient, IBehaviorClient behaviorClient, IItemTemplateClient itemTemplateClient, string token, string? id)
+    public ItemTemplateEditPresenter(IAreaClient areaClient, IBehaviorClient behaviorClient, IItemTemplateClient itemTemplateClient, IWoundTypeClient woundTypeClient, string token, string? id)
     {
-        _areaClient = areaClient; _behaviorClient = behaviorClient; _itemTemplateClient = itemTemplateClient;
+        _areaClient = areaClient; _behaviorClient = behaviorClient; _itemTemplateClient = itemTemplateClient; _woundTypeClient = woundTypeClient;
         _token = token;
         OriginalId = string.IsNullOrWhiteSpace(id) ? null : id;
     }
@@ -105,6 +106,77 @@ public sealed class ItemTemplateEditPresenter
         }
         return problems;
     }
+    // ---- armor, covered body parts and weapon wound bands (specs/WOUNDS.md 7.3): the form text. Core is the judge (the website cannot
+    // reference core's ItemProperties and WoundBand); the page applies the same rules before sending so a mistake is shown next to the field.
+    public const string AnyPart = "any";
+    public const int LowestRoll = 0;
+    public const int HighestRoll = 100;
+    // The eight body parts, in core's order (BodyPart.All).
+    public static readonly IReadOnlyList<string> BodyPartNames = new[] { "head", "neck", "torso", "left arm", "right arm", "hands", "legs", "feet" };
+
+    // Armor value as typed (empty = 0); only sent while wearable.
+    public string? Armor { get; set; }
+    // The ticked body parts; only sent while wearable.
+    public List<string> Covers { get; set; } = new();
+    // The weapon's bands, in the order core judges them (the first matching band wins).
+    public List<WoundBandRow> WoundBands { get; set; } = new();
+    // The wound library, for the wound type selects. Empty when it could not be read.
+    public IReadOnlyList<WoundTypeRecord> WoundTypes { get; private set; } = Array.Empty<WoundTypeRecord>();
+
+    public int ArmorValue => int.TryParse((Armor ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : 0;
+
+    // The Armor section starts open when the template has an armor value or covers a part, or one of its problems is listed.
+    public bool ArmorSet => ArmorValue > 0 || Covers.Count > 0;
+    public bool ArmorProblemsShown => Problems.Any(m => m.StartsWith("Armor", StringComparison.Ordinal) || m.StartsWith("Covers", StringComparison.Ordinal));
+    public bool WoundBandProblemsShown => WoundBands.Any(b => b.Problem != null) || Problems.Any(m => m.StartsWith("WoundBands", StringComparison.Ordinal) || m.StartsWith("Wound band", StringComparison.Ordinal));
+
+    public void SetCovers(string part, bool covered)
+    {
+        if (covered && !Covers.Contains(part)) { Covers.Add(part); }
+        if (!covered) { Covers.Remove(part); }
+    }
+
+    public void AddWoundBand() => WoundBands.Add(new WoundBandRow { Part = AnyPart, First = "0", Last = "100", Wound = WoundTypes.Count > 0 ? WoundTypes[0].Id : string.Empty, IsNew = true });
+
+    public bool RemoveWoundBand(int index)
+    {
+        if (index < 0 || index >= WoundBands.Count) { return false; }
+        WoundBands.RemoveAt(index);
+        return true;
+    }
+
+    // Problems with armor and covers (fixed sentences naming the field; ignored while not wearable, as core does not store them then).
+    public IReadOnlyList<string> ArmorProblems()
+    {
+        var problems = new List<string>();
+        if (!Wearable) { return problems; }
+        var armor = (Armor ?? string.Empty).Trim();
+        if (armor.Length > 0 && !int.TryParse(armor, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)) { problems.Add("Armor: must be a whole number, 0 or more."); }
+        if (Covers.Any(c => !BodyPartNames.Contains(c))) { problems.Add("Covers: each covered body part must be one of: " + string.Join(", ", BodyPartNames) + "."); }
+        if (Covers.Distinct().Count() != Covers.Count) { problems.Add("Covers: a body part is listed twice."); }
+        return problems;
+    }
+
+    // Problems with each band (the same rules as core's WoundBand.Check), also kept on the row to show inline. Numbering starts at 1.
+    public IReadOnlyList<string> WoundBandProblems()
+    {
+        var problems = new List<string>();
+        for (var i = 0; i < WoundBands.Count; i++)
+        {
+            var band = WoundBands[i];
+            band.Problem = null;
+            string? problem = null;
+            if (band.Part != AnyPart && !BodyPartNames.Contains(band.Part)) { problem = "choose a body part (" + string.Join(", ", BodyPartNames) + ") or 'any'."; }
+            else if (!band.FirstRoll.HasValue || !band.LastRoll.HasValue || band.FirstRoll < LowestRoll || band.FirstRoll > HighestRoll || band.LastRoll < LowestRoll || band.LastRoll > HighestRoll)
+            {
+                problem = "the rolls must be whole numbers from " + LowestRoll + " to " + HighestRoll + ".";
+            }
+            else if (band.FirstRoll > band.LastRoll) { problem = "the first roll cannot be above the last roll."; }
+            if (problem != null) { band.Problem = "Wound band " + (i + 1) + ": " + problem; problems.Add(band.Problem); }
+        }
+        return problems;
+    }
+
     // ---- usable item (specs/ITEM_TEMPLATES.md "Usable items"): the type and the uses as form text. Core is the judge; the page applies the same rules first.
     // The types core offers, as (value, label); the empty value is an ordinary item.
     public static readonly IReadOnlyList<(string Value, string Label)> UsableTypes = new[] { (string.Empty, "Ordinary item"), ("food", "Food (eat; the last serving removes it)"), ("wand", "Wand (zap or use; stays when empty)") };
@@ -264,6 +336,7 @@ public sealed class ItemTemplateEditPresenter
                 // A new template can be given behaviors too: the editor needs the catalogue.
                 Provided = await LoadProvidedAsync(cancellation);
                 await LoadKnownSlotsAsync(cancellation);
+                await LoadWoundTypesAsync(cancellation);
                 return ItemTemplateEditOutcome.Ok;
             }
             var item = await _itemTemplateClient.GetItemTemplateAsync(_token, OriginalId!, cancellation);
@@ -271,12 +344,20 @@ public sealed class ItemTemplateEditPresenter
             Fill(item);
             Provided = await LoadProvidedAsync(cancellation);
             await LoadKnownSlotsAsync(cancellation);
+            await LoadWoundTypesAsync(cancellation);
             await LoadReferencesAsync(cancellation);
             return ItemTemplateEditOutcome.Ok;
         }
         catch (CoreUnavailableException) { return Gone(ItemTemplateMissing.Unavailable, ItemTemplateListPresenter.UnavailableError); }
         catch (CoreRefusedException) { return Gone(ItemTemplateMissing.Forbidden, ItemTemplateListPresenter.ForbiddenError); }
         catch (Exception) { return Gone(ItemTemplateMissing.Unavailable, ItemTemplateListPresenter.FailedError); }
+    }
+
+    // The wound types for the band selects. A failure only means the selects offer no new type.
+    private async Task LoadWoundTypesAsync(CancellationToken cancellation)
+    {
+        try { WoundTypes = await _woundTypeClient.ListWoundTypesAsync(_token, cancellation); }
+        catch (Exception) { WoundTypes = Array.Empty<WoundTypeRecord>(); }
     }
 
     // ---- referenced by (read-only; nothing here refreshes a copy)
@@ -320,6 +401,9 @@ public sealed class ItemTemplateEditPresenter
         Hands = item.Hands;
         Wearable = item.Wearable;
         Slots = string.Join("\n", item.Slots);
+        Armor = item.Armor == 0 ? string.Empty : item.Armor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Covers = item.Covers.ToList();
+        WoundBands = item.WoundBands.Select(b => new WoundBandRow { Part = b.BodyPart, First = b.FirstRoll.ToString(System.Globalization.CultureInfo.InvariantCulture), Last = b.LastRoll.ToString(System.Globalization.CultureInfo.InvariantCulture), Wound = b.WoundType }).ToList();
         Usable = item.Usable;
         Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         MaxUses = item.MaxUses == 0 ? string.Empty : item.MaxUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -342,6 +426,8 @@ public sealed class ItemTemplateEditPresenter
             foreach (var p in Behaviors[i].FieldProblems) { Problems.Add("Behavior " + (i + 1) + " " + p.Key + " " + p.Value); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
         }
         Problems.AddRange(EquipmentProblems());
+        Problems.AddRange(ArmorProblems());
+        Problems.AddRange(WoundBandProblems());
         Problems.AddRange(UsableProblems());
         if (Problems.Count > 0) { return ItemTemplateEditOutcome.Invalid; }
 
@@ -351,7 +437,8 @@ public sealed class ItemTemplateEditPresenter
             ComponentsJson = (Components ?? string.Empty).Trim(),
             Weight = WeightValue, Hands = Hands, Wearable = Wearable,
         };
-        if (Wearable) { record.Slots.AddRange(SlotList); }
+        if (Wearable) { record.Slots.AddRange(SlotList); record.Armor = ArmorValue; record.Covers.AddRange(Covers); }
+        record.WoundBands.AddRange(WoundBands.Select(b => new WoundBandRecord { BodyPart = b.Part, FirstRoll = b.FirstRoll!.Value, LastRoll = b.LastRoll!.Value, WoundType = b.Wound }));
         if (IsUsable) { record.Usable = Usable!; record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));
@@ -395,6 +482,24 @@ public sealed class ItemTemplateEditPresenter
         Error = error;
         return ItemTemplateEditOutcome.Missing;
     }
+}
+
+// One row of the weapon wound bands editor: the form text of a band. Core judges the stored band; the rolls are kept as typed.
+public sealed class WoundBandRow
+{
+    public string Part { get; set; } = ItemTemplateEditPresenter.AnyPart;
+    public string? First { get; set; }
+    public string? Last { get; set; }
+    public string Wound { get; set; } = string.Empty;
+    // True for a row added on this page and not saved yet.
+    public bool IsNew { get; set; }
+    // The sentence to show on the row, set by the last check.
+    public string? Problem { get; set; }
+
+    public int? FirstRoll => Roll(First);
+    public int? LastRoll => Roll(Last);
+
+    private static int? Roll(string? text) => int.TryParse((text ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
 }
 
 // Small text helpers of the item template pages.

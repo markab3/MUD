@@ -62,7 +62,7 @@ each left out when default, so stored documents without them load as 0 / none / 
 - **No area-file keys.** Armor, covers and bands are not keys of a search reward in a room file; they reach an item through an item template
   (`template:` rewards copy them) or the admin API. The area file exporter does not write them.
 - **No creator `edit` path.** `MUD.Core/Commands/Creator/EditCommand.cs` exists but is an empty file, so no creator command sets item
-  properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website in card 6.
+  properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website (card 6): the item template edit page has a collapsible Armor section (wearable templates only: an armor value and one checkbox per body part for covers) and a collapsible Weapon wounds section (any template: a list of bands, each row a body part select with `any` and the eight parts, a first and last roll 0..100 and a wound type select from the wound library, with Add wound band and Remove band buttons). The page applies the rules above before sending and shows the sentences inline (specs/WEB_BLAZOR.md "Item template pages").
 
 ## Usable items (Food and Wand)
 

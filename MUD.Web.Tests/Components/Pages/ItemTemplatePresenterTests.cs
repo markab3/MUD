@@ -149,7 +149,7 @@ public class ItemTemplateReferencesPresenterTests
     {
         var core = new FakeCore().AddItemTemplate("a.x");
         core.ItemTemplate.ItemTemplateReferences.References.Add(Ref("a.one", 2, false));
-        var p = new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, "tok", "a.x");
+        var p = new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, core.WoundType, "tok", "a.x");
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.LoadAsync());
         Assert.Single(p.References);
         Assert.Empty(p.StaleReferences);
@@ -166,7 +166,7 @@ public class ItemTemplateReferencesPresenterTests
     [Fact]
     public async Task Load_WithNoCopies_SaysNoneUseIt()
     {
-        var p = new ItemTemplateEditPresenter(new FakeAreaClient(), new FakeBehaviorClient(), new FakeItemTemplateClient().AddItemTemplate("a.x"), "tok", "a.x");
+        var p = new ItemTemplateEditPresenter(new FakeAreaClient(), new FakeBehaviorClient(), new FakeItemTemplateClient().AddItemTemplate("a.x"), new FakeWoundTypeClient(), "tok", "a.x");
         await p.LoadAsync();
         Assert.Empty(p.References);
         Assert.Null(p.ReferencesError);
@@ -177,7 +177,7 @@ public class ItemTemplateReferencesPresenterTests
     public async Task Load_ANewTemplateAsksForNoReferences()
     {
         var core = new FakeCore();
-        await new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, "tok", null).LoadAsync();
+        await new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, core.WoundType, "tok", null).LoadAsync();
         Assert.DoesNotContain(core.ItemTemplate.ItemTemplateCalls, c => c.StartsWith("ListItemTemplateReferences"));
     }
 
@@ -186,7 +186,7 @@ public class ItemTemplateReferencesPresenterTests
     {
         var core = new FakeCore().AddItemTemplate("a.x");
         core.ItemTemplate.CrashOnReferences = true;
-        var p = new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, "tok", "a.x");
+        var p = new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, core.WoundType, "tok", "a.x");
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.LoadAsync());
         Assert.Equal(ItemTemplateEditPresenter.ReferencesUnavailableText, p.ReferencesError);
         Assert.Empty(p.References);
@@ -201,7 +201,7 @@ public class ItemTemplateReferencesPresenterTests
     public async Task Save_ThenReload_RefreshesTheStaleReport_AgainstTheNewVersion()
     {
         var core = new FakeCore().AddItemTemplate("a.x");
-        var p = new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, "tok", "a.x");
+        var p = new ItemTemplateEditPresenter(core.Area, core.Behavior, core.ItemTemplate, core.WoundType, "tok", "a.x");
         await p.LoadAsync();
         core.ItemTemplate.ItemTemplateReferences.References.Add(Ref("a.one", 1, true));
         p.Short = "changed";
@@ -215,7 +215,7 @@ public class ItemTemplateEditPresenterTests
 {
     private const string Token = "token-1";
 
-    private static ItemTemplateEditPresenter Make(FakeCore core, string? id = null) => new(core.Area, core.Behavior, core.ItemTemplate, Token, id);
+    private static ItemTemplateEditPresenter Make(FakeCore core, string? id = null) => new(core.Area, core.Behavior, core.ItemTemplate, core.WoundType, Token, id);
 
     private static async Task<ItemTemplateEditPresenter> NewForm(FakeCore core)
     {

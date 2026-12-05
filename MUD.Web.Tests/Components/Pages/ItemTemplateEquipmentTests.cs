@@ -9,7 +9,7 @@ public class ItemTemplateEquipmentTests
 {
     private const string Token = "token-1";
 
-    private static ItemTemplateEditPresenter Make(FakeCore core, string? id = null) => new(core.Area, core.Behavior, core.ItemTemplate, Token, id);
+    private static ItemTemplateEditPresenter Make(FakeCore core, string? id = null) => new(core.Area, core.Behavior, core.ItemTemplate, core.WoundType, Token, id);
 
     private static async Task<ItemTemplateEditPresenter> NewForm(FakeCore core)
     {
