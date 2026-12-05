@@ -52,7 +52,7 @@ namespace MUD.Core.Commands
                 {
                     changed = true;
                     commandIssuer.ReceiveMessage(string.Format("You lower {0}.", name));
-                    commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} lowers {1}.", commandIssuer.ShortDescription, name), new Living[] { commandIssuer });
+                    commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} lowers {1}.", commandIssuer.DisplayName, name), new Living[] { commandIssuer });
                 }
             }
             if (changed) { (commandIssuer as Player)?.Save(true); }

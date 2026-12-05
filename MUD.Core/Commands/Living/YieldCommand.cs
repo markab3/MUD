@@ -50,11 +50,11 @@ namespace MUD.Core.Commands
             {
                 Living partner = fight.OtherSide(commandIssuer);
                 _world.Combat.End(fight);
-                commandIssuer.ReceiveMessage(string.Format("You yield to {0}.", partner.ShortDescription));
-                partner.ReceiveMessage(string.Format("{0} yields.", commandIssuer.SentenceName));
+                commandIssuer.ReceiveMessage(string.Format("You yield to {0}.", partner.DisplayName));
+                partner.ReceiveMessage(string.Format("{0} yields.", commandIssuer.SentenceDisplayName));
                 if (commandIssuer.CurrentLocation != null)
                 {
-                    commandIssuer.CurrentLocation.TellRoom(string.Format("{0} yields to {1}.", commandIssuer.SentenceName, partner.ShortDescription), new Living[] { commandIssuer, partner });
+                    commandIssuer.CurrentLocation.TellRoom(string.Format("{0} yields to {1}.", commandIssuer.SentenceDisplayName, partner.DisplayName), new Living[] { commandIssuer, partner });
                 }
             }
         }

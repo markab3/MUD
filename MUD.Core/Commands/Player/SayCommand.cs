@@ -33,7 +33,7 @@ namespace MUD.Core.Commands
             string text;
             bool shortened = CommandExtensions.TruncateMessage((string)commandArgs[0], out text);
 
-            string roomSayMessage = string.Format("{0} says: {1}", commandIssuer.ShortDescription, text);
+            string roomSayMessage = string.Format("{0} says: {1}", commandIssuer.DisplayName, text);
             string mySayMessage = string.Format("You say: {0}", text);
 
             Room currentRoom = commandIssuer.CurrentLocation;

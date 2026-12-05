@@ -36,11 +36,11 @@ namespace MUD.Core.Commands
             }
             else if (_world.Players.Count == 1)
             {
-                commandIssuer.ReceiveMessage(String.Format("{0} is logged on.", _world.Players.First().PlayerName));
+                commandIssuer.ReceiveMessage(String.Format("{0} is logged on.", _world.Players.First().PlayerName + _world.Players.First().DeadMark));
             }
             else
             {
-                commandIssuer.ReceiveMessage(String.Format("{0} are logged on.", _world.Players.Select(p => p.PlayerName).GetListText()));
+                commandIssuer.ReceiveMessage(String.Format("{0} are logged on.", _world.Players.Select(p => p.PlayerName + p.DeadMark).GetListText()));
             }
         }
     }

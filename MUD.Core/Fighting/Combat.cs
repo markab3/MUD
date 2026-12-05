@@ -67,6 +67,8 @@ namespace MUD.Core.Fighting
                 Blow second = fight.Resolve(fight.Defender, Dice);
                 first.Apply();
                 second.Apply();
+                first.Defender.CheckDeath();
+                second.Defender.CheckDeath();
             }
         }
     }

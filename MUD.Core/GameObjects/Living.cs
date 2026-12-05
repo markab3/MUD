@@ -117,6 +117,35 @@ namespace MUD.Core.GameObjects
                 Wounds.Remove(wound);
                 if (type.Messages.Healed.Length > 0) { ReceiveMessage(type.Messages.Healed); }
             }
+            CheckDeath();
+        }
+
+        // ---- Death (specs/WOUNDS.md section 10) ----
+        // Stored flag, omitted when false so stored livings load unchanged. Only CheckDeath sets it and `raise` clears it.
+        [BsonElement("dead")]
+        [BsonIgnoreIfDefault]
+        public bool Dead { get; set; }
+
+        /// <summary>The one place that decides death: a living that is not dead and whose derived Health is 0 dies. Called after a combat round and after the wound clock.</summary>
+        public void CheckDeath()
+        {
+            if (Dead || Health > 0) { return; }
+            Die();
+        }
+
+        /// <summary>Marks the living dead, tells it and its room, ends its fights and puts a corpse in its room. An NPC also leaves the world (NPC.Die).</summary>
+        protected virtual void Die()
+        {
+            Dead = true;
+            ReceiveMessage("You have died.");
+            Room room = CurrentLocation;
+            if (room != null) { room.TellRoom(SentenceName + " dies.", new Living[] { this }); }
+            if (_world != null && _world.Combat != null) { _world.Combat.EndFightsOf(this); }
+            if (room != null)
+            {
+                room.Items.Add(new InventoryItem { ShortDescription = "corpse" });
+                room.SaveState();
+            }
         }
 
         [BsonDefaultValue((long)0)]
@@ -144,6 +173,18 @@ namespace MUD.Core.GameObjects
         public string Race { get; set; }
 
         /// <summary>The living's short description with its first letter capitalised, for the start of a sentence.</summary>
+        /// <summary>The living's short description followed by (dead) when it is dead: the name as shown to others and to itself.</summary>
+        [BsonIgnore]
+        public string DisplayName { get { return ShortDescription + DeadMark; } }
+
+        /// <summary>DisplayName with its first letter capitalised, for the start of a sentence.</summary>
+        [BsonIgnore]
+        public string SentenceDisplayName { get { return SentenceName + DeadMark; } }
+
+        /// <summary>' (dead)' for a dead living, else nothing. A player's name (who, chat) takes this after PlayerName.</summary>
+        [BsonIgnore]
+        public string DeadMark { get { return Dead ? " (dead)" : string.Empty; } }
+
         [BsonIgnore]
         public string SentenceName { get { return string.IsNullOrEmpty(ShortDescription) ? ShortDescription : char.ToUpper(ShortDescription[0]) + ShortDescription.Substring(1); } }
 
@@ -314,7 +355,7 @@ namespace MUD.Core.GameObjects
 
         public override string Examine()
         {
-            return string.Format("Here stands {0}, a prime example of {1} {2}.", ShortDescription, Race.GetArticle(), Race);
+            return string.Format("Here stands {0}, a prime example of {1} {2}.", DisplayName, Race.GetArticle(), Race);
         }
 
         // The description, then what the living is holding, wearing and carrying.
@@ -431,7 +472,7 @@ namespace MUD.Core.GameObjects
                 return;
             }
 
-            MoveToRoom(roomToEnter, string.Format("{0} leaves.", this.ShortDescription), null, "walk", viaExitName);
+            MoveToRoom(roomToEnter, string.Format("{0} leaves.", this.DisplayName), null, "walk", viaExitName);
         }
 
         // ---- Parking while a Before chain runs (CORE_API 2.3; owner decisions D15, D62) ----

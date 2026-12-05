@@ -43,7 +43,7 @@ namespace MUD.Core.Fighting
         public Blow Resolve(Living attacker, IDice dice)
         {
             Living defender = OtherSide(attacker);
-            string you = attacker.SentenceName, target = defender.ShortDescription;
+            string you = attacker.SentenceDisplayName, target = defender.DisplayName;
 
             int roll = dice.Next(100);
             if (roll < MissBelow)

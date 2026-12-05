@@ -59,7 +59,7 @@ namespace MUD.Core.Commands
                     case EquipOutcome.Done:
                         changed = true;
                         commandIssuer.ReceiveMessage(string.Format("You wear {0}.", name));
-                        commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} wears {1}.", commandIssuer.ShortDescription, name), new Living[] { commandIssuer });
+                        commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} wears {1}.", commandIssuer.DisplayName, name), new Living[] { commandIssuer });
                         break;
                     case EquipOutcome.SlotTaken:
                         commandIssuer.ReceiveMessage(string.Format("You can't wear {0}: {1} {2} already covers {3}.", name, result.Blocker.ShortDescription.GetArticle(), result.Blocker.ShortDescription, result.Slot));
