@@ -1,0 +1,150 @@
+@page "/creator/wound-types/edit"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject IWoundTypeClient WoundTypeClient
+@inject NavigationManager Navigation
+@inject NoticeService Notices
+<PageTitle>@(_presenter != null && !_presenter.IsNew ? "Edit wound type" : "New wound type") - Planar Realms</PageTitle>
+<h1>@(_presenter != null && !_presenter.IsNew ? "Edit wound type" : "New wound type")</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else if (_presenter.Stored == null && _presenter.Error != null)
+{
+    <p role="alert" class="mud-error" id="wt-error">@_presenter.Error</p>
+    <a class="mud-btn mud-btn-block" id="wt-back" href="@_presenter.BackUrl">Back to the wound types</a>
+}
+else
+{
+    var p = _presenter;
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="wt-error">@p.Error</p> }
+    @if (p.Problems.Count > 0)
+    {
+        <ul role="alert" class="mud-error" id="wt-problems">
+            @foreach (var m in p.Problems) { <li>@m</li> }
+        </ul>
+    }
+
+    <form id="wt-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <details class="mud-section mud-collapse" open>
+            <summary><h2 id="wt-wound-h">Wound type</h2></summary>
+            <section class="mud-section-body" aria-labelledby="wt-wound-h">
+                <div class="mud-field"><label for="wt-id">Id</label>
+                    @if (p.IsNew)
+                    {
+                        <input id="wt-id" value="@p.FormId" @onchange="e => p.FormId = e.Value?.ToString() ?? string.Empty" maxlength="64" required autocomplete="off" autocapitalize="none" spellcheck="false" />
+                        <span class="mud-hint">(lowercase letters, digits and _; fixed once saved)</span>
+                    }
+                    else
+                    {
+                        <input id="wt-id" value="@p.EditingId" readonly="readonly" maxlength="64" />
+                        <span class="mud-hint">(fixed: a wound type cannot be renamed. Version @p.Stored!.Version)</span>
+                    }
+                </div>
+                <div class="mud-field"><label for="wt-name">Name</label>
+                    <input id="wt-name" value="@p.FormName" @oninput="e => p.FormName = e.Value?.ToString() ?? string.Empty" maxlength="64" required autocomplete="off" /></div>
+                <div class="mud-field"><label for="wt-duration">Duration (heartbeats)</label>
+                    <input id="wt-duration" type="number" inputmode="numeric" min="1" step="1" value="@p.Duration" @oninput="e => p.Duration = e.Value?.ToString() ?? string.Empty" />
+                    <span class="mud-hint">(a heartbeat is 2 seconds; the wound heals after this many)</span></div>
+            </section>
+        </details>
+
+        <details class="mud-section mud-collapse" open>
+            <summary><h2 id="wt-effects-h">Effects</h2></summary>
+            <section class="mud-section-body" aria-labelledby="wt-effects-h">
+                <p class="mud-hint">Added to the maximum while the wound lasts: a negative number lowers the vital. The size is the same whoever is wounded.</p>
+                <div class="mud-field"><label for="wt-health">Health</label>
+                    <input id="wt-health" type="number" inputmode="numeric" step="1" value="@p.Health" @oninput="e => p.Health = e.Value?.ToString() ?? string.Empty" /></div>
+                <div class="mud-field"><label for="wt-fatigue">Fatigue</label>
+                    <input id="wt-fatigue" type="number" inputmode="numeric" step="1" value="@p.Fatigue" @oninput="e => p.Fatigue = e.Value?.ToString() ?? string.Empty" /></div>
+                <div class="mud-field"><label for="wt-alacrity">Alacrity</label>
+                    <input id="wt-alacrity" type="number" inputmode="numeric" step="1" value="@p.Alacrity" @oninput="e => p.Alacrity = e.Value?.ToString() ?? string.Empty" /></div>
+                <div class="mud-field"><label for="wt-perheartbeat">Wound added each heartbeat</label>
+                    <select id="wt-perheartbeat" @onchange="e => p.PerHeartbeat = e.Value?.ToString() ?? string.Empty">
+                        <option value="" selected="@string.IsNullOrEmpty(p.PerHeartbeat)">None</option>
+                        @foreach (var t in p.PerHeartbeatChoices) { <option value="@t.Id" selected="@(t.Id == p.PerHeartbeat)">@t.Name (@t.Id)</option> }
+                    </select>
+                    <span class="mud-hint">(a bleed: while this wound lasts, one more wound of that type is added on every heartbeat)</span></div>
+            </section>
+        </details>
+
+        <details class="mud-section mud-collapse">
+            <summary><h2 id="wt-texts-h">Texts</h2></summary>
+            <section class="mud-section-body" aria-labelledby="wt-texts-h">
+                <p class="mud-hint">Use {actor} and {target} for the names. A text left empty is not sent.</p>
+                <div class="mud-field"><label for="wt-actor">To the attacker when inflicted</label>
+                    <input id="wt-actor" value="@p.InflictedActor" @oninput="e => p.InflictedActor = e.Value?.ToString() ?? string.Empty" autocomplete="off" /></div>
+                <div class="mud-field"><label for="wt-target">To the one wounded when inflicted</label>
+                    <input id="wt-target" value="@p.InflictedTarget" @oninput="e => p.InflictedTarget = e.Value?.ToString() ?? string.Empty" autocomplete="off" /></div>
+                <div class="mud-field"><label for="wt-room">To the rest of the room when inflicted</label>
+                    <input id="wt-room" value="@p.InflictedRoom" @oninput="e => p.InflictedRoom = e.Value?.ToString() ?? string.Empty" autocomplete="off" /></div>
+                <div class="mud-field"><label for="wt-healed">To the one wounded when it heals</label>
+                    <input id="wt-healed" value="@p.Healed" @oninput="e => p.Healed = e.Value?.ToString() ?? string.Empty" autocomplete="off" /></div>
+            </section>
+        </details>
+    </form>
+
+    @if (!p.IsNew)
+    {
+        <details class="mud-section mud-collapse mud-danger">
+            <summary><h2 id="wt-delete-h">Delete</h2></summary>
+            <section class="mud-section-body" aria-labelledby="wt-delete-h">
+                @if (p.ConfirmDelete)
+                {
+                    <ConfirmDialog Label="Confirm delete" Text="@(WoundTypeEditPresenter.DeleteConfirm + " (" + p.EditingId + ")")" ConfirmText="Delete" Busy="_busy" OnConfirm="ConfirmDeleteAsync" OnCancel="CancelDelete" />
+                }
+                else
+                {
+                    <button type="button" class="mud-btn mud-btn-danger mud-btn-block mud-save" id="wt-delete" disabled="@_busy" @onclick="AskDelete">Delete this wound type</button>
+                    <p class="mud-hint">Refused while another wound type adds it each heartbeat or an item template's wound bands use it; the message names them.</p>
+                }
+            </section>
+        </details>
+    }
+
+    <div class="mud-bottom-actions">
+        <a class="mud-btn mud-btn-block" id="wt-back" href="@p.BackUrl">Back to the wound types</a>
+    </div>
+    <PinnedSave FormId="wt-form" Id="wt-save" Text="@(p.IsNew ? "Create wound type" : "Save wound type")" Busy="_busy" />
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "id")] public string? Id { get; set; }
+
+    private WoundTypeEditPresenter? _presenter;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        var presenter = new WoundTypeEditPresenter(WoundTypeClient, token);
+        await presenter.LoadAsync(Id);
+        _presenter = presenter;
+    }
+
+    // One write at a time: a double tap cannot send two.
+    private async Task Leave(Func<Task<WoundTypeNext?>> write)
+    {
+        if (_busy || _presenter == null) { return; }
+        _busy = true;
+        try
+        {
+            if (await write() is { } next)
+            {
+                Notices.Set(next.Notice);
+                Navigation.NavigateTo(next.Url);
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    private Task SaveAsync() => Leave(() => _presenter!.SaveAndSettleAsync());
+
+    private void AskDelete() => _presenter?.AskDelete();
+
+    private void CancelDelete() => _presenter?.CancelDelete();
+
+    private Task ConfirmDeleteAsync() => Leave(() => _presenter!.DeleteConfirmedAsync());
+}

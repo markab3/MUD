@@ -1,0 +1,64 @@
+@page "/creator/wound-types"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject IWoundTypeClient WoundTypeClient
+@inject NoticeService Notices
+<PageTitle>Wound types - Planar Realms</PageTitle>
+<h1>Wound types</h1>
+@if (_presenter == null)
+{
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else
+{
+    var p = _presenter;
+    @if (p.Notice != null) { <p role="status" class="mud-ok" id="wt-notice">@p.Notice</p> }
+    @if (p.Error != null) { <p role="alert" class="mud-error" id="wt-error">@p.Error</p> }
+    else
+    {
+        <p class="mud-hint">@WoundTypeListPresenter.Help</p>
+        <a class="mud-btn mud-btn-primary mud-btn-block" id="wt-new" href="@WebRoutes.WoundTypeEdit()">New wound type</a>
+        <div class="mud-filter">
+            <LiveFilter Id="wt-filter" Applied="@(() => { })" Label="Filter" Value="@p.Filter" MaxLength="@WoundTypeListPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
+                        Hint="(matches the id and the name)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "wound type")" />
+        </div>
+        @if (p.Total == 0) { <p class="mud-empty" id="wt-empty">There are no wound types yet.</p> }
+        else if (p.Filtering && p.MatchCount == 0) { <p class="mud-empty" id="wt-nomatch">No wound type matches the filter.</p> }
+        <ul class="mud-cardlist">
+            @foreach (var t in p.Matches)
+            {
+                <li @key="t.Id">
+                    <strong class="mud-card-title">@t.Name</strong>
+                    <dl class="mud-facts">
+                        <dt>Id</dt><dd>@t.Id</dd>
+                        <dt>Effects</dt><dd>@WoundTypeListPresenter.EffectsLine(t)</dd>
+                        <dt>Duration</dt><dd>@t.Duration heartbeats</dd>
+                        <dt>Each heartbeat</dt><dd>@(string.IsNullOrEmpty(t.PerHeartbeat) ? "-" : t.PerHeartbeat)</dd>
+                        <dt>Version</dt><dd>@t.Version</dd>
+                    </dl>
+                    <div class="mud-actions">
+                        <a class="mud-btn" href="@WoundTypeListPresenter.OpenUrl(t)">Open @t.Name</a>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private WoundTypeListPresenter? _presenter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        var presenter = new WoundTypeListPresenter(WoundTypeClient, token);
+        await presenter.LoadAsync();
+        presenter.Notice = Notices.Take();
+        _presenter = presenter;
+    }
+
+    // Client-side: narrows the wound types already loaded (no call to core).
+    private Task<Action?> ApplyFilterAsync(string text, CancellationToken cancellation) =>
+        Task.FromResult<Action?>(() => { if (_presenter != null) { _presenter.Filter = text; } });
+}

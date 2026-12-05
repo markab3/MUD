@@ -1,6 +1,6 @@
 # Wounds: combat by wounds, derived vitals, body parts, armor, death and the wound library
 
-Status: **cards 2 (wounds core), 3 (combat rounds, section 10b) and 4 (death, section 10c) are built; cards 5 and 6 are not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
+Status: **cards 2 (wounds core), 3 (combat rounds, section 10b), 4 (death, section 10c) and 5 (website wound library, section 8) are built; card 6 is not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
 differs (marked **Built**). The build cards are, in merge order:
 2 wounds core, derived vitals, library repository, `condition`, a test wound command; 3 combat rounds, body parts, armor, weapon wound
 bands in items; 4 death, corpse, `raise`; 5 website wound library; 6 website item fields for armor and weapon wounds.
@@ -217,16 +217,27 @@ coverage (a ring), or coverage and no slots. Neither is derived from the other.
   terrain library: at each start every type of the file that has no record with its id is inserted, and an existing record is never touched. The
   terrain library seeds only a fresh install (a meta document); the per-record rule was taken because the wound types are a handful of records the
   owner edits, so a seed map style "insert what is missing" is idempotent without a meta document. A type the owner deletes comes back at the
-  next start. The core reads the library into a snapshot (`WoundLibrary`) at start and on `Refresh()`; **the website card (5) must make the core
-  refresh it after an edit, since nothing does that yet.**
-- **Website (card 5).** The owner edits wound types on the website: a list page, create, edit and delete of a wound type, with the fields
+  next start. The core reads the library into a snapshot (`WoundLibrary`) at start and on `Refresh()`. **Built (card 5):** the Admin API calls below
+  call `Refresh()` after a create, update or delete, so a website edit takes effect in the game without a restart.
+- **Website (card 5, built).** The owner edits wound types on the website: a list page, create, edit and delete of a wound type, with the fields
   of 7.1 (id fixed after creation; the per-heartbeat wound chosen from the existing types). The pages follow the website UI guidelines
   (specs/WEB_BLAZOR.md and the standing owner rules: pinned Save bar, save returns to the parent list, native `<select>` for choosing
   an existing record, collapsible sections). The admin calls need a creator or admin, audited first, as for the other libraries
   (card 5 follows the existing Admin API pattern).
+  **Built (card 5):** the Admin API `ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`, `DeleteWoundType` (specs/ADMIN_API.md
+  "Wound types") and the pages `/creator/wound-types` (list with a live filter over id and name) and `/creator/wound-types/edit` (specs/WEB.md
+  "Wound types pages"), with a menu entry **Wound types** in the Creator section next to Behaviors and Commands. Decisions of card 5:
+  the id is typed once (lowercase letters, digits, `_`, at most 64) and then read-only; the name is required, at most 64 characters; each effect is
+  a whole number from -32768 to 32767 (the stored `short`); the duration is a whole number of 1 or more; the per-heartbeat wound is a native
+  `<select>` of the other types (a type cannot name itself), and core refuses an id that is not a type of the library; the four texts are trimmed
+  and may be empty. A seeded default that was edited stays edited because the seeder never overwrites an existing record (section 8 above); an edit
+  raises `version` by 1.
+  **Delete (settles Open point 7 for the types and the item templates):** a type is refused, with the names of the users in the message, while
+  another wound type names it as its per-heartbeat wound (listed as `wound type <id>`) or an item template's wound bands name it (listed as
+  `item template <id>`). Nothing else is scanned: weapons that are already items in rooms, on players or in NPC inventories, and wounds of this type
+  already on livings, are not looked at (a wound whose type is missing is removed without a message, section 5).
 - **Item fields (card 6).** The item template edit page gets the armor value, the covered body parts and the weapon's wound bands.
-- Out of this scope: nothing about who may use which wound type; nothing that checks a wound type is in use before it is deleted
-  (Open point 7).
+- Out of this scope: nothing about who may use which wound type; the delete check is the one described above and no more.
 
 ## 9. Fight rounds, simultaneity, unarmed attacks
 
@@ -341,7 +352,8 @@ Unclear in the owner's words; nothing here is decided and the build cards should
    (so a held lantern means no weapon). Weapons that are worn rather than held are not considered.
 6. **Messages** for a miss, a deflection, a round with no wound and for a death are not decided (only the per-type wound messages are
    offered, 7.1).
-7. **Deleting a wound type** that weapons, wounds or other types still name: left undecided (no safeguard added).
+7. **Deleting a wound type** that weapons, wounds or other types still name. *Settled by card 5 as the owner asked it:* refused, naming the other
+   wound types and the item templates that use it (section 8). Items already stored and wounds already on livings are not checked.
 8. **Maximum armor and band values** (the range of `armor`; whether a band may use values outside 30..100) are not limited here.
 9. **Does a dead living still attack or take part in rounds?** Its fights end (section 10), so no round runs; whether a dead living
    may start one with `attack` is not decided (a dead living cannot be attacked, which says nothing of attacking).

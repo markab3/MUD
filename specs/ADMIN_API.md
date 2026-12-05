@@ -58,6 +58,7 @@ uses. All the classes share one `Admin.AdminClient` (one channel); `Program.cs` 
 | `INpcTemplateClient` (`NpcTemplateClient.cs`) | the NPC template calls |
 | `ITerrainLibraryClient` (`TerrainLibraryClient.cs`) | terrain types, fragments, feature templates, neighbor phrases, `ListTerrainColors` |
 | `ISeedMapClient` (`SeedMapClient.cs`) | the seed map calls, `ValidateSeedMap`, `RegenerateMap` |
+| `IWoundTypeClient` (`WoundTypeClient.cs`) | the wound type calls |
 | `IBehaviorClient` (`BehaviorClient.cs`) | `ListBehaviors` |
 | `ICommandClient` (`CommandClient.cs`) | `ListCommands` |
 | `IGenerationClient` (`GenerationClient.cs`) | `RegenerateRooms`, `UpdateRooms` |
@@ -580,6 +581,32 @@ Logic: `MUD.Core/Administration/AdminApi.SeedMaps.cs`; repository `ISeedMapRepos
 - **Web.** `ISeedMapClient` has `ListSeedMapsAsync(token, area?)`, `GetSeedMapAsync` (null for an unknown name), `CreateSeedMapAsync`, `UpdateSeedMapAsync`, `DeleteSeedMapAsync`, `ValidateSeedMapAsync`, `RegenerateMapAsync`;
   `FakeSeedMapClient` (MUD.Web.Tests) implements them (`AddSeedMap`, `SeedMapResult`, `ValidateResult`, `RegenMapResult`).
 - **Not verified here:** `SeedMapRepository` and the startup seeding were not run against a real MongoDB (no database in the authoring sandbox); the fakes cover every branch.
+
+## Wound types (`ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`, `DeleteWoundType`)
+
+The wound library (`specs/WOUNDS.md` 7.1 and 8), card t_e6aa6b5c. Logic: `MUD.Core/Administration/AdminApi.WoundTypes.cs`; repository `IWoundTypeRepository`
+(`WoundTypeRepository` in production, `FakeWoundTypeRepository` in tests), entity `MUD.Core/Wounds/WoundType.cs`. Touch points: `admin.proto`, `AdminApi.WoundTypes.cs`,
+`AdminService.cs`, the `AdminApi` constructor (`woundTypes`, `woundLibrary`) and `World.CreateAdminApi`, and the web client `IWoundTypeClient` / `GrpcWoundTypeClient` / `FakeWoundTypeClient`.
+
+- **Roles.** Every call needs a creator or admin (a player gets `Forbidden`, no session `Unauthenticated`). Writes go through `Mutate` (game thread) and are audited first, entity `wound_type`,
+  `entity_id` = the id. The reads write and audit nothing.
+- **Contract.** `WoundTypeRecord { id, name, health, fatigue, alacrity, duration, per_heartbeat, inflicted_actor, inflicted_target, inflicted_room, healed, version }`
+  (`version` is read-only: 1 on create, +1 on every edit that changes something; empty `per_heartbeat` = none). `ListWoundTypes(TokenRequest) -> ListWoundTypesReply { wound_types }` (ordered by id),
+  `GetWoundType(WoundTypeIdRequest { token, id }) -> GetWoundTypeReply { found, wound_type }`, `CreateWoundType` / `UpdateWoundType(SaveWoundTypeRequest { token, wound_type }) -> WoundTypeEditReply
+  { result, errors[ {field, message} ], message, wound_type }`, `DeleteWoundType(WoundTypeIdRequest) -> WoundTypeEditReply`.
+- **Rules (`INVALID`, fields named in `errors`).** `Id`: `^[a-z0-9_]+$`, at most 64. `Name`: required, at most 64. `Health`, `Fatigue`, `Alacrity`: each -32768..32767. `Duration`: 1 or more.
+  `PerHeartbeat`: when set, the id of another existing wound type (not the type itself). The texts are trimmed. An update never changes the id.
+- **Results.** `OK`; `NO_CHANGE` (update with nothing changed; no audit, no write); `INVALID`; `NOT_FOUND` (update or delete of an unknown id); `ALREADY_EXISTS` (create of a taken id);
+  `REFUSED` (delete of a type in use, the message names the users: "This wound type is still used by: item template t.sword, wound type nasty_slash. Nothing was changed.", users sorted;
+  or no store); `AUDIT_FAILED`; `FAILED` (the database write failed; fixed message, no values).
+- **Users of a type** are the other wound types whose `perHeartbeat` is the id and the item templates with a wound band naming it. Items already stored in rooms or on players are not scanned.
+- **Audit.** Create: one `*create*` row, new = the document. Update: one row per changed field (`name`, `health`, `fatigue`, `alacrity`, `duration`, `perHeartbeat`, `messages`) and a `version` row. Delete: one `*delete*` row, old = the document.
+- **Library refresh.** After a successful create, update or delete the game's `WoundLibrary` snapshot is refreshed, so the edit applies to the running game. A seeded default that was edited stays edited
+  (`WoundTypeSeeder` inserts only ids that have no record).
+- **Reads** answer from the stored records; with no store the list is empty and `GetWoundType` says not found; a database failure answers gRPC `Unavailable`.
+- **Web.** `IWoundTypeClient` has `ListWoundTypesAsync(token)`, `GetWoundTypeAsync` (null for an unknown id), `CreateWoundTypeAsync`, `UpdateWoundTypeAsync`, `DeleteWoundTypeAsync`;
+  `FakeWoundTypeClient` (MUD.Web.Tests) implements them (`AddWoundType`, `WoundTypeResult`, `WoundTypeMessage`, `WoundTypeErrors`).
+- **Not verified here:** `WoundTypeRepository` was not run against a real MongoDB (no database in the sandbox); the fake covers every branch. Nothing was run against a live game.
 
 ## Behavior catalogue (`ListBehaviors`)
 

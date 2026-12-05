@@ -52,6 +52,8 @@ From the repo at `d5ed91a` (`hermes`).
 | `/creator/areas/new`, `/creator/areas/edit?id=` | `AreaNew`, `AreaEdit` (`AreaFormPresenter`) | CreatorOrAdmin | `CreateArea`; `GetArea`, `UpdateArea`; pinned Save bar, `AreaNavService.Invalidate()` after a save |
 | `/creator/terrain-types?area=` | `TerrainTypeList` (`TerrainTypeListPresenter`) | CreatorOrAdmin | `ListAreas`, `ListTerrainTypes`, `ListFragments/FeatureTemplates/NeighborPhrases` (counts); read-only list, New and Open links |
 | `/creator/seed-maps?area=` | `SeedMapList` | CreatorOrAdmin | `ListAreas`, `ListSeedMaps` (specs/WEB.md "Seed maps pages") |
+| `/creator/wound-types` | `WoundTypeList` | CreatorOrAdmin | `ListWoundTypes` (specs/WEB.md "Wound types pages") |
+| `/creator/wound-types/edit` | `WoundTypeEdit` (new) | CreatorOrAdmin | `ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`, `DeleteWoundType`; one page for new and existing, `PinnedSave` (`wt-form`) |
 | `/creator/seed-maps/edit` | `SeedMapEdit` (new) | CreatorOrAdmin | `ListAreas`, `GetSeedMap`, `ValidateSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `RegenerateMap`; one page for new and existing, `PinnedSave` (`sm-form`) |
 | `/creator/map`, `/creator/map/export` | `LegacyRedirects` (minimal API GET) | none | 308 to `/creator/world`, `/creator/world/export`, query string kept |
 | `/creator/items` | `ItemTemplateList` (new) | CreatorOrAdmin | `ListAreas`, `ListItemTemplates`, `DeleteItemTemplate`; one `<details>` per area, text filter, `ConfirmDialog` on delete |

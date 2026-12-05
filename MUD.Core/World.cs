@@ -581,7 +581,9 @@ namespace MUD.Core
                 npcTemplateStore,
                 seedMapStore,
                 () => AllCommands.LearnedKeywords(),
-                () => AllCommands.Commands.Values.ToList());
+                () => AllCommands.Commands.Values.ToList(),
+                _serviceProvider.GetService<IWoundTypeRepository>(),
+                WoundTypes);
         }
 
         // Runs work on the game thread and waits for it, at most ApiCallTimeout. Called on the game thread itself the

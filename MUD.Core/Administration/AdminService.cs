@@ -172,6 +172,16 @@ namespace MUD.Core.Administration
 
         public override Task<ValidateSeedMapReply> ValidateSeedMap(ValidateSeedMapRequest request, ServerCallContext context) { return Run(() => _api.ValidateSeedMap(request)); }
 
+        public override Task<ListWoundTypesReply> ListWoundTypes(TokenRequest request, ServerCallContext context) { return Run(() => _api.ListWoundTypes(request)); }
+
+        public override Task<GetWoundTypeReply> GetWoundType(WoundTypeIdRequest request, ServerCallContext context) { return Run(() => _api.GetWoundType(request)); }
+
+        public override Task<WoundTypeEditReply> CreateWoundType(SaveWoundTypeRequest request, ServerCallContext context) { return Run(() => _api.CreateWoundType(request)); }
+
+        public override Task<WoundTypeEditReply> UpdateWoundType(SaveWoundTypeRequest request, ServerCallContext context) { return Run(() => _api.UpdateWoundType(request)); }
+
+        public override Task<WoundTypeEditReply> DeleteWoundType(WoundTypeIdRequest request, ServerCallContext context) { return Run(() => _api.DeleteWoundType(request)); }
+
         public override Task<ExportAreaReply> ExportArea(ExportAreaRequest request, ServerCallContext context) { return Run(() => _api.ExportArea(request)); }
 
         public override Task<ListAuditReply> ListAudit(ListAuditRequest request, ServerCallContext context) { return Run(() => _api.ListAudit(request)); }
