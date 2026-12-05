@@ -50,6 +50,11 @@ else
                               rows="@SeedMapEditPresenter.YamlRows(p.FormYaml)" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></textarea>
                     <span class="mud-hint">The generator prefix must be <code>@p.AreaId</code>, the area of this page. The grid's first row is the north edge. Use spaces, not tabs, inside the grid.</span>
                 </div>
+                @if (!p.IsNew)
+                {
+                    <a class="mud-btn mud-btn-block" id="sm-download" href="@WebRoutes.SeedMapDownloadFor(p.EditingName!)" data-enhance-nav="false">Download</a>
+                    <p class="mud-hint">The saved map as the file @(p.EditingName).map.yaml. Unsaved text is not included.</p>
+                }
             </section>
         </details>
 

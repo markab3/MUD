@@ -85,6 +85,9 @@ public static class WebRoutes
     public static string TerrainTypesFor(string area) => TerrainTypes + "?area=" + Uri.EscapeDataString(area);
     public const string SeedMaps = Prefix + "/creator/seed-maps";
     public const string SeedMapEditPage = SeedMaps + "/edit";
+    // The YAML file download of one seed map (the edit page's Download button).
+    public const string SeedMapDownload = SeedMaps + "/download";
+    public static string SeedMapDownloadFor(string name) => SeedMapDownload + "?name=" + Uri.EscapeDataString(name);
     // The edit page: a name opens that seed map; with no name and an area it starts a new seed map of that area.
     // The area is carried along for an existing map too, so the side menu keeps the area open.
     public static string SeedMapEdit(string? name = null, string? area = null) =>

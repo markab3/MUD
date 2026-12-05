@@ -86,6 +86,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 LogoutEndpoint.Map(app);
 MapExportEndpoint.Map(app);
+SeedMapDownloadEndpoint.Map(app);
 LegacyRedirects.Map(app);
 app.MapRazorComponents<MUD.Web.Components.App>().AddInteractiveServerRenderMode();
 // What this website is, for the deployment status: its compiled-in build stamp and the release folder it runs from (specs/DEPLOYMENT.md "Deploy records").

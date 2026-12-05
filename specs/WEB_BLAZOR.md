@@ -54,6 +54,7 @@ From the repo at `d5ed91a` (`hermes`).
 | `/creator/seed-maps?area=` | `SeedMapList` | CreatorOrAdmin | `ListAreas`, `ListSeedMaps` (specs/WEB.md "Seed maps pages") |
 | `/creator/wound-types` | `WoundTypeList` | CreatorOrAdmin | `ListWoundTypes` (specs/WEB.md "Wound types pages") |
 | `/creator/wound-types/edit` | `WoundTypeEdit` (new) | CreatorOrAdmin | `ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`, `DeleteWoundType`; one page for new and existing, `PinnedSave` (`wt-form`) |
+| `/creator/seed-maps/download?name=` | `SeedMapDownloadEndpoint` (`MUD.Web/Services`, mapped in `Program.cs` like `MapExportEndpoint`) | CreatorOrAdmin | `GetSeedMap`; the YAML as `<name>.map.yaml`; the edit page's `#sm-download` link (full width, not in the pinned bar) |
 | `/creator/seed-maps/edit` | `SeedMapEdit` (new) | CreatorOrAdmin | `ListAreas`, `GetSeedMap`, `ValidateSeedMap`, `CreateSeedMap`, `UpdateSeedMap`, `DeleteSeedMap`, `RegenerateMap`; one page for new and existing, `PinnedSave` (`sm-form`) |
 | `/creator/map`, `/creator/map/export` | `LegacyRedirects` (minimal API GET) | none | 308 to `/creator/world`, `/creator/world/export`, query string kept |
 | `/creator/items` | `ItemTemplateList` (new) | CreatorOrAdmin | `ListAreas`, `ListItemTemplates`, `DeleteItemTemplate`; one `<details>` per area, text filter, `ConfirmDialog` on delete |

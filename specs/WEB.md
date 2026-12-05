@@ -50,6 +50,7 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/terrain-types?area=` | `CreatorOrAdmin` | the terrain types of one area with counts; New and Open (see "Areas page") |
 | `/creator/seed-maps?area=` | `CreatorOrAdmin` | seed maps of one area: the list (see "Seed maps pages") |
 | `/creator/seed-maps/edit?name=` or `?area=` | `CreatorOrAdmin` | one seed map (new or existing): YAML, Check/preview, generated rooms, delete |
+| `/creator/seed-maps/download?name=` | `CreatorOrAdmin` | the saved seed map's YAML as the file `<name>.map.yaml` (endpoint, not a page) |
 | `/creator/wound-types` | `CreatorOrAdmin` | the wound library: list with a live filter (see "Wound types pages") |
 | `/creator/wound-types/edit?id=` | `CreatorOrAdmin` | one wound type (new without `id`): fields, per-heartbeat select, texts, delete |
 | `/creator/items?area=` | `CreatorOrAdmin` | item templates grouped by area (with `area`: only that area), filter, delete (see "Item templates pages") |
@@ -588,6 +589,7 @@ Policy `CreatorOrAdmin`; all data through `ISeedMapClient` (`ListSeedMaps`, `Get
   check first (so a generator prefix that differs from the page's area is shown before anything is written), then create or update; on success the page returns to the list with a notice.
   A new map starts from a template (`SeedMapEditPresenter.Template`: a 3x3 grid, one legend entry with a colour, the area's prefix). Failure messages are fixed sentences; the generator's
   messages and core's refusal sentences are shown as they are.
+- **Download** (existing maps only): a full-width **Download** link (`#sm-download`, `data-enhance-nav="false"`) under the YAML field, outside the pinned Save bar, to `GET /creator/seed-maps/download?name=<name>` (`SeedMapDownloadEndpoint`, read-only, `GetSeedMap`). The file is the saved YAML (unsaved text in the textarea is not included), named `<name>.map.yaml` from the name core returned, `text/yaml; charset=utf-8`, `Content-Disposition: attachment`, `Cache-Control: no-store`. Anonymous is challenged, a player gets 403, an unknown name 404, core unreachable 503, core refusing the session 403. A new map has no Download button.
 - **Hub** `/creator/areas`: the fifth link per area is "N seed maps" (`AreaListPresenter.SeedMapsIn`, from `ListSeedMaps`; "?" when it could not be loaded); the old "Seed maps (soon)" is gone.
 - **One source.** The World's terrain colours (`ListTerrainColors`) and the terrain page's legend-name suggestions read the same seed maps (matched by the map's area), so a map saved here
   colours the World and feeds the suggestions with no deploy.
