@@ -39,7 +39,8 @@ public class UiGuidelinesTests
     {
         var src = Read("MUD.Web/Components/Pages/" + page + ".razor");
         var bars = Regex.Matches(src, "<PinnedSave\\b[^>]*>");
-        Assert.Single(bars);
+        // TerrainList has two bars, never shown together: one for the chosen terrain type's form, one for the new terrain type form (new mode).
+        Assert.Equal(page == "TerrainList" ? 2 : 1, bars.Count);
         Assert.Contains("FormId=\"" + formId + "\"", bars[0].Value);
         Assert.Contains("<form id=\"" + formId + "\"", src);
         // The bar is the last element of the page markup (before @code): it comes after everything else.
