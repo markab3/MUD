@@ -264,7 +264,7 @@ public class SessionRevalidatorTests
     [Fact]
     public async Task AnUnchangedSession_IsKept()
     {
-        var r = await SessionRevalidator.RevalidateAsync(Core(AdminRole.Admin), Principal(AdminRole.Admin));
+        var r = await SessionRevalidator.RevalidateAsync(Core(AdminRole.Admin), new CoreStatus(), Principal(AdminRole.Admin));
         Assert.Equal(Revalidation.Keep, r.Action);
     }
 
@@ -273,7 +273,7 @@ public class SessionRevalidatorTests
     {
         var core = Core(AdminRole.Admin);
         core.Sessions.Clear(); // logout elsewhere, retire, demote or a core restart
-        Assert.Equal(Revalidation.SignedOut, (await SessionRevalidator.RevalidateAsync(core, Principal(AdminRole.Admin))).Action);
+        Assert.Equal(Revalidation.SignedOut, (await SessionRevalidator.RevalidateAsync(core, new CoreStatus(), Principal(AdminRole.Admin))).Action);
     }
 
     [Fact]
@@ -281,13 +281,13 @@ public class SessionRevalidatorTests
     {
         var core = Core(AdminRole.Admin);
         var noToken = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, "Ann") }, "x"));
-        Assert.Equal(Revalidation.SignedOut, (await SessionRevalidator.RevalidateAsync(core, noToken)).Action);
+        Assert.Equal(Revalidation.SignedOut, (await SessionRevalidator.RevalidateAsync(core, new CoreStatus(), noToken)).Action);
     }
 
     [Fact]
     public async Task ALoweredRole_ReplacesThePrincipalWithTheCurrentRole_ButKeepsTheTokenAndAddress()
     {
-        var r = await SessionRevalidator.RevalidateAsync(Core(AdminRole.Player), Principal(AdminRole.Admin));
+        var r = await SessionRevalidator.RevalidateAsync(Core(AdminRole.Player), new CoreStatus(), Principal(AdminRole.Admin));
         Assert.Equal(Revalidation.Replace, r.Action);
         Assert.Equal("Player", r.Principal!.FindFirstValue(ClaimTypes.Role));
         Assert.Equal("token-1", r.Principal.FindFirstValue(SessionAuthentication.TokenClaim));
@@ -295,11 +295,24 @@ public class SessionRevalidatorTests
     }
 
     [Fact]
+    public async Task WhenCoreCannotBeAsked_StatusIsUnavailable_AndAnAnswerClearsIt()
+    {
+        var core = Core(AdminRole.Admin);
+        var status = new CoreStatus();
+        core.Unavailable = true;
+        await SessionRevalidator.RevalidateAsync(core, status, Principal(AdminRole.Admin));
+        Assert.True(status.Unavailable);
+        core.Unavailable = false;
+        await SessionRevalidator.RevalidateAsync(core, status, Principal(AdminRole.Admin));
+        Assert.False(status.Unavailable);
+    }
+
+    [Fact]
     public async Task WhenCoreCannotBeAsked_TheUserIsKept()
     {
         var core = Core(AdminRole.Admin);
         core.Unavailable = true;
-        Assert.Equal(Revalidation.Keep, (await SessionRevalidator.RevalidateAsync(core, Principal(AdminRole.Admin))).Action);
+        Assert.Equal(Revalidation.Keep, (await SessionRevalidator.RevalidateAsync(core, new CoreStatus(), Principal(AdminRole.Admin))).Action);
     }
 
     [Fact]
@@ -309,7 +322,7 @@ public class SessionRevalidatorTests
         services.AddLogging();
         services.AddAuthorization(WebPolicies.Configure);
         var authz = services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
-        var lowered = (await SessionRevalidator.RevalidateAsync(Core(AdminRole.Player), Principal(AdminRole.Creator))).Principal!;
+        var lowered = (await SessionRevalidator.RevalidateAsync(Core(AdminRole.Player), new CoreStatus(), Principal(AdminRole.Creator))).Principal!;
         Assert.False((await authz.AuthorizeAsync(lowered, WebPolicies.CreatorOrAdmin)).Succeeded);
     }
 }

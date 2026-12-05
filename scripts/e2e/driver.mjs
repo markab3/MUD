@@ -21,7 +21,7 @@ const VIEWPORTS = { desktop: { width: +(process.env.E2E_DESKTOP_W || 1280), heig
 fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 // Real findings that are filed as backlog cards: reported as GAP (not a run failure) so the script stays repeatable.
-const KNOWN_GAPS = { 'core down: shared core-down banner on an idle page': 'backlog: no shell banner exists (WEB_BLAZOR 3.1/7.2)' };
+const KNOWN_GAPS = {};
 let shot = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

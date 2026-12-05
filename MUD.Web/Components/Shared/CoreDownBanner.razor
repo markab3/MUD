@@ -1,0 +1,15 @@
+@* The Core-down banner: shown in the shell while the circuit's session check cannot reach core (WEB_BLAZOR.md 3.1, 7.2). *@
+@implements IDisposable
+@inject CoreStatus Status
+@if (Status.Unavailable)
+{
+    <p id="mud-core-down" class="mud-error" role="alert">@Messages.Unavailable</p>
+}
+
+@code {
+    protected override void OnInitialized() => Status.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Status.Changed -= OnChanged;
+}
