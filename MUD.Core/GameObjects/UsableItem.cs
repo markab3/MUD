@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using MongoDB.Bson.Serialization.Attributes;
 using MUD.Core.Behaviors;
+using MUD.Core.Commands;
 using MUD.Core.Events;
 
 namespace MUD.Core.GameObjects
 {
-    // An item that can be used a number of times with a verb: Food (eat) and Wand (zap, use). The commands are EatCommand and ZapCommand;
+    // An item that can be used a number of times with a verb: Food (eat) and Wand (zap, use). The command eat is EatCommand (a default command); zap and use are supplied by the wand itself (WandCommand);
     // this type holds the state (uses left and the most it ever had), the verb, the text of an empty one, and what becomes of the item
     // when the uses run out. What a use does beyond the built-in messages is answered by behaviors on the hook item.used
     // (specs/ITEM_TEMPLATES.md "Usable items"). Stored as the item's flat fields "uses" and "maxUses"; the class discriminator names the subclass.
@@ -38,6 +39,9 @@ namespace MUD.Core.GameObjects
 
         // The answer when the item is used with no uses left.
         public abstract string EmptyText();
+
+        // The command this item supplies to a living who has it on their person, or null when it supplies none (Food: eat is a default command).
+        public virtual ICommand SuppliedCommand() { return null; }
 
         // Called after the last use was spent and the user was told: what becomes of the item.
         public abstract void RunOut(Living user);

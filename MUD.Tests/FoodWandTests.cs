@@ -287,6 +287,10 @@ namespace MUD.Tests
             scene.Room.Items.Add(floor);
             Food bread = Bread(3);
             scene.Player.Inventory.Add(bread);
+            // The verb exists only while a wand is on the person, so the player carries another wand (not the one on the floor).
+            Wand rod = WandOf(1, 1);
+            rod.Id = "i.rod"; rod.ShortDescription = "rod"; rod.Handles = new List<string> { "rod" };
+            scene.Player.Inventory.Add(rod);
 
             scene.Player.DataReceivedHandler(null, "zap wand");
             scene.Player.DataReceivedHandler(null, "use bread");
@@ -326,6 +330,158 @@ namespace MUD.Tests
 
             Assert.Equal(1, wand.Uses);
             Assert.Equal(1, bread.Uses);
+        }
+
+        // ---- the wand supplies its own verb while it is on the person ----
+
+        private static Wand NamedWand(string id, string name, string handle, int uses)
+        {
+            return new Wand { Id = id, ShortDescription = name, Handles = new List<string> { handle, "wand" }, Plurals = new List<string>(), Uses = uses, MaxUses = uses };
+        }
+
+        [Fact]
+        public void WithNoWandZapAndUseAreNotRecognizedAndTheCommandIsInNoCommandSet()
+        {
+            Scene scene = NewScene();
+            scene.Player.DataReceivedHandler(null, "zap wand");
+            scene.Player.DataReceivedHandler(null, "use wand");
+
+            Assert.Equal(2, scene.Player.Messages.Count(m => m == "Command not recognized."));
+            Assert.Null(scene.Player.ResolveCommand("zap wand"));
+            Assert.DoesNotContain(scene.World.AllCommands.Commands.Values, c => c is WandCommand);
+            Assert.False(scene.World.AllCommands.Commands.ContainsKey("zap"));
+            Assert.False(scene.World.DefaultCommands.Commands.ContainsKey("zap"));
+            Assert.False(scene.World.AllCommands.Commands.ContainsKey("use"));
+            Assert.True(scene.World.DefaultCommands.Commands.ContainsKey("eat"));
+        }
+
+        [Fact]
+        public void AWizardWithNoWandGetsCommandNotRecognizedForZap()
+        {
+            Scene scene = NewScene();
+            scene.Player.Roles.Creator = true;
+            scene.Player.Roles.Admin = true;
+
+            scene.Player.DataReceivedHandler(null, "zap wand");
+
+            Assert.Contains("Command not recognized.", scene.Player.Messages);
+            Assert.Null(scene.Player.ResolveCommand("zap wand"));
+        }
+
+        [Fact]
+        public void DroppingTheWandTakesTheVerbAwayAtOnce()
+        {
+            Scene scene = NewScene();
+            Wand wand = WandOf(3, 3);
+            scene.Player.Inventory.Add(wand);
+
+            scene.Player.DataReceivedHandler(null, "zap wand");
+            Assert.NotNull(scene.Player.ResolveCommand("zap wand"));
+            scene.Player.DataReceivedHandler(null, "drop wand");
+            Assert.NotNull(scene.Player.CurrentLocation.Items.SingleOrDefault(i => i == wand));
+            scene.Player.DataReceivedHandler(null, "zap wand");
+
+            Assert.Equal(2, wand.Uses);
+            Assert.Null(scene.Player.ResolveCommand("zap wand"));
+            Assert.Contains("Command not recognized.", scene.Player.Messages);
+        }
+
+        [Fact]
+        public void AHeldOrWornWandSuppliesTheVerbToo()
+        {
+            Scene scene = NewScene();
+            Wand wand = WandOf(2, 2);
+            scene.Player.WornItems.Add(wand);
+
+            scene.Player.DataReceivedHandler(null, "use wand");
+
+            Assert.Equal(1, wand.Uses);
+        }
+
+        [Fact]
+        public void AnEmptyWandFizzlesThroughTheItemCommand()
+        {
+            Scene scene = NewScene();
+            scene.Player.Inventory.Add(WandOf(0, 3));
+
+            scene.Player.DataReceivedHandler(null, "use wand");
+
+            Assert.Contains("The wand of missiles fizzles; it has no charges left.", scene.Player.Messages);
+        }
+
+        [Fact]
+        public void TwoWandsAnswerToTheNameGivenAndAskWhichWhenNoNameIsGiven()
+        {
+            Scene scene = NewScene();
+            Wand fire = NamedWand("i.fire", "wand of fire", "fire", 2);
+            Wand ice = NamedWand("i.ice", "wand of ice", "ice", 2);
+            scene.Player.Inventory.Add(fire);
+            scene.Player.Inventory.Add(ice);
+
+            scene.Player.DataReceivedHandler(null, "zap ice");
+            scene.Player.DataReceivedHandler(null, "zap");
+
+            Assert.Equal(2, fire.Uses);
+            Assert.Equal(1, ice.Uses);
+            Assert.Contains("You zap the wand of ice. Nothing happens.", scene.Player.Messages);
+            Assert.Contains("Use what? Syntax: zap <object>", scene.Player.Messages);
+            Assert.Single(scene.Player.Messages.Where(m => m == "Use what? Syntax: zap <object>"));
+            // a word that matches both wands takes the first match, as the command did before
+            scene.Player.DataReceivedHandler(null, "zap wand");
+            Assert.Equal(1, fire.Uses);
+        }
+
+        [Fact]
+        public void ZapWithNoWordAsksWhatEvenWithExactlyOneWand()
+        {
+            Scene scene = NewScene();
+            Wand wand = WandOf(2, 2);
+            scene.Player.Inventory.Add(wand);
+
+            scene.Player.DataReceivedHandler(null, "use");
+
+            Assert.Contains("Use what? Syntax: zap <object>", scene.Player.Messages);
+            Assert.Equal(2, wand.Uses);
+        }
+
+        [Fact]
+        public void AnNpcHoldingAWandIssuesItThroughNormalResolution()
+        {
+            Scene scene = NewScene();
+            var npc = new NPC(scene.World) { Id = "n.mage", ShortDescription = "a mage", Race = "human", KnownCommands = new string[0] };
+            scene.Room.EnterRoom(npc, "a mage arrives");
+            npc.CurrentLocation = scene.Room;
+            Wand wand = WandOf(2, 2);
+
+            Assert.Null(npc.ResolveCommand("zap wand"));
+            npc.Inventory.Add(wand);
+            ICommand command = npc.ResolveCommand("zap wand");
+            Assert.NotNull(command);
+            command.DoCommand(npc, command.ParseCommand(npc, "zap wand"));
+
+            Assert.Equal(1, wand.Uses);
+        }
+
+        [Fact]
+        public void TheCommandsListShowsTheVerbsOfTheWandAndNothingWithoutOne()
+        {
+            Scene scene = NewScene();
+            var commands = new CommandsCommand(scene.World);
+
+            commands.DoCommand(scene.Player, null);
+            Assert.DoesNotContain(scene.Player.Messages, m => m.Contains("zap"));
+
+            scene.Player.Messages.Clear();
+            scene.Player.Inventory.Add(WandOf(2, 2));
+            commands.DoCommand(scene.Player, null);
+
+            Assert.Contains(scene.Player.Messages, m => m.Contains("Item Commands:") && m.Contains("zap, use (from the wand of missiles)"));
+            Assert.Contains(scene.Player.Messages, m => m.Contains("eat"));   // eat is still a default command
+
+            scene.Player.Messages.Clear();
+            scene.Player.Inventory.Clear();
+            commands.DoCommand(scene.Player, null);
+            Assert.DoesNotContain(scene.Player.Messages, m => m.Contains("zap"));
         }
 
         // ---- item.used ----

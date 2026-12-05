@@ -34,6 +34,15 @@ namespace MUD.Core.Commands
                 returnString += string.Format("Known Commands:\r\n\r\n{0}\r\n\r\n", knownCommandList);
             }
 
+            // The verbs the items on the person supply, each shown with the item that supplies it.
+            var itemCommandList = commandIssuer.ItemsOnPerson().OfType<UsableItem>()
+                .Where(i => i.SuppliedCommand() != null)
+                .Select(i => string.Join(", ", i.SuppliedCommand().CommandKeywords) + " (from the " + i.ShortDescription + ")").ToArray();
+            if (itemCommandList.Length > 0)
+            {
+                returnString += string.Format("Item Commands:\r\n\r\n{0}\r\n\r\n", itemCommandList.GetListText());
+            }
+
             var defaultCommandList = _world.DefaultCommands.Commands.Select(c => c.Value.CommandKeywords[0]).Distinct().ToArray().GetListText();
             if (defaultCommandList != null && defaultCommandList.Length > 0)
             {

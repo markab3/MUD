@@ -24,6 +24,7 @@ A path that is not a safe relative one (`SourcePaths.IsSafeRelative`) is sent em
 
 ## Not covered
 
+- Commands an item supplies to its holder (a wand's `zap`, `use`): they are not registered, so they are not on the catalogue.
 - Who knows a command (`Living.KnownCommands`) and whether a command is learned by anyone: not shown by design.
 - Exit commands made by rooms (`AnonymousCommand`) are not in `AllCommands` and are not listed.
 - Not verified here: the gRPC wire between core and web (both ends compile against the same proto and are tested with fakes), a module command declared by a running module process (tested with a `ModuleCommandProxy` built by hand), and a browser run on a phone.

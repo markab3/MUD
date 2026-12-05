@@ -58,9 +58,14 @@ and are now item types again, this time stored and registered. The decisions bel
   Food is removed from its holder after the last serving ("You finish the X."); a Wand stays and fizzles. Stored flat as `uses` and `maxUses` on the item
   document with the class discriminator (`_t`) naming `Food` or `Wand` (the same way a stored `Player` or `NPC` is told apart); an ordinary item has none
   of the three, so stored ordinary items are unchanged.
-- **Commands.** `eat <item>` (`EatCommand`) and `zap <item>` / `use <item>` (`ZapCommand`) in `Commands/Living`, category Default. Each looks for the first
+- **Commands.** `eat <item>` is `EatCommand` in `Commands/Living`, a default command. `zap <item>` / `use <item>` is NOT a registered command: a `Wand` supplies it
+  (`Wand.SuppliedCommand()` returns a `WandCommand` built from that wand) to any living that has the wand on their person (carried, held or worn). `Living.ResolveCommand`
+  reads those commands in a step after the room's commands and before the known commands (`Living.GetItemCommandSource()`), built each time from what is on the
+  person now, so dropping the wand takes the verb away at once. It is in no command set (`AllCommands`, `DefaultCommands`, ...), never taught, and a living with no
+  wand, a wizard included, gets "Command not recognized." for it. `commands` lists it under "Item Commands:" as "zap, use (from the wand of X)"; `help zap` works
+  while a wand is held. The commands page and the ListCommands API are about registered commands and do not show it. Food supplies no command. Each command looks for the first
   item of its type among everything on the person (carried, held, worn) that matches the noun; no noun asks "Eat what? Syntax: eat <object>" /
-  "Use what? Syntax: zap <object>"; nothing matching of that type answers "You aren't carrying any X to eat." / "... to zap."; an item with no uses left
+  "Use what? Syntax: zap <object>" (also with exactly one wand held); two wands answer to the name typed, the first match winning; nothing matching of that type answers "You aren't carrying any X to eat." / "... to zap."; an item with no uses left
   answers "There is nothing left of the X." / "The X fizzles; it has no charges left."; otherwise one use is spent and the messages are the ones the
   behaviors gave ("You eat some of the X." with "A eats some of the X." to the room, "You finish the X." and a player save after the last serving; "You zap
   the X. Nothing happens."). The grammar is unchanged: no target.

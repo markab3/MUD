@@ -24,6 +24,7 @@ public interface ICommand
   `CommandSource` bucket it lands in.
 - **Resolution order** (`Living.ResolveCommand`):
   1. room's `RoomCommandSource` (exits + room-attached commands)
+  1a. commands the living's items supply while on the person (a Wand's `zap`/`use`; `Living.GetItemCommandSource()`; in no registry)
   2. `Living.KnownCommands` (per-object string list, `CommandSource.GetSubset`)
   3. creator commands — if object has `AdminProperty` or `CreatorProperty`
   4. `DefaultCommands` (fallback)

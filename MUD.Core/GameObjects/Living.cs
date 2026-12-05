@@ -623,7 +623,7 @@ namespace MUD.Core.GameObjects
         }
 
         /// <summary>
-        /// Checks the player, their environment, their equipment, and the global default commands to find a command that matches the provided input.
+        /// Checks the room, the commands the living's own items supply, the player, their equipment, and the global default commands to find a command that matches the provided input.
         /// </summary>
         public ICommand ResolveCommand(string input)
         {
@@ -633,6 +633,9 @@ namespace MUD.Core.GameObjects
             {
                 matchedCommand = CurrentLocation.RoomCommandSource.GetCommandFromInput(input);
             }
+            if (matchedCommand != null) { return matchedCommand; }
+
+            matchedCommand = GetItemCommandSource().GetCommandFromInput(input);
             if (matchedCommand != null) { return matchedCommand; }
 
             matchedCommand = GetKnownCommandSource().GetCommandFromInput(input);
@@ -654,6 +657,13 @@ namespace MUD.Core.GameObjects
             if (matchedCommand != null) { return matchedCommand; }
 
             return null;
+        }
+
+        // The commands the items on this living supply (a wand's zap and use). Built on each call from what is on the person now, so
+        // dropping the item takes the command away at once; never stored, taught or registered.
+        public CommandSource GetItemCommandSource()
+        {
+            return new CommandSource(ItemsOnPerson().OfType<UsableItem>().Select(item => item.SuppliedCommand()).Where(c => c != null).ToList());
         }
 
         public CommandSource GetKnownCommandSource()
