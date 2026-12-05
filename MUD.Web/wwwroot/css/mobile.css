@@ -665,6 +665,16 @@ fieldset.mud-behavior { min-width: 0; margin: 0 0 12px; }
 .mud-swatch { display: inline-block; width: 1.15rem; height: 1.15rem; border: 1px solid var(--mud-border); border-radius: 4px; box-sizing: border-box; }
 .mud-swatch-none { background: var(--mud-surface); border-style: dashed; }
 .mud-keylist { margin: 4px 0 8px; padding-left: 20px; }
+/* Seed map grid painter: cells at least 28px (44px with Large cells) in a box that scrolls on its own, so the page never scrolls sideways. Terrain colours are data colours. Touch scrolls the box unless a drag paints. */
+.mud-palette { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.mud-palette li { border: 0; padding: 0; margin: 0; }
+.mud-palette .mud-btn { display: inline-flex; align-items: center; gap: 6px; min-height: var(--mud-hit); }
+.mud-paintgrid { --mud-cell: 28px; display: grid; grid-template-columns: repeat(var(--mud-cols), var(--mud-cell)); grid-auto-rows: var(--mud-cell); gap: 1px; width: 100%; max-width: 100%; max-height: 70vh; overflow: auto; box-sizing: border-box; padding: 4px; background: var(--mud-parchment-dark); border: 1px solid var(--mud-text-soft); box-shadow: var(--mud-inset); border-radius: 6px; user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; align-content: start; }
+.mud-paintgrid-big { --mud-cell: 44px; }
+.mud-paintgrid-drag { touch-action: none; }
+.mud-cell { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--mud-cell); height: var(--mud-cell); border: 1px solid var(--mud-border-soft); font: 0.8rem monospace; color: var(--mud-text); text-shadow: 0 0 2px var(--mud-surface), 0 0 2px var(--mud-surface); cursor: pointer; }
+.mud-cell::after { content: attr(data-g); }
+.mud-cell-empty { border-style: dashed; background: var(--mud-surface); }
 
 /* Update page: the log tail is monospace and scrolls inside its own box (no page-wide horizontal scroll at 360px). Palette variables only. */
 /* The update banner under the top bar (admins only, while an update runs) and the phase list on the Update page. It is carved stone like the header (class mud-orn-stone in the markup, the same ridge); the header's lobe hangs over its top edge, so it has padding for it. Palette variables only. */
