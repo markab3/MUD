@@ -55,8 +55,8 @@ namespace MUD.Core.Commands
             string text;
             bool shortened = CommandExtensions.TruncateMessage((string)commandArgs[1], out text);
 
-            string recipientMessage = string.Format("{0} tells you: {1}", commandIssuer.ShortDescription, text);
-            string myMessage = string.Format("You tell {0}: {1}", recipient.ShortDescription, text);
+            string recipientMessage = string.Format("{0} tells you: {1}", commandIssuer.DisplayName, text);
+            string myMessage = string.Format("You tell {0}: {1}", recipient.DisplayName, text);
 
             recipient.ReceiveMessage(recipientMessage, OutputChannel.Tell);
             commandIssuer.ReceiveMessage(myMessage, OutputChannel.Tell);

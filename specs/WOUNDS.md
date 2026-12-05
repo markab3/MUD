@@ -1,6 +1,6 @@
 # Wounds: combat by wounds, derived vitals, body parts, armor, death and the wound library
 
-Status: **cards 2 (wounds core) and 3 (combat rounds, section 10b) are built; cards 4 to 6 are not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
+Status: **cards 2 (wounds core), 3 (combat rounds, section 10b) and 4 (death, section 10c) are built; cards 5 and 6 are not.** Written by card t_c0717acb (card 1 of 6), amended by card 2 where reality
 differs (marked **Built**). The build cards are, in merge order:
 2 wounds core, derived vitals, library repository, `condition`, a test wound command; 3 combat rounds, body parts, armor, weapon wound
 bands in items; 4 death, corpse, `raise`; 5 website wound library; 6 website item fields for armor and weapon wounds.
@@ -277,7 +277,36 @@ in specs/COMBAT.md and do not change.
   wound type's inflicted messages are not used by a round.
 - Item fields: section 7.3 as built is in specs/ITEM_TEMPLATES.md. Wound bands are stored as a **list of `{ part, from, to, wound }`**
   (with `part` a body part name or `any`), not the map of 7.3, so that an `any` entry fits; this is a decision of this card.
-- No death: a wounded living whose Health reaches 0 is not handled (card 4).
+- Death after a round is card 4 (section 10c).
+
+## 10c. Death (card 4, built)
+
+**Built** by card t_a3ed3a82. Where it settles what section 10 left open:
+
+- `Living.Dead` is a stored flag (`dead`, omitted when false; a stored living without it is alive), on players and NPCs.
+- `Living.CheckDeath()` is the one place that decides death: a living that is not dead and whose derived Health is 0 dies. It is called
+  from `Living.AgeWounds` (so after the wound clock, for players on their heartbeat and for NPCs on the world's) and from `Combat.Heartbeat`
+  after both blows of a round are applied, for both defenders (both can die in one round). A dead living is never checked again.
+- `Living.Die()`: sets the flag, tells the living `You have died.`, tells the rest of its room `<Name> dies.`, ends its fights
+  (`Combat.EndFightsOf`, which goes through `Combat.End`), and puts the corpse in its room (a new `InventoryItem` with the short
+  description `corpse` and nothing else), then saves the room state. A player stays where it is and keeps everything it carries, holds and wears.
+- `NPC.Die()` (override): after the above, everything the NPC carries, holds and wears is added to the room's items after the corpse, its
+  own lists are emptied, and the NPC leaves the room and the world through `NPC.RemoveFromWorld`. **The items-dropped rule is the concierge's
+  reading, not an owner decision: flagged for the owner.** `NPC.RemoveFromWorld` now also calls `Combat.EndFightsOf` (the removal path
+  COMBAT.md said was missing).
+- `attack` on a dead living answers `<Name> is already dead.` and begins no fight. Nothing else is blocked for a dead living (it may move, say,
+  attack others, and so on); Open point 9 is therefore settled as: a dead living may attack.
+- `(dead)` follows the name wherever a living's name is shown, through `Living.DisplayName` (short description plus ` (dead)`), `SentenceDisplayName`
+  and `DeadMark`: the room's occupant list and arrival message, `look at` a living, the leave message, `say`, `tell` (both lines), `chat`, `who`,
+  `score`'s header, the actor and target names in `attack`, `yield` and the blow texts of a round, and the room messages of get, drop, eat,
+  wear, wield, lower, remove and search. A player's name in `who`, `chat` and `score` is `PlayerName` plus ` (dead)`. The name in the `You tell <name>`
+  line and in `condition` lines is not otherwise changed. Not marked: the `<Name> dies.` message (sent at the moment of death, so it is
+  built before the mark can show; this is a decision of this card), the `wound` command's messages and the website.
+- `raise <player>` (creator, `Commands/Creator/RaiseCommand.cs`): the player is an online player named exactly (ignoring case). Refused:
+  no name (`Syntax: raise <player>`), an unknown player (`You cannot find '<name>'.`), a player who is not dead (`<Name> is not dead.`).
+  Otherwise the dead flag is cleared and all the player's wounds are removed (so Health is full), the creator is told `You raise <Name>.` and
+  the player `You are raised.`. It does not remove the corpse and does not save the player (the flag and wounds are stored with the next save).
+- A dead player whose wounds heal stays dead until raised (Open point 11 settled as written).
 
 ## 11. Deferred (owner TODO)
 

@@ -3,16 +3,16 @@
 ## Vitals and conditions
 
 **Status: the maximums are stored; the current values are derived from wounds (specs/WOUNDS.md, built by the wounds core card).** There is
-no death, exhaustion, stun or unconsciousness behaviour and no regeneration. The readers are the `status` command and the `score` command
+no exhaustion, stun or unconsciousness behaviour and no regeneration (death is built). The readers are the `status` command and the `score` command
 (below); `condition` lists the wounds.
 
 **Derived current values (specs/WOUNDS.md, built):** Health, Stamina (Fatigue) and Alacrity are the maximum minus the sum of the effects of the
 living's active wounds, kept within 0..the maximum, computed each time they are read. They are read-only and are **not stored**. Damage comes only
-from wounds. Health reaching 0 as death is specified there and not built yet.
+from wounds. Health reaching 0 as death is built (specs/WOUNDS.md section 10c).
 
 Meanings the owner has set (for the future behaviour):
 
-- **Health** works as HP does. Health at 0 means **death**.
+- **Health** works as HP does. Health at 0 means **death**: the living gets the stored `dead` flag, shows `(dead)` after its name and leaves a corpse (specs/WOUNDS.md section 10c). The flag is separate from the derived Health; only `raise` clears it.
 - **Stamina** is how physically tired the living is at that moment; **Alacrity** is how mentally tired it is.
   - Stamina and Alacrity both at 0: completely worn out and **UNCONSCIOUS**.
   - Stamina at 0 alone: **EXHAUSTED**.

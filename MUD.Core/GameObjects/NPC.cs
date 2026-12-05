@@ -1,3 +1,4 @@
+using System.Linq;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace MUD.Core.GameObjects
@@ -16,12 +17,28 @@ namespace MUD.Core.GameObjects
 
         public NPC(World world) : base(world) { }
 
-        // Takes this NPC out of the world: it leaves its room (the room's leave handling, with the message if given), stops being delivered
-        // heartbeats, and no longer knows a room. The one removal path for an NPC; whatever later ends a fight or dismisses an NPC goes
+        // A dead NPC is replaced by the corpse: everything it carries, holds and wears is dropped into the room next to the corpse, then it
+        // leaves the world (specs/WOUNDS.md section 10).
+        protected override void Die()
+        {
+            Room room = CurrentLocation;
+            base.Die();
+            if (room != null)
+            {
+                room.Items.AddRange(ItemsOnPerson().ToList());
+                room.SaveState();
+            }
+            Inventory.Clear(); WornItems.Clear(); HeldItems.Clear();
+            RemoveFromWorld();
+        }
+
+        // Takes this NPC out of the world: it ends its fights, leaves its room (the room's leave handling, with the message if given), stops
+        // being delivered heartbeats, and no longer knows a room. The one removal path for an NPC; death and whatever later dismisses an NPC go
         // through here. True when the NPC was in a room. Game thread only.
         public bool RemoveFromWorld(string departureMessage = null)
         {
             Room room = CurrentLocation;
+            if (_world != null && _world.Combat != null) { _world.Combat.EndFightsOf(this); }
             MUD.Core.Events.EventDispatcher.Current?.Heartbeats.Untrack(this);
             if (_world != null && _world.WoundedNpcs != null) { _world.WoundedNpcs.Untrack(this); }
             CurrentLocation = null;

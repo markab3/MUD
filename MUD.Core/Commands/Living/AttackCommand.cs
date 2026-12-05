@@ -47,16 +47,22 @@ namespace MUD.Core.Commands
                 return;
             }
 
+            if (target.Dead)
+            {
+                commandIssuer.ReceiveMessage(string.Format("{0} is already dead.", target.SentenceName));
+                return;
+            }
+
             if (_world.Combat.Begin(commandIssuer, target) == null)
             {
-                commandIssuer.ReceiveMessage(string.Format("You are already fighting {0}.", target.ShortDescription));
+                commandIssuer.ReceiveMessage(string.Format("You are already fighting {0}.", target.DisplayName));
                 return;
             }
 
             commandIssuer.Reveal(); // attacking ends hiding, before the room hears the attack
-            commandIssuer.ReceiveMessage(string.Format("You attack {0}.", target.ShortDescription));
-            target.ReceiveMessage(string.Format("{0} attacks you!", commandIssuer.SentenceName));
-            room.TellRoom(string.Format("{0} attacks {1}.", commandIssuer.SentenceName, target.ShortDescription), new Living[] { commandIssuer, target });
+            commandIssuer.ReceiveMessage(string.Format("You attack {0}.", target.DisplayName));
+            target.ReceiveMessage(string.Format("{0} attacks you!", commandIssuer.SentenceDisplayName));
+            room.TellRoom(string.Format("{0} attacks {1}.", commandIssuer.SentenceDisplayName, target.DisplayName), new Living[] { commandIssuer, target });
         }
     }
 }

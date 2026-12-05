@@ -160,7 +160,7 @@ namespace MUD.Core.GameObjects
         {
             if (string.IsNullOrEmpty(entranceMessage))
             {
-                TellRoom(newOccupant.ShortDescription + " arrives.");
+                TellRoom(newOccupant.DisplayName + " arrives.");
             }
             else
             {
@@ -396,11 +396,11 @@ namespace MUD.Core.GameObjects
             var otherOccupants = _occupants.ToList().Where(p => p != examiner && p.IsVisibleTo(examiner)).ToList();
             if (otherOccupants.Count == 1)
             {
-                occupantsLine = otherOccupants.Select(o => o.ShortDescription).GetListText() + " is here.\r\n";
+                occupantsLine = otherOccupants.Select(o => o.DisplayName).GetListText() + " is here.\r\n";
             }
             else if (otherOccupants.Count > 1)
             {
-                occupantsLine = otherOccupants.Select(o => o.ShortDescription).GetListText() + " are here.\r\n";
+                occupantsLine = otherOccupants.Select(o => o.DisplayName).GetListText() + " are here.\r\n";
             }
             if (!string.IsNullOrEmpty(occupantsLine))
             {

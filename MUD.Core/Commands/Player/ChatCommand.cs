@@ -40,7 +40,7 @@ namespace MUD.Core.Commands
 
             foreach (Player currentPlayer in _world.Players)
             {
-                currentPlayer.ReceiveMessage(string.Format("(Chat) {0}: {1}", ((Player)commandIssuer).PlayerName, text), OutputChannel.Chat);
+                currentPlayer.ReceiveMessage(string.Format("(Chat) {0}: {1}", ((Player)commandIssuer).PlayerName + commandIssuer.DeadMark, text), OutputChannel.Chat);
             }
             if (shortened) { commandIssuer.ReceiveMessage(CommandExtensions.MessageShortenedNotice); }
         }

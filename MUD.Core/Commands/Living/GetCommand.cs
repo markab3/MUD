@@ -63,7 +63,7 @@ namespace MUD.Core.Commands
 
                         string itemList = movedObjects.Select(ob => ob.ShortDescription).GetListText();
                         commandIssuer.ReceiveMessage(string.Format("You get {0}.", itemList));
-                        commandIssuer.CurrentLocation.TellRoom(string.Format("{0} gets {1}.", commandIssuer.ShortDescription, itemList), new Living[] { commandIssuer });
+                        commandIssuer.CurrentLocation.TellRoom(string.Format("{0} gets {1}.", commandIssuer.DisplayName, itemList), new Living[] { commandIssuer });
                     }
                     else if (tooHeavy.Count == 0)
                     {

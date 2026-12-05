@@ -66,7 +66,7 @@ namespace MUD.Core.Commands
                 commandIssuer.ReceiveMessage("You finish your search.");
             }
 
-            commandIssuer.CurrentLocation.TellRoom(string.Format("{0} searches around a bit.", commandIssuer.ShortDescription), new Living[] { commandIssuer });
+            commandIssuer.CurrentLocation.TellRoom(string.Format("{0} searches around a bit.", commandIssuer.DisplayName), new Living[] { commandIssuer });
         }
     }
 }

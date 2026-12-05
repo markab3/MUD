@@ -40,7 +40,7 @@ namespace MUD.Core.Commands
             string name = food.ShortDescription;
             int left = food.Use(commandIssuer);
             commandIssuer.ReceiveMessage(string.Format("You eat some of the {0}.", name));
-            commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} eats some of the {1}.", commandIssuer.ShortDescription, name), new Living[] { commandIssuer });
+            commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} eats some of the {1}.", commandIssuer.DisplayName, name), new Living[] { commandIssuer });
             if (left <= 0)
             {
                 // The last serving: the item is gone, and the player is saved so it stays gone.

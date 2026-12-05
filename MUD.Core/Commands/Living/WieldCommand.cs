@@ -78,7 +78,7 @@ namespace MUD.Core.Commands
                         changed = true;
                         string where = result.Grip == Grip.Both ? "both hands" : "your " + (result.Grip == Grip.Right ? "right" : "left") + " hand";
                         commandIssuer.ReceiveMessage(string.Format("You hold {0} in {1}.", name, where));
-                        commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} holds {1}.", commandIssuer.ShortDescription, name), new Living[] { commandIssuer });
+                        commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} holds {1}.", commandIssuer.DisplayName, name), new Living[] { commandIssuer });
                         break;
                     case EquipOutcome.HandsBusy:
                         commandIssuer.ReceiveMessage(string.Format("Your hands are full: you are holding {0} {1}.", result.Blocker.ShortDescription.GetArticle(), result.Blocker.ShortDescription));

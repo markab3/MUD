@@ -39,7 +39,7 @@ namespace MUD.Core.Commands
         private static string Name(Living living)
         {
             var player = living as Player;
-            return player != null && !string.IsNullOrEmpty(player.PlayerName) ? player.PlayerName : living.ShortDescription;
+            return player != null && !string.IsNullOrEmpty(player.PlayerName) ? player.PlayerName + living.DeadMark : living.DisplayName;
         }
     }
 }

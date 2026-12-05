@@ -42,7 +42,8 @@ The texts of a round, one set per attack (attacker A, defender D, part P; the se
 A fight ends in two ways, both through `Combat.End(fight)`:
 
 - **yield** (below): either side yielding ends the one mutual fight for both.
-- **a living leaves the world**: `World.RemovePlayer` (which Quit and disconnect go through) calls `EndFightsOf`. There is no NPC removal path yet; when there is, it must call the same method.
+- **a living leaves the world**: `World.RemovePlayer` (which Quit and disconnect go through) calls `EndFightsOf`, and so does `NPC.RemoveFromWorld`, the NPC removal path (used when an NPC dies).
+- **a living dies**: see Death below.
 
 Ending a fight removes it from `World.Combat`; nothing else is kept, so the "continues fighting" lines stop.
 
@@ -58,6 +59,10 @@ Ending a fight removes it from `World.Combat`; nothing else is kept, so the "con
 
 With no words, every fight the actor is in ends. With a target, only the fight with that partner ends; the target is matched among the actor's fight partners with the usual handle matching. The partner (if it has output) sees `<Actor> yields.` and the rest of the actor's room sees `<Actor> yields to <name>.`. The partner need not be in the room. Yielding does not reveal a hidden living, changes no stat, has no cooldown or penalty, and a later `attack` begins a new fight normally.
 
+## Death (card 4 of the wounds chain)
+
+A living whose Health reaches 0 after a round is dead (specs/WOUNDS.md section 10c): its fights end through `Combat.End`, and `attack` on it answers `<Name> is already dead.` and begins no fight. `Combat.Heartbeat` checks both defenders after both blows of a round are applied. An NPC that dies is removed by `NPC.RemoveFromWorld`, which now calls `EndFightsOf` like `World.RemovePlayer`.
+
 ## Deliberately missing
 
-Damage and stat changes (specified, not built: wounds, rounds, armor and death are in specs/WOUNDS.md), death (also there), fleeing, Before/After hooks and events, NPC creation, surrender terms. `look`, `who`, `status` and the website do not show fights.
+Fleeing, Before/After hooks and events, NPC creation, surrender terms. `look`, `who`, `status` and the website do not show fights.
