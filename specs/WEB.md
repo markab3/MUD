@@ -50,6 +50,8 @@ rollback behaviour are in [DEPLOYMENT.md](DEPLOYMENT.md).
 | `/creator/terrain-types?area=` | `CreatorOrAdmin` | the terrain types of one area with counts; New and Open (see "Areas page") |
 | `/creator/seed-maps?area=` | `CreatorOrAdmin` | seed maps of one area: the list (see "Seed maps pages") |
 | `/creator/seed-maps/edit?name=` or `?area=` | `CreatorOrAdmin` | one seed map (new or existing): YAML, Check/preview, generated rooms, delete |
+| `/creator/wound-types` | `CreatorOrAdmin` | the wound library: list with a live filter (see "Wound types pages") |
+| `/creator/wound-types/edit?id=` | `CreatorOrAdmin` | one wound type (new without `id`): fields, per-heartbeat select, texts, delete |
 | `/creator/items?area=` | `CreatorOrAdmin` | item templates grouped by area (with `area`: only that area), filter, delete (see "Item templates pages") |
 | `/creator/items/edit?id=&area=` | `CreatorOrAdmin` | create or edit one item template (see "Item templates pages") |
 | `/admin/update` | `AdminOnly` | the Update page: Update Core, Update Website, Branch, progress and the log tail (see "Update page") |
@@ -590,6 +592,22 @@ Policy `CreatorOrAdmin`; all data through `ISeedMapClient` (`ListSeedMaps`, `Get
 - **One source.** The World's terrain colours (`ListTerrainColors`) and the terrain page's legend-name suggestions read the same seed maps (matched by the map's area), so a map saved here
   colours the World and feeds the suggestions with no deploy.
 - **Not in this card:** a grid painter / visual editor, uploading or importing a map file, downloading a map file.
+
+## Wound types pages
+
+The wound library (`specs/WOUNDS.md`), not scoped to an area. Policy `CreatorOrAdmin`; all data through `IWoundTypeClient` (`ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`,
+`DeleteWoundType`). Menu entry **Wound types** in the Creator section (alphabetical, after World).
+
+- **List** `/creator/wound-types` (`WoundTypeList.razor`, `WoundTypeListPresenter`): the help text, a full-width "New wound type" button (`#wt-new`), a live filter (`#wt-filter`, over id and name,
+  client side, with the result count) and one card per type, ordered by id: name, id, effects ("health -100, fatigue -50", only non-zero ones), duration in heartbeats, the type added each heartbeat
+  ("-" for none), version, and "Open <name>" (to `/creator/wound-types/edit?id=<id>`). A notice set by the edit page is shown once.
+- **Edit** `/creator/wound-types/edit` (new) or `?id=<id>` (`WoundTypeEdit.razor`, `WoundTypeEditPresenter`): one page, collapsible `<details>` sections, arrow at the left.
+  *Wound type* (open): the id (typed only for a new type, then read-only), the name, the duration in heartbeats. *Effects* (open): health, fatigue and alacrity (whole numbers, negative lowers the vital)
+  and the wound added each heartbeat, a native `<select>` ("None" and every other type as "name (id)"; the type itself is not offered). *Texts* (closed): the four texts. *Delete* (existing only, danger):
+  a full-width button, `ConfirmDialog` inside the section, and core's refusal text verbatim (it names the wound types and item templates that use the type). The **pinned Save bar** ("Create wound type" /
+  "Save wound type") saves; on success the page returns to the list with the notice ("Wound type created." / "Wound type saved." / "Nothing was changed."). No Cancel; a full-width "Back to the wound types" link.
+  A number field that is not a whole number is refused on the page before anything is sent; core's field messages are listed above the form. An unknown id says "That wound type does not exist." with the back link.
+- **Not in this card:** the item template fields for armor and weapon wound bands (card 6).
 
 ## Update page (`/admin/update`)
 

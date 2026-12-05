@@ -30,6 +30,7 @@ public class UiGuidelinesTests
         new object[] { "Creator", "cr-form" },
         new object[] { "TerrainList", "tl-type-form" },
         new object[] { "SeedMapEdit", "sm-form" },
+        new object[] { "WoundTypeEdit", "wt-form" },
     };
 
     [Theory]
@@ -136,7 +137,7 @@ public class UiGuidelinesTests
         {
             "Pages/AreaList.razor:id=\"ar-new\"", "Pages/AreaNew.razor:id=\"ar-back\"", "Pages/AreaEdit.razor:id=\"ar-back\"", "Pages/TerrainList.razor:id=\"tl-back\"", "Pages/TerrainTypeList.razor:id=\"tt-new\"", "Pages/Password.razor:Change password", "Pages/Login.razor:>Log in",
             "Pages/RoomEdit.razor:id=\"re-back\"", "Pages/TerrainEdit.razor:id=\"te-back\"", "Pages/ItemTemplateEdit.razor:id=\"it-back\"",
-            "Pages/Update.razor:id=\"up-start-@component\"", "Pages/Update.razor:id=\"up-abort\"", "Pages/Update.razor:id=\"up-branch-change\"", "Pages/Usage.razor:id=\"us-refresh\"", "Pages/SeedMapEdit.razor:id=\"sm-back\"", "Pages/SeedMapList.razor:id=\"sm-new\"", "Pages/PlayerEdit.razor:id=\"pe-back\"", "Pages/TerrainList.razor:id=\"tl-deltype\"", "Pages/TerrainList.razor:id=\"tl-newtype-save\"",
+            "Pages/Update.razor:id=\"up-start-@component\"", "Pages/Update.razor:id=\"up-abort\"", "Pages/Update.razor:id=\"up-branch-change\"", "Pages/Usage.razor:id=\"us-refresh\"", "Pages/SeedMapEdit.razor:id=\"sm-back\"", "Pages/SeedMapList.razor:id=\"sm-new\"", "Pages/WoundTypeList.razor:id=\"wt-new\"", "Pages/WoundTypeEdit.razor:id=\"wt-back\"", "Pages/WoundTypeEdit.razor:id=\"wt-delete\"", "Pages/PlayerEdit.razor:id=\"pe-back\"", "Pages/TerrainList.razor:id=\"tl-deltype\"", "Pages/TerrainList.razor:id=\"tl-newtype-save\"",
         };
         foreach (var e in expected)
         {

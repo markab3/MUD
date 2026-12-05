@@ -28,6 +28,7 @@ builder.Services.AddSingleton<IBehaviorClient, GrpcBehaviorClient>();
 builder.Services.AddSingleton<ICommandClient, GrpcCommandClient>();
 builder.Services.AddSingleton<IGenerationClient, GrpcGenerationClient>();
 builder.Services.AddSingleton<ISeedMapClient, GrpcSeedMapClient>();
+builder.Services.AddSingleton<IWoundTypeClient, GrpcWoundTypeClient>();
 builder.Services.AddSingleton<IDeploymentClient, GrpcDeploymentClient>();
 builder.Services.AddSingleton<IUsageClient, GrpcUsageClient>();
 builder.Services.AddSingleton<ITerrainLibraryClient, GrpcTerrainLibraryClient>();

@@ -160,6 +160,13 @@ service Admin {
   // exporter refuses (for example a room without a long description) `errors` holds its messages and `yaml` is empty. A file over 3 MB is
   // not returned: `errors` says to export by room range with the in-game command. `notes` carries warnings that do not stop the export.
   rpc ExportArea(ExportAreaRequest) returns (ExportAreaReply);
+
+  // Wound types: the wound library (specs/WOUNDS.md, specs/ADMIN_API.md "Wound types"). Creator or admin. Writes are audited first (entity wound_type).
+  rpc ListWoundTypes(TokenRequest) returns (ListWoundTypesReply);
+  rpc GetWoundType(WoundTypeIdRequest) returns (GetWoundTypeReply);
+  rpc CreateWoundType(SaveWoundTypeRequest) returns (WoundTypeEditReply);
+  rpc UpdateWoundType(SaveWoundTypeRequest) returns (WoundTypeEditReply);
+  rpc DeleteWoundType(WoundTypeIdRequest) returns (WoundTypeEditReply);
 }
 
 enum AdminRole {
@@ -1331,4 +1338,42 @@ message ClaudeUsageReply {
   // Kanban cards in flight or waiting for the usage gate, from the newest sample of the whole log that has the count; queue_known is false (and queue_items 0) when none has. Additive.
   int32 queue_items = 11;
   bool queue_known = 12;
+}
+
+// ---- Wound types (specs/WOUNDS.md 7.1, specs/ADMIN_API.md "Wound types") ----
+
+// id is the library id (^[a-z0-9_]+$, at most 64) and never changes. health, fatigue and alacrity are effects added to the maximum (a negative
+// number lowers the vital), each -32768..32767. duration is in heartbeats, 1 or more. per_heartbeat is the id of ANOTHER wound type that is
+// added each heartbeat while this wound lasts, or empty for none. The four texts use {actor} and {target}; empty = not sent. version is
+// read-only (1 on create, +1 on every edit that changes something; ignored on input).
+message WoundTypeRecord {
+  string id = 1;
+  string name = 2;
+  int32 health = 3;
+  int32 fatigue = 4;
+  int32 alacrity = 5;
+  int32 duration = 6;
+  string per_heartbeat = 7;
+  string inflicted_actor = 8;
+  string inflicted_target = 9;
+  string inflicted_room = 10;
+  string healed = 11;
+  int32 version = 12;
+}
+
+message WoundTypeIdRequest { string token = 1; string id = 2; }
+message SaveWoundTypeRequest { string token = 1; WoundTypeRecord wound_type = 2; }
+// Ordered by id.
+message ListWoundTypesReply { repeated WoundTypeRecord wound_types = 1; }
+message GetWoundTypeReply { bool found = 1; WoundTypeRecord wound_type = 2; }
+
+// result: OK; NO_CHANGE (update with nothing changed); INVALID (errors lists the fields); NOT_FOUND (update/delete: unknown id);
+// ALREADY_EXISTS (create: the id is taken); REFUSED (delete: the type is another type's per-heartbeat wound or is used in an item template's
+// wound bands, the message names the users; or the store is not available); AUDIT_FAILED; FAILED (the database write failed).
+// wound_type is the record as stored after a create or update.
+message WoundTypeEditReply {
+  AdminResult result = 1;
+  repeated FieldError errors = 2;
+  string message = 3;
+  WoundTypeRecord wound_type = 4;
 }

@@ -63,6 +63,11 @@ public static class WebRoutes
     public const string Modules = Prefix + "/creator/modules";
     public const string Behaviors = Prefix + "/creator/behaviors";
     public const string Commands = Prefix + "/creator/commands";
+    public const string WoundTypes = Prefix + "/creator/wound-types";
+    public const string WoundTypeEditPage = WoundTypes + "/edit";
+    // The edit page: no id = a new wound type; otherwise the wound type with that id.
+    public static string WoundTypeEdit(string? id = null) =>
+        WoundTypeEditPage + (!string.IsNullOrEmpty(id) ? "?id=" + Uri.EscapeDataString(id) : string.Empty);
     // The catalogue entry of one behavior (the room and item template pages link here). The id is built by BehaviorsPresenter.AnchorId.
     public static string BehaviorEntry(string module, string type) => Behaviors + "#" + MUD.Web.Components.Pages.BehaviorsPresenter.AnchorId(module, type);
     public const string Update = Prefix + "/admin/update";

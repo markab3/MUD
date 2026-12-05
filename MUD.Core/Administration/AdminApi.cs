@@ -94,8 +94,10 @@ namespace MUD.Core.Administration
 
         public AdminApi(IAdminHost host, IPlayerRepository players, IRoomRepository rooms, IAuditRepository audit,
             AdminSessions sessions, IClock clock, Action<string> log, Func<int, int> random = null, IModuleControl modules = null,
-            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null, Func<IEnumerable<string>> learnedCommands = null, Func<IEnumerable<MUD.Core.Commands.ICommand>> commands = null)
+            TerrainLibraryRepositories library = null, StoreLibrary libraryCache = null, string contentDirectory = null, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository itemTemplates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcTemplates = null, MUD.Core.Repositories.Interfaces.ISeedMapRepository seedMaps = null, Func<IEnumerable<string>> learnedCommands = null, Func<IEnumerable<MUD.Core.Commands.ICommand>> commands = null, MUD.Core.Repositories.Interfaces.IWoundTypeRepository woundTypes = null, MUD.Core.Wounds.WoundLibrary woundLibrary = null)
         {
+            _woundTypes = woundTypes;
+            _woundLibrary = woundLibrary;
             _learnedCommands = learnedCommands ?? (() => new string[0]);
             _commands = commands ?? (() => new MUD.Core.Commands.ICommand[0]);
             _seedMaps = seedMaps;
