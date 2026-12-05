@@ -1,3 +1,5 @@
+using MUD.Core.Commands;
+
 namespace MUD.Core.GameObjects
 {
     // A wand: each use is a charge. A wand with no charges left stays with its holder and fizzles.
@@ -16,5 +18,11 @@ namespace MUD.Core.GameObjects
         }
 
         public override void RunOut(Living user) { }
+
+        // The command the wand supplies while it is on a living (Living.ResolveCommand). Built from the wand, never registered.
+        public override ICommand SuppliedCommand()
+        {
+            return new WandCommand(this);
+        }
     }
 }

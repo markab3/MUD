@@ -357,7 +357,7 @@ namespace MUD.Tests
             var services = new ServiceCollection();
             services.Scan(scan => scan
                 .FromAssemblies(typeof(RegenCommand).Assembly)
-                .AddClasses(classes => classes.AssignableTo<ICommand>().Where(t => t.Name != "AnonymousCommand"))
+                .AddClasses(classes => classes.AssignableTo<ICommand>().Where(t => t.Name != "AnonymousCommand" && t.Name != "WandCommand"))
                 .AsImplementedInterfaces()
                 .WithSingletonLifetime());
             services.AddSingleton<WorldSettings>(new WorldSettings { ContentDirectory = _dir });

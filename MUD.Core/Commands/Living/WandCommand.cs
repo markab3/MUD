@@ -3,8 +3,22 @@ using MUD.Core.GameObjects;
 
 namespace MUD.Core.Commands
 {
-    public class ZapCommand : ICommand
+    // The command a Wand supplies to the living who has it on their person (Wand.SuppliedCommand, read by Living.ResolveCommand).
+    // It is never registered: not in World.AllCommands or any command set, not scanned, never taught. It exists only for as long as
+    // the wand is carried, held or worn. The keywords are the wand's, "zap" and "use". Like the other commands it acts on the
+    // wands the issuer has that match the name typed, so two wands answer to the same word.
+    public class WandCommand : ICommand
     {
+        private readonly Wand _wand;
+
+        public WandCommand(Wand wand)
+        {
+            _wand = wand;
+        }
+
+        // The wand that supplies this command.
+        public Wand Supplier { get => _wand; }
+
         public string[] CommandKeywords { get => new string[] { Wand.VerbWord, "use" }; }
 
         public CommandCategories CommandCategory { get => CommandCategories.Default; }

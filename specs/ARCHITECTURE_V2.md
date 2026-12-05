@@ -87,7 +87,7 @@ MUD.Data.Entity            string Id (Mongo _id), Clone<T>()               MUD.D
  |    +-- InventoryItem    empty                                           InventoryItem.cs
  |    |    +-- UsableItem   uses, maxUses, verb       UsableItem.cs
  |    |         +-- Food    eat; removed at 0     Food.cs
- |    |         +-- Wand    zap, use; fizzles at 0  Wand.cs
+ |    |         +-- Wand    zap, use (supplied: WandCommand); fizzles at 0  Wand.cs
  |    +-- Feature          RoomLine, one look text (Long), virtual getters    Feature.cs
  +-- Exit (plain class)    Name, DestinationId                             Exit.cs
  +-- ExtendedProperty (abstract, an Entity) objectContext, InitializeProperty(), RemoveProperty()   Properties/ExtendedProperty.cs
@@ -103,7 +103,7 @@ See [LIVING_STATS.md](LIVING_STATS.md) and [WOUNDS.md](WOUNDS.md).
 
 How behaviour is attached today:
 
-- **Inheritance**: `Living` -> `Player`/`NPC`; `GameObject` -> `Room`, `InventoryItem` (`UsableItem` with `Food` and `Wand`: item types with uses, the `eat` and `zap` commands and the `item.used` event; specs/ITEM_TEMPLATES.md "Usable items"). Subclass
+- **Inheritance**: `Living` -> `Player`/`NPC`; `GameObject` -> `Room`, `InventoryItem` (`UsableItem` with `Food` and `Wand`: item types with uses, the default command `eat`, the `zap`/`use` command a held `Wand` supplies itself (`WandCommand`, in no registry) and the `item.used` event; specs/ITEM_TEMPLATES.md "Usable items"). Subclass
   behaviour is by `virtual` overrides (`Examine`, `GetRoomLine`, ...). Mongo persists the class through the BSON
   discriminator, with class maps registered by `MongoDBClassMapManager` and objects constructed through DI
   (`World.LoadTypes()` registers every non-abstract `Entity` as a transient).
@@ -129,7 +129,7 @@ How behaviour is attached today:
   (`World.LoadTypes()`), then `World` builds `AllCommands`, `DefaultCommands`, `CreatorCommands`, `AdminCommands`
   `CommandSource`s by `CommandCategory`.
 - Resolution (`Living.ResolveCommand`): room exit commands (`Room.RoomCommandSource`, built from `Exits` as
-  `AnonymousCommand`s) -> the living's `KnownCommands` subset (the only way a command of the category Learned is found) -> (if Admin property) Creator commands (note: the Admin
+  `AnonymousCommand`s) -> the commands the items on the living supply (`Living.GetItemCommandSource()`: a wand's `zap` and `use`, built from the items on the person at that moment, never registered or taught) -> the living's `KnownCommands` subset (the only way a command of the category Learned is found) -> (if Admin property) Creator commands (note: the Admin
   branch checks `CreatorCommands`, not `AdminCommands`; `AdminCommands` is only used by the `commands` listing, so
   admin-category commands such as `promote` resolve only through `AllCommands` and `KnownCommands`; **existing
   behaviour that this design does not fix; recommended as a backlog item**) -> (if Creator property) Creator commands -> `DefaultCommands`.
@@ -499,7 +499,7 @@ documents; purging orphaned module data is deferred (open item).
 |---|---|
 | `Living` : `Player`, `NPC` | kinds + components; `Living` = "has Location + Body" |
 | `Room` subclass via `class:` | plain `room` kind + behavior entries; ROOM_FILES 8 `class:` is superseded (D39) |
-| `InventoryItem` : `Food`, `Wand` | item types `Food` and `Wand` under `UsableItem` (done: `eat`, `zap`, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
+| `InventoryItem` : `Food`, `Wand` | item types `Food` and `Wand` under `UsableItem` (done: `eat` default command, `zap` supplied by the wand, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
 | `AdminProperty`, `CreatorProperty` | `Roles` core component |
 | `BleedingProperty` (heartbeat) | a behavior entry on the living: `Hook = heartbeat`, `Type = "Bleeding"` with a component for its remaining duration; timed effects time themselves out (D11) |
 | `BasicSearchProperty` | search stays baked into core like look (D2); its per-room configuration (reward, cooldown) becomes a core component, so ROOM_FILES 7.4's "cooldowns reset on every boot" gap is fixed by moving `_nextReward` into component state. No extension slot is created for search |

@@ -182,7 +182,7 @@ namespace MUD.Core
                 // Load all commands 
                 .Scan(scan => scan
                     .FromAssemblies(libAssemblies)
-                    .AddClasses(classes => classes.AssignableTo<ICommand>().Where(t => t.Name != "AnonymousCommand" && t.Name != "ModuleCommandProxy"))
+                    .AddClasses(classes => classes.AssignableTo<ICommand>().Where(t => t.Name != "AnonymousCommand" && t.Name != "ModuleCommandProxy" && t.Name != "WandCommand"))
                     .AsImplementedInterfaces()
                     .WithSingletonLifetime()
                 )
