@@ -236,6 +236,39 @@ public sealed class SeedMapEditPresenter
         return null;
     }
 
+    // ---- the grid painter: the grid is core's own reading of the text (ValidateSeedMap's rows and legend), read again whenever the text is changed by hand
+
+    public SeedMapGrid? Grid { get; private set; }
+    public string? GridError { get; private set; }
+    // The glyph painted next; a space is the eraser.
+    public string SelectedGlyph { get; set; } = string.Empty;
+    public bool BigCells { get; set; }
+    public bool DragPaints { get; set; }
+
+    // Reads the text through ValidateSeedMap (read-only; Preview and Problems stay as the last Check left them).
+    public async Task LoadGridAsync(CancellationToken cancellation = default)
+    {
+        GridError = null;
+        try
+        {
+            var reply = await _seedMapClient.ValidateSeedMapAsync(_token, IsNew ? FormName.Trim() : EditingName, AreaId, FormYaml, cancellation);
+            Grid = new SeedMapGrid(reply.Preview, reply.Legend);
+            if (SelectedGlyph != SeedMapGrid.EmptyGlyph && Grid.Palette.All(l => l.Glyph != SelectedGlyph)) { SelectedGlyph = Grid.Palette.FirstOrDefault()?.Glyph ?? SeedMapGrid.EmptyGlyph; }
+        }
+        catch (CoreUnavailableException) { GridError = UnavailableError; }
+        catch (CoreRefusedException) { GridError = ForbiddenError; }
+        catch (Exception) { GridError = FailedError; }
+    }
+
+    // Paints cells (row, column pairs) with a glyph and writes the rows back into the text. Nothing is called on core.
+    public void Paint(string glyph, IReadOnlyList<int> cells)
+    {
+        if (Grid == null || glyph.Length != 1) { return; }
+        var changed = false;
+        for (var i = 0; i + 1 < cells.Count; i += 2) { changed |= Grid.Paint(glyph[0], cells[i], cells[i + 1]); }
+        if (changed && Grid.WriteInto(FormYaml) is { } yaml) { FormYaml = yaml; }
+    }
+
     // The textarea fits the grid: one row per line of the text, at least 12, at most 40 (it scrolls beyond that).
     public static int YamlRows(string text) => Math.Clamp((text ?? string.Empty).Count(c => c == '\n') + 2, 12, 40);
 

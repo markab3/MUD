@@ -260,7 +260,7 @@ public class SeedMapWebTests
     {
         await using var page = await Harness.Page<SeedMapEdit>.OpenAsync(Core(), Q("ruins"));
         var html = WebUtility.HtmlDecode(await page.Html());
-        Assert.Equal(4, Regex.Matches(html, "<details class=\"mud-section mud-collapse").Count);
+        Assert.Equal(5, Regex.Matches(html, "<details class=\"mud-section mud-collapse").Count);   // seed map, grid painter, preview, generated rooms, delete
         Assert.Matches("<details class=\"mud-section mud-collapse\" open>\\s*<summary><h2 id=\"sm-seed-h\">Seed map</h2>", html);
         Assert.Contains("mud-collapse mud-danger", html);
         Assert.DoesNotContain(">Cancel<", html);
@@ -319,7 +319,7 @@ public class SeedMapWebTests
         await page.Invoke("CheckAsync");
         var html = WebUtility.HtmlDecode(await page.Html());
 
-        Assert.Equal(("ruins", "a"), (core.SeedMap.ValidateCalls.Single().Name, core.SeedMap.ValidateCalls.Single().Area));
+        Assert.Equal(("ruins", "a"), (core.SeedMap.ValidateCalls.Last().Name, core.SeedMap.ValidateCalls.Last().Area));   // the page's own read of the grid came first
         Assert.Empty(core.SeedMap.SeedMapSaves);                       // nothing saved
         Assert.Contains("The map is valid: 7 rooms.", html);
         Assert.Contains("<pre class=\"mud-gridpreview\" id=\"sm-grid\"", html);
@@ -361,7 +361,7 @@ public class SeedMapWebTests
 
         await page.Invoke("SaveAsync");   // the pinned bar: check first, nothing written when it fails
 
-        Assert.Equal(("coast2", "a"), (core.SeedMap.ValidateCalls.Single().Name, core.SeedMap.ValidateCalls.Single().Area));
+        Assert.Equal(("coast2", "a"), (core.SeedMap.ValidateCalls.Last().Name, core.SeedMap.ValidateCalls.Last().Area));
         Assert.Empty(core.SeedMap.SeedMapSaves);
         Assert.Contains("does not match the area 'a'", WebUtility.HtmlDecode(await page.Html()));
         Assert.Empty(page.Nav.Visited);

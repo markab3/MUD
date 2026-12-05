@@ -721,7 +721,7 @@ async function sweepChecks(page) {
     for (const panel of document.querySelectorAll('main .mud-collapse, main .mud-row-card, main .mud-character, main li.mud-phase, main .mud-cardlist li, main .mud-refs li')) {
       const pr = panel.getBoundingClientRect(); if (pr.width === 0) continue;
       for (const c of panel.querySelectorAll('*')) {
-        if (c.closest('svg, pre, .mud-example, .mud-updatelog, .mud-modlog-lines, .mud-gridpreview, .mud-mapyaml, .mud-map, .mud-table-wrap')) continue;
+        if (c.closest('svg, pre, .mud-example, .mud-updatelog, .mud-modlog-lines, .mud-gridpreview, .mud-paintgrid, .mud-mapyaml, .mud-map, .mud-table-wrap')) continue;
         if (c.closest('details:not([open]) > :not(summary)')) continue;
         const r = c.getBoundingClientRect(); if (r.width === 0 || r.height === 0) continue;
         if (r.right > pr.right + 1 || r.left < pr.left - 1) { out.push(`${label(c)} leaves ${label(panel)}`); break; }

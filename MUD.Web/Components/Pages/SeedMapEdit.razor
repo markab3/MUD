@@ -1,9 +1,13 @@
 @page "/creator/seed-maps/edit"
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@using Microsoft.JSInterop
 @inject IAreaClient AreaClient
 @inject ISeedMapClient SeedMapClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
+@inject IJSRuntime Js
+@inject AssetVersions Assets
+@implements IAsyncDisposable
 <PageTitle>@(_presenter != null && !_presenter.IsNew ? "Edit seed map" : "New seed map") - Planar Realms</PageTitle>
 <h1>@(_presenter != null && !_presenter.IsNew ? "Edit seed map" : "New seed map")</h1>
 @if (_presenter == null)
@@ -46,7 +50,7 @@ else
                     }
                 </div>
                 <div class="mud-field"><label for="sm-yaml">Map text (YAML)</label>
-                    <textarea id="sm-yaml" class="mud-code mud-mapyaml" value="@p.FormYaml" @oninput="e => p.FormYaml = e.Value?.ToString() ?? string.Empty"
+                    <textarea id="sm-yaml" class="mud-code mud-mapyaml" value="@p.FormYaml" @oninput="e => p.FormYaml = e.Value?.ToString() ?? string.Empty" @onchange="ReloadGridAsync"
                               rows="@SeedMapEditPresenter.YamlRows(p.FormYaml)" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></textarea>
                     <span class="mud-hint">The generator prefix must be <code>@p.AreaId</code>, the area of this page. The grid's first row is the north edge. Use spaces, not tabs, inside the grid.</span>
                 </div>
@@ -54,6 +58,46 @@ else
                 {
                     <a class="mud-btn mud-btn-block" id="sm-download" href="@WebRoutes.SeedMapDownloadFor(p.EditingName!)" data-enhance-nav="false">Download</a>
                     <p class="mud-hint">The saved map as the file @(p.EditingName).map.yaml. Unsaved text is not included.</p>
+                }
+            </section>
+        </details>
+
+        <details class="mud-section mud-collapse" open>
+            <summary><h2 id="sm-paint-h">Grid painter</h2></summary>
+            <section class="mud-section-body" aria-labelledby="sm-paint-h">
+                @if (p.GridError != null) { <p role="alert" class="mud-error" id="sm-grid-error">@p.GridError</p> }
+                @if (p.Grid == null || p.Grid.Height == 0)
+                {
+                    <p class="mud-empty" id="sm-paint-empty">The text has no grid to paint yet.</p>
+                }
+                else
+                {
+                    <ul class="mud-palette" id="sm-palette" aria-label="Terrain to paint">
+                        @foreach (var l in p.Grid.Palette)
+                        {
+                            var color = SeedMapListPresenter.SafeColor(l.Color);
+                            <li><button type="button" class="mud-btn" aria-pressed="@(p.SelectedGlyph == l.Glyph ? "true" : "false")" data-glyph="@l.Glyph" @onclick="() => p.SelectedGlyph = l.Glyph"><code>@l.Glyph</code> @if (color != null) { <span class="mud-swatch" style="background-color:@color"></span> } else { <span class="mud-swatch mud-swatch-none"></span> } @l.Terrain</button></li>
+                        }
+                        <li><button type="button" class="mud-btn" id="sm-erase" aria-pressed="@(p.SelectedGlyph == SeedMapGrid.EmptyGlyph ? "true" : "false")" data-glyph=" " @onclick="() => p.SelectedGlyph = SeedMapGrid.EmptyGlyph">Erase</button></li>
+                    </ul>
+                    <div class="mud-check"><label><input id="sm-big" type="checkbox" checked="@p.BigCells" @onchange="e => p.BigCells = (bool)(e.Value ?? false)" /> Large cells (44px)</label></div>
+                    <div class="mud-check"><label><input id="sm-dragpaints" type="checkbox" checked="@p.DragPaints" @onchange="e => p.DragPaints = (bool)(e.Value ?? false)" /> A finger drag paints (otherwise it scrolls the grid)</label></div>
+                    <div class="@("mud-paintgrid" + (p.BigCells ? " mud-paintgrid-big" : "") + (p.DragPaints ? " mud-paintgrid-drag" : ""))" id="sm-paint" @ref="_paintHost" role="grid" aria-label="Seed map grid" data-drag="@(p.DragPaints ? "1" : "0")"
+                         data-glyph="@p.SelectedGlyph" data-color="@SelectedColor(p)" style="--mud-cols:@p.Grid.Width">
+                        @for (var r = 0; r < p.Grid.Height; r++)
+                        {
+                            var row = r;
+                            var col = 0;
+                            @foreach (var cell in p.Grid.CellsOf(row))
+                            {
+                                var empty = cell.Glyph == SeedMapGrid.EmptyGlyph[0];
+                                var fill = cell.Color != null ? "background-color:" + cell.Color : null;
+                                <span class="@(empty ? "mud-cell mud-cell-empty" : "mud-cell")" role="gridcell" data-r="@row" data-c="@col" data-g="@cell.Glyph" style="@fill"></span>
+                                col++;
+                            }
+                        }
+                    </div>
+                    <p class="mud-hint">Pick a terrain, then tap or drag over cells. The text above changes with every paint, and the grid follows the text when you edit it. The first row is the north edge.</p>
                 }
             </section>
         </details>
@@ -157,7 +201,47 @@ else
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         var presenter = new SeedMapEditPresenter(AreaClient, SeedMapClient, token);
         await presenter.LoadAsync(Name, Area);
+        await presenter.LoadGridAsync();
+        presenter.SelectedGlyph = presenter.Grid?.Palette.FirstOrDefault()?.Glyph ?? SeedMapGrid.EmptyGlyph;
         _presenter = presenter;
+    }
+
+    private ElementReference _paintHost;
+    private DotNetObjectReference<SeedMapEdit>? _self;
+    private IJSObjectReference? _module;
+
+    private static string SelectedColor(SeedMapEditPresenter p) =>
+        SeedMapListPresenter.SafeColor(p.Grid?.Legend.FirstOrDefault(l => l.Glyph == p.SelectedGlyph)?.Color) ?? string.Empty;
+
+    // The browser paints at once and reports the painted cells (row, column pairs) when the pointer lifts.
+    [JSInvokable]
+    public Task PaintCellsAsync(string glyph, int[] cells)
+    {
+        _presenter?.Paint(glyph, cells);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private Task ReloadGridAsync() => _presenter == null ? Task.CompletedTask : _presenter.LoadGridAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_presenter?.Grid == null || _presenter.Grid.Height == 0) { return; }
+        try
+        {
+            _module ??= await Js.InvokeAsync<IJSObjectReference>("import", Assets.RootedUrl("js/seedmappaint.js"));
+            _self ??= DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("attach", _paintHost, _self);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _self?.Dispose();
+        if (_module == null) { return; }
+        try { await _module.InvokeVoidAsync("detach", _paintHost); await _module.DisposeAsync(); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
     }
 
     // One write at a time: a double tap cannot send two.
