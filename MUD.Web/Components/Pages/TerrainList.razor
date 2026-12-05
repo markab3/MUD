@@ -26,7 +26,7 @@ else
                     <option value="@a.Id" selected="@(p.Area == a.Id)">@(string.IsNullOrWhiteSpace(a.Name) || a.Name == a.Id ? a.Id : a.Id + " - " + a.Name)</option>
                 }
             </select></div>
-        @if (p.Area != null && p.Types.Count > 0)
+        @if (p.Area != null && p.Types.Count > 0 && !p.Creating)
         {
             <div class="mud-field"><label for="tl-terrain">Terrain type</label>
                 <select id="tl-terrain" value="@p.Terrain" @onchange="e => ChooseTerrain(e.Value?.ToString())">
@@ -100,7 +100,7 @@ else
             @Entries(TerrainLibrary.Phrase, "Neighbour phrases", "New neighbour phrase", "neighbour phrases", "tl-phrases")
         }
 
-        <details class="mud-section mud-collapse" id="tl-newtype" open="@(p.Types.Count == 0 || NewType)">
+        <details class="mud-section mud-collapse" id="tl-newtype" open="@(p.Types.Count == 0 || NewType || p.Creating)">
             <summary><h2 id="tl-newtype-h">New terrain type</h2></summary>
             <section class="mud-section-body" aria-labelledby="tl-newtype-h">
                 @if (p.Problems.Count > 0)
@@ -109,7 +109,7 @@ else
                         @foreach (var m in p.Problems) { <li>@m</li> }
                     </ul>
                 }
-                @* The pinned Save bar always belongs to the Terrain type form; this form keeps its own Save in the section. *@
+                @* Beside a chosen terrain type the pinned Save bar belongs to that type's form and this form keeps its own Save in the section. When the page is opened for a new type this form is the page and the pinned bar saves it. *@
                 <form id="tl-newtype-form" @onsubmit="SaveNewTypeAsync" @onsubmit:preventDefault novalidate>
                     <div class="mud-field"><label for="tn-local">Id (after "@(p.Area + ".")")</label>
                         <input id="tn-local" value="@p.FormLocal" @onchange="e => p.FormLocal = e.Value?.ToString()" maxlength="100" required list="tn-suggest" autocomplete="off" autocapitalize="none" />
@@ -122,7 +122,10 @@ else
                     <div class="mud-field"><label for="tn-desc">Description</label>
                         <input id="tn-desc" value="@p.FormDescription" @onchange="e => p.FormDescription = e.Value?.ToString()" maxlength="200" autocomplete="off" />
                         <span class="mud-hint">(optional)</span></div>
-                    <button type="submit" class="mud-btn mud-btn-primary mud-btn-block mud-save" id="tl-newtype-save" disabled="@_busy">Save</button>
+                    @if (!p.Creating)
+                    {
+                        <button type="submit" class="mud-btn mud-btn-primary mud-btn-block mud-save" id="tl-newtype-save" disabled="@_busy">Save</button>
+                    }
                 </form>
             </section>
         </details>
@@ -136,6 +139,10 @@ else
     @if (p.CurrentType != null)
     {
         <PinnedSave FormId="tl-type-form" Id="tl-type-save" Busy="_busy" />
+    }
+    else if (p.Creating && p.Area != null)
+    {
+        <PinnedSave FormId="tl-newtype-form" Id="tl-newtype-pinsave" Busy="_busy" />
     }
 }
 
@@ -224,7 +231,7 @@ else
             _token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         }
         var presenter = new TerrainListPresenter(AreaClient, TerrainLibraryClient, _token);
-        await presenter.LoadAsync(Area, Terrain, Tab, TextFilter, TagFilter);
+        await presenter.LoadAsync(Area, Terrain, Tab, TextFilter, TagFilter, NewType);
         presenter.Notice = Notices.Take();
         _presenter = presenter;
         _currentKey = key;

@@ -379,6 +379,71 @@ public class TerrainHierarchyPageTests
         Assert.DoesNotMatch("id=\"tl-newtype\" open", await other.Html());
     }
 
+    private static Dictionary<string, object?> NewQ(string? area, string? terrain = null) =>
+        new() { ["Area"] = area, ["Terrain"] = terrain, ["New"] = "1" };
+
+    [Fact]
+    public async Task List_NewMode_ShowsOnlyTheAreaChoiceAndTheOpenNewTypeForm_PinnedSaveSavesIt()
+    {
+        await using var page = await Page<TerrainList>.OpenAsync(Core(), NewQ("a"));
+        var html = await page.Html();
+        Assert.Contains("<h1>Terrain library</h1>", html);
+        Assert.Contains("id=\"tl-area\"", html);
+        Assert.DoesNotContain("id=\"tl-terrain\"", html);
+        Assert.DoesNotContain("id=\"tl-text\"", html);
+        Assert.DoesNotContain("id=\"tl-tag\"", html);
+        foreach (var id in new[] { "tl-type", "tl-fragments", "tl-features", "tl-phrases", "tl-deltype", "tl-type-form", "tl-newtype-save" })
+        {
+            Assert.DoesNotContain("id=\"" + id + "\"", html);
+        }
+        Assert.Matches("id=\"tl-newtype\" open", html);
+        Assert.Single(Regex.Matches(html, "class=\"mud-pinbar\""));
+        Assert.Matches("<button type=\"submit\" form=\"tl-newtype-form\" class=\"mud-btn mud-btn-primary mud-btn-block mud-save\"", html);
+        Assert.DoesNotContain("form=\"tl-type-form\"", html);
+    }
+
+    [Fact]
+    public async Task List_NewMode_SavingCreatesTheNewType_LeavesTheFirstUntouched_AndGoesToTheNewType()
+    {
+        var core = Core();
+        await using var page = await Page<TerrainList>.OpenAsync(core, NewQ("a"));
+        var p = page.Presenter<TerrainListPresenter>();
+        p.FormLocal = "moor"; p.FormName = "Moor"; p.FormDescription = "Wet.";
+        await page.Invoke("SaveNewTypeAsync");
+        Assert.True(core.TerrainLibrary.TerrainTypes.ContainsKey("a.moor"));
+        Assert.Equal("Forest", core.TerrainLibrary.TerrainTypes["a.forest"].Name);
+        Assert.DoesNotContain(core.TerrainLibrary.TerrainTypeCalls, c => c.StartsWith("UpdateTerrainType"));
+        Assert.Equal("/creator/terrain?area=a&terrain=a.moor", TestNav.Navigations.Last().Uri);
+        Assert.Equal("a.moor", p.Terrain);
+        Assert.False(p.Creating);
+        var html = await page.Html();
+        Assert.Contains("Terrain type created.", html);
+        Assert.Contains("<option value=\"a.moor\" selected", html);
+    }
+
+    [Fact]
+    public async Task List_NewMode_NotWhenATerrainIsNamed_AndNormalModeStillPicksTheFirstType()
+    {
+        await using var named = await Page<TerrainList>.OpenAsync(Core(), NewQ("a", "a.grass"));
+        var html = await named.Html();
+        Assert.Contains("id=\"tl-terrain\"", html);
+        Assert.Contains("form=\"tl-type-form\"", html);
+        await using var normal = await Page<TerrainList>.OpenAsync(Core(), Q("a"));
+        Assert.Equal("a.forest", normal.Presenter<TerrainListPresenter>().Terrain);
+        Assert.Contains("id=\"tl-terrain\"", await normal.Html());
+    }
+
+    [Fact]
+    public async Task List_NewMode_InAnAreaWithNoTypes_ShowsTheSameForm()
+    {
+        await using var page = await Page<TerrainList>.OpenAsync(Core(), NewQ("c"));
+        var html = await page.Html();
+        Assert.DoesNotContain("id=\"tl-terrain\"", html);
+        Assert.Matches("id=\"tl-newtype\" open", html);
+        Assert.Matches("<button type=\"submit\" form=\"tl-newtype-form\"", html);
+        Assert.DoesNotContain("id=\"tl-newtype-save\"", html);
+    }
+
     [Fact]
     public async Task List_NoAreaOrCoreDown_HasNoPinnedBar_AndTheErrorStillShows()
     {

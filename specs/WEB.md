@@ -485,7 +485,10 @@ Built (`Components/Pages/TerrainList.razor`, `TerrainEdit.razor`, `TerrainListPr
   `#tt-desc` editable (form `#tl-type-form`, saved through `UpdateTerrainType`, name and description only; the presenter writes the current id), and the danger Delete (`#tl-deltype`, full width,
   inside the section) with `ConfirmDialog`. The page's one pinned Save bar targets this form. A not-yet-saved edit lives in the page state; leaving the page drops it (no Cancel).
   The **New terrain type** section (id local part `#tn-local` typed, the area is the chosen one, so the id sent is `<area>.<local>`; name `#tn-name`; description `#tn-desc`) has its own full-width
-  Save (`#tl-newtype-save`) inside the section, not in the pinned bar. Core's refusal message to a delete (it names how many entries still use the type) is shown verbatim. The local-part box has a suggestion list of the legend template
+  Save (`#tl-newtype-save`) inside the section, not in the pinned bar. **New mode**: opened with `?new=1` and no `terrain` named (the types list's New button), the page is only the heading,
+  the Area dropdown and the open New terrain type form: no Terrain type dropdown, no filters or entry count, none of the type sections, and the page's one pinned Save bar
+  (`#tl-newtype-pinsave`) submits the new form (its in-section Save is then not rendered). After a successful save the page goes to the new type (`?area=&terrain=<area>.<local>`, no `new`), as before.
+  `?new=1` with a terrain named is the normal page with the New section open; an area with no terrain types shows the same form. Core's refusal message to a delete (it names how many entries still use the type) is shown verbatim. The local-part box has a suggestion list of the legend template
   names of the area's map file that are not terrain types yet (`ListTerrainColors`, map name = area prefix; any failure just means no suggestions).
 - **Edit/create**: `kind` (`fragment`, `feature`, `phrase`) and `id` come from the query string only; no id means create. The form never
   binds the kind or the stored id, so a form cannot redirect a write to another entity. The form shows an **Area** dropdown (`#te-area`) and beneath it the

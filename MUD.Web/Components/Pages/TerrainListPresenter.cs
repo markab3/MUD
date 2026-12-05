@@ -35,6 +35,8 @@ public sealed class TerrainListPresenter
     public IReadOnlyList<string> Suggestions { get; private set; } = Array.Empty<string>();
     public string? Area { get; private set; }
     public string? Terrain { get; private set; }
+    // True while the page is the new terrain type form only: no terrain type chosen, so no dropdown, filters or type sections.
+    public bool Creating { get; private set; }
     // The section to open on load (a kind), or null: every entry section starts closed. The page is one list of collapsible sections.
     public string? Tab { get; private set; }
     public string? TextFilter { get; private set; }
@@ -89,9 +91,11 @@ public sealed class TerrainListPresenter
     // The address a choice of area stands for: the terrain is dropped (the next load picks the first terrain type of the area).
     public static string AreaUrl(string? area, string? tab) => ListUrl(area, null, tab);
 
-    public async Task<TerrainListOutcome> LoadAsync(string? area, string? terrain, string? tab, string? text, string? tag, CancellationToken cancellation = default)
+    public async Task<TerrainListOutcome> LoadAsync(string? area, string? terrain, string? tab, string? text, string? tag, bool creating = false, CancellationToken cancellation = default)
     {
         Error = null;
+        // Opened for a NEW terrain type (?new=1 and no terrain named): no terrain type is chosen and the new type form is the page.
+        Creating = creating && string.IsNullOrWhiteSpace(terrain);
         Tab = NormaliseTab(tab);
         TextFilter = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         TagFilter = string.IsNullOrWhiteSpace(tag) ? null : tag.Trim();
@@ -102,7 +106,7 @@ public sealed class TerrainListPresenter
             Area = Areas.Any(a => a.Id == area) ? area : string.IsNullOrWhiteSpace(area) && Areas.Any(a => a.Id == MUD.Data.AreaRules.DefaultId) ? MUD.Data.AreaRules.DefaultId : null;
             Types = Area == null ? Array.Empty<TerrainTypeRecord>()
                 : (await _terrainLibraryClient.ListTerrainTypesAsync(_token, Area, cancellation)).Where(t => t.Area == Area).OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
-            Terrain = Types.Any(t => t.Id == terrain) ? terrain : Types.FirstOrDefault()?.Id;
+            Terrain = Types.Any(t => t.Id == terrain) ? terrain : Creating ? null : Types.FirstOrDefault()?.Id;
             Fragments = Array.Empty<FragmentRecord>(); Features = Array.Empty<FeatureTemplateRecord>(); Phrases = Array.Empty<NeighborPhraseRecord>();
             if (Terrain != null)
             {
@@ -181,7 +185,7 @@ public sealed class TerrainListPresenter
     private async Task ReloadKeepingNoticeAsync(string? terrain, CancellationToken cancellation)
     {
         var notice = Notice;
-        await LoadAsync(Area, terrain, Tab, TextFilter, TagFilter, cancellation);
+        await LoadAsync(Area, terrain, Tab, TextFilter, TagFilter, false, cancellation);
         Notice = notice;
     }
 
