@@ -497,6 +497,91 @@ namespace MUD.Tests
             Assert.Empty(f.Items.Items);
         }
 
+        // ---------------------------------------------------------------- armor, covers and wound bands (specs/WOUNDS.md 7.3)
+
+        private static WoundBandRecord BandRecord(string part, int first, int last, string wound)
+        {
+            return new WoundBandRecord { BodyPart = part, FirstRoll = first, LastRoll = last, WoundType = wound };
+        }
+
+        [Fact]
+        public void Combat_CreateStoresArmorCoversAndBands_AndGetReturnsThem_AndTheCreateRowCarriesThem()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record();
+            record.Wearable = true; record.Armor = 12; record.Covers.AddRange(new[] { " torso ", "left arm" });
+            record.WoundBands.Add(BandRecord("torso", 30, 50, "scratch")); record.WoundBands.Add(BandRecord("any", 51, 100, "unknown_type_is_not_checked_here"));
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            ItemTemplate stored = f.Items.Items["t.sword"];
+            Assert.Equal(12, stored.Armor);
+            Assert.Equal(new[] { "torso", "left arm" }, stored.Covers);
+            Assert.Equal(new[] { ("torso", 30, 50, "scratch"), ("any", 51, 100, "unknown_type_is_not_checked_here") }, stored.WoundBands.Select(b => (b.Part, b.From, b.To, b.Wound)));
+            ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
+            Assert.Equal(12, got.Armor);
+            Assert.Equal(new[] { "torso", "left arm" }, got.Covers);
+            Assert.Equal(2, got.WoundBands.Count);
+            Assert.Equal((51, 100, "any"), (got.WoundBands[1].FirstRoll, got.WoundBands[1].LastRoll, got.WoundBands[1].BodyPart));
+            BsonDocument created = Assert.Single(f.Audit.Rows).New.AsBsonDocument;
+            Assert.Equal(12, created["armor"].AsInt32);
+            Assert.Equal(2, created["woundBands"].AsBsonArray.Count);
+        }
+
+        [Fact]
+        public void Combat_ArmorAndCoversOfANonWearableTemplateAreNotStored_ButWoundBandsAre()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record(); record.Armor = 5; record.Covers.Add("head"); record.WoundBands.Add(BandRecord("any", 30, 100, "gash"));
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            ItemTemplate stored = f.Items.Items["t.sword"];
+            Assert.Equal(0, stored.Armor);
+            Assert.Empty(stored.Covers);
+            Assert.Single(stored.WoundBands);
+        }
+
+        [Fact]
+        public void Combat_AnOldClientRecordWithoutThem_StoresDefaults()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, Record())).Result);
+            ItemTemplate stored = f.Items.Items["t.sword"];
+            Assert.Equal((0, 0, 0), (stored.Armor, stored.Covers.Count, stored.WoundBands.Count));
+            BsonDocument doc = stored.ToDefinitionDocument();
+            foreach (string name in new[] { "armor", "covers", "woundBands" }) { Assert.False(doc.Contains(name), name); }
+        }
+
+        [Fact]
+        public void Combat_BadValuesAreInvalid_NamingTheField()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var negative = Record(); negative.Armor = -1;
+            Assert.Equal("Armor", Assert.Single(f.Api.CreateItemTemplate(Save(token, negative)).Errors).Field);
+            foreach (string[] covers in new[] { new[] { "tail" }, new[] { "Torso" }, new[] { "torso", "torso" }, new[] { "" } })
+            {
+                var record = Record(); record.Wearable = true; record.Covers.AddRange(covers);
+                Assert.Equal("Covers", Assert.Single(f.Api.CreateItemTemplate(Save(token, record)).Errors).Field);
+            }
+            foreach (WoundBandRecord band in new[] { BandRecord("tail", 30, 50, "gash"), BandRecord("any", -1, 50, "gash"), BandRecord("any", 30, 101, "gash"), BandRecord("any", 60, 59, "gash") })
+            {
+                var record = Record(); record.WoundBands.Add(band);
+                Assert.Equal("WoundBands", Assert.Single(f.Api.CreateItemTemplate(Save(token, record)).Errors).Field);
+            }
+            Assert.Empty(f.Items.Items);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void Combat_UpdateAuditsOneRowPerChangedField()
+        {
+            var f = WithSword(out string token);
+            var edit = Record(); edit.Wearable = true; edit.Armor = 3; edit.Covers.Add("feet"); edit.WoundBands.Add(BandRecord("any", 30, 100, "scratch"));
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, edit)).Result);
+            Assert.Equal(new[] { "wearable", "armor", "covers", "woundBands", "version" }, f.Audit.Rows.Select(r => r.Field));
+        }
+
         // ---------------------------------------------------------------- create
 
         [Fact]

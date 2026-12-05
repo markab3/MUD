@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using MUD.Core.Fighting;
 
 namespace MUD.Core.GameObjects
 {
@@ -11,6 +12,9 @@ namespace MUD.Core.GameObjects
     //   Hands    - 0 cannot be wielded, 1 one-handed, 2 two-handed (occupies both hands).
     //   Wearable - can be worn.
     //   Slots    - names of the body slots a worn item covers; only meaningful when Wearable. A wearable item with no slots is allowed.
+    //   Armor    - whole number, 0 or more; only meaningful when Wearable (specs/WOUNDS.md 7.3).
+    //   Covers   - names of the body parts (BodyPart) a worn item protects; only meaningful when Wearable. Separate from Slots.
+    //   WoundBands - what a weapon inflicts (WoundBand); an item with none is not a weapon.
     public sealed class ItemProperties
     {
         public const int MaxHands = 2;
@@ -26,6 +30,17 @@ namespace MUD.Core.GameObjects
         public int Hands { get; set; }
 
         public bool Wearable { get; set; }
+
+        public int Armor { get; set; }
+
+        private List<string> _covers = new List<string>();
+        private List<WoundBand> _woundBands = new List<WoundBand>();
+
+        // Never null.
+        public List<string> Covers { get { return _covers; } set { _covers = value ?? new List<string>(); } }
+
+        // Never null.
+        public List<WoundBand> WoundBands { get { return _woundBands; } set { _woundBands = value ?? new List<WoundBand>(); } }
 
         // Never null.
         public List<string> Slots { get { return _slots; } set { _slots = value ?? new List<string>(); } }
@@ -46,18 +61,38 @@ namespace MUD.Core.GameObjects
                 }
             }
             if (Slots.Distinct().Count() != Slots.Count) { return "slots lists a slot twice."; }
+            if (Armor < 0) { return "armor cannot be negative."; }
+            foreach (string part in Covers)
+            {
+                if (BodyPart.Named(part) == null) { return "each covered body part must be one of: " + string.Join(", ", BodyPart.All.Select(p => p.Name)) + "."; }
+            }
+            if (Covers.Distinct().Count() != Covers.Count) { return "covers lists a body part twice."; }
+            foreach (WoundBand band in WoundBands)
+            {
+                string problem = band == null ? "a wound band is missing." : band.Check();
+                if (problem != null) { return problem; }
+            }
             return null;
         }
 
-        // The properties as they are stored: slots are cleared when the item is not wearable.
+        // The properties as they are stored: slots, armor and covers are cleared when the item is not wearable.
         public ItemProperties Normalised()
         {
-            return new ItemProperties { Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = Wearable ? new List<string>(Slots) : new List<string>() };
+            return new ItemProperties
+            {
+                Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = Wearable ? new List<string>(Slots) : new List<string>(),
+                Armor = Wearable ? Armor : 0, Covers = Wearable ? new List<string>(Covers) : new List<string>(),
+                WoundBands = WoundBands.Select(b => b.Copy()).ToList(),
+            };
         }
 
         public ItemProperties Copy()
         {
-            return new ItemProperties { Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = new List<string>(Slots) };
+            return new ItemProperties
+            {
+                Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = new List<string>(Slots),
+                Armor = Armor, Covers = new List<string>(Covers), WoundBands = WoundBands.Select(b => b.Copy()).ToList(),
+            };
         }
     }
 }

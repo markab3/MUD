@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "usable", "uses", "maxUses" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "usable", "uses", "maxUses" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -212,9 +212,18 @@ namespace MUD.Core.Administration
             Add(errors, "Weight", ItemTemplateRules.CheckProperties(new ItemProperties { Weight = record.Weight }));
             Add(errors, "Hands", ItemTemplateRules.CheckProperties(new ItemProperties { Hands = record.Hands }));
             Add(errors, "Slots", ItemTemplateRules.CheckProperties(new ItemProperties { Slots = slots }));
-            if (errors.All(e => e.Field != "Weight" && e.Field != "Hands"))
+            var covers = (record.Covers ?? new Google.Protobuf.Collections.RepeatedField<string>()).Select(s => (s ?? string.Empty).Trim()).ToList();
+            var bands = (record.WoundBands ?? new Google.Protobuf.Collections.RepeatedField<WoundBandRecord>())
+                .Select(b => new MUD.Core.Fighting.WoundBand { Part = (b.BodyPart ?? string.Empty).Trim(), From = b.FirstRoll, To = b.LastRoll, Wound = (b.WoundType ?? string.Empty).Trim() }).ToList();
+            Add(errors, "Armor", ItemTemplateRules.CheckProperties(new ItemProperties { Armor = record.Armor }));
+            Add(errors, "Covers", ItemTemplateRules.CheckProperties(new ItemProperties { Covers = covers }));
+            Add(errors, "WoundBands", ItemTemplateRules.CheckProperties(new ItemProperties { WoundBands = bands }));
+            if (errors.All(e => e.Field != "Weight" && e.Field != "Hands" && e.Field != "Armor" && e.Field != "Covers" && e.Field != "WoundBands"))
             {
-                entry.Properties = new ItemProperties { Weight = record.Weight, Hands = record.Hands, Wearable = record.Wearable, Slots = slots }.Normalised();
+                entry.Properties = new ItemProperties
+                {
+                    Weight = record.Weight, Hands = record.Hands, Wearable = record.Wearable, Slots = slots, Armor = record.Armor, Covers = covers, WoundBands = bands,
+                }.Normalised();
             }
 
             string usable = (record.Usable ?? string.Empty).Trim();
@@ -319,6 +328,12 @@ namespace MUD.Core.Administration
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
             record.Usable = e.Usable ?? string.Empty; record.Uses = e.Uses; record.MaxUses = e.MaxUses;
             record.Slots.AddRange(e.Slots ?? new List<string>());
+            record.Armor = e.Armor;
+            record.Covers.AddRange(e.Covers ?? new List<string>());
+            foreach (MUD.Core.Fighting.WoundBand band in e.WoundBands ?? new List<MUD.Core.Fighting.WoundBand>())
+            {
+                record.WoundBands.Add(new WoundBandRecord { BodyPart = band.Part ?? string.Empty, FirstRoll = band.From, LastRoll = band.To, WoundType = band.Wound ?? string.Empty });
+            }
             record.Handles.AddRange(e.Handles ?? new List<string>());
             record.Adjectives.AddRange(e.Adjectives ?? new List<string>());
             record.Plurals.AddRange(e.Plurals ?? new List<string>());

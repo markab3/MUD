@@ -1,4 +1,6 @@
+using System.Linq;
 using MUD.Core.GameObjects;
+using MUD.Core.Wounds;
 
 namespace MUD.Core.Fighting
 {
@@ -7,6 +9,9 @@ namespace MUD.Core.Fighting
     /// </summary>
     public class Fight
     {
+        /// <summary>A roll below this is a miss, and an adjusted roll below it is deflected.</summary>
+        public const int MissBelow = 30;
+
         public Living Attacker { get; }
 
         public Living Defender { get; }
@@ -29,6 +34,50 @@ namespace MUD.Core.Fighting
         public Living OtherSide(Living living)
         {
             return ReferenceEquals(Attacker, living) ? Defender : Attacker;
+        }
+
+        /// <summary>
+        /// One attack of one side against the other (specs/WOUNDS.md section 6). Works out what happens and changes nothing: the caller
+        /// applies the returned blow once both sides have resolved.
+        /// </summary>
+        public Blow Resolve(Living attacker, IDice dice)
+        {
+            Living defender = OtherSide(attacker);
+            string you = attacker.SentenceName, target = defender.ShortDescription;
+
+            int roll = dice.Next(100);
+            if (roll < MissBelow)
+            {
+                return new Blow(attacker, defender, null, "You miss " + target + ".", you + " misses you.", you + " misses " + target + ".");
+            }
+
+            BodyPart part = BodyPart.Pick(dice);
+            var covering = defender.WornItems.Where(i => i.Covers.Contains(part.Name)).ToList();
+            int adjusted = roll - covering.Sum(i => i.Armor);
+            if (adjusted < MissBelow)
+            {
+                string armor = covering.OrderByDescending(i => i.Armor).First().ShortDescription;
+                return new Blow(attacker, defender, null,
+                    "Your blow at " + target + "'s " + part.Name + " is deflected by " + armor + ".",
+                    you + "'s blow at your " + part.Name + " is deflected by " + armor + ".",
+                    you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + ".");
+            }
+
+            // The first weapon the attacker holds: the first held item that has wound bands.
+            InventoryItem weapon = attacker.HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item).FirstOrDefault(i => i.WoundBands.Count > 0);
+            WoundBand band = weapon == null ? null : weapon.WoundBands.FirstOrDefault(b => b.Matches(part, adjusted));
+            WoundType wound = band == null || attacker.World.WoundTypes == null ? null : attacker.World.WoundTypes.Get(band.Wound);
+            if (wound == null)
+            {
+                return new Blow(attacker, defender, null,
+                    "You hit " + target + "'s " + part.Name + ", but wound nothing.",
+                    you + " hits your " + part.Name + ", but wounds nothing.",
+                    you + " hits " + target + "'s " + part.Name + ", but wounds nothing.");
+            }
+            return new Blow(attacker, defender, wound,
+                "You inflict a " + wound.Name + " on " + target + "'s " + part.Name + ".",
+                you + " inflicts a " + wound.Name + " on your " + part.Name + ".",
+                you + " inflicts a " + wound.Name + " on " + target + "'s " + part.Name + ".");
         }
 
         public bool IsBetween(Living one, Living other)

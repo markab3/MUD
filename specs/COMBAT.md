@@ -1,6 +1,6 @@
 # Combat, first slice
 
-Purpose: the smallest start of combat. A living can `attack` another living, core remembers who fights whom, and while two fighters share a room core reports every few heartbeats that they continue fighting. Nothing is hurt yet.
+Purpose: the smallest start of combat. A living can `attack` another living, core remembers who fights whom, and while two fighters share a room core runs a combat round every few heartbeats (each fighter attacks once; the roll, body part, armor and wound rules are in specs/WOUNDS.md section 6). Damage is only by wounds.
 
 ## The Fight concept
 
@@ -24,7 +24,18 @@ On success, if the actor is hidden, core first reveals it through `Living.Reveal
 
 ## The tick
 
-`World.doHeartbeat` calls `Combat.Heartbeat()` after the players and the indexed heartbeats, so a fight with an NPC needs no NPC heartbeat entry. For each fight whose two are in the same room, a per-fight counter goes up by one. Every `Combat.HeartbeatsPerRound` (3, about 6 s) heartbeats the room hears two lines, one per side, e.g. `Maurlorn continues fighting giant rat.` and `Giant rat continues fighting Maurlorn.`, and the counter restarts. While the two are in different rooms the fight is kept, silent, and the counter does not move; it continues from where it was when they meet again.
+`World.doHeartbeat` calls `Combat.Heartbeat()` after the players and the indexed heartbeats, so a fight with an NPC needs no NPC heartbeat entry. For each fight whose two are in the same room, a per-fight counter goes up by one. Every `Combat.HeartbeatsPerRound` (3, about 6 s) heartbeats the fight has a **round** and the counter restarts. In a round `Fight.Resolve` works out one attack for each side (a `Blow`: the texts and the wound, if any, changing nothing); only when both are resolved are both applied (texts sent, wounds added), so both can be wounded in the same round. The dice are `Combat.Dice` (an `IDice`, `RandomDice` in the game, a fixed fake in tests): first a roll 0..100, and only for a roll that is not a miss, a body part number (`BodyPart.Pick`). The procedure is specs/WOUNDS.md section 6; the first held item with wound bands is the weapon.
+
+The texts of a round, one set per attack (attacker A, defender D, part P; the sentence capital is applied to A's name at the start of a line). To the attacker / to the defender / to the rest of the room:
+
+| Outcome | To the attacker | To the defender | To the room |
+|---|---|---|---|
+| miss (roll below 30) | `You miss D.` | `A misses you.` | `A misses D.` |
+| deflected (adjusted roll below 30) | `Your blow at D's P is deflected by <armor item>.` | `A's blow at your P is deflected by <armor item>.` | `A's blow at D's P is deflected by <armor item>.` |
+| hit, no wound (no weapon, or no band matches) | `You hit D's P, but wound nothing.` | `A hits your P, but wounds nothing.` | `A hits D's P, but wounds nothing.` |
+| wound inflicted | `You inflict a <wound> on D's P.` | `A inflicts a <wound> on your P.` | `A inflicts a <wound> on D's P.` |
+
+`<armor item>` is the short description of the worn item covering P with the highest armor value (the first of them when equal). `<wound>` is the wound type's name. The wound type's own `inflicted` messages (WOUNDS.md 7.1) are not used by a round; only the `wound` creator command sends them. While the two are in different rooms the fight is kept, silent, and the counter does not move; it continues from where it was when they meet again.
 
 ## Ending
 

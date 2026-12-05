@@ -357,6 +357,13 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
   are trimmed); slots sent for a template that is not wearable are not an error and are not stored. The update audit has one row per changed
   field among `weight`, `hands`, `wearable` and `slots` (old -> new; a default is not stored, so its old or new value is null) and bumps the
   version like any other field; the create row carries them in the whole document.
+  **Combat fields** (card t_a9736984, specs/ITEM_TEMPLATES.md "Armor, covered body parts and wound bands"): `armor` (int32 = 18), `covers`
+  (repeated string = 19, entries trimmed) and `wound_bands` (repeated `WoundBandRecord { body_part = 1, first_roll = 2, last_roll = 3,
+  wound_type = 4 }` = 20; `body_part` is a body part name or `any`): additive, a client that does not know them sends and reads 0 / none /
+  none. `INVALID` with `FieldError` fields `Armor` (negative), `Covers` (a name that is not one of the eight body parts, or a repeat) and
+  `WoundBands` (an unknown part, a roll outside 0..100, or a first roll above the last). `armor` and `covers` sent for a template that is not
+  wearable are not an error and are not stored; the wound type id of a band is not checked. The update audit adds the fields `armor`,
+  `covers` and `woundBands`.
   `usable` (string = 15: `food`, `wand` or empty), `uses` (int32 = 16) and `max_uses` (int32 = 17): additive, so a client that does not know them
   sends and reads an ordinary item. `INVALID` with `FieldError` field `Usable` (a type that is not food or wand, a negative number, or `uses` above
   `max_uses`); for an empty `usable` the numbers are ignored and not stored. The update audit adds the fields `usable`, `uses` and `maxUses`

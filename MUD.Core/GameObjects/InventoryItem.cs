@@ -53,6 +53,23 @@ namespace MUD.Core.GameObjects
         // Driver convention: slots are written only for a wearable item that has some.
         public bool ShouldSerializeSlots() { return Wearable && Slots.Count > 0; }
 
+        // Armor, the covered body parts and the weapon's wound bands (specs/WOUNDS.md 7.3), stored flat like the others and omitted when
+        // default. Armor and covers are not stored for an item that is not wearable.
+        [BsonElement("armor")]
+        public int Armor { get { return _properties.Armor; } set { _properties.Armor = value; } }
+
+        public bool ShouldSerializeArmor() { return Wearable && Armor != 0; }
+
+        [BsonElement("covers")]
+        public List<string> Covers { get { return _properties.Covers; } set { _properties.Covers = value; } }
+
+        public bool ShouldSerializeCovers() { return Wearable && Covers.Count > 0; }
+
+        [BsonElement("woundBands")]
+        public List<MUD.Core.Fighting.WoundBand> WoundBands { get { return _properties.WoundBands; } set { _properties.WoundBands = value; } }
+
+        public bool ShouldSerializeWoundBands() { return WoundBands.Count > 0; }
+
         // The item template this item was copied from at import time (specs/ITEM_TEMPLATES.md "References"). Null when not copied from
         // a template. Gameplay never reads these; they let a creator see which copies are stale.
         [BsonElement("templateId")]
