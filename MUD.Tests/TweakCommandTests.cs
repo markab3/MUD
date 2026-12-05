@@ -10,10 +10,10 @@ namespace MUD.Tests
     // The creator command tweak: target resolution, which properties can be set, value rules and what is saved. No Mongo: the fake repositories.
     public class TweakCommandTests
     {
-        private class Witness : Player
+        private class TweakWitness : Player
         {
             public readonly List<string> Messages = new List<string>();
-            public Witness(FakePlayerRepo repo, string name) : base(null, null, repo)
+            public TweakWitness(FakePlayerRepo repo, string name) : base(null, null, repo)
             {
                 Id = "p." + name;
                 PlayerName = name;
@@ -25,10 +25,10 @@ namespace MUD.Tests
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class Mob : Living
+        private class TweakMob : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Mob(string name) : base(null)
+            public TweakMob(string name) : base(null)
             {
                 ShortDescription = name;
                 Handles = new List<string> { name };
@@ -42,29 +42,29 @@ namespace MUD.Tests
             public FakePlayerRepo Players = new FakePlayerRepo();
             public FakeRoomRepo Rooms = new FakeRoomRepo();
             public Room Room;
-            public Witness Creator;
+            public TweakWitness Creator;
 
             public Scene()
             {
                 Room = new Room(Rooms) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A long hall." };
                 Rooms.Insert(Room);
-                Creator = new Witness(Players, "cris") { CurrentLocation = Room };
+                Creator = new TweakWitness(Players, "cris") { CurrentLocation = Room };
                 Creator.Roles.Creator = true;
                 Players.Insert(Creator);
                 Room.Occupants.Add(Creator);
             }
 
-            public Witness AddPlayer(string name)
+            public TweakWitness AddPlayer(string name)
             {
-                var player = new Witness(Players, name) { CurrentLocation = Room };
+                var player = new TweakWitness(Players, name) { CurrentLocation = Room };
                 Players.Insert(player);
                 Room.Occupants.Add(player);
                 return player;
             }
 
-            public Mob AddMob(string name)
+            public TweakMob AddMob(string name)
             {
-                var mob = new Mob(name) { CurrentLocation = Room };
+                var mob = new TweakMob(name) { CurrentLocation = Room };
                 Room.Occupants.Add(mob);
                 return mob;
             }
@@ -150,7 +150,7 @@ namespace MUD.Tests
         public void ANamedOccupantIsSetAndIsNotTold()
         {
             var scene = new Scene();
-            Witness ann = scene.AddPlayer("ann");
+            TweakWitness ann = scene.AddPlayer("ann");
 
             Assert.Equal("Set guild of ann to Thieves Guild.", scene.Tweak("tweak ann guild Thieves Guild"));
             Assert.Equal("Thieves Guild", ann.Guild);
@@ -388,7 +388,7 @@ namespace MUD.Tests
         public void ALivingThatIsNotAPlayerIsSetButNotStoredAndSaysSo()
         {
             var scene = new Scene();
-            Mob rat = scene.AddMob("rat");
+            TweakMob rat = scene.AddMob("rat");
 
             string said = scene.Tweak("tweak rat guild Vermin");
 
