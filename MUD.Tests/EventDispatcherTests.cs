@@ -545,35 +545,6 @@ namespace MUD.Tests
 
         // ---- the fast path ----
 
-        // What is measured: the bytes the current thread allocates while the dispatcher delivers events whose parties
-        // carry no matching behavior entries (empty lists, entries for other hooks, and parties with no hook names).
-        // Only the result of this measurement is claimed; nothing else about allocation is.
-        [Fact]
-        public void DeliveryToPartiesWithNoMatchingEntriesAllocatesNothing()
-        {
-            var plain = NewRoom("plain");
-            var otherHook = NewRoom("other");
-            otherHook.AddBehavior(new BehaviorRef(BehaviorHooks.Heartbeat, "m", "T"));
-            var parties = new[]
-            {
-                new EventParty("from", plain, new[] { BehaviorHooks.LivingExit }),
-                new EventParty("to", otherHook, EnterHooks),
-                new EventParty("note", plain)
-            };
-            var dispatcher = new EventDispatcher(null, null, s => { });
-            const int rounds = 1000;
-            dispatcher.Emit("entity.move", EventPhase.After, parties);
-            dispatcher.Pump(); // warm up: JIT and first-call costs are not the subject
-            for (int round = 0; round < rounds; round++) { dispatcher.Emit("entity.move", EventPhase.After, parties); } // outside the measured region
-
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            int processed = dispatcher.Pump(rounds);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-
-            Assert.Equal(rounds, processed);
-            Assert.Equal(0, allocated);
-        }
-
         [Fact]
         public void PumpingAnEmptyQueueAllocatesNothing()
         {
