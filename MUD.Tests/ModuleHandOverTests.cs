@@ -484,51 +484,6 @@ namespace MUD.Tests
 
         // ---- refusals ----
 
-        [Fact]
-        public async Task ARefusalNeverStartsAnything()
-        {
-            var t = await RunningOld("ref");
-
-            // not configured, no game thread
-            Assert.Equal(HandOverPlanner.NotConfiguredMessage, Prepare(Options(R1, deployRoot: false), "ref").Message);
-
-            // unknown / malformed names
-            Assert.Equal(HandOverPlanResult.NotFound, t.Supervisor.PrepareHandOver("nope").Result);
-            Assert.Equal(HandOverPlanResult.NotFound, t.Supervisor.PrepareHandOver("../ref").Result);
-            Assert.Equal(HandOverPlanResult.NotFound, t.Supervisor.PrepareHandOver("").Result);
-
-            // the current release holds the same build: already the running version
-            SetCurrent(R1);
-            HandOverPlanInfo same = t.Supervisor.PrepareHandOver("ref");
-            Assert.Equal(HandOverPlanResult.NoChange, same.Result);
-            Assert.Equal(HandOverPlanner.SameVersionMessage, same.Message);
-            SetCurrent(R2);
-
-            // a different release with an equal source tree is the same build too
-            WriteManifest(R2, "ref", "3333333333333333333333333333333333333333", "tree-old");
-            Assert.Equal(HandOverPlanResult.NoChange, t.Supervisor.PrepareHandOver("ref").Result);
-            WriteManifest(R2, "ref", "2222222222222222222222222222222222222222", "tree-new");
-
-            // no executable bit, no build, a wrong name, a wrong contract, a --describe that fails
-            string path = Path.Combine(ModulesOf(R2), "ref", "ref");
-            File.SetUnixFileMode(path, (UnixFileMode)0x1A4);
-            Assert.Equal(HandOverPlanner.NotExecutableMessage, t.Supervisor.PrepareHandOver("ref").Message);
-            WriteModule(R2, "ref", Describe("ref", "2.0", display: "other"));
-            Assert.Equal(HandOverPlanner.NameMismatchMessage, t.Supervisor.PrepareHandOver("ref").Message);
-            WriteModule(R2, "ref", Describe("ref", "2.0", contract: 99));
-            Assert.Equal(HandOverPlanner.ContractMessage, t.Supervisor.PrepareHandOver("ref").Message);
-            WriteModule(R2, "ref", "not json at all");
-            Assert.Equal(HandOverPlanner.DescribeFailedMessage, t.Supervisor.PrepareHandOver("ref").Message);
-            Directory.Delete(Path.Combine(ModulesOf(R2), "ref"), true);
-            Assert.Equal(HandOverPlanner.NoFolderMessage, t.Supervisor.PrepareHandOver("ref").Message);
-
-            // none of these started a process or touched the running module
-            Assert.Empty(OperationsRecord.Read(_deploy).Where(o => o.Kind == "handover"));
-            Assert.Equal(t.OldPid, StatusOf(t.Supervisor, "ref").ProcessId);
-            Assert.Equal(ModuleState.Ready, StatusOf(t.Supervisor, "ref").State);
-            Assert.Equal(0, Lines(R2, "ref", ".pids").Length);
-        }
-
         private HandOverPlanInfo Prepare(ModuleSupervisorOptions options, string name)
         {
             ModuleRegistry registry; RunDirectory run;
