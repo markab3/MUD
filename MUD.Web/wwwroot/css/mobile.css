@@ -74,6 +74,7 @@
   --mud-img-bar-caps: url(../img/section-bar-caps.webp);
   --mud-img-bar-mid: url(../img/section-bar-m.webp);
   --mud-img-arrow: url(../img/section-arrow.webp);
+  --mud-img-plus: url(../img/section-plus.webp);
   --mud-img-panel-border: url(../img/panel-border.webp);
   --mud-img-panel-fill: url(../img/panel-fill.webp);
   --mud-img-btn-teal-caps: url(../img/teal-button-gold-caps.webp);
@@ -96,7 +97,7 @@
   --mud-tex-teal: url(../img/tex-teal.webp);              /* white at most 17% / black at most 30% over the fill (assets-src/measured.json; the contrast tests read it) */
   --mud-tex-parchment: url(../img/tex-parchment.webp);    /* white at most 16% / black at most 8% */
   --mud-tex-ground: url(../img/tex-ground.webp);          /* the page: white at most 12% / black at most 8% (the mockup's grey grain) */
-  --mud-tex-stone: url(../img/tex-stone.webp);            /* white (200,222,232) at most 18% / black at most 40% */
+  --mud-tex-stone: url(../img/tex-stone.webp);            /* 512 x 768 seamless; white (200,222,232) at most 7.1% / black at most 16.1% (assets-src/measured.json; the contrast tests read it) */
   --mud-bar-raster-red: linear-gradient(180deg, var(--mud-red), var(--mud-red-deep));
   --mud-metal: linear-gradient(180deg, var(--mud-metal-light), var(--mud-metal-dark));   /* the count badge and the chevron holder's metal */
   --mud-metal-light: #F2F6F8;
@@ -118,7 +119,7 @@
   --mud-lobe-h: 12px;           /* space under the Stone header before the content (no hanging lobe: the spikes are inside the artwork) */
   --mud-logo-h: 54px;
   --mud-ridge: inset 0 -3px 0 var(--mud-steel), inset 0 -4px 0 var(--mud-silver);   /* carved bottom edge of the header and drawer: light, mid, then the dark border below */
-  --mud-stone-fleck: #414D55;   /* the lightest colour of the stone texture (img/tex-stone.webp at its lightest): text on the stone is checked against it */
+  --mud-stone-fleck: #353E44;   /* the lightest colour of the stone texture (img/tex-stone.webp at its lightest, white 7.1% over --mud-stone): text on the stone is checked against it */
   --mud-vignette: rgb(20 28 32 / 0.05);   /* body vignette towards the page corners (the texture img/parchment.svg adds at most its own opacity) */
   --mud-mottle: var(--mud-tex-ground);
   --mud-stone-tex: var(--mud-tex-stone);
@@ -223,7 +224,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--mud-cyan-ink);
 @media (prefers-contrast: more) {
   :root { --mud-grain: none; --mud-rule: linear-gradient(var(--mud-gold), var(--mud-gold)); }
   body { background-image: none; }
-  :root { --mud-img-header-caps: none; --mud-img-header-mid: none; --mud-img-header-centre: none; --mud-img-bar-caps: none; --mud-img-bar-mid: none; --mud-img-arrow: none; --mud-img-panel-border: none; --mud-img-panel-fill: none;
+  :root { --mud-img-header-caps: none; --mud-img-header-mid: none; --mud-img-header-centre: none; --mud-img-bar-caps: none; --mud-img-bar-mid: none; --mud-img-arrow: none; --mud-img-plus: none; --mud-img-panel-border: none; --mud-img-panel-fill: none;
     --mud-img-btn-teal-caps: none; --mud-img-btn-teal-mid: none; --mud-img-btn-long-caps: none; --mud-img-btn-long-mid: none; --mud-img-btn-cream-caps: none; --mud-img-btn-cream-mid: none;
     --mud-img-btn-bronze-caps: none; --mud-img-btn-bronze-mid: none; --mud-img-btn-silver-caps: none; --mud-img-btn-silver-mid: none;
     --mud-panel-veil: linear-gradient(var(--mud-parchment-light), var(--mud-parchment-light));
@@ -258,21 +259,15 @@ p.mud-error { border-left-color: var(--mud-red); }
    from the shared shadow stacks and the --mud-gems layers, so no page used them.) */
 .mud-orn-bevel { box-shadow: var(--mud-bevel-out); }
 .mud-orn-divider { display: block; height: 3px; margin: 0; border: 0; background: linear-gradient(90deg, transparent, var(--mud-steel) 20%, var(--mud-gold) 50%, var(--mud-steel) 80%, transparent) center / 100% 1px no-repeat, linear-gradient(90deg, transparent 35%, var(--mud-gold-light) 50%, transparent 65%) center bottom / 100% 1px no-repeat; }
-/* .mud-orn-stone  carved stone (top bar, pull-out menu and update banner): charcoal blue-gray from --mud-stone down to --mud-stone-deep, a mottled stone texture
-   (img/stone.svg, lighter flecks at 20%: --mud-stone-fleck is its lightest colour), the fine grain, and three short hairline cracks (a dark line with a faint light chisel edge). Static. Light text on it is checked in ChromeContrastTests at the lightest
-   pixel (stone plus the chisel highlight). prefers-contrast: more makes it flat --mud-stone. */
+/* .mud-orn-stone  carved stone (pull-out menu and update banner; the Stone header is its own artwork): charcoal blue-gray from --mud-stone down to --mud-stone-deep, the stone tile
+   (img/tex-stone.webp, 512 x 768, seamless in both directions, soft: white at most 7%, black at most 16%, three short cracks inside the tile; --mud-stone-fleck is its lightest colour)
+   and the fine grain. Static. Light text on it is checked at the lightest pixel in FrameAndHeaderTests. prefers-contrast: more makes it flat --mud-stone. */
 .mud-orn-stone {
   background-color: var(--mud-stone);
-  background-image:
-    linear-gradient(96deg, transparent calc(23% - 1px), var(--mud-crack-dark) 23%, var(--mud-crack-light) calc(23% + 1px), transparent calc(23% + 2px)),
-    linear-gradient(84deg, transparent calc(61% - 1px), var(--mud-crack-dark) 61%, var(--mud-crack-light) calc(61% + 1px), transparent calc(61% + 2px)),
-    linear-gradient(99deg, transparent calc(86% - 1px), var(--mud-crack-dark) 86%, var(--mud-crack-light) calc(86% + 1px), transparent calc(86% + 2px)),
-    var(--mud-stone-tex),
-    var(--mud-grain),
-    linear-gradient(180deg, var(--mud-stone), var(--mud-stone-deep));
-  background-size: 100% 55%, 100% 45%, 100% 60%, 170px 116px, 160px 160px, 100% 100%;
-  background-position: 0 0, 0 100%, 0 20%, 0 0, 0 0, 0 0;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat, no-repeat;
+  background-image: var(--mud-stone-tex), var(--mud-grain), linear-gradient(180deg, var(--mud-stone), var(--mud-stone-deep));
+  background-size: 512px 768px, 160px 160px, 100% 100%;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: repeat, repeat, no-repeat;
 }
 @media (prefers-contrast: more) { .mud-orn-stone { background-image: none; } }
 
@@ -509,6 +504,7 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-sg-on-teal figcaption { color: var(--mud-on-dark); }
 .mud-sg-arrow { display: block; width: 26px; height: 19px; background: var(--mud-img-arrow) center / contain no-repeat; }
 .mud-sg-arrow-right { transform: rotate(-90deg); }
+.mud-sg-plus { display: block; width: 26px; height: 26px; background: var(--mud-img-plus) center / contain no-repeat; }
 .mud-sg-pinbar.mud-pinbar { position: relative; bottom: auto; width: auto; margin: 0; z-index: auto; }
 .mud-sg-panel-short.mud-panel { margin: 0 0 12px; }
 .mud-sg-panel-tall.mud-panel { margin: 0; min-height: 200px; }
@@ -620,12 +616,11 @@ html { scroll-padding-bottom: calc(var(--mud-pinbar-h) + env(safe-area-inset-bot
 .mud-nav-headrow .mud-nav-heading { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; display: flex; }
 .mud-nav-headrow .mud-nav-heading a { flex: 1 1 auto; font-size: inherit; padding: 8px 16px 4px; color: var(--mud-silver); text-decoration: none; }
 .mud-drawer .mud-nav-headrow .mud-nav-heading a:hover { background: var(--mud-stone-light); color: var(--mud-on-dark); }
-.mud-drawer a.mud-nav-plus { flex: 0 0 var(--mud-hit); width: var(--mud-hit); min-width: var(--mud-hit); justify-content: center; align-self: center; margin-right: 8px; padding: 0; color: var(--mud-on-dark); border: 1px solid var(--mud-silver); border-radius: 6px; background: linear-gradient(180deg, var(--mud-teal), var(--mud-teal-dark)); box-shadow: inset 1px 1px 0 var(--mud-bevel-light), inset -1px -1px 0 var(--mud-bevel-dark); }
-.mud-drawer a.mud-nav-plus:hover { background: var(--mud-teal-dark); }
-.mud-nav-plus-glyph { position: relative; display: block; width: 16px; height: 16px; }
-.mud-nav-plus-glyph::before, .mud-nav-plus-glyph::after { content: ""; position: absolute; background: currentColor; border-radius: 1px; }
-.mud-nav-plus-glyph::before { left: 7px; top: 0; width: 2px; height: 16px; }
-.mud-nav-plus-glyph::after { left: 0; top: 7px; width: 16px; height: 2px; }
+.mud-drawer a.mud-nav-plus { flex: 0 0 var(--mud-hit); width: var(--mud-hit); min-width: var(--mud-hit); height: var(--mud-hit); justify-content: center; align-self: center; margin-right: 8px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.mud-drawer a.mud-nav-plus:hover { background: none; filter: brightness(1.12); }
+.mud-drawer a.mud-nav-plus:active { filter: brightness(0.82); }
+/* Section plus: img/section-plus.webp, drawn in the Section arrow's colours, outline and shadow, at the arrow's width (26px). */
+.mud-nav-plus-glyph { display: block; width: 26px; height: 26px; background: var(--mud-img-plus) center / contain no-repeat; }
 .mud-nav-note { margin: 0; padding: 8px 16px; color: var(--mud-on-dark); font-size: 0.9rem; }
 .mud-nav-areas:empty { display: none; }
 .mud-drawer a.mud-nav-arealink { gap: 8px; min-width: 0; min-height: var(--mud-hit); box-sizing: border-box; }
