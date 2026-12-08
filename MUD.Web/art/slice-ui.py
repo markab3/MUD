@@ -24,6 +24,12 @@ Panel parchment: the corner art carries a darker, greyer parchment square than t
 Shade: none. Nothing is darkened, in the CSS or in the files: the middle shows the artwork as cut, the same as the caps.
 Stone header centre: only the two silver spikes and their trim are kept (header_centre_spikes); the stone around them is transparent so the middle shows through.
 Section arrow: points DOWN, converted losslessly; CSS rotates it.
+Section plus: drawn here (section_plus), not cut from the sheet: a plus in the Section arrow's colours (cream face, brown lower bevel, black outline, soft shadow below),
+  52 x 52 lossless, drawn by the CSS at 26 x 26 like the arrow.
+Stone tile (tex-stone.webp, 512 x 768, the drawer's stone): there is NO source texture on the sheet; it is generated here from seeded noise (SEED) that is PERIODIC by
+  construction (filtered in the Fourier domain, so the right edge continues into the left edge and the bottom into the top: no seam, no cross-fade needed) plus three short
+  cracks drawn with wrap-around. It is an overlay: white (200,222,232) and black, each at an alpha capped at STONE_WHITE_MAX / STONE_BLACK_MAX, softer than the 170 x 116 tile it
+  replaces (white 18%, black 45%). The script prints the measured maxima, the seam check and the lightest colour (--mud-stone-fleck).
 """
 import os
 import sys
@@ -57,6 +63,15 @@ FEATHER = 1.6
 # Parchment knock-out of the Panel border: a pixel is parchment when it is warm (red well above blue) and light after a small blur, and is reached from the transparent
 # side without crossing metal (flood fill); the knocked-out edge is feathered and its halo is removed by eroding the opaque edge by one pixel.
 PARCHMENT_WARM, PARCHMENT_LIGHT, PARCHMENT_BLUR = 9, 95, 1.2
+STONE_SIZE = (512, 768)
+SEED = 20261208
+STONE_WHITE, STONE_BLACK = (200, 222, 232), (0, 0, 0)
+STONE_WHITE_MAX, STONE_BLACK_MAX = 0.07, 0.16
+# (x, y, dx per step, dy per step, steps): three short hairline cracks, each a gently wandering line; drawn with wrap-around so the tile stays seamless
+CRACKS = ((90, 150, 0.35, 1.0, 120), (330, 430, -0.3, 1.0, 150), (180, 640, 0.5, 1.0, 90))
+CRACK_DARK, CRACK_LIGHT = 0.20, 0.04   # alpha of the dark line and of the faint chisel edge beside it
+
+
 def rgba(rel):
     return Image.open(os.path.join(SRC, rel)).convert("RGBA")
 
@@ -66,9 +81,9 @@ def scaled(im, height):
     return im.resize((max(2, 2 * round(im.width * height / im.height / 2)), height), Image.Resampling.LANCZOS)
 
 
-def save(im, name, quality, lossless=False):
+def save(im, name, quality, lossless=False, alpha_quality=100):
     path = os.path.join(OUT, name)
-    im.save(path, "WEBP", quality=quality, method=6, lossless=lossless)
+    im.save(path, "WEBP", quality=quality, method=6, lossless=lossless, alpha_quality=alpha_quality)
     size = os.path.getsize(path)
     print(f"{name:34s} {im.width:4d}x{im.height:<4d} {size:7d} bytes")
     return size
@@ -130,6 +145,91 @@ def knock_out_parchment(im):
     return out
 
 
+def periodic_noise(rng, size, sigma):
+    """Gaussian-smoothed white noise on a torus (filtered in the Fourier domain): it tiles seamlessly in both directions. Scaled to a standard deviation of 1."""
+    w, h = size
+    fx = np.fft.fftfreq(w)[None, :]
+    fy = np.fft.fftfreq(h)[:, None]
+    spectrum = np.exp(-2 * (np.pi * sigma) ** 2 * (fx ** 2 + fy ** 2))
+    field = np.fft.ifft2(np.fft.fft2(rng.standard_normal((h, w))) * spectrum).real
+    return field / field.std()
+
+
+def stone_tile():
+    """The drawer's stone as a seamless RGBA overlay (see the docstring): soft mottle in three scales, three short cracks."""
+    w, h = STONE_SIZE
+    rng = np.random.default_rng(SEED)
+    v = 0.35 * periodic_noise(rng, STONE_SIZE, 2.5) + 0.8 * periodic_noise(rng, STONE_SIZE, 7) + 0.9 * periodic_noise(rng, STONE_SIZE, 26)   # the page's 160 px grain adds the fine flecks
+    v /= v.std()
+    white = np.minimum(np.clip(v, 0, None) / np.percentile(v, 99.9) * STONE_WHITE_MAX, STONE_WHITE_MAX)
+    black = np.minimum(np.clip(-v, 0, None) / -np.percentile(v, 0.1) * STONE_BLACK_MAX, STONE_BLACK_MAX)
+    # cracks: a dark line and a faint light edge one pixel beside it, drawn 4x, wrapped by drawing the nine shifted copies, then reduced
+    dark = Image.new("L", (w * 4, h * 4), 0)
+    light = Image.new("L", (w * 4, h * 4), 0)
+    for x, y, dx, dy, steps in CRACKS:
+        pts = [(x + dx * i + 6 * np.sin(i / 17.0), y + dy * i) for i in range(steps)]
+        for ox in (-w, 0, w):
+            for oy in (-h, 0, h):
+                line = [((px + ox) * 4, (py + oy) * 4) for px, py in pts]
+                ImageDraw.Draw(dark).line(line, fill=255, width=5)
+                ImageDraw.Draw(light).line([(a + 4, b) for a, b in line], fill=255, width=3)
+    dark = np.array(dark.filter(ImageFilter.GaussianBlur(2)).resize((w, h), Image.Resampling.LANCZOS)) / 255.0
+    light = np.array(light.filter(ImageFilter.GaussianBlur(2)).resize((w, h), Image.Resampling.LANCZOS)) / 255.0
+    black = np.maximum(black, dark * CRACK_DARK)
+    white = np.where(dark > 0.2, 0, np.maximum(white, light * CRACK_LIGHT))
+    is_white = white > black
+    out = np.zeros((h, w, 4))
+    out[..., :3] = np.where(is_white[..., None], STONE_WHITE, STONE_BLACK)
+    out[..., 3] = np.where(is_white, white, black) * 255
+    return Image.fromarray(np.round(out).astype("uint8"), "RGBA")
+
+
+def seam_report(im):
+    """Signed alpha (white positive, black negative): the jump across the wrap-around edge against the ordinary jump between neighbouring columns / rows."""
+    a = np.array(im).astype(float)
+    signed = np.where(a[..., 0] > 100, 1, -1) * a[..., 3]
+    print(f"   stone tile seam (mean abs step, alpha 0-255): wrap x {np.abs(signed[:, 0] - signed[:, -1]).mean():.2f} vs inner {np.abs(np.diff(signed, axis=1)).mean():.2f}; "
+          f"wrap y {np.abs(signed[0, :] - signed[-1, :]).mean():.2f} vs inner {np.abs(np.diff(signed, axis=0)).mean():.2f}")
+
+
+def section_plus():
+    """A plus in the Section arrow's look, 52 x 52: cream face shading to tan, brown lower bevel, black outline (3 px), soft shadow below. Drawn at 4x and reduced."""
+    n, k = 52, 4
+    arm, half = 12, 19
+    c = n * k // 2
+    shape = Image.new("L", (n * k, n * k), 0)
+    d = ImageDraw.Draw(shape)
+    d.rectangle((c - half * k, c - arm * k // 2, c + half * k, c + arm * k // 2), fill=255)
+    d.rectangle((c - arm * k // 2, c - half * k, c + arm * k // 2, c + half * k), fill=255)
+    shape = ImageChops.offset(shape, 0, -2 * k)
+    shape = shape.filter(ImageFilter.GaussianBlur(k * 0.6)).point(lambda p: 255 if p > 127 else 0)   # soften the corners a little
+    s = np.array(shape) > 127
+    f = np.array(shape.filter(ImageFilter.MinFilter(2 * 3 * k + 1))) > 127   # the face: the outline is 3 px wide
+    h, w = s.shape
+    down = np.zeros_like(f)
+    down[: h - 4 * k] = f[4 * k:]
+    bevel = f & ~down                 # the face pixels with no face 4 px below them: the darker lower edge
+    up = np.zeros_like(f)
+    up[k:] = f[:-k]
+    top = f & ~up                     # the first pixel row of the face: the highlight
+    ys = np.arange(h)[:, None] * np.ones((1, w))
+    t = np.clip((ys - ys[f].min()) / (ys[f].max() - ys[f].min()), 0, 1)
+    colour = np.stack([255 - 40 * t, 251 - 52 * t, 230 - 70 * t], -1)
+    colour[bevel] = (150, 126, 76)
+    colour[top] = (255, 255, 241)
+    ink = np.zeros((h, w, 4))
+    ink[s & ~f] = (8, 8, 6, 255)
+    ink[f, :3] = colour[f]
+    ink[f, 3] = 255
+    shadow = np.array(ImageChops.offset(Image.fromarray((s * 255).astype("uint8"), "L"), 0, 2 * k).filter(ImageFilter.GaussianBlur(1.5 * k))) / 255.0 * 0.6
+    a = ink[..., 3] / 255
+    total = a + shadow * (1 - a)
+    res = np.zeros((h, w, 4))
+    res[..., :3] = ink[..., :3] * (a / np.maximum(total, 1e-6))[..., None]
+    res[..., 3] = total * 255
+    return Image.fromarray(np.clip(np.round(res), 0, 255).astype("uint8"), "RGBA").resize((n, n), Image.Resampling.LANCZOS)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     total = 0
@@ -153,6 +253,13 @@ def main():
     c = rgba(PIECES["stone-header"][0])
     total += save(header_centre_spikes(c, 176), "stone-header-centre.webp", 80)
     total += save(rgba("parts/section-arrow-down.png"), "section-arrow.webp", 100, lossless=True)
+    total += save(section_plus(), "section-plus.webp", 100, lossless=True)
+    total += save(stone_tile(), "tex-stone.webp", 70, alpha_quality=25)
+    stone = Image.open(os.path.join(OUT, "tex-stone.webp")).convert("RGBA")   # measured on the decoded file
+    seam_report(stone)
+    st = np.array(stone).astype(float)
+    is_w = st[..., 0] > 100
+    print(f"   stone tile: white max {st[..., 3][is_w].max() / 255:.3f}, black max {st[..., 3][~is_w].max() / 255:.3f}, white mean {(st[..., 3] * is_w).mean() / 255:.4f}")
     # Panel border, compact 288 x 288: corners 72, edges 144 (a 72 sample mirrored), centre clear.
     b = rgba("panel/panel-border-9slice.png")
     W, H = b.size

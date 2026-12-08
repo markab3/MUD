@@ -80,9 +80,9 @@
    "kb": 35.1
   },
   "tex-stone.webp": {
-   "w": 170,
-   "h": 116,
-   "kb": 29.4
+   "w": 512,
+   "h": 768,
+   "kb": 73.6
   }
  },
  "bar": {
@@ -169,11 +169,11 @@
    "white_mean": 0.028
   },
   "tex-stone": {
-   "w": 170,
-   "h": 116,
-   "white_max": 0.18,
-   "black_max": 0.45,
-   "white_mean": 0.032
+   "w": 512,
+   "h": 768,
+   "white_max": 0.071,
+   "black_max": 0.161,
+   "white_mean": 0.009
   }
  },
  "fills": {

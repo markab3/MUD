@@ -64,7 +64,7 @@ Rules kept: texture assets total about 1 KB; no external fonts, CDN or script; t
 
 | Guide | CSS |
 |---|---|
-| Carved stone header, cracks, bevel, silver detailing | `.mud-orn-stone` (gradient, grain, three gradient hairline cracks) + `.mud-orn-bevel` on `.mud-topbar`; silver `border-bottom` as the trim line |
+| Carved stone header, cracks, bevel, silver detailing | `.mud-orn-stone` (gradient, grain, the 512x768 stone tile with its cracks) + `.mud-orn-bevel` on `.mud-topbar`; silver `border-bottom` as the trim line |
 | Logo | the owner's PNG unedited; `filter: drop-shadow` dark under-shadow plus silver glow (`--mud-glow`) |
 | Pull-out menu | same stone; silver headings; `.mud-orn-divider` between sections; gold-light bar for the current page; plus button teal with silver edge |
 | Teal ornamental strip | `.mud-updatebanner`: teal gradient, gold-light bottom edge, silver top line |
@@ -247,7 +247,7 @@ All slices are at the mockup's native resolution and are shown at 0.5 css px per
 | `tex-teal.webp` | 388x68 | Marbled teal overlay (white at most 17%, black at most 30%) | bars, Save, primary and danger buttons |
 | `tex-parchment.webp` | 220x150 | Parchment grain overlay (white 16%, black 8%) | buttons, fields, section bodies |
 | `tex-ground.webp` | 170x154 | Fine grey grain overlay for the page (white 12%, black 8%), round 3 | body, the pinned Save strip |
-| `tex-stone.webp` | 170x116 | Dark header stone overlay (white 18%, black 40%) | `.mud-orn-stone` (header, drawer, banner, pinned strip) |
+| `tex-stone.webp` | 512x768 | Seamless stone overlay, white at most 7.1%, black at most 16.1%, three short cracks inside the tile; made by `art/slice-ui.py` | `.mud-orn-stone` (drawer, update banner, the Style guide drawer sample) |
 | `header.webp` | 120x188 | Header band: carved corner chunks (56 px caps, the right one mirrored) and the two rails, stone between transparent. Nine-slice `19 56 21 56` shown at 8/22 px (phone) or 10/28 px (600 px up) | `.mud-topbar` |
 | `lobe.webp` | 282x49 | The pointed lobe under the logo, parchment removed | `.mud-lobe` |
 | `holder.webp` | 64x64 | Diamond holder: the bar's own rail wrapped round a diamond, dark veil inside | `.mud-collapse > summary::before` |
@@ -301,6 +301,7 @@ LEFT END CAP | MIDDLE | RIGHT END CAP. `<name>-caps.webp` holds the two caps sid
 | Stone header | `.mud-topbar` (tokens `--mud-img-header-*`, `--mud-header-cap`, `--mud-header-centre`) | `stone-header-caps.webp`, `stone-header-m.webp`, `stone-header-centre.webp` (ONLY the two silver spikes and their trim, feathered; the stone around them is transparent so the middle shows through) | The top bar. Burger, logo, user name keep their places. Fits 360 to 1100px. No shade is laid over the middle (card t_d6414b83): the caps, the middle and the centre piece are the artwork as cut. |
 | Section bar | `.mud-collapse > summary` | `section-bar-caps.webp`, `section-bar-m.webp` (arrow removed) | Every collapsible section. 52px. Label (the h2) and the count badge are live text. No shade over the middle (card t_d6414b83). |
 | Section arrow | `.mud-collapse > summary::before` (`--mud-img-arrow`) | `section-arrow.webp` (53x38, points DOWN) | At the LEFT on the label line. Open: as drawn (down). Closed: `rotate(-90deg)` (right). `transition: transform 0.15s`; the global `prefers-reduced-motion` rule removes it. |
+| Section plus | `.mud-nav-plus-glyph` (`--mud-img-plus`) | `section-plus.webp` (52x52, drawn by `slice-ui.py` in the arrow's colours; shown at 26x26) | The new-area plus beside the Areas heading of the drawer: no box, no border, no background; the 44x44 link `a.mud-nav-plus` is the tap target and keeps its `aria-label`. Hover `brightness(1.12)`, pressed `brightness(0.82)`. |
 | Panel (Panel border, Panel fill; Panel corner and Panel edge are inside the border file) | `.mud-collapse > .mud-section-body`, `.mud-panel`, `.mud-confirm`, `.mud-draft`, `.mud-character` | `panel-border.webp` (288x288: four 72px corners, edges as a mirrored 72px sample, centre clear; metal and ornament ONLY, the parchment inside the corners and along the edges is transparent with a feathered edge, `knock_out_parchment()` in the recipe, so the Panel fill shows through in one colour), `panel-fill.webp` (256x256 seamless) | Body of an open section and other large boxes. `border-image: ... 72 / 36px / 0 round`: corners stay, edges repeat, any height. Fill repeats at 128px under a 40% light veil (`--mud-panel-veil`), so ink is 7:1 and link blue 4.5:1 at the fill's darkest pixel. The confirm and draft notices use a warning-yellow veil. |
 | Quiet entries | `.mud-module > summary`, `.mud-bh > summary`, nested `.mud-collapse` / `.mud-config` | the Panel border at 8px, the Panel fill, the Section arrow darkened (`brightness(.55)`) | Modules and behavior lists, nested sections. NOT the bar: the plain Panel border at a small size, so thirty entries do not read as thirty bars. |
 | Teal button (gold) | `.mud-btn-primary` | `teal-button-gold-*.webp` | Primary buttons. 44px. |
@@ -327,6 +328,7 @@ The admin page **Style guide** (`/admin/style-guide`, `StyleGuide.razor`, `Admin
 | **Stone header** | `.mud-topbar` | The top bar of every page |
 | **Section bar** | `.mud-collapse > summary` | The teal bar of every collapsible section |
 | **Section arrow** | `.mud-collapse > summary::before` | At the left of a Section bar; down open, rotated right closed |
+| **Section plus** | `.mud-nav-plus-glyph` | The plus beside the Areas heading of the drawer menu (new area): the Section arrow's look, drawn as a plus |
 | **Quiet entries** | `.mud-module`, `.mud-bh`, nested `.mud-collapse` / `.mud-config` | Small framed rows of long lists; the Panel border, not the bar |
 | **Pinned Save bar** | `.mud-pinbar` (`PinnedSave`) | The bottom strip of an edit page with the Save button |
 | **Panel** | `.mud-collapse > .mud-section-body`, `.mud-panel`, `.mud-confirm`, `.mud-draft`, `.mud-character` | Body of an open section and the other large boxes; any height |

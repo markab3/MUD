@@ -205,4 +205,35 @@ public class ArtworkSliceTests
         Assert.Contains("--cap: 22px", Rule(".mud-btn"));              // 44
         Assert.Contains("--cap: 30px", Rule(".mud-btn-primary.mud-btn-block, .mud-pinbar .mud-btn-primary"));   // 60
     }
+
+    [Fact]
+    public void TheDrawerStone_IsOneTallSeamlessTile_WithNoGradientCracks_AndTheFleckMatchesIt()
+    {
+        var stone = Rule(".mud-orn-stone");
+        Assert.Contains("background-size: 512px 768px, 160px 160px, 100% 100%", stone);   // the tile is at least 3x the old 170 x 116 in both directions
+        Assert.DoesNotContain("--mud-crack", stone);
+        Assert.DoesNotContain("linear-gradient(96deg", stone);
+        var file = new FileInfo(Path.Combine(ImgDir, "tex-stone.webp"));
+        Assert.True(file.Length < 80 * 1024, "tex-stone.webp is " + file.Length + " bytes");
+        var measured = Read("MUD.Web", "assets-src", "measured.json");
+        Assert.Matches("\"tex-stone\": \\{\\s*\"w\": 512,\\s*\"h\": 768", measured);
+        Assert.Contains("--mud-stone-fleck: #353E44;", Css);   // white 7.1% over --mud-stone #2A3238
+    }
+
+    [Fact]
+    public void TheSectionPlus_IsAnImageLikeTheArrow_WithNoBox_AndA44pxTarget_AndBrightnessStates()
+    {
+        Assert.Contains("--mud-img-plus: url(../img/section-plus.webp);", Css);
+        Assert.True(File.Exists(Path.Combine(ImgDir, "section-plus.webp")));
+        var link = Rule(".mud-drawer a.mud-nav-plus");
+        Assert.Contains("width: var(--mud-hit)", link);
+        Assert.Contains("height: var(--mud-hit)", link);
+        Assert.Contains("border: 0", link);
+        Assert.Contains("background: none", link);
+        Assert.DoesNotContain("gradient", link);
+        Assert.DoesNotContain("box-shadow: inset", link);
+        Assert.Matches(@"\.mud-nav-plus-glyph \{ display: block; width: 26px; height: 26px; background: var\(--mud-img-plus\) center / contain no-repeat; \}", Css);
+        Assert.Contains(".mud-drawer a.mud-nav-plus:hover { background: none; filter: brightness(1.12); }", Css);
+        Assert.Contains(".mud-drawer a.mud-nav-plus:active { filter: brightness(0.82); }", Css);
+    }
 }
