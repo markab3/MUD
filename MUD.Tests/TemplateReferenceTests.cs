@@ -272,19 +272,19 @@ rooms:
 
     public class CloneCommandTests
     {
-        private class Recording : Player
+        private class TemplateReferenceRecording : Player
         {
             public List<string> Messages = new List<string>();
-            public Recording(World world) : base(world, null, new FakePlayerRepo()) { PlayerName = "Tester"; NameKey = "tester"; ShortDescription = "Tester"; }
+            public TemplateReferenceRecording(World world) : base(world, null, new FakePlayerRepo()) { PlayerName = "Tester"; NameKey = "tester"; ShortDescription = "Tester"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private static Recording Person(bool creator)
+        private static TemplateReferenceRecording Person(bool creator)
         {
             // World's constructor registers global Mongo class maps and races with other tests, so it is skipped.
             var world = (World)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(World));
             world.Players = new List<Player>();
-            var p = new Recording(world);
+            var p = new TemplateReferenceRecording(world);
             p.Roles.Creator = creator;
             return p;
         }

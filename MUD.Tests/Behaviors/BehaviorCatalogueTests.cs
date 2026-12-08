@@ -406,9 +406,9 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = new List<AuditRecord>(), Total = 0 }; }
         }
 
-        private sealed class Person : Player
+        private sealed class BehaviorCataloguePerson : Player
         {
-            public Person(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
+            public BehaviorCataloguePerson(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -422,7 +422,7 @@ namespace MUD.Tests
             api.Value = new AdminApi(new Host(), players, api.Rooms, new Audit(), new AdminSessions(), new FakeClock(), s => { }, max => 0, api.Modules, null, null, null, null, api.Templates);
             string Login(string name, bool creator)
             {
-                var person = new Person(name, players);
+                var person = new BehaviorCataloguePerson(name, players);
                 person.Roles.Creator = creator;
                 players.Live.Add(person);
                 players.Stored[person.Id] = person.ToBsonDocument();

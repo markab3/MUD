@@ -25,11 +25,11 @@ namespace MUD.Tests
         }
 
         // A Living that records every message it receives.
-        private class RecordingLiving : Living
+        private class ConcurrencySafetyRecordingLiving : Living
         {
             public List<string> Messages = new List<string>();
 
-            public RecordingLiving(World world = null) : base(world) { }
+            public ConcurrencySafetyRecordingLiving(World world = null) : base(world) { }
 
             public override void ReceiveMessage(string message)
             {
@@ -125,7 +125,7 @@ namespace MUD.Tests
         [Fact]
         public void LivingHeartbeatRunsOnlyResolvedHeartbeatEntries()
         {
-            var living = new RecordingLiving();
+            var living = new ConcurrencySafetyRecordingLiving();
             var registry = InProcessBehaviorRegistry.Shared;
             int ticks = 0;
             registry.RegisterHeartbeat("test", "CountingHeartbeat", (target, entry) => ticks++);
@@ -145,7 +145,7 @@ namespace MUD.Tests
             var roomRepo = new FakeRoomRepo();
             var room = new Room(roomRepo) { Id = "test.room", ShortDescription = "A room", LongDescription = "Desc" };
             var leaver = new LeavingLiving(room);
-            var stayer = new RecordingLiving();
+            var stayer = new ConcurrencySafetyRecordingLiving();
             room.EnterRoom(leaver, "leaver arrives");
             room.EnterRoom(stayer, "stayer arrives");
 
@@ -155,7 +155,7 @@ namespace MUD.Tests
             Assert.Contains("hello", stayer.Messages);
         }
 
-        private class LeavingLiving : RecordingLiving
+        private class LeavingLiving : ConcurrencySafetyRecordingLiving
         {
             private readonly Room _room;
 
@@ -173,8 +173,8 @@ namespace MUD.Tests
         public void ExamineListsOtherOccupants()
         {
             var room = new Room(new FakeRoomRepo()) { Id = "test.room", ShortDescription = "A room", LongDescription = "Desc" };
-            var examiner = new RecordingLiving();
-            var other = new RecordingLiving { ShortDescription = "a stranger" };
+            var examiner = new ConcurrencySafetyRecordingLiving();
+            var other = new ConcurrencySafetyRecordingLiving { ShortDescription = "a stranger" };
             room.EnterRoom(examiner, "examiner arrives");
             room.EnterRoom(other, "other arrives");
 
@@ -190,7 +190,7 @@ namespace MUD.Tests
             var world = NewWorld();
             var repo = new FakePlayerRepo();
             var room = new Room(new FakeRoomRepo()) { Id = "test.room", ShortDescription = "A room", LongDescription = "Desc" };
-            var mover = new RecordingLiving(world) { ShortDescription = "mover" };
+            var mover = new ConcurrencySafetyRecordingLiving(world) { ShortDescription = "mover" };
             room.EnterRoom(mover, "mover arrives");
             mover.CurrentLocation = room;
             mover.CurrentLocationId = room.Id;
@@ -209,7 +209,7 @@ namespace MUD.Tests
         {
             var room = new Room(new FakeRoomRepo()) { Id = "test.room", ShortDescription = "A room", LongDescription = "Desc" };
             room.Items.Add(Item("sword"));
-            var player = new RecordingLiving { ShortDescription = "tester" };
+            var player = new ConcurrencySafetyRecordingLiving { ShortDescription = "tester" };
             player.CurrentLocation = room;
 
             new GetCommand().DoCommand(player, new object[] { "" });
@@ -227,7 +227,7 @@ namespace MUD.Tests
             var room = new Room(new FakeRoomRepo()) { Id = "test.room", ShortDescription = "A room", LongDescription = "Desc" };
             var sword = Item("sword");
             room.Items.Add(sword);
-            var player = new RecordingLiving { ShortDescription = "tester" };
+            var player = new ConcurrencySafetyRecordingLiving { ShortDescription = "tester" };
             player.CurrentLocation = room;
 
             new GetCommand().DoCommand(player, new object[] { "sword" });
@@ -243,7 +243,7 @@ namespace MUD.Tests
         {
             var room = new Room(new FakeRoomRepo()) { Id = "test.room", ShortDescription = "A room", LongDescription = "Desc" };
             var sword = Item("sword");
-            var player = new RecordingLiving { ShortDescription = "tester" };
+            var player = new ConcurrencySafetyRecordingLiving { ShortDescription = "tester" };
             player.Inventory.Add(sword);
             player.CurrentLocation = room;
 
@@ -257,7 +257,7 @@ namespace MUD.Tests
         [Fact]
         public void NotifyExceptionSendsGenericMessageOnly()
         {
-            var player = new RecordingLiving { ShortDescription = "tester" };
+            var player = new ConcurrencySafetyRecordingLiving { ShortDescription = "tester" };
             var execution = new CommandExecution(player, "boom", new FailingParseCommand());
 
             execution.NotifyException(new InvalidOperationException("secret internal detail"));

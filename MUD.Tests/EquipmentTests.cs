@@ -23,10 +23,10 @@ namespace MUD.Tests
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class Onlooker : Living
+        private class EquipmentOnlooker : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Onlooker(World world) : base(world) { ShortDescription = "bob"; Id = "living.bob"; Race = "human"; }
+            public EquipmentOnlooker(World world) : base(world) { ShortDescription = "bob"; Id = "living.bob"; Race = "human"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -35,7 +35,7 @@ namespace MUD.Tests
             public World World;
             public Room Room;
             public EquipPlayer Player;
-            public Onlooker Watcher;
+            public EquipmentOnlooker Watcher;
             public FakePlayerRepo Repo;
         }
 
@@ -49,7 +49,7 @@ namespace MUD.Tests
             player.CurrentLocation = room;
             player.CurrentLocationId = room.Id;
             player.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
-            var watcher = new Onlooker(world);
+            var watcher = new EquipmentOnlooker(world);
             room.EnterRoom(watcher, "bob arrives");
             watcher.CurrentLocation = room;
             return new Scene { World = world, Room = room, Player = player, Watcher = watcher, Repo = repo };
@@ -148,7 +148,7 @@ namespace MUD.Tests
         [Fact]
         public void TheOwnersWornExample()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             Dress(living);
             Assert.Equal(6, living.WornItems.Count);
 
@@ -179,7 +179,7 @@ namespace MUD.Tests
         [Fact]
         public void HalfPlateIsStillRefusedWhileAnotherWornItemHasAnyOfItsSlots()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             InventoryItem armsGuard = Item("arm guards", 0, 0, "arms armor");
             living.Inventory.Add(armsGuard);
             Assert.True(new WearCommand().Apply(living, armsGuard).Succeeded);
@@ -236,7 +236,7 @@ namespace MUD.Tests
         [Fact]
         public void OneHandedGoesToTheDominantHandThenTheOtherThenIsRefused()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             InventoryItem a = Sword("short sword"), b = Sword("wooden shield"), c = Sword("dagger");
             living.Inventory.AddRange(new[] { a, b, c });
 
@@ -251,7 +251,7 @@ namespace MUD.Tests
         [Fact]
         public void LeftHandedLivingUsesTheLeftHandFirst()
         {
-            var living = new Onlooker(null) { DominantHand = Hand.Left };
+            var living = new EquipmentOnlooker(null) { DominantHand = Hand.Left };
             InventoryItem a = Sword("short sword"), b = Sword("dagger");
             living.Inventory.AddRange(new[] { a, b });
             Assert.Equal(Grip.Left, new WieldCommand().Apply(living, a, null).Grip);
@@ -261,7 +261,7 @@ namespace MUD.Tests
         [Fact]
         public void ANamedSideIsUsedAndRefusedWhenBusy()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             InventoryItem a = Sword("short sword"), b = Sword("dagger");
             living.Inventory.AddRange(new[] { a, b });
             Assert.Equal(Grip.Left, new WieldCommand().Apply(living, a, Hand.Left).Grip);
@@ -274,7 +274,7 @@ namespace MUD.Tests
         [Fact]
         public void TwoHandedNeedsBothHandsAndIsStoredOnce()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             InventoryItem axe = Item("great axe", 0, 2);
             InventoryItem dagger = Sword("dagger");
             living.Inventory.AddRange(new[] { axe, dagger });
@@ -300,7 +300,7 @@ namespace MUD.Tests
         [Fact]
         public void ItemsThatCannotBeWieldedOrWornAreRefused()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             InventoryItem rope = Item("rope");
             living.Inventory.Add(rope);
             Assert.Equal(EquipOutcome.NotWieldable, new WieldCommand().Apply(living, rope, null).Outcome);
@@ -511,7 +511,7 @@ namespace MUD.Tests
         [Fact]
         public void ExactlyAtTheLimitIsAllowedAndOneOverIsRefused()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             living.Inventory.Add(Item("load", 6399));
             Assert.True(living.CanCarryMore(Item("one", 1)));
             Assert.False(living.CanCarryMore(Item("two", 2)));
@@ -520,7 +520,7 @@ namespace MUD.Tests
         [Fact]
         public void AnItemWithNoWeightWeighsNothing()
         {
-            var living = new Onlooker(null);
+            var living = new EquipmentOnlooker(null);
             living.Inventory.Add(Item("rope"));
             Assert.Equal(0, living.CarriedWeight);
         }
@@ -530,7 +530,7 @@ namespace MUD.Tests
         [Fact]
         public void ANonPlayerLivingEquipsWithoutBeingSaved()
         {
-            var npc = new Onlooker(null);
+            var npc = new EquipmentOnlooker(null);
             InventoryItem sword = Sword();
             InventoryItem cloak = Item("cloak", 0, 0, "robe");
             npc.Inventory.AddRange(new[] { sword, cloak });

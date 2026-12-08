@@ -17,17 +17,17 @@ namespace MUD.Tests
     [Collection("World construction")]
     public class DeathTests
     {
-        private class Person : Living
+        private class DeathPerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Person(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; }
+            public DeathPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class Mob : NPC
+        private class DeathMob : NPC
         {
             public readonly List<string> Messages = new List<string>();
-            public Mob(World world, string name) : base(world) { ShortDescription = name; Id = "npc.id" + name; Race = "rat"; }
+            public DeathMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc.id" + name; Race = "rat"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -69,14 +69,14 @@ namespace MUD.Tests
 
         private static void Do(ICommand command, Living who, string line) { command.DoCommand(who, command.ParseCommand(who, line)); }
 
-        private static Person Quiet(Person p) { p.Messages.Clear(); return p; }
+        private static DeathPerson Quiet(DeathPerson p) { p.Messages.Clear(); return p; }
 
         // ---- death from wounds (the heartbeat) ----
 
         [Fact]
         public void ALivingWhoseHealthReachesZeroOnTheHeartbeatDies_Told_AndTheRoomHearsIt()
         {
-            var ann = Place(new Person(_world, "ann")); var bob = Place(new Person(_world, "bob"));
+            var ann = Place(new DeathPerson(_world, "ann")); var bob = Place(new DeathPerson(_world, "bob"));
             Weaken(ann); Finish(ann);
             Quiet(ann); Quiet(bob);
 
@@ -91,7 +91,7 @@ namespace MUD.Tests
         [Fact]
         public void ALivingWithHealthLeftDoesNotDie_AndADeadOneDiesOnlyOnce()
         {
-            var ann = Place(new Person(_world, "ann"));
+            var ann = Place(new DeathPerson(_world, "ann"));
             Weaken(ann);
             ann.DoHeartbeat();
             Assert.False(ann.Dead);
@@ -108,7 +108,7 @@ namespace MUD.Tests
         [Fact]
         public void ADeadLivingsFightsEnd_AndNothingElseIsBlockedForIt()
         {
-            var ann = Place(new Person(_world, "ann")); var bob = Place(new Person(_world, "bob"));
+            var ann = Place(new DeathPerson(_world, "ann")); var bob = Place(new DeathPerson(_world, "bob"));
             _world.Combat.Begin(ann, bob);
             Weaken(ann); Finish(ann);
 
@@ -126,7 +126,7 @@ namespace MUD.Tests
         [Fact]
         public void ADefenderWhoseHealthReachesZeroInARoundDies_AndTheFightEnds()
         {
-            var ann = Place(new Person(_world, "ann")); var bob = Place(new Person(_world, "bob"));
+            var ann = Place(new DeathPerson(_world, "ann")); var bob = Place(new DeathPerson(_world, "bob"));
             ann.HeldItems.Add(new HeldItem(Sword(), Grip.Right));
             Weaken(bob); // health 100; a gash takes 100
             _world.Combat.Begin(ann, bob);
@@ -146,7 +146,7 @@ namespace MUD.Tests
         [Fact]
         public void BothFightersCanDieInTheSameRound()
         {
-            var ann = Place(new Person(_world, "ann")); var bob = Place(new Person(_world, "bob"));
+            var ann = Place(new DeathPerson(_world, "ann")); var bob = Place(new DeathPerson(_world, "bob"));
             ann.HeldItems.Add(new HeldItem(Sword(), Grip.Right)); bob.HeldItems.Add(new HeldItem(Sword(), Grip.Right));
             Weaken(ann); Weaken(bob);
             _world.Combat.Begin(ann, bob);
@@ -163,7 +163,7 @@ namespace MUD.Tests
         [Fact]
         public void TheDeadMarkShowsAfterTheNameInTheRoomListLookAndTheRoomMessages()
         {
-            var ann = Place(new Person(_world, "ann")); var bob = Place(new Person(_world, "bob")); var cy = Place(new Person(_world, "cy"));
+            var ann = Place(new DeathPerson(_world, "ann")); var bob = Place(new DeathPerson(_world, "bob")); var cy = Place(new DeathPerson(_world, "cy"));
             Assert.DoesNotContain("(dead)", _hall.Examine(ann));
             Assert.Equal("bob", bob.DisplayName);
 
@@ -215,7 +215,7 @@ namespace MUD.Tests
         [Fact]
         public void ADeadLivingCannotBeAttacked_AndNoFightBegins()
         {
-            var ann = Place(new Person(_world, "ann")); var bob = Place(new Person(_world, "bob"));
+            var ann = Place(new DeathPerson(_world, "ann")); var bob = Place(new DeathPerson(_world, "bob"));
             bob.Dead = true;
             Quiet(ann); Quiet(bob);
 
@@ -250,7 +250,7 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcThatDiesLeavesTheWorld_ItsFightsEnd_AndTheCorpseAndItsBelongingsLieInTheRoom()
         {
-            var ann = Place(new Person(_world, "ann")); var rat = Place(new Mob(_world, "rat"));
+            var ann = Place(new DeathPerson(_world, "ann")); var rat = Place(new DeathMob(_world, "rat"));
             var tooth = new InventoryItem { ShortDescription = "a tooth" };
             var cloth = new InventoryItem { ShortDescription = "a rag", Wearable = true };
             var stick = new InventoryItem { ShortDescription = "a stick" };
@@ -275,7 +275,7 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcKilledInARoundIsRemovedToo()
         {
-            var ann = Place(new Person(_world, "ann")); var rat = Place(new Mob(_world, "rat"));
+            var ann = Place(new DeathPerson(_world, "ann")); var rat = Place(new DeathMob(_world, "rat"));
             ann.HeldItems.Add(new HeldItem(Sword(), Grip.Right));
             Weaken(rat);
             _world.Combat.Begin(ann, rat);
@@ -291,7 +291,7 @@ namespace MUD.Tests
         [Fact]
         public void RemovingAnNpcFromTheWorldEndsItsFights()
         {
-            var ann = Place(new Person(_world, "ann")); var rat = Place(new Mob(_world, "rat"));
+            var ann = Place(new DeathPerson(_world, "ann")); var rat = Place(new DeathMob(_world, "rat"));
             _world.Combat.Begin(ann, rat);
 
             rat.RemoveFromWorld();
@@ -301,13 +301,13 @@ namespace MUD.Tests
 
         // ---- raise ----
 
-        private Person Creator(string name) { Person p = Place(new Person(_world, name)); p.Roles.Creator = true; return p; }
+        private DeathPerson Creator(string name) { DeathPerson p = Place(new DeathPerson(_world, name)); p.Roles.Creator = true; return p; }
 
         [Fact]
         public void Raise_IsACreatorCommand_AndAPlayerWhoGetsToItIsRefused()
         {
             Assert.Equal(CommandCategories.Creator, new RaiseCommand(_world).CommandCategory);
-            var ann = Place(new Person(_world, "ann"));
+            var ann = Place(new DeathPerson(_world, "ann"));
             var bob = new RecordingPlayer(_world, "Bob") { Dead = true };
             _world.Players.Add(bob);
 
@@ -320,7 +320,7 @@ namespace MUD.Tests
         [Fact]
         public void Raise_RemovesTheDeadFlagAndAllWounds_AndTellsBoth()
         {
-            Person cora = Creator("cora");
+            DeathPerson cora = Creator("cora");
             var bob = Place(new RecordingPlayer(_world, "Bob"));
             _world.Players.Add(bob);
             Weaken(bob); Finish(bob);
@@ -342,7 +342,7 @@ namespace MUD.Tests
         [Fact]
         public void Raise_RefusesAPlayerWhoIsNotDead_AndAnUnknownPlayer_AndNoName()
         {
-            Person cora = Creator("cora");
+            DeathPerson cora = Creator("cora");
             var bob = new RecordingPlayer(_world, "Bob");
             _world.Players.Add(bob);
             bob.AddWound(Type("gash"));

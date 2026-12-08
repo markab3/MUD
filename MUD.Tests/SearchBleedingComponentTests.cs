@@ -16,11 +16,11 @@ namespace MUD.Tests
     // component plus a heartbeat behavior entry (owner decisions D2, D13, D54, D56; card P2-4).
     public class SearchBleedingComponentTests
     {
-        private class Recorder : Living
+        private class SearchBleedingComponentRecorder : Living
         {
             public List<string> Messages = new List<string>();
 
-            public Recorder() : base(null) { }
+            public SearchBleedingComponentRecorder() : base(null) { }
 
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
@@ -44,7 +44,7 @@ namespace MUD.Tests
         public void SearchGivesTheRewardAndStartsTheCooldown()
         {
             var room = RoomWithSearch();
-            var searcher = new Recorder();
+            var searcher = new SearchBleedingComponentRecorder();
 
             Assert.True(room.Search.TrySearch(searcher, " Table ", Noon));
             Assert.Single(searcher.Inventory);
@@ -59,7 +59,7 @@ namespace MUD.Tests
         public void SearchForAnotherTargetFindsNothing()
         {
             var room = RoomWithSearch();
-            var searcher = new Recorder();
+            var searcher = new SearchBleedingComponentRecorder();
 
             Assert.False(room.Search.TrySearch(searcher, "floor", Noon));
             Assert.Empty(searcher.Inventory);
@@ -69,13 +69,13 @@ namespace MUD.Tests
         public void TheCooldownSurvivesSerializeAndDeserialize()
         {
             var room = RoomWithSearch();
-            room.Search.TrySearch(new Recorder(), "table", Noon);
+            room.Search.TrySearch(new SearchBleedingComponentRecorder(), "table", Noon);
 
             var reloaded = BsonSerializer.Deserialize<Room>(room.ToBsonDocument());
 
             // A freshly booted room used to be searchable at once, because the cooldown was a private field that was never stored.
-            Assert.False(reloaded.Search.TrySearch(new Recorder(), "table", Noon.AddSeconds(30)));
-            Assert.True(reloaded.Search.TrySearch(new Recorder(), "table", Noon.AddSeconds(61)));
+            Assert.False(reloaded.Search.TrySearch(new SearchBleedingComponentRecorder(), "table", Noon.AddSeconds(30)));
+            Assert.True(reloaded.Search.TrySearch(new SearchBleedingComponentRecorder(), "table", Noon.AddSeconds(61)));
         }
 
         [Fact]
@@ -87,14 +87,14 @@ namespace MUD.Tests
             var reloaded = BsonSerializer.Deserialize<Room>(doc);
 
             Assert.Empty(reloaded.Search.Entries);
-            Assert.False(reloaded.Search.TrySearch(new Recorder(), "table", Noon));
+            Assert.False(reloaded.Search.TrySearch(new SearchBleedingComponentRecorder(), "table", Noon));
         }
 
         [Fact]
         public void ApplyDefinitionKeepsTheCooldownOfAnEntryWithTheSameId()
         {
             var live = RoomWithSearch();
-            live.Search.TrySearch(new Recorder(), "table", Noon);
+            live.Search.TrySearch(new SearchBleedingComponentRecorder(), "table", Noon);
             var fresh = RoomWithSearch(1000);
 
             live.ApplyDefinition(fresh);
@@ -126,7 +126,7 @@ namespace MUD.Tests
         [Fact]
         public void BleedingIsAComponentAndAHeartbeatEntry()
         {
-            var living = new Recorder();
+            var living = new SearchBleedingComponentRecorder();
 
             Assert.True(BleedingStatus.Apply(living, 3));
 
@@ -141,7 +141,7 @@ namespace MUD.Tests
         [Fact]
         public void BleedingRunsThroughTheLivingHeartbeatAndEnds()
         {
-            var living = new Recorder();
+            var living = new SearchBleedingComponentRecorder();
             BleedingStatus.Apply(living, 2);
             living.Messages.Clear();
 
@@ -176,8 +176,8 @@ namespace MUD.Tests
         public void ApplyStatusCommandStartsBleedingOnTheNamedLivingForACreatorOnly()
         {
             var room = new Room(null) { Id = "t.hall" };
-            var creator = new Recorder { CurrentLocation = room, Plurals = new List<string>() };
-            var victim = new Recorder { CurrentLocation = room, ShortDescription = "a goblin", Handles = new List<string> { "goblin" }, Plurals = new List<string>() };
+            var creator = new SearchBleedingComponentRecorder { CurrentLocation = room, Plurals = new List<string>() };
+            var victim = new SearchBleedingComponentRecorder { CurrentLocation = room, ShortDescription = "a goblin", Handles = new List<string> { "goblin" }, Plurals = new List<string>() };
             room.Occupants.Add(creator);
             room.Occupants.Add(victim);
             var command = new ApplyStatusCommand();

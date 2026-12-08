@@ -14,17 +14,17 @@ namespace MUD.Tests
     [Collection("World construction")]
     public class CombatTests
     {
-        private class Person : Living
+        private class CombatPerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Person(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; }
+            public CombatPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class Mob : NPC
+        private class CombatMob : NPC
         {
             public readonly List<string> Messages = new List<string>();
-            public Mob(World world, string name) : base(world) { ShortDescription = name; Id = "npc." + name; Race = "rat"; }
+            public CombatMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc." + name; Race = "rat"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -51,7 +51,7 @@ namespace MUD.Tests
             return living;
         }
 
-        private Person Human(string name, Room room = null) { return Place(new Person(_world, name), room ?? _hall); }
+        private CombatPerson Human(string name, Room room = null) { return Place(new CombatPerson(_world, name), room ?? _hall); }
 
         private void Beats(int count)
         {
@@ -63,12 +63,12 @@ namespace MUD.Tests
 
         private void Yield(Living who, string line) { _yield.DoCommand(who, _yield.ParseCommand(who, line)); }
 
-        private static void Clear(params Person[] people) { foreach (Person p in people) { p.Messages.Clear(); } }
+        private static void Clear(params CombatPerson[] people) { foreach (CombatPerson p in people) { p.Messages.Clear(); } }
 
         [Fact]
         public void SuccessTellsActorTargetAndRoomApart()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob");
             Assert.Equal(new[] { "You attack bob." }, ann.Messages.Skip(0).Where(m => m.StartsWith("You")).ToArray());
             Assert.Contains("Ann attacks you!", bob.Messages);
@@ -80,7 +80,7 @@ namespace MUD.Tests
         [Fact]
         public void TheFightIsMutual()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Assert.True(_world.Combat.IsFighting(ann, bob));
             Assert.True(_world.Combat.IsFighting(bob, ann));
@@ -89,7 +89,7 @@ namespace MUD.Tests
         [Fact]
         public void Refusals()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack");
             Assert.Equal("Attack whom? Syntax: attack <target>", ann.Messages.Last());
             Run(ann, "attack zed");
@@ -107,7 +107,7 @@ namespace MUD.Tests
         [Fact]
         public void AHiddenTargetIsNotFound()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             bob.Hide();
             Run(ann, "attack bob");
             Assert.Equal("There is no bob here to attack.", ann.Messages.Last());
@@ -117,7 +117,7 @@ namespace MUD.Tests
         [Fact]
         public void ATargetInAnotherRoomIsNotFound()
         {
-            Person ann = Human("ann"); Human("bob", _cellar);
+            CombatPerson ann = Human("ann"); Human("bob", _cellar);
             Run(ann, "attack bob");
             Assert.Equal("There is no bob here to attack.", ann.Messages.Last());
         }
@@ -125,7 +125,7 @@ namespace MUD.Tests
         [Fact]
         public void NoOutputBeforeTheNthHeartbeatThenExactlyTwoLines()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Clear(ann, bob);
             Beats(Combat.HeartbeatsPerRound - 1);
@@ -141,7 +141,7 @@ namespace MUD.Tests
         [Fact]
         public void BystandersHearTheRoundToo()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob");
             Clear(cy);
             Beats(Combat.HeartbeatsPerRound);
@@ -151,8 +151,8 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcTargetGetsLinesWithoutAHeartbeatEntryAndPlayersHearThem()
         {
-            Person ann = Human("maurlorn");
-            Mob rat = Place(new Mob(_world, "giant rat"), _hall);
+            CombatPerson ann = Human("maurlorn");
+            CombatMob rat = Place(new CombatMob(_world, "giant rat"), _hall);
             Run(ann, "attack rat");
             Assert.Contains("You attack giant rat.", ann.Messages);
             Assert.Contains("Maurlorn attacks you!", rat.Messages); // an NPC just records; real NPCs have no output
@@ -164,7 +164,7 @@ namespace MUD.Tests
         [Fact]
         public void ApartTheFightIsKeptButSilentAndTheCountOnlyRunsWhileTogether()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Beats(2); // two beats together
             Place(bob, _cellar); _hall.ExitRoom(bob); _hall.Occupants.Remove(bob);
@@ -181,7 +181,7 @@ namespace MUD.Tests
         [Fact]
         public void OneLivingCanHaveSeveralFights()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob");
             Run(ann, "attack cy");
             Assert.Equal(2, _world.Combat.FightsOf(ann).Count);
@@ -198,7 +198,7 @@ namespace MUD.Tests
             var player = new Player(_world, null, repo) { Id = "p.dan", PlayerName = "dan", ShortDescription = "dan" };
             _world.Players.Add(player);
             Place(player, _hall);
-            Person bob = Human("bob"), cy = Human("cy");
+            CombatPerson bob = Human("bob"), cy = Human("cy");
             Run(player, "attack bob"); Run(cy, "attack bob");
             _world.RemovePlayer(player);
             Assert.Empty(_world.Combat.FightsOf(player));
@@ -213,7 +213,7 @@ namespace MUD.Tests
             var player = new Player(_world, null, repo) { Id = "p.dan", PlayerName = "dan", ShortDescription = "dan", Password = "x" };
             _world.Players.Add(player);
             Place(player, _hall);
-            Person bob = Human("bob");
+            CombatPerson bob = Human("bob");
             Run(player, "attack bob");
             player.Quit();
             Assert.Empty(_world.Combat.Fights);
@@ -222,8 +222,8 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcLeavingTheWorldEndsItsFights()
         {
-            Person ann = Human("ann");
-            Mob rat = Place(new Mob(_world, "rat"), _hall);
+            CombatPerson ann = Human("ann");
+            CombatMob rat = Place(new CombatMob(_world, "rat"), _hall);
             Run(ann, "attack rat");
             _world.Combat.EndFightsOf(rat); // there is no NPC removal path yet; this is the one entry point it will use
             Assert.Empty(_world.Combat.Fights);
@@ -233,9 +233,9 @@ namespace MUD.Tests
         public void FightsAreNotStoredAnywhere()
         {
             Assert.DoesNotContain(typeof(Living).GetProperties(), p => p.PropertyType == typeof(Fight) || p.PropertyType == typeof(Combat));
-            var bson = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(new Person(_world, "ann"));
+            var bson = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(new CombatPerson(_world, "ann"));
             Assert.False(bson.Contains("Combat") || bson.Contains("Fights"));
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Assert.Empty(new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), new FakeClock()).Combat.Fights);
         }
@@ -245,7 +245,7 @@ namespace MUD.Tests
         [Fact]
         public void AttackingWhileHiddenRevealsFirstThenTheAttackMessages()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             ann.Hide(); Clear(ann, bob, cy);
             Run(ann, "attack bob");
             Assert.False(ann.IsHidden);
@@ -257,7 +257,7 @@ namespace MUD.Tests
         [Fact]
         public void TheRevealIsToldOnceAcrossTwoAttacks()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             ann.Hide(); Clear(ann, bob, cy);
             Run(ann, "attack bob"); Run(ann, "attack cy");
             Assert.Single(ann.Messages, m => m == "You are no longer hidden.");
@@ -266,7 +266,7 @@ namespace MUD.Tests
         [Fact]
         public void RefusalsDoNotReveal()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             ann.Hide();
             Clear(ann);
@@ -278,7 +278,7 @@ namespace MUD.Tests
         [Fact]
         public void AttackingAHiddenTargetStillFailsAndDoesNotRevealTheAttacker()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             ann.Hide(); bob.Hide(); Clear(ann, bob);
             Run(ann, "attack bob");
             Assert.Equal(new[] { "There is no bob here to attack." }, ann.Messages);
@@ -290,7 +290,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldWithNoFightSaysSo()
         {
-            Person ann = Human("ann");
+            CombatPerson ann = Human("ann");
             Yield(ann, "yield");
             Assert.Equal(new[] { "You are not fighting anyone." }, ann.Messages);
             Yield(ann, "yield bob");
@@ -300,7 +300,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldWithNoArgumentEndsTheFightAndTellsActorPartnerAndRoom()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob");
             Clear(ann, bob, cy);
             Yield(ann, "yield");
@@ -313,7 +313,7 @@ namespace MUD.Tests
         [Fact]
         public void EitherSideCanYield()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Yield(bob, "yield");
             Assert.Empty(_world.Combat.Fights);
@@ -324,7 +324,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldWithATargetEndsOnlyThatFight()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob"); Run(ann, "attack cy");
             Yield(ann, "yield bob");
             Assert.False(_world.Combat.IsFighting(ann, bob));
@@ -334,7 +334,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldWithAWrongTargetChangesNothing()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob");
             Clear(ann, bob, cy);
             Yield(ann, "yield cy");
@@ -346,7 +346,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldWithNoArgumentEndsEveryFightOneLineEach()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob"); Run(ann, "attack cy");
             Clear(ann);
             Yield(ann, "yield");
@@ -357,7 +357,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldWorksWhileApartAndTheRoomOfTheActorHearsIt()
         {
-            Person ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
+            CombatPerson ann = Human("ann"), bob = Human("bob"), cy = Human("cy");
             Run(ann, "attack bob");
             Place(bob, _cellar); _hall.Occupants.Remove(bob);
             Clear(ann, bob, cy);
@@ -370,7 +370,7 @@ namespace MUD.Tests
         [Fact]
         public void AfterYieldingTheContinuesFightingLinesStop()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Yield(bob, "yield");
             Clear(ann, bob);
@@ -381,7 +381,7 @@ namespace MUD.Tests
         [Fact]
         public void ANewAttackAfterYieldingBeginsANewFight()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             Yield(ann, "yield");
             Clear(ann);
@@ -393,7 +393,7 @@ namespace MUD.Tests
         [Fact]
         public void YieldingDoesNotRevealAHiddenLiving()
         {
-            Person ann = Human("ann"), bob = Human("bob");
+            CombatPerson ann = Human("ann"), bob = Human("bob");
             Run(ann, "attack bob");
             ann.Hide();
             Clear(ann);
@@ -405,8 +405,8 @@ namespace MUD.Tests
         [Fact]
         public void YieldingToAnNpcWorks()
         {
-            Person ann = Human("ann");
-            Mob rat = Place(new Mob(_world, "giant rat"), _hall);
+            CombatPerson ann = Human("ann");
+            CombatMob rat = Place(new CombatMob(_world, "giant rat"), _hall);
             Run(ann, "attack rat");
             Yield(ann, "yield rat");
             Assert.Equal("You yield to giant rat.", ann.Messages.Last());

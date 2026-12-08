@@ -10,11 +10,11 @@ namespace MUD.Tests
     public class TransCommandTests
     {
         // Records everything it is told instead of writing to a socket.
-        private class RecordingPlayer : Player
+        private class TransCommandRecordingPlayer : Player
         {
             public List<string> Messages = new List<string>();
 
-            public RecordingPlayer(World world, string name) : base(world, null, new FakePlayerRepo())
+            public TransCommandRecordingPlayer(World world, string name) : base(world, null, new FakePlayerRepo())
             {
                 PlayerName = name;
                 NameKey = name.ToLowerInvariant();
@@ -46,9 +46,9 @@ namespace MUD.Tests
                 return room;
             }
 
-            public RecordingPlayer AddPlayer(string name, Role role, Room room, bool online = true)
+            public TransCommandRecordingPlayer AddPlayer(string name, Role role, Room room, bool online = true)
             {
-                var p = new RecordingPlayer(World, name);
+                var p = new TransCommandRecordingPlayer(World, name);
                 if (role >= Role.Creator) { p.Roles.Creator = true; }
                 if (role == Role.Admin) { p.Roles.Admin = true; }
                 if (room != null)

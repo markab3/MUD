@@ -449,9 +449,9 @@ namespace MUD.Tests
         }
 
 
-        private class Person : Player
+        private class UpdatePerson : Player
         {
-            public Person(string name, IPlayerRepository repository) : base(null, null, repository)
+            public UpdatePerson(string name, IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -473,7 +473,7 @@ namespace MUD.Tests
 
         private string Login(string name, bool creator = false, bool admin = false)
         {
-            var person = new Person(name, _players);
+            var person = new UpdatePerson(name, _players);
             person.Roles.Creator = creator || admin;
             person.Roles.Admin = admin;
             _players.Live.Add(person);

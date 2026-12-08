@@ -17,10 +17,10 @@ namespace MUD.Tests
     [Collection("World construction")] // World registers BSON class maps; constructing it in parallel races
     public class RetiredLoginTests
     {
-        private class Quiet : Player
+        private class RetiredLoginQuiet : Player
         {
             public List<string> Messages = new List<string>();
-            public Quiet(World world, IPlayerRepository repo) : base(world, new MUD.Core.Commands.CommandQueue(new FakeClock()), repo) { }
+            public RetiredLoginQuiet(World world, IPlayerRepository repo) : base(world, new MUD.Core.Commands.CommandQueue(new FakeClock()), repo) { }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -29,7 +29,7 @@ namespace MUD.Tests
             public World World;
             public SyncPlayerRepo Players = new SyncPlayerRepo();
             public SyncRoomRepo Rooms = new SyncRoomRepo();
-            public Quiet Ann;
+            public RetiredLoginQuiet Ann;
             public FakeSink Sink = new FakeSink();
             public SessionId Client;
 
@@ -43,7 +43,7 @@ namespace MUD.Tests
                 typeof(World).GetField("_serviceProvider", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(World, services);
 
                 Client = World.OpenSession("test", "test", Sink);
-                Ann = new Quiet(World, Players) { Id = "p.ann", PlayerName = "Ann", NameKey = "ann", Password = "secret", ShortDescription = "Ann", Race = "human" };
+                Ann = new RetiredLoginQuiet(World, Players) { Id = "p.ann", PlayerName = "Ann", NameKey = "ann", Password = "secret", ShortDescription = "Ann", Race = "human" };
                 Players.Stored[Ann.Id] = Ann.ToBsonDocument();
                 Players.Live.Add(Ann);
             }

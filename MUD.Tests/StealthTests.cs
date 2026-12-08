@@ -17,12 +17,12 @@ namespace MUD.Tests
 
         // One log shared by everyone in a scene, so a test can see the order things were heard in. Each entry also records whether
         // the hider was still hidden at that moment.
-        private class Person : Living
+        private class StealthPerson : Living
         {
             private readonly List<string> _log;
             public Living Hider;
             public readonly List<string> Messages = new List<string>();
-            public Person(World world, string name, List<string> log) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; _log = log; }
+            public StealthPerson(World world, string name, List<string> log) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; _log = log; }
             public override void ReceiveMessage(string message)
             {
                 Messages.Add(message);
@@ -34,7 +34,7 @@ namespace MUD.Tests
         {
             public World World;
             public Room Hall, Cellar;
-            public Person Ann, Bob, Cy;
+            public StealthPerson Ann, Bob, Cy;
             public List<string> Log = new List<string>();
         }
 
@@ -52,9 +52,9 @@ namespace MUD.Tests
             return scene;
         }
 
-        private static Person Place(Scene scene, string name, Room room)
+        private static StealthPerson Place(Scene scene, string name, Room room)
         {
-            var person = new Person(scene.World, name, scene.Log);
+            var person = new StealthPerson(scene.World, name, scene.Log);
             room.EnterRoom(person, name + " arrives");
             person.CurrentLocation = room;
             person.CurrentLocationId = room.Id;

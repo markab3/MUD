@@ -219,9 +219,9 @@ rooms:
         }
 
 
-        private class Person : Player
+        private class AreaExportRpcPerson : Player
         {
-            public Person(string name, IPlayerRepository repository) : base(null, null, repository)
+            public AreaExportRpcPerson(string name, IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -254,7 +254,7 @@ rooms:
 
             public string Login(string name, bool creator = false, bool admin = false)
             {
-                var person = new Person(name, Players);
+                var person = new AreaExportRpcPerson(name, Players);
                 person.Roles.Creator = creator || admin;
                 person.Roles.Admin = admin;
                 Players.Live.Add(person);
@@ -390,7 +390,7 @@ rooms:
         {
             var f = new Fixture();
             var api = new AdminApi(f.Host, f.Players, new ThrowingRooms(), f.Audit, f.Api.Sessions, new FakeClock(), f.Log.Add, max => 0, null, null, null, null, f.Areas);
-            var person = new Person("Cora", f.Players) { };
+            var person = new AreaExportRpcPerson("Cora", f.Players) { };
             person.Roles.Creator = true;
             f.Players.Live.Add(person);
             f.Players.Stored[person.Id] = person.ToBsonDocument();

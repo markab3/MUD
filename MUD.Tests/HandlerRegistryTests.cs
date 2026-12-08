@@ -16,11 +16,11 @@ namespace MUD.Tests
     [Collection("World construction")] // World registers BSON class maps; constructing it in parallel races
     public class HandlerRegistryTests
     {
-        private class Recorder : Living
+        private class HandlerRegistryRecorder : Living
         {
             public List<string> Messages = new List<string>();
 
-            public Recorder() : base(null) { }
+            public HandlerRegistryRecorder() : base(null) { }
 
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
@@ -76,7 +76,7 @@ namespace MUD.Tests
         public void BleedingRunsThroughTheDispatcherAndEnds()
         {
             var dispatcher = new EventDispatcher(null, null, s => { });
-            var living = new Recorder();
+            var living = new HandlerRegistryRecorder();
             using (dispatcher.Bind())
             {
                 Assert.True(BleedingStatus.Apply(living, 2));

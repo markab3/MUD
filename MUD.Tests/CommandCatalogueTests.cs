@@ -62,9 +62,9 @@ namespace MUD.Tests
             public string RequestRestart(string name) { return null; }
         }
 
-        private sealed class Person : Player
+        private sealed class CommandCataloguePerson : Player
         {
-            public Person(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
+            public CommandCataloguePerson(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -86,7 +86,7 @@ namespace MUD.Tests
             api.Value = new AdminApi(api.Host, players, new SyncRoomRepo(), new Audit(), new AdminSessions(), new FakeClock(), s => { }, max => 0, api.Modules, commands: () => commands);
             string Login(string name, bool creator, bool admin)
             {
-                var person = new Person(name, players);
+                var person = new CommandCataloguePerson(name, players);
                 person.Roles.Creator = creator || admin;
                 person.Roles.Admin = admin;
                 players.Live.Add(person);

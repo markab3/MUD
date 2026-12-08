@@ -157,10 +157,10 @@ namespace MUD.Tests
     {
         private readonly FakeClock _clock = new FakeClock();
 
-        private class Recorder : Living
+        private class GameLoopRecorder : Living
         {
             public List<string> Messages = new List<string>();
-            public Recorder() : base(null) { }
+            public GameLoopRecorder() : base(null) { }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -178,7 +178,7 @@ namespace MUD.Tests
         public void CommandsRunImmediatelyByDefaultAndInOrder()
         {
             var queue = new CommandQueue(_clock);
-            var who = new Recorder();
+            var who = new GameLoopRecorder();
             var ran = new List<string>();
             queue.AddCommand(new CommandExecution(who, "one", Cmd("one", ran)));
             queue.AddCommand(new CommandExecution(who, "two", Cmd("two", ran)));
@@ -192,7 +192,7 @@ namespace MUD.Tests
         public void CommandWithCostDelaysTheNextUntilTheClockReachesIt()
         {
             var queue = new CommandQueue(_clock);
-            var who = new Recorder();
+            var who = new GameLoopRecorder();
             var ran = new List<string>();
             queue.AddCommand(new CommandExecution(who, "slow", Cmd("slow", ran, l => l.NextActionAt = _clock.Now + TimeSpan.FromSeconds(3))));
             queue.AddCommand(new CommandExecution(who, "next", Cmd("next", ran)));
@@ -214,7 +214,7 @@ namespace MUD.Tests
         public void StopClearsTheQueue()
         {
             var queue = new CommandQueue(_clock);
-            var who = new Recorder();
+            var who = new GameLoopRecorder();
             var ran = new List<string>();
             queue.AddCommand(new CommandExecution(who, "slow", Cmd("slow", ran, l => l.NextActionAt = _clock.Now + TimeSpan.FromSeconds(3))));
             queue.AddCommand(new CommandExecution(who, "next", Cmd("next", ran)));
@@ -230,7 +230,7 @@ namespace MUD.Tests
         public void ThrowingCommandReportsToTheIssuerAndLaterCommandsStillRun()
         {
             var queue = new CommandQueue(_clock);
-            var who = new Recorder();
+            var who = new GameLoopRecorder();
             var ran = new List<string>();
             queue.AddCommand(new CommandExecution(who, "bad", Cmd("bad", ran, throws: true)));
             queue.AddCommand(new CommandExecution(who, "good", Cmd("good", ran)));
@@ -243,7 +243,7 @@ namespace MUD.Tests
         public void DelayThenRunsTheActionOnlyAfterTheDelayAndStopCancelsIt()
         {
             var queue = new CommandQueue(_clock);
-            var who = new Recorder();
+            var who = new GameLoopRecorder();
             var ran = new List<string>();
             queue.DelayThen(who, TimeSpan.FromSeconds(3), () => ran.Add("found"));
 
@@ -264,7 +264,7 @@ namespace MUD.Tests
         public void SearchCommandDoesNotSleepAndFinishesAfterThreeGameSeconds()
         {
             var queue = new CommandQueue(_clock);
-            var who = new Recorder();
+            var who = new GameLoopRecorder();
             var search = new SearchCommand(queue);
             var watch = System.Diagnostics.Stopwatch.StartNew();
 

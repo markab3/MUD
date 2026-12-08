@@ -100,12 +100,12 @@ namespace MUD.Tests
             public string RequestRestart(string name) { if (!Running) { return null; } Restarts.Add(name); return "queued"; }
         }
 
-        private class Person : Player
+        private class AdminApiPerson : Player
         {
             public List<string> Messages = new List<string>();
             public int Quits;
 
-            public Person(string name, IPlayerRepository repository) : base(null, null, repository)
+            public AdminApiPerson(string name, IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant();
                 PlayerName = name;
@@ -138,9 +138,9 @@ namespace MUD.Tests
                 AddRoom("t.hall", "t.start");
             }
 
-            public Person AddPlayer(string name, bool creator = false, bool admin = false, bool retired = false)
+            public AdminApiPerson AddPlayer(string name, bool creator = false, bool admin = false, bool retired = false)
             {
-                var person = new Person(name, Players) { Retired = retired };
+                var person = new AdminApiPerson(name, Players) { Retired = retired };
                 person.Roles.Creator = creator || admin;
                 person.Roles.Admin = admin;
                 Players.Live.Add(person);
@@ -351,7 +351,7 @@ namespace MUD.Tests
         public void ADemotionTakesEffectOnTheNextCallWithTheSameToken()
         {
             var f = new Fixture();
-            Person cris = f.AddPlayer("Cris", creator: true);
+            AdminApiPerson cris = f.AddPlayer("Cris", creator: true);
             string token = f.Login("cris");
             Assert.Equal(AdminRole.Creator, f.Api.GetSession(new TokenRequest { Token = token }).Role);
             cris.Roles.Creator = false; // however the role is lowered (web edit, in-game demotion)
@@ -364,7 +364,7 @@ namespace MUD.Tests
         public void APromotionAlsoTakesEffectOnTheNextCall()
         {
             var f = new Fixture();
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("pat");
             Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.ListRooms(new TokenRequest { Token = token })).Failure);
             pat.Roles.Creator = true;
@@ -375,7 +375,7 @@ namespace MUD.Tests
         public void ARetirementEndsTheSessionAtOnce()
         {
             var f = new Fixture();
-            Person cris = f.AddPlayer("Cris", creator: true);
+            AdminApiPerson cris = f.AddPlayer("Cris", creator: true);
             string token = f.Login("cris");
             cris.Retired = true;
             Assert.Equal(AdminFailure.Unauthenticated, Refused(() => f.Api.ListRooms(new TokenRequest { Token = token })).Failure);
@@ -386,7 +386,7 @@ namespace MUD.Tests
         public void ASessionWhosePlayerNoLongerExistsIsRefused()
         {
             var f = new Fixture();
-            Person cris = f.AddPlayer("Cris", creator: true);
+            AdminApiPerson cris = f.AddPlayer("Cris", creator: true);
             string token = f.Login("cris");
             f.Players.Live.Remove(cris);
             Assert.Equal(AdminFailure.Unauthenticated, Refused(() => f.Api.GetSession(new TokenRequest { Token = token })).Failure);
@@ -424,7 +424,7 @@ namespace MUD.Tests
         public void AnyPlayerCanChangeTheirOwnPasswordWithTheCurrentOne()
         {
             var f = new Fixture();
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("pat");
             ChangePasswordReply reply = f.Api.ChangePassword(new ChangePasswordRequest { Token = token, CurrentPassword = "secret1", NewPassword = "another9", ConfirmPassword = "another9" });
             Assert.Equal(PasswordChangeOutcome.Changed, reply.Outcome);
@@ -440,7 +440,7 @@ namespace MUD.Tests
         public void AWrongOrUnacceptablePasswordChangeIsReportedAndChangesNothing(string current, string replacement, string confirm, PasswordChangeOutcome expected)
         {
             var f = new Fixture();
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("pat");
             ChangePasswordReply reply = f.Api.ChangePassword(new ChangePasswordRequest { Token = token, CurrentPassword = current, NewPassword = replacement, ConfirmPassword = confirm });
             Assert.Equal(expected, reply.Outcome);
@@ -472,7 +472,7 @@ namespace MUD.Tests
         public void UpdatingARoomChangesTheLiveRoomTheStoreAndWritesOneAuditRowPerChangedField()
         {
             var f = new Fixture();
-            Person cris = f.AddPlayer("Cris", creator: true);
+            AdminApiPerson cris = f.AddPlayer("Cris", creator: true);
             var occupant = f.AddPlayer("Pat");
             f.Rooms.Cache["t.hall"].Occupants.Add(occupant);
             string token = f.Login("cris");
@@ -638,7 +638,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", creator: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             Room cellar = f.AddRoom("t.cellar", "t.hall");
             f.Rooms.Cache["t.hall"].Exits.Add(new Exit { Name = "down", DestinationId = "t.cellar" });
             f.Rooms.Stored["t.hall"] = f.Rooms.Cache["t.hall"].ToBsonDocument();
@@ -667,7 +667,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", creator: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             Room cellar = f.AddRoom("t.cellar", "t.hall");
             cellar.Occupants.Add(pat);
             pat.CurrentLocation = cellar;
@@ -732,12 +732,12 @@ namespace MUD.Tests
             f.AddRoom("t.cellar", "t.hall");
             f.Rooms.Cache["t.hall"].Exits.Add(new Exit { Name = "down", DestinationId = "t.cellar" });
             f.Rooms.Stored["t.hall"] = f.Rooms.Cache["t.hall"].ToBsonDocument();
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             Room cellar = f.Rooms.Cache["t.cellar"];
             cellar.Occupants.Add(pat);
             pat.CurrentLocation = cellar;
             pat.CurrentLocationId = "t.cellar";
-            Person away = f.AddPlayer("Away");
+            AdminApiPerson away = f.AddPlayer("Away");
             away.CurrentLocationId = "t.cellar";
             string token = f.Login("cris");
 
@@ -887,7 +887,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             f.Host.Online.Add(pat);
             string token = f.Login("cris");
             UpdatePlayerReply reply = f.Api.UpdatePlayer(PlayerEdit(token, "pat", shortText: "Pat the Bold", race: "elf"));
@@ -906,7 +906,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
 
             UpdatePlayerReply set = f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "  Thieves Guild "));
@@ -939,7 +939,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
             Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "Thieves Guild")).Result);
             Assert.Equal(AdminResult.NoChange, f.Api.UpdatePlayer(PlayerEdit(token, "pat", guild: "Thieves Guild")).Result);
@@ -962,7 +962,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
             UpdatePlayerRequest request = PlayerEdit(token, "pat");
             request.KnownCommands.AddRange(new[] { " Hide ", "whistle", "hide", "" });
@@ -991,7 +991,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
             UpdatePlayerRequest request = PlayerEdit(token, "pat");
             request.KnownCommands.AddRange(new[] { "whistle", "look", "nonsuch" });
@@ -1011,7 +1011,7 @@ namespace MUD.Tests
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
             f.AddPlayer("Cleo", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string cris = f.Login("cris"), cleo = f.Login("cleo");
             Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(cris, "pat", shortText: "first")).Result);
             Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(cleo, "pat", shortText: "second")).Result);
@@ -1023,7 +1023,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
             UpdatePlayerReply reply = f.Api.UpdatePlayer(PlayerEdit(token, "pat", shortText: "", race: new string('x', 33)));
             Assert.Equal(AdminResult.Invalid, reply.Result);
@@ -1039,7 +1039,7 @@ namespace MUD.Tests
             var f = new Fixture();
             f.AddPlayer("Cris", creator: true);
             f.AddPlayer("Adam", admin: true);
-            Person patPerson = f.AddPlayer("Pat");
+            AdminApiPerson patPerson = f.AddPlayer("Pat");
             string cris = f.Login("cris"), adam = f.Login("adam"), pat = f.Login("pat");
             foreach (string token in new[] { cris, pat })
             {
@@ -1071,7 +1071,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Adam", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             f.Host.Online.Add(pat);
             string adam = f.Login("adam"), patToken = f.Login("pat");
             Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.ListRooms(new TokenRequest { Token = patToken })).Failure);
@@ -1107,7 +1107,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Adam", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             f.Host.Online.Add(pat);
             string adam = f.Login("adam");
             UpdatePlayerReply reply = f.Api.UpdatePlayer(PlayerEdit(adam, "pat", retired: true));
@@ -1146,7 +1146,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
             Assert.Equal(AdminResult.NotFound, f.Api.UpdatePlayer(PlayerEdit(token, "nobody")).Result);
             f.Audit.FailInsert = true;
@@ -1243,7 +1243,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             f.AddPlayer("Cris", creator: true);
-            Person pat = f.AddPlayer("Pat");
+            AdminApiPerson pat = f.AddPlayer("Pat");
             Room hall = f.Rooms.Cache["t.hall"];
             hall.Occupants.Add(pat);
             hall.Items.Add(new InventoryItem());

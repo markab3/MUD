@@ -62,11 +62,11 @@ namespace MUD.Tests
             return lib;
         }
 
-        private class RecordingPlayer : Player
+        private class GenerationCommandRecordingPlayer : Player
         {
             public List<string> Messages = new List<string>();
 
-            public RecordingPlayer(World world) : base(world, null, new FakePlayerRepo())
+            public GenerationCommandRecordingPlayer(World world) : base(world, null, new FakePlayerRepo())
             {
                 PlayerName = "Tester";
                 NameKey = "tester";
@@ -114,12 +114,12 @@ namespace MUD.Tests
             }
         }
 
-        private static RecordingPlayer Player(bool creator, Room here = null)
+        private static GenerationCommandRecordingPlayer Player(bool creator, Room here = null)
         {
             // World's constructor registers global Mongo class maps and races with other tests, so it is skipped.
             var world = (World)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(World));
             world.Players = new List<Player>();
-            var p = new RecordingPlayer(world);
+            var p = new GenerationCommandRecordingPlayer(world);
             p.Roles.Creator = creator;
             if (here != null) { p.CurrentLocation = here; p.CurrentLocationId = here.Id; }
             return p;

@@ -35,9 +35,9 @@ namespace MUD.Tests
             public AuditPage Query(string entity, string entityId, int page, int pageSize) { return new AuditPage { Items = Rows, Total = Rows.Count }; }
         }
 
-        private class Person : Player
+        private class WoundTypeAdminPerson : Player
         {
-            public Person(string name, IPlayerRepository repository) : base(null, null, repository)
+            public WoundTypeAdminPerson(string name, IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -69,7 +69,7 @@ namespace MUD.Tests
 
             public string Login(string name, bool creator = false, bool admin = false)
             {
-                var person = new Person(name, Players);
+                var person = new WoundTypeAdminPerson(name, Players);
                 person.Roles.Creator = creator || admin;
                 person.Roles.Admin = admin;
                 Players.Live.Add(person);
