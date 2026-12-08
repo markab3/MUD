@@ -198,9 +198,9 @@ namespace MUD.Tests
             public string RequestRestart(string name) { return null; }
         }
 
-        private sealed class Person : Player
+        private sealed class BehaviorEditorPerson : Player
         {
-            public Person(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
+            public BehaviorEditorPerson(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -231,7 +231,7 @@ namespace MUD.Tests
 
             private string Login(string name, bool creator)
             {
-                var person = new Person(name, Players);
+                var person = new BehaviorEditorPerson(name, Players);
                 person.Roles.Creator = creator;
                 Players.Live.Add(person);
                 Players.Stored[person.Id] = person.ToBsonDocument();

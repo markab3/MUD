@@ -19,18 +19,18 @@ namespace MUD.Tests
     {
         private static readonly DateTime Stamp = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
 
-        private class Person : Living
+        private class WoundsPerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Person(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; }
+            public WoundsPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
             public string Text { get { return string.Join("\n", Messages); } }
         }
 
-        private class Mob : NPC
+        private class WoundsMob : NPC
         {
             public readonly List<string> Messages = new List<string>();
-            public Mob(World world, string name) : base(world) { ShortDescription = name; Id = "npc." + name; Race = "rat"; }
+            public WoundsMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc." + name; Race = "rat"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -54,10 +54,10 @@ namespace MUD.Tests
             return living;
         }
 
-        private Person Human(string name) { return Place(new Person(_world, name)); }
+        private WoundsPerson Human(string name) { return Place(new WoundsPerson(_world, name)); }
 
         // Everybody in the room has heard the arrivals; what follows is what the test is about.
-        private static void Quiet(params Person[] people) { foreach (Person p in people) { p.Messages.Clear(); } }
+        private static void Quiet(params WoundsPerson[] people) { foreach (WoundsPerson p in people) { p.Messages.Clear(); } }
 
         private WoundType Type(string id) { return _store.Get(id); }
 
@@ -200,7 +200,7 @@ namespace MUD.Tests
         [Fact]
         public void ALivingWithNoWoundsHasItsMaximums_AndNeedsNoLibrary()
         {
-            var living = new Person(null, "x") { MaxHealth = 600, MaxStamina = 500, MaxAlacrity = 400 };
+            var living = new WoundsPerson(null, "x") { MaxHealth = 600, MaxStamina = 500, MaxAlacrity = 400 };
             Assert.Equal((600, 500, 400), ((int)living.Health, (int)living.Stamina, (int)living.Alacrity));
             Assert.Empty(living.Wounds);
         }
@@ -208,7 +208,7 @@ namespace MUD.Tests
         [Fact]
         public void VitalsAreTheMaximumMinusTheSumOfTheEffectsOfTheActiveWounds()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("scratch")); ann.AddWound(Type("gash")); ann.AddWound(Type("gash"));
 
             Assert.Equal(1000 - 10 - 100 - 100, ann.Health);
@@ -219,7 +219,7 @@ namespace MUD.Tests
         [Fact]
         public void VitalsAreMeasuredFromTheLivingsOwnMaximum()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.MaxHealth = 200; ann.MaxStamina = 300;
             ann.AddWound(Type("gash"));
             Assert.Equal((100, 250), ((int)ann.Health, (int)ann.Stamina));
@@ -228,7 +228,7 @@ namespace MUD.Tests
         [Fact]
         public void VitalsNeverGoBelowZero()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             for (int i = 0; i < 12; i++) { ann.AddWound(Type("gash")); }
             Assert.Equal((0, 400), ((int)ann.Health, (int)ann.Stamina));
             for (int i = 0; i < 12; i++) { ann.AddWound(Type("gash")); }
@@ -240,7 +240,7 @@ namespace MUD.Tests
         {
             _store.Insert(new WoundType { Id = "tonic", Name = "tonic", Health = 500, Alacrity = -25, Duration = 3 }, "t");
             _world.WoundTypes.Refresh();
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("tonic"));
             Assert.Equal((1000, 975), ((int)ann.Health, (int)ann.Alacrity));
             ann.AddWound(Type("gash"));
@@ -250,7 +250,7 @@ namespace MUD.Tests
         [Fact]
         public void AWoundWhoseTypeNoLongerExistsContributesNothing_AndIsDroppedAtTheNextHeartbeat()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("gash"));
             ann.Wounds.Add(new Wound { Type = "deleted_type", Remaining = 9 });
             Assert.Equal(900, ann.Health);
@@ -265,7 +265,7 @@ namespace MUD.Tests
         [Fact]
         public void EditingAWoundTypeChangesTheWoundsAlreadyOnLivings_AfterARefresh()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("gash"));
             WoundType edited = Type("gash"); edited.Health = -400;
             _store.Replace(edited, "Cora");
@@ -278,7 +278,7 @@ namespace MUD.Tests
         [Fact]
         public void AddedWoundHasTheFullDuration_AndExpiresAfterThatManyHeartbeats_AndTheLivingIsToldItHealed()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("scratch"));
             Assert.Equal(15, Assert.Single(ann.Wounds).Remaining);
 
@@ -296,7 +296,7 @@ namespace MUD.Tests
         [Fact]
         public void AHealedWoundWithNoHealedTextTellsNothing()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("blood_loss"));
             Beat(ann, 15);
             Assert.Empty(ann.Wounds);
@@ -306,7 +306,7 @@ namespace MUD.Tests
         [Fact]
         public void ANastySlashAppliesOneBloodLossEveryHeartbeatWhileItLasts_AndTheyStack()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("nasty_slash"));
             Assert.Equal((700, 1000), ((int)ann.Health, (int)ann.Stamina));
 
@@ -326,7 +326,7 @@ namespace MUD.Tests
         [Fact]
         public void TheBleedRunsForTheWholeDurationOfTheSlash_AndThenEverythingHealsOneByOne()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("nasty_slash"));
 
             Beat(ann, 20);   // the slash ends on its 20th heartbeat, which still bled
@@ -344,7 +344,7 @@ namespace MUD.Tests
         [Fact]
         public void ABleedWhoseWoundTypeIsMissingAddsNothing()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("nasty_slash"));
             _store.Delete("blood_loss");
             _world.WoundTypes.Refresh();
@@ -371,7 +371,7 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcsWoundsAgeOnTheWorldHeartbeatWithNoHeartbeatEntry()
         {
-            var rat = Place(new Mob(_world, "rat"));
+            var rat = Place(new WoundsMob(_world, "rat"));
             rat.AddWound(Type("gash"));
             Assert.Equal(900, rat.Health);
             Assert.Equal(1, _world.WoundedNpcs.Count);
@@ -389,7 +389,7 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcWithANastySlashBleedsAndIsNotTrackedTwice()
         {
-            var rat = Place(new Mob(_world, "rat"));
+            var rat = Place(new WoundsMob(_world, "rat"));
             rat.AddWound(Type("nasty_slash")); rat.AddWound(Type("scratch"));
             Assert.Equal(1, _world.WoundedNpcs.Count);
 
@@ -402,7 +402,7 @@ namespace MUD.Tests
         [Fact]
         public void AnNpcRemovedFromTheWorldIsNoLongerAged()
         {
-            var rat = Place(new Mob(_world, "rat"));
+            var rat = Place(new WoundsMob(_world, "rat"));
             rat.AddWound(Type("gash"));
 
             rat.RemoveFromWorld();
@@ -458,7 +458,7 @@ namespace MUD.Tests
         [Fact]
         public void Condition_WithNoWoundsSaysSo()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             Do(new ConditionCommand(), ann, "condition");
             Assert.Equal(new[] { ConditionCommand.NoWounds }, ann.Messages.ToArray());
         }
@@ -466,7 +466,7 @@ namespace MUD.Tests
         [Fact]
         public void Condition_ListsEachWoundWithItsNameAndTheTimeLeftInPlainWords()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("gash"));           // 45 heartbeats = 90 seconds
             ann.AddWound(Type("scratch"));        // 15 = 30 seconds
             ann.AddWound(Type("blood_loss"));
@@ -491,7 +491,7 @@ namespace MUD.Tests
         {
             _store.Insert(new WoundType { Id = "odd", Name = "odd", Duration = 9 }, "t");
             _world.WoundTypes.Refresh();
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.Wounds.Add(new Wound { Type = "odd", Remaining = 1 });
             ann.Wounds.Add(new Wound { Type = "gone", Remaining = 5 });
 
@@ -503,12 +503,12 @@ namespace MUD.Tests
         [Fact]
         public void Condition_WithOnlyAMissingTypeSaysThereAreNoWounds_AndAWorldlessLivingHasNone()
         {
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.Wounds.Add(new Wound { Type = "gone", Remaining = 5 });
             Do(new ConditionCommand(), ann, "condition");
             Assert.Equal(new[] { ConditionCommand.NoWounds }, ann.Messages.ToArray());
 
-            var loner = new Person(null, "loner");
+            var loner = new WoundsPerson(null, "loner");
             Do(new ConditionCommand(), loner, "condition");
             Assert.Equal(new[] { ConditionCommand.NoWounds }, loner.Messages.ToArray());
         }
@@ -519,7 +519,7 @@ namespace MUD.Tests
             Assert.Equal(CommandCategories.Default, new ConditionCommand().CommandCategory);
             Assert.Equal(new[] { "condition" }, new ConditionCommand().CommandKeywords);
 
-            Person ann = Human("ann");
+            WoundsPerson ann = Human("ann");
             ann.AddWound(Type("nasty_slash"));
             Do(new ScoreCommand(), ann, "score");
             Assert.DoesNotContain("slash", ann.Text);
@@ -529,9 +529,9 @@ namespace MUD.Tests
 
         // ---- the wound command ----
 
-        private Person Creator(string name)
+        private WoundsPerson Creator(string name)
         {
-            Person p = Human(name);
+            WoundsPerson p = Human(name);
             p.Roles.Creator = true;
             return p;
         }
@@ -540,7 +540,7 @@ namespace MUD.Tests
         public void Wound_IsACreatorCommand_AndAPlayerWhoGetsToItIsRefused()
         {
             Assert.Equal(CommandCategories.Creator, new WoundCommand().CommandCategory);
-            Person ann = Human("ann"), bob = Human("bob");
+            WoundsPerson ann = Human("ann"), bob = Human("bob");
             Do(new WoundCommand(), ann, "wound bob gash");
             Assert.Empty(bob.Wounds);
             Assert.Contains("creator only", ann.Text);
@@ -549,7 +549,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_PutsTheWoundOnALivingInTheRoom_AndTellsEveryone()
         {
-            Person cora = Creator("cora"), bob = Human("bob"), cy = Human("cy");
+            WoundsPerson cora = Creator("cora"), bob = Human("bob"), cy = Human("cy");
             Quiet(cora, bob, cy);
 
             Do(new WoundCommand(), cora, "wound bob gash");
@@ -564,8 +564,8 @@ namespace MUD.Tests
         [Fact]
         public void Wound_TakesAWoundTypeByItsNameWithSeveralWords_AndALivingWithSeveralWords()
         {
-            Person cora = Creator("cora");
-            var rat = Place(new Mob(_world, "a big rat"));
+            WoundsPerson cora = Creator("cora");
+            var rat = Place(new WoundsMob(_world, "a big rat"));
 
             Do(new WoundCommand(), cora, "wound a big rat Nasty Slash");
 
@@ -576,7 +576,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_StacksTheSameTypeOnTheSameLiving()
         {
-            Person cora = Creator("cora"), bob = Human("bob");
+            WoundsPerson cora = Creator("cora"), bob = Human("bob");
             Do(new WoundCommand(), cora, "wound bob blood_loss");
             Do(new WoundCommand(), cora, "wound bob blood_loss");
             Assert.Equal(2, bob.Wounds.Count);
@@ -586,7 +586,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_CanWoundTheCreator()
         {
-            Person cora = Creator("cora");
+            WoundsPerson cora = Creator("cora");
             Do(new WoundCommand(), cora, "wound me scratch");
             Assert.Equal(990, cora.Health);
         }
@@ -594,7 +594,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_RefusesAnUnknownTypeAndChangesNothing()
         {
-            Person cora = Creator("cora"), bob = Human("bob");
+            WoundsPerson cora = Creator("cora"), bob = Human("bob");
             Quiet(cora);
             Do(new WoundCommand(), cora, "wound bob paper cut");
             Assert.Empty(bob.Wounds);
@@ -604,7 +604,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_RefusesAnUnknownLiving()
         {
-            Person cora = Creator("cora");
+            WoundsPerson cora = Creator("cora");
             Do(new WoundCommand(), cora, "wound nobody gash");
             Assert.Equal(new[] { "You cannot find 'nobody'." }, cora.Messages.ToArray());
         }
@@ -612,7 +612,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_WithTooFewWordsShowsTheSyntax()
         {
-            Person cora = Creator("cora");
+            WoundsPerson cora = Creator("cora");
             Do(new WoundCommand(), cora, "wound");
             Do(new WoundCommand(), cora, "wound bob");
             Assert.Equal(new[] { WoundCommand.Usage, WoundCommand.Usage }, cora.Messages.ToArray());
@@ -621,7 +621,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_FindsAnOnlinePlayerInAnotherRoomByName_AndTheRoomIsNotToldBecauseTheyAreApart()
         {
-            Person cora = Creator("cora");
+            WoundsPerson cora = Creator("cora");
             var elsewhere = new Room(new FakeRoomRepo()) { Id = "t.far", ShortDescription = "far", LongDescription = "Far." };
             var ann = new RecordingPlayer(_world, "Ann");
             elsewhere.EnterRoom(ann, "x arrives"); ann.CurrentLocation = elsewhere; ann.CurrentLocationId = elsewhere.Id;
@@ -640,7 +640,7 @@ namespace MUD.Tests
         [Fact]
         public void Wound_ATypeWithNoTextsSaysNothingToTheWoundedOrTheRoom()
         {
-            Person cora = Creator("cora"), bob = Human("bob"), cy = Human("cy");
+            WoundsPerson cora = Creator("cora"), bob = Human("bob"), cy = Human("cy");
             Quiet(cora, bob, cy);
             Do(new WoundCommand(), cora, "wound bob blood_loss");
             Assert.Equal(new[] { "You give bob a blood loss." }, cora.Messages.ToArray());

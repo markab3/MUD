@@ -116,9 +116,9 @@ namespace MUD.Tests
         }
 
 
-        private class Person : Player
+        private class NpcTemplatePerson : Player
         {
-            public Person(string name, IPlayerRepository repository) : base(null, null, repository)
+            public NpcTemplatePerson(string name, IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -145,7 +145,7 @@ namespace MUD.Tests
 
             public string Login(string name, bool creator = false, bool admin = false, bool player = false)
             {
-                var person = new Person(name, Players);
+                var person = new NpcTemplatePerson(name, Players);
                 person.Roles.Creator = !player && (creator || admin);
                 person.Roles.Admin = !player && admin;
                 Players.Live.Add(person);

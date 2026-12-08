@@ -64,11 +64,11 @@ namespace MUD.Tests
             public void Dispose() { _queue.CompleteAdding(); }
         }
 
-        private sealed class Mover : Living
+        private sealed class ModuleDispatchMover : Living
         {
             public readonly List<string> Messages = new List<string>();
             public readonly List<OutputChannel> Channels = new List<OutputChannel>();
-            public Mover(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; }
+            public ModuleDispatchMover(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; }
             public override void ReceiveMessage(string message) { Messages.Add(message); Channels.Add(DeliveryChannel); }
         }
 
@@ -200,9 +200,9 @@ namespace MUD.Tests
             return room;
         }
 
-        private Mover Place(Room room, string name)
+        private ModuleDispatchMover Place(Room room, string name)
         {
-            var mover = new Mover(_world, name);
+            var mover = new ModuleDispatchMover(_world, name);
             room.EnterRoom(mover, name + " arrives");
             mover.CurrentLocation = room;
             mover.CurrentLocationId = room.Id;
@@ -286,8 +286,8 @@ namespace MUD.Tests
             StartHost("");
             Connected module = await ConnectAsync("");
             Room room = NewRoom("t.room");
-            Mover ann = Place(room, "ann");
-            Mover bob = Place(room, "bob");
+            ModuleDispatchMover ann = Place(room, "ann");
+            ModuleDispatchMover bob = Place(room, "bob");
             ann.Guild = "Thieves Guild";
             Hook(room, BehaviorHooks.LivingEnter, "Trap");
 
@@ -460,7 +460,7 @@ namespace MUD.Tests
             StartHost("emit:message.send");
             Connected module = await ConnectAsync("emit:message.send");
             Room room = NewRoom("t.room");
-            Mover ann = Place(room, "ann");
+            ModuleDispatchMover ann = Place(room, "ann");
             Hook(room, BehaviorHooks.LivingEnter, "Trap");
 
             Task<BeforeOutcome> outcome = BeginBefore("entity.move", BehaviorHooks.LivingEnter, room);
@@ -538,7 +538,7 @@ namespace MUD.Tests
             Connected module = await ConnectAsync("emit:entity.move");
             Room from = NewRoom("t.from");
             Room to = NewRoom("t.to");
-            Mover ann = Place(from, "ann");
+            ModuleDispatchMover ann = Place(from, "ann");
 
             var request = new EmitRequest { ConnectionId = module.ConnectionId };
             request.Events.Add(Record("entity.move", Map(("reason", Value.ForString("trap"))), "living.ann", "t.to"));
@@ -1030,7 +1030,7 @@ namespace MUD.Tests
             StartHost("emit:message.send state timer.schedule");
             var pair = await OldAndStandbyAsync("emit:message.send state timer.schedule");
             Room room = NewRoom("t.room");
-            Mover ann = Place(room, "ann");
+            ModuleDispatchMover ann = Place(room, "ann");
 
             // The old instance writes state; the candidate may read it (that is its start-up reconcile) but not write.
             Assert.True((await pair.Old.Client.SetStateAsync(new SetStateRequest { ConnectionId = pair.Old.ConnectionId, Key = "k", Doc = Map(("n", Value.ForNumber(1))) })).Ok);

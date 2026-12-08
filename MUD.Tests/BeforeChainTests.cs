@@ -64,10 +64,10 @@ namespace MUD.Tests
             public bool TryResolve(string module, string type, out IEventHandler handler) { return ByKey.TryGetValue(module + "/" + type, out handler); }
         }
 
-        private class Mover : Living
+        private class BeforeChainMover : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Mover(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; }
+            public BeforeChainMover(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -86,9 +86,9 @@ namespace MUD.Tests
             return room;
         }
 
-        private static Mover Place(World world, Room room, string name)
+        private static BeforeChainMover Place(World world, Room room, string name)
         {
-            var mover = new Mover(world, name);
+            var mover = new BeforeChainMover(world, name);
             room.EnterRoom(mover, name + " arrives");
             mover.CurrentLocation = room;
             mover.CurrentLocationId = room.Id;

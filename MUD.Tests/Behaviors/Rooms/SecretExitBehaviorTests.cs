@@ -34,10 +34,10 @@ namespace MUD.Tests
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class Onlooker : Living
+        private class SecretExitBehaviorOnlooker : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Onlooker(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; }
+            public SecretExitBehaviorOnlooker(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
@@ -47,8 +47,8 @@ namespace MUD.Tests
             public CommandQueue Queue;
             public Room Hall, Vault;
             public Seeker Ann;
-            public Onlooker Bob;     // in the hall
-            public Onlooker Carol;   // in the vault
+            public SecretExitBehaviorOnlooker Bob;     // in the hall
+            public SecretExitBehaviorOnlooker Carol;   // in the vault
             public FakePlayerRepo Repo;
         }
 
@@ -92,10 +92,10 @@ namespace MUD.Tests
             ann.CurrentLocation = hall;
             ann.CurrentLocationId = hall.Id;
             ann.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
-            var bob = new Onlooker(world, "bob");
+            var bob = new SecretExitBehaviorOnlooker(world, "bob");
             hall.EnterRoom(bob, "bob arrives");
             bob.CurrentLocation = hall;
-            var carol = new Onlooker(world, "carol");
+            var carol = new SecretExitBehaviorOnlooker(world, "carol");
             vault.EnterRoom(carol, "carol arrives");
             carol.CurrentLocation = vault;
             ann.Messages.Clear(); bob.Messages.Clear(); carol.Messages.Clear();

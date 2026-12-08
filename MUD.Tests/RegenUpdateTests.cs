@@ -403,9 +403,9 @@ namespace MUD.Tests
         }
 
 
-        private class Person : Player
+        private class RegenUpdatePerson : Player
         {
-            public Person(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
+            public RegenUpdatePerson(string name, MUD.Core.Repositories.Interfaces.IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -432,7 +432,7 @@ namespace MUD.Tests
 
             public string Login(string name, bool creator)
             {
-                var person = new Person(name, Players);
+                var person = new RegenUpdatePerson(name, Players);
                 person.Roles.Creator = creator;
                 Players.Live.Add(person);
                 Players.Stored[person.Id] = person.ToBsonDocument();

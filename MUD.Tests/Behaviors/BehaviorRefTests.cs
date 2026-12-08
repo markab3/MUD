@@ -14,11 +14,11 @@ namespace MUD.Tests
     // checked through BSON serialization, not a database.
     public class BehaviorRefTests
     {
-        private class RecordingPlayer : Player
+        private class BehaviorRefRecordingPlayer : Player
         {
             public List<string> Messages = new List<string>();
 
-            public RecordingPlayer(string name) : base(null, null, new FakePlayerRepo())
+            public BehaviorRefRecordingPlayer(string name) : base(null, null, new FakePlayerRepo())
             {
                 PlayerName = name;
                 NameKey = name.ToLowerInvariant();
@@ -492,13 +492,13 @@ rooms:
             public BehaviorCommand Command = new BehaviorCommand();
             public FakeRoomRepo RoomRepo = new FakeRoomRepo();
             public Room Room;
-            public RecordingPlayer Creator;
+            public BehaviorRefRecordingPlayer Creator;
 
             public Setup(bool isCreator = true)
             {
                 Room = new Room(RoomRepo) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A hall." };
                 RoomRepo.Insert(Room);
-                Creator = new RecordingPlayer("Ana");
+                Creator = new BehaviorRefRecordingPlayer("Ana");
                 if (isCreator) { Creator.Roles.Creator = true; }
                 Creator.CurrentLocation = Room;
                 Creator.CurrentLocationId = Room.Id;

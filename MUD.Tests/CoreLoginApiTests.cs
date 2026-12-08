@@ -23,9 +23,9 @@ namespace MUD.Tests
     [Collection("World construction")] // World registers BSON class maps; constructing it in parallel races
     public class CoreLoginApiTests : IDisposable
     {
-        private class Quiet : Player
+        private class CoreLoginApiQuiet : Player
         {
-            public Quiet(World world, IPlayerRepository repo) : base(world, new MUD.Core.Commands.CommandQueue(new FakeClock()), repo) { }
+            public CoreLoginApiQuiet(World world, IPlayerRepository repo) : base(world, new MUD.Core.Commands.CommandQueue(new FakeClock()), repo) { }
             public override void ReceiveMessage(string message) { }
         }
 
@@ -34,7 +34,7 @@ namespace MUD.Tests
         private readonly SyncRoomRepo _rooms = new SyncRoomRepo();
         private readonly FakeSink _sink = new FakeSink();
         private readonly SessionId _session;
-        private readonly Quiet _ann;
+        private readonly CoreLoginApiQuiet _ann;
         private Thread _pump;
         private volatile bool _pumping;
 
@@ -52,7 +52,7 @@ namespace MUD.Tests
             _rooms.Stored[room.Id] = room.ToBsonDocument();
 
             _session = _world.OpenSession("test", "9.9.9.9", _sink);
-            _ann = new Quiet(_world, _players) { Id = "p.ann", PlayerName = "Ann", NameKey = "ann", Password = "secret", ShortDescription = "Ann", Race = "human", CurrentLocationId = "t.start" };
+            _ann = new CoreLoginApiQuiet(_world, _players) { Id = "p.ann", PlayerName = "Ann", NameKey = "ann", Password = "secret", ShortDescription = "Ann", Race = "human", CurrentLocationId = "t.start" };
             _players.Stored[_ann.Id] = _ann.ToBsonDocument();
             _players.Live.Add(_ann);
         }

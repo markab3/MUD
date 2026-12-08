@@ -10,10 +10,10 @@ namespace MUD.Tests
     // The creator command dest: what it removes, what it refuses, what is saved and who is told. No Mongo: the fake repositories.
     public class DestCommandTests
     {
-        private class Witness : Player
+        private class DestWitness : Player
         {
             public readonly List<string> Messages = new List<string>();
-            public Witness(FakePlayerRepo repo, string name) : base(null, null, repo)
+            public DestWitness(FakePlayerRepo repo, string name) : base(null, null, repo)
             {
                 Id = "p." + name;
                 PlayerName = name;
@@ -25,9 +25,9 @@ namespace MUD.Tests
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private class Mob : NPC
+        private class DestCommandMob : NPC
         {
-            public Mob(string name) : base(null)
+            public DestCommandMob(string name) : base(null)
             {
                 ShortDescription = name;
                 Handles = new List<string> { name };
@@ -40,18 +40,18 @@ namespace MUD.Tests
             public FakePlayerRepo Players = new FakePlayerRepo();
             public FakeRoomRepo Rooms = new FakeRoomRepo();
             public Room Room;
-            public Witness Creator;
-            public Witness Watcher;
+            public DestWitness Creator;
+            public DestWitness Watcher;
 
             public Scene()
             {
                 Room = new Room(Rooms) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A long hall." };
                 Rooms.Insert(Room);
-                Creator = new Witness(Players, "cris") { CurrentLocation = Room };
+                Creator = new DestWitness(Players, "cris") { CurrentLocation = Room };
                 Creator.Roles.Creator = true;
                 Players.Insert(Creator);
                 Room.Occupants.Add(Creator);
-                Watcher = new Witness(Players, "ann") { CurrentLocation = Room };
+                Watcher = new DestWitness(Players, "ann") { CurrentLocation = Room };
                 Players.Insert(Watcher);
                 Room.Occupants.Add(Watcher);
             }
@@ -61,9 +61,9 @@ namespace MUD.Tests
                 return new InventoryItem { ShortDescription = name, Handles = new List<string> { name }, Plurals = new List<string>() };
             }
 
-            public Mob AddMob(string name)
+            public DestCommandMob AddMob(string name)
             {
-                var mob = new Mob(name) { CurrentLocation = Room };
+                var mob = new DestCommandMob(name) { CurrentLocation = Room };
                 Room.Occupants.Add(mob);
                 return mob;
             }

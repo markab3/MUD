@@ -79,9 +79,9 @@ namespace MUD.Tests
         }
 
 
-        private class Person : Player
+        private class TerrainTypePerson : Player
         {
-            public Person(string name, IPlayerRepository repository) : base(null, null, repository)
+            public TerrainTypePerson(string name, IPlayerRepository repository) : base(null, null, repository)
             {
                 Id = "p." + name.ToLowerInvariant(); PlayerName = name; NameKey = name.ToLowerInvariant(); ShortDescription = name; Password = "secret1";
                 Race = "human"; Gender = "female"; Class = "fighter";
@@ -109,7 +109,7 @@ namespace MUD.Tests
 
             public string Login(string name, bool creator = false, bool admin = false)
             {
-                var person = new Person(name, Players);
+                var person = new TerrainTypePerson(name, Players);
                 person.Roles.Creator = creator || admin;
                 person.Roles.Admin = admin;
                 Players.Live.Add(person);

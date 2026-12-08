@@ -18,16 +18,16 @@ namespace MUD.Tests
     {
         private const int Head = 0, Neck = 2, Torso = 3, LeftArm = 7, Legs = 15;
 
-        private class Person : Living
+        private class CombatRoundPerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public Person(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; }
+            public CombatRoundPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
         private readonly World _world;
         private readonly Room _hall;
-        private readonly Person _ann, _bob;
+        private readonly CombatRoundPerson _ann, _bob;
 
         public CombatRoundTests()
         {
@@ -36,13 +36,13 @@ namespace MUD.Tests
             WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), null);
             _world.WoundTypes = new WoundLibrary(store);
             _hall = new Room(new FakeRoomRepo()) { Id = "t.hall", ShortDescription = "a hall", LongDescription = "A hall." };
-            _ann = Place(new Person(_world, "ann"));
-            _bob = Place(new Person(_world, "bob"));
+            _ann = Place(new CombatRoundPerson(_world, "ann"));
+            _bob = Place(new CombatRoundPerson(_world, "bob"));
             new AttackCommand(_world).DoCommand(_ann, new object[] { "bob" });
             _ann.Messages.Clear(); _bob.Messages.Clear();
         }
 
-        private Person Place(Person living)
+        private CombatRoundPerson Place(CombatRoundPerson living)
         {
             _hall.EnterRoom(living, "x arrives");
             living.CurrentLocation = _hall;
@@ -234,7 +234,7 @@ namespace MUD.Tests
         [Fact]
         public void TheRoomHearsTheBlows_ButNotTheFightersThemselves()
         {
-            var cy = Place(new Person(_world, "cy"));
+            var cy = Place(new CombatRoundPerson(_world, "cy"));
             cy.Messages.Clear();
             Hold(_ann, Sword(Band("any", 0, 100, "gash")));
             Round(60, Torso, 10);

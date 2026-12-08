@@ -69,9 +69,9 @@ namespace MUD.Tests
             public string Stored { get { return Docs["p.holen"]["Password"].AsString; } }
         }
 
-        private class TestPlayer : Player
+        private class PasswordChangeTestPlayer : Player
         {
-            public TestPlayer(IPlayerRepository repo) : base(null, null, repo) { }
+            public PasswordChangeTestPlayer(IPlayerRepository repo) : base(null, null, repo) { }
             public override void ReceiveMessage(string message) { }
         }
 
@@ -81,9 +81,9 @@ namespace MUD.Tests
         }
 
         // A logged-in player whose document is already stored (Updates reset afterwards).
-        private static TestPlayer NewPlayer(Repo repo, FakeConnection conn, string password = "oldsecret")
+        private static PasswordChangeTestPlayer NewPlayer(Repo repo, FakeConnection conn, string password = "oldsecret")
         {
-            var p = new TestPlayer(repo) { Id = "p.holen", PlayerName = "Holen", NameKey = "holen", Password = password };
+            var p = new PasswordChangeTestPlayer(repo) { Id = "p.holen", PlayerName = "Holen", NameKey = "holen", Password = password };
             p.Attach(new SessionId("test"), conn, conn.RemoteKey);
             repo.Update(p);
             repo.Players.Add(p);

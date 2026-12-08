@@ -14,19 +14,19 @@ namespace MUD.Tests
     // or a live game.
     public class CloneNpcTests
     {
-        private class Recording : Player
+        private class CloneNpcRecording : Player
         {
             public List<string> Messages = new List<string>();
-            public Recording(World world) : base(world, null, new FakePlayerRepo()) { PlayerName = "Tester"; NameKey = "tester"; ShortDescription = "Tester"; }
+            public CloneNpcRecording(World world) : base(world, null, new FakePlayerRepo()) { PlayerName = "Tester"; NameKey = "tester"; ShortDescription = "Tester"; }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
-        private static Recording Person(bool creator, bool inARoom = true)
+        private static CloneNpcRecording Person(bool creator, bool inARoom = true)
         {
             // World's constructor registers global Mongo class maps and races with other tests, so it is skipped.
             var world = (World)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(World));
             world.Players = new List<Player>();
-            var p = new Recording(world);
+            var p = new CloneNpcRecording(world);
             p.Roles.Creator = creator;
             if (inARoom)
             {
@@ -49,7 +49,7 @@ namespace MUD.Tests
 
         private static void Run(ICommand command, Living issuer, string input) { command.DoCommand(issuer, command.ParseCommand(issuer, input)); }
 
-        private static NPC TheNpc(Recording p) { return Assert.IsType<NPC>(Assert.Single(p.CurrentLocation.Occupants.Where(o => !(o is Player)))); }
+        private static NPC TheNpc(CloneNpcRecording p) { return Assert.IsType<NPC>(Assert.Single(p.CurrentLocation.Occupants.Where(o => !(o is Player)))); }
 
         // ---- syntax forms ----
 
@@ -270,7 +270,7 @@ namespace MUD.Tests
         public void TheCreatorAndTheRoomAreTold()
         {
             var p = Person(creator: true);
-            var watcher = new Recording(p.World) { PlayerName = "Watcher" };
+            var watcher = new CloneNpcRecording(p.World) { PlayerName = "Watcher" };
             p.CurrentLocation.EnterRoom(watcher, "Watcher arrives.");
             p.Messages.Clear(); watcher.Messages.Clear();
 
