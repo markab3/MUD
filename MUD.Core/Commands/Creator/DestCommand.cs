@@ -55,8 +55,8 @@ namespace MUD.Core.Commands
                 string name = npc.ShortDescription;
                 // What the NPC carries, holds and wears goes with it (it is not dropped into the room). An NPC is not stored.
                 npc.Inventory.Clear(); npc.WornItems.Clear(); npc.HeldItems.Clear();
-                npc.RemoveFromWorld("The " + name + " vanishes.");
-                commandIssuer.ReceiveMessage("You destroy the " + name + ".");
+                npc.RemoveFromWorld(char.ToUpper(name[0]) + name.Substring(1) + " vanishes.");
+                commandIssuer.ReceiveMessage("You destroy " + name + ".");
                 return;
             }
 
@@ -71,8 +71,8 @@ namespace MUD.Core.Commands
             {
                 (commandIssuer as Player)?.Save(true);
             }
-            commandIssuer.ReceiveMessage("You destroy the " + item.ShortDescription + ".");
-            room.TellRoom(commandIssuer.DisplayName + " destroys the " + item.ShortDescription + ".", new Living[] { commandIssuer });
+            commandIssuer.ReceiveMessage("You destroy " + item.ShortDescription + ".");
+            room.TellRoom(commandIssuer.DisplayName + " destroys " + item.ShortDescription + ".", new Living[] { commandIssuer });
         }
     }
 }

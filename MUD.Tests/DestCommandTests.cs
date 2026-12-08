@@ -115,7 +115,7 @@ namespace MUD.Tests
             scene.Room.SaveState();
             Assert.Single(scene.Rooms.Docs["t.hall"]["Items"].AsBsonArray);
 
-            Assert.Equal("You destroy the bread.", scene.Dest("dest bread"));
+            Assert.Equal("You destroy bread.", scene.Dest("dest bread"));
 
             Assert.Empty(scene.Room.Items);
             Assert.Empty(scene.Rooms.Docs["t.hall"]["Items"].AsBsonArray);
@@ -129,7 +129,7 @@ namespace MUD.Tests
 
             scene.Dest("dest bread");
 
-            Assert.Equal("cris destroys the bread.", scene.RoomWasTold());
+            Assert.Equal("cris destroys bread.", scene.RoomWasTold());
         }
 
         [Fact]
@@ -140,11 +140,11 @@ namespace MUD.Tests
             scene.Creator.Save(true);
             Assert.Single(scene.Players.Docs["p.cris"]["Inventory"].AsBsonArray);
 
-            Assert.Equal("You destroy the lamp.", scene.Dest("dest lamp"));
+            Assert.Equal("You destroy lamp.", scene.Dest("dest lamp"));
 
             Assert.Empty(scene.Creator.Inventory);
             Assert.Empty(scene.Players.Docs["p.cris"]["Inventory"].AsBsonArray);
-            Assert.Equal("cris destroys the lamp.", scene.RoomWasTold());
+            Assert.Equal("cris destroys lamp.", scene.RoomWasTold());
         }
 
         [Fact]
@@ -155,7 +155,7 @@ namespace MUD.Tests
             scene.Creator.Save(true);
             Assert.Single(scene.Players.Docs["p.cris"]["HeldItems"].AsBsonArray);
 
-            Assert.Equal("You destroy the sword.", scene.Dest("dest sword"));
+            Assert.Equal("You destroy sword.", scene.Dest("dest sword"));
 
             Assert.Empty(scene.Creator.HeldItems);
             Assert.Empty(scene.Players.Docs["p.cris"]["HeldItems"].AsBsonArray);
@@ -169,7 +169,7 @@ namespace MUD.Tests
             scene.Creator.Save(true);
             Assert.Single(scene.Players.Docs["p.cris"]["WornItems"].AsBsonArray);
 
-            Assert.Equal("You destroy the cloak.", scene.Dest("dest cloak"));
+            Assert.Equal("You destroy cloak.", scene.Dest("dest cloak"));
 
             Assert.Empty(scene.Creator.WornItems);
             Assert.Empty(scene.Players.Docs["p.cris"]["WornItems"].AsBsonArray);
@@ -201,11 +201,11 @@ namespace MUD.Tests
             var scene = new Scene();
             var rat = scene.AddMob("rat");
 
-            Assert.Equal("The rat vanishes.\nYou destroy the rat.", scene.Dest("dest rat"));
+            Assert.Equal("Rat vanishes.\nYou destroy rat.", scene.Dest("dest rat"));
 
             Assert.DoesNotContain(rat, scene.Room.Occupants);
             Assert.Null(rat.CurrentLocation);
-            Assert.Equal("The rat vanishes.", scene.RoomWasTold());
+            Assert.Equal("Rat vanishes.", scene.RoomWasTold());
         }
 
         [Fact]
@@ -281,7 +281,7 @@ namespace MUD.Tests
             var scene = new Scene();
             scene.Room.Items.Add(scene.Item("corpse"));
 
-            Assert.Equal("You destroy the corpse.", scene.Dest("dest corpse"));
+            Assert.Equal("You destroy corpse.", scene.Dest("dest corpse"));
             Assert.Empty(scene.Room.Items);
         }
     }
