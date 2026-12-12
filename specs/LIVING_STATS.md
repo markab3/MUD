@@ -42,6 +42,8 @@ default maximum of 1000; experience is a `long`; the six ability scores are byte
   property carries `[BsonDefaultValue]`. Extra elements are still ignored (`BsonIgnoreExtraElements`, unchanged).
 - The Admin API and the website do not carry these fields yet; showing them on the Character page and in the player editor is follow-up work.
 
+Skills, mastery and knowledge (numbers a living has that are not vitals or ability scores) are specified in specs/SKILLS.md (spec only, not built).
+
 ## Guild
 
 `Living.Guild` is a string: the name of the guild the living belongs to, null (none) when it has no guild. It is stored on players and NPCs as the

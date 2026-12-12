@@ -1,0 +1,209 @@
+# Skills, mastery and knowledge
+
+Status: **spec only (card 1 of 4). Nothing here is built.** Cards 2 (skills), 3 (mastery) and 4 (knowledge) build it, in that merge order.
+Written by card t_7adfcac2. Wording marked **(chosen)** is the spec author's decision, not the owner's; everything else is the owner's decision
+or a plain consequence of the repo as it is. Section 9 lists what is unclear.
+
+## 1. Owner decisions (2026-12-11, in substance)
+
+Three separate systems.
+
+1. **MASTERY**: how well a living knows ONE SPECIFIC ACTION. It would map to special commands or spells (nothing is mapped yet: the owner has no
+   list). Each mastery has a SCORE up to 1000, where 1000 means fully mastered. The owner INTENDS a rule that a living can have only so many
+   mastery commands or spells in progress at once, and that getting one completely mastered (1000) drops it out of that count (example: you cannot
+   start working on lock picking until pick pocketing is mastered to the point of muscle memory). That limit and any prerequisites are NOT being
+   built now: no number was given and there is no list of masteries (section 8).
+2. **SKILLS**: much more general, covering things outside of commands or spells. A skill is just a NUMERICAL LEVEL from 0 on up, with no cap in
+   the data (getting a skill over 1000 should be astonishingly rare). Bands in words: up to 300 beginner, 300 to 600 expert, 600 and above a
+   great master. FOR NOW ONLY these combat skills: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm. Weapons will use
+   some combination of these when fighting, but that is NOT being built now (the attack roll, Fight and Blow are not touched).
+3. **KNOWLEDGE**: things a living KNOWS rather than things it has to practice. The PLAYER object has a list of knowledge items. Each item is
+   stored with a GUID identifier and a combination of TAGS and AMOUNTS: for example 10 points of alchemy knowledge from a given source, the source
+   being identified by the guid. A knowledge item with a given guid can be added ONLY ONCE. Because items use guids, the game could later produce
+   books carrying knowledge of certain things (NOT built now). Tags are plain STRINGS: the owner has no list of things yet, so no fixed list.
+
+Not in these cards: no way for scores, levels or knowledge to be gained in play, no display command, no website page, no admin API fields, no use
+of skills in combat, no books, no mastery limit, no prerequisites. Data model, rules of the numbers, storage and tests only.
+
+## 2. Who has what
+
+| System | On | Decision |
+|---|---|---|
+| Skills | `Living` (players, NPCs, every other living) | **(chosen)** The owner's list is combat skills and NPC fighting will use skills later, so an NPC needs them. `Living` already carries the other numbers (vitals, ability scores, wounds), which is where this fits. |
+| Mastery | `Living` | **(chosen)** The owner did not say. Same reason as skills: an NPC may later use a special command or spell, and its mastery would be read the same way. |
+| Knowledge | `Player` only | The owner said "the PLAYER object has a list of knowledge items". **(chosen)** Taken literally: an NPC does not get one. Moving it to `Living` later is possible (Open point 5). |
+
+The three systems share no data and no code: a skill level never changes a mastery score or a knowledge total.
+
+## 3. Skills
+
+### 3.1 The skill list
+
+Stored keys are **(chosen)** lowercase, with hyphens between words.
+
+| Stored key | Display name |
+|---|---|
+| `piercing` | Piercing |
+| `slashing` | Slashing |
+| `cleaving` | Cleaving |
+| `blunt` | Blunt |
+| `small` | Small |
+| `one-handed` | One-Handed |
+| `two-handed` | Two-Handed |
+| `polearm` | Polearm |
+
+The list is closed: **(chosen)** a key not in this table is not a skill, and setting or adding to it is refused (nothing changes). The list grows
+only by editing this spec and the code. The display name is the owner's capitalisation from section 1.
+
+### 3.2 Stored shape
+
+Field `skills` **(chosen name, lowercase like `wounds` and `guild`)** on the living's document: a document (map) from skill key to level, the level
+a whole number (BSON int32). Only skills that have been given a level are stored; a skill with no stored entry has level 0. Omitted when the
+living has no entries (like `guild`), so an NPC or player that never trained anything stores nothing.
+
+```
+{ _id: "...", PlayerName: "Brand", ...,
+  skills: { "slashing": 120, "one-handed": 340, "polearm": 5 } }
+```
+
+### 3.3 Number rules
+
+- A level is a whole number, **0 or more**. There is **no maximum in the data** (owner). The type's own limit (int32, 2147483647) is the only
+  ceiling **(chosen)**; it is a limit of the storage type, not a game cap.
+- **Set** to a value below 0 gives 0 (clamp, like the vitals). Set to a value above the type limit gives the type limit.
+- **Add** (a signed whole number is added to the current level): the result is clamped the same way, so adding a negative number cannot go below
+  0, and adding past the type limit stops at the limit. Add never overflows.
+- A skill read with no stored entry is 0. **(chosen)** Setting a level to 0 stores `0`; an entry is never removed.
+- Nothing raises a level in play (section 8).
+
+### 3.4 Bands
+
+The owner's words: "up to 300 beginner, 300 to 600 expert, 600 and above a great master". "Up to 300" and "300 to 600" share their edges, so the
+boundary rule is **(chosen)**: **300 itself is expert and 600 itself is great master** (a band starts at its lower number; 600 follows the
+owner's "600 and above" exactly). Flagged as Open point 2.
+
+| Band | Level |
+|---|---|
+| beginner | 0 to 299 |
+| expert | 300 to 599 |
+| great master | 600 and above |
+
+A level of 0 is **(chosen)** in the beginner band; no word for it is added, because the owner gave none (Open point 3). Band names are English
+words shown to a person; no band name is stored.
+
+## 4. Mastery
+
+### 4.1 The mastery key
+
+A mastery key is a string naming one command or spell. There is no list of masteries (owner), so **no key is checked against a list**. A valid
+key **(chosen)** is: 1 to 40 characters, lowercase letters, digits and single hyphens between them (`^[a-z0-9]+(-[a-z0-9]+)*$`), for example
+`pick-pocket` or `fireball`. Anything else is refused. When commands or spells are mapped later, the key will be the command word or the spell
+name in that form; that mapping is not decided here (Open point 4).
+
+### 4.2 Stored shape
+
+Field `mastery` **(chosen name)** on the living's document: a document (map) from mastery key to score, the score a whole number (BSON int32).
+A mastery with no stored entry is not started and reads 0. Omitted when empty.
+
+```
+{ _id: "...", PlayerName: "Brand", ...,
+  mastery: { "pick-pocket": 1000, "lock-pick": 140 } }
+```
+
+### 4.3 Number rules
+
+- A score is a whole number from **0 to 1000**. 1000 is fully mastered (owner).
+- **Set** and **add** clamp to 0..1000 exactly as skills clamp to their range, with 1000 as the upper edge.
+- **Active** means a score **below 1000**; 1000 is mastered and no longer active (owner: it "drops out of that count"). Nothing counts active
+  masteries yet: the limit is deferred (section 8). By this definition a mastery never started (score 0) is also below 1000; whether that
+  counts as "in progress" for the later limit is not decided (Open point 6).
+- Nothing raises a score in play.
+
+## 5. Knowledge
+
+### 5.1 The item
+
+A knowledge item has:
+
+- **`guid`**: its identifier. The repo has two forms: entity ids are ObjectId strings (`MUD.Data/Entity.cs`), and the one real `Guid` in the repo
+  (`ModuleRegistry`) is written `Guid.NewGuid().ToString("N")`: 32 lowercase hex digits, no hyphens. **(chosen)** The knowledge guid is that
+  form: a string of exactly 32 lowercase hex digits. The owner said "GUID", so a real Guid, not an ObjectId, is the reading. Anything else is
+  refused.
+- **`tags`**: one or more pairs of a tag and an amount.
+  - A **tag** is a plain string with no fixed list (owner). The repo's other free-text keys are lowercase with no spaces (room, item and area
+    keys `^[a-z0-9_]+$`). **(chosen)** A tag uses the same grammar as a mastery key (4.1): 1 to 40 characters, lowercase letters, digits and
+    single hyphens between them, for example `alchemy`. It is stored as given; there is no list to look it up in.
+  - An **amount** is a whole number of **1 or more** (owner's example: 10 points of alchemy). Its type is int32, so the largest amount is
+    2147483647 **(chosen, the type's limit)**.
+  - An item carries **several pairs** (owner). **(chosen)** A tag appears at most once in an item; the same tag twice is refused.
+  - **(chosen)** An item has at least one pair; an item with none is refused.
+
+### 5.2 Stored shape
+
+Field `knowledge` **(chosen name)** on the **player's** document: a list of items, in the order they were added, each
+`{ guid, tags }` with `tags` a document (map) from tag to amount. Omitted when empty.
+
+```
+{ _id: "...", PlayerName: "Brand", ...,
+  knowledge: [
+    { guid: "3f2a9c1e5b7d4a0e8c6f1d2b9a4e7c30", tags: { "alchemy": 10 } },
+    { guid: "b81d0e47c2a94f3a95e6d7c1f0a2b3c4", tags: { "alchemy": 5, "herbs": 12 } }
+  ] }
+```
+
+### 5.3 Rules
+
+- **Add an item**: refused, with nothing changed, when the guid is already in the player's list. **Refused, not merged**: the amounts of the
+  second item are not added to the first, and a changed set of tags under the same guid does not replace it (owner: added only once). Refused
+  also for a guid, tag or amount that breaks 5.1. Otherwise the item is appended.
+- **(chosen)** An amount below 1 is **refused, not clamped**. Clamping 0 up to 1 would hand out knowledge nobody gave. This is the one place the
+  spec does not clamp (Open point 7).
+- There is no remove and no edit of an item: the owner described only adding.
+- **Total for a tag**: the sum, over every item of the player, of the amount that item carries for that tag; an item without the tag adds
+  nothing; a tag no item carries totals 0. Example above: `alchemy` = 10 + 5 = 15, `herbs` = 12, `metallurgy` = 0. The total is derived each time
+  it is asked and **not stored**. It is read as a 64-bit number so a sum of int32 amounts cannot overflow.
+- Tags are compared exactly (they are stored in the one lowercase form).
+
+## 6. How stored documents load
+
+- A document without `skills`, `mastery` or `knowledge` loads with them empty: every skill level 0, every mastery 0, no knowledge. Every
+  existing stored player and NPC has none of them, and they load unchanged. A stored null reads as empty too (as `KnownCommands` does). No
+  migration is needed and nothing is written until a value is set.
+- `BsonIgnoreExtraElements` is unchanged. An NPC document carrying a `knowledge` element ignores it.
+- A stored value outside its range loads clamped into the range by section 3.3 or 4.3 **(chosen)**: the setters clamp, as the vitals do.
+  Nothing more is checked at load.
+- No stored field is renamed or removed, so the previous build reads a new document by ignoring the new fields.
+
+## 7. What this card changes
+
+Only `specs/SKILLS.md` and one link in `specs/LIVING_STATS.md`. No code, no tests, no stored field, no behaviour.
+
+## 8. Deferred (owner)
+
+- **The mastery limit**: how many masteries a living may have in progress at once, and 1000 dropping a mastery out of that count. No number was
+  given. Not built.
+- **Prerequisites** between masteries (the lock picking / pick pocketing example). No list of masteries exists. Not built.
+- **Gaining**: no way for skill levels, mastery scores or knowledge to be gained in play.
+- **Display**: no command shows skills, mastery or knowledge; `score` is unchanged. The concierge will ask the owner.
+- **Granting**: how a living is given knowledge or training. The concierge will ask the owner.
+- **Weapons using skills**: weapons will use some combination of the combat skills when fighting; the attack roll, Fight and Blow are not touched.
+- **Books** carrying knowledge by guid.
+- Also not built, by the owner's list: a website page, admin API fields.
+
+## 9. Open points
+
+1. **Website player editor.** Should skills and mastery (and knowledge) appear in the website's player editor and the admin API? The owner said
+   no website page and no admin API fields for these cards. Left out; the shapes above can be carried later.
+2. **Band boundaries.** "up to 300", "300 to 600" and "600 and above" overlap at the edges. Section 3.4 chose: 0 to 299 beginner, 300 to 599
+   expert, 600 and above great master. If the owner meant 300 as beginner, the table moves by one.
+3. **A word for level 0.** None given. Level 0 is in the beginner band and has no word; a word such as "untrained" would be added only if the owner wants one.
+4. **What a mastery key is when commands are mapped.** Whether it is the command word, a spell name or a separate id is open until the owner
+   lists the masteries. Section 4.1 only fixes what a valid string looks like.
+5. **Knowledge on NPCs.** Section 2 follows the owner's "player object". If NPCs should hold knowledge it moves to `Living`.
+6. **Is mastery 0 "in progress"?** "Active" is defined as below 1000 (the card's words), which includes 0. The owner may mean only masteries
+   begun (above 0). Moot until the limit is built.
+7. **Knowledge amounts out of range.** Refused rather than clamped (5.3); the owner's general direction in these cards is to clamp.
+8. **Tag and key grammar.** Lowercase letters, digits and hyphens, up to 40 characters, is a choice (the repo's keys use underscores; the owner's
+   skill examples use hyphens). If the owner wants spaces or capitals in tags, the stored form changes.
+9. **Items with no tags and the same tag twice** are refused (5.1). Not the owner's words.
+10. **Closed skill list.** Unknown skill keys are refused (3.1); the owner said "for now only these".
