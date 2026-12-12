@@ -8,6 +8,7 @@ using MUD.CoreApi;
 using MUD.Core.Commands;
 using MUD.Core.Events;
 using MUD.Core.Formatting;
+using MUD.Core.Skills;
 using MUD.Core.Wounds;
 
 namespace MUD.Core.GameObjects
@@ -73,6 +74,17 @@ namespace MUD.Core.GameObjects
         [BsonElement("wounds")]
         public List<Wound> Wounds { get { return _wounds ?? (_wounds = new List<Wound>()); } set { _wounds = value; } }
         private List<Wound> _wounds;
+
+        // ---- Skills (specs/SKILLS.md) ----
+        // The eight combat skill levels. Stored as the document "skills" (skill key to level), omitted when none was given; a stored
+        // document without it, or with null, loads empty and every skill reads 0.
+        [BsonIgnore]
+        public SkillLevels Skills { get { return _skills ?? (_skills = new SkillLevels()); } }
+        private SkillLevels _skills;
+
+        [BsonElement("skills")]
+        public Dictionary<string, int> StoredSkills { get { return Skills.ToStored(); } set { _skills = SkillLevels.FromStored(value); } }
+        public bool ShouldSerializeStoredSkills() { return !Skills.IsEmpty; }
 
         private short Vital(short max, Func<WoundType, short> effect)
         {
