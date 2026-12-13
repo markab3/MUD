@@ -1,6 +1,6 @@
 # Skills, mastery and knowledge
 
-Status: **skills (section 3) are built (card 2 of 4, t_b5f91be0). Mastery (section 4) is built (card 3 of 4, t_eb0a8181). Knowledge (section 5) is spec only.** Card 4 (knowledge) builds it.
+Status: **skills (section 3) are built (card 2 of 4, t_b5f91be0). Mastery (section 4) is built (card 3 of 4, t_eb0a8181). Knowledge (section 5) is built (card 4 of 4, t_d1a1e831).**
 Written by card t_7adfcac2. Wording marked **(chosen)** is the spec author's decision, not the owner's; everything else is the owner's decision
 or a plain consequence of the repo as it is. Section 9 lists what is unclear.
 
@@ -184,6 +184,8 @@ Card 1 (spec): only `specs/SKILLS.md` and a link in `specs/LIVING_STATS.md`.
 Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eight skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
 
 Card 3 (mastery), in `MUD.Core/Mastery/`: `MasteryKey` (`IsValid(key)`, the form of 4.1) and `MasteryScores` (a living's scores: `Get`, `Set`, `Add`, `IsMastered`, `ActiveCount`, and the stored form). `Living.Mastery` is the `MasteryScores`; `Living.StoredMastery` is the stored `mastery` document (omitted when empty; null or missing loads empty). Nothing calls set or add in play. Tests: `MUD.Tests/MasteryTests.cs`.
+
+Card 4 (knowledge), in `MUD.Core/Knowledge/`: `KnowledgeItem` (a guid and its tags; also the stored form), `KnowledgeList` (the player's items: `Add(guid, tag and amount pairs)`, `Contains`, `Count`, `Total(tag)` as a 64-bit number, and the stored form) and `KnowledgeResult` (what an add did, in the style of `EquipResult`: an outcome `Added`, `GuidInvalid`, `GuidAlreadyAdded`, `NoTags`, `TagInvalid`, `TagRepeated` or `AmountInvalid`, plus `Added` and, for a refusal, a plain `Refusal` sentence). `Player.Knowledge` is the `KnowledgeList`; `Player.StoredKnowledge` is the stored `knowledge` list (omitted when empty; null or missing loads empty). A save writes it with the other fields because `Player.SavedFields` sets every field except `_id`. The tag grammar is `MasteryKey`'s. An add is refused (nothing changes) for every breach of 5.1 and 5.3; a stored item that breaks the rules or repeats a guid is ignored at load. NPCs have no knowledge. Nothing calls `Add` in play. Tests: `MUD.Tests/KnowledgeTests.cs`.
 
 ## 8. Deferred (owner)
 
