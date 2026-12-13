@@ -158,7 +158,7 @@ How behaviour is attached today:
   subset of `AllCommands` named by the living's list, and never through `DefaultCommands`, `CreatorCommands` or `AdminCommands`.
   Creators and admins are treated like everyone else: they type a learned command only when they know it. Anyone else gets `Command not
   recognized.`
-- `commands` lists the living's own list under "Known Commands" and the Default, Creator and Admin commands as before. `help <word>` resolves
+- `commands` lists the living's own list first, under "Learned Commands", each word with its mastery score (`hide (340/1000)`, `hide (mastered)` at 1000, `(0/1000)` with no mastery entry; specs/SKILLS.md 4.4), then the Item, Default, Creator and Admin commands as before. `help <word>` resolves
   the word through `ResolveCommand`, so a learned command the living does not know answers exactly as an unknown word (nothing is said).
 - `teach <player name> <command word>` (`Commands/Creator/TeachCommand.cs`, creator role) teaches an online player: refusals are `<name> is not
   online. Only online players can be taught.` and `There is no learned command called <word>.`; a word already known says `<name> already knows

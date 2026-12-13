@@ -143,6 +143,16 @@ A mastery with no stored entry is not started and reads 0. Omitted when empty.
 - Add bounds the added amount to the range before summing, so no amount can overflow.
 - Nothing raises a score in play.
 
+### 4.4 Display: learned commands in `commands`
+
+The `commands` command (`MUD.Core/Commands/Player/CommandsCommand.cs`) lists the issuer's learned commands (`Living.KnownCommands`) FIRST, before
+Item, Default, Creator and Admin commands, under the heading `Learned Commands` **(chosen: the owner's word; it was `Known Commands`)**. Each word is
+shown with its mastery score out of 1000, `hide (340/1000)`, or `hide (mastered)` at 1000 **(owner's examples)**, in the order taught, in the
+usual list form (`GetListText`): `hide (340/1000) and pick-pocket (mastered)`. The mastery key is read as the command word itself, so a learned
+command with no mastery entry shows `(0/1000)`. A mastery entry whose key is not one of the living's known commands is not shown (only learned
+commands are listed here). A living with no learned commands gets no such section. Every other section and its order is unchanged, and `help <word>`
+is unchanged. Nothing gains or limits mastery. Tests: `MUD.Tests/LearnedCommandTests.cs`.
+
 ## 5. Knowledge
 
 ### 5.1 The item
@@ -216,7 +226,7 @@ Card 4 (knowledge), in `MUD.Core/Knowledge/`: `KnowledgeItem` (a guid and its ta
   given. Not built.
 - **Prerequisites** between masteries (the lock picking / pick pocketing example). No list of masteries exists. Not built.
 - **Gaining**: no way for skill levels, mastery scores or knowledge to be gained in play.
-- **Display of mastery and knowledge**: no command shows them; `score` is unchanged. The concierge will ask the owner. (Skills are shown by `skills`, 3.5.)
+- **Display of mastery and knowledge**: mastery is shown only for learned commands, in `commands` (4.4); nothing else shows mastery or knowledge; `score` is unchanged. The concierge will ask the owner. (Skills are shown by `skills`, 3.5.)
 - **Granting**: how a living is given knowledge or training. The concierge will ask the owner.
 - **Weapons using skills**: weapons will use some combination of the combat skills when fighting; the attack roll, Fight and Blow are not touched.
 - **Books** carrying knowledge by guid.
