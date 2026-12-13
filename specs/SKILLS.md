@@ -1,6 +1,6 @@
 # Skills, mastery and knowledge
 
-Status: **spec only (card 1 of 4). Nothing here is built.** Cards 2 (skills), 3 (mastery) and 4 (knowledge) build it, in that merge order.
+Status: **skills (section 3) are built (card 2 of 4, t_b5f91be0). Mastery (section 4) and knowledge (section 5) are spec only.** Cards 3 (mastery) and 4 (knowledge) build them, in that merge order.
 Written by card t_7adfcac2. Wording marked **(chosen)** is the spec author's decision, not the owner's; everything else is the owner's decision
 or a plain consequence of the repo as it is. Section 9 lists what is unclear.
 
@@ -174,9 +174,11 @@ Field `knowledge` **(chosen name)** on the **player's** document: a list of item
   Nothing more is checked at load.
 - No stored field is renamed or removed, so the previous build reads a new document by ignoring the new fields.
 
-## 7. What this card changes
+## 7. What is built
 
-Only `specs/SKILLS.md` and one link in `specs/LIVING_STATS.md`. No code, no tests, no stored field, no behaviour.
+Card 1 (spec): only `specs/SKILLS.md` and a link in `specs/LIVING_STATS.md`.
+
+Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eight skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
 
 ## 8. Deferred (owner)
 
