@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using MUD.Core.Knowledge;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
@@ -55,6 +57,17 @@ namespace MUD.Core.GameObjects
         public string SelectedTerm { get; set; }
 
         public bool Retired { get; set; }
+
+        // ---- Knowledge (specs/SKILLS.md section 5) ----
+        // Items with a guid and tag and amount pairs, added once each. Stored as the list "knowledge", omitted when empty; a stored
+        // document without it, or with null, loads empty. Players only. A save writes it with the other fields (SavedFields).
+        [BsonIgnore]
+        public KnowledgeList Knowledge { get { return _knowledge ?? (_knowledge = new KnowledgeList()); } }
+        private KnowledgeList _knowledge;
+
+        [BsonElement("knowledge")]
+        public List<KnowledgeItem> StoredKnowledge { get { return Knowledge.ToStored(); } set { _knowledge = KnowledgeList.FromStored(value); } }
+        public bool ShouldSerializeStoredKnowledge() { return !Knowledge.IsEmpty; }
 
         // Core is the only writer of the player document (D30), so the live object is the truth and a save writes every field
         // except the immutable _id.
