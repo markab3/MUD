@@ -8,6 +8,7 @@ using MUD.CoreApi;
 using MUD.Core.Commands;
 using MUD.Core.Events;
 using MUD.Core.Formatting;
+using MUD.Core.Mastery;
 using MUD.Core.Skills;
 using MUD.Core.Wounds;
 
@@ -85,6 +86,17 @@ namespace MUD.Core.GameObjects
         [BsonElement("skills")]
         public Dictionary<string, int> StoredSkills { get { return Skills.ToStored(); } set { _skills = SkillLevels.FromStored(value); } }
         public bool ShouldSerializeStoredSkills() { return !Skills.IsEmpty; }
+
+        // ---- Mastery (specs/SKILLS.md section 4) ----
+        // Mastery scores, 0 to 1000 per mastery key. Stored as the document "mastery" (key to score), omitted when none was given;
+        // a stored document without it, or with null, loads empty and every mastery reads 0.
+        [BsonIgnore]
+        public MasteryScores Mastery { get { return _mastery ?? (_mastery = new MasteryScores()); } }
+        private MasteryScores _mastery;
+
+        [BsonElement("mastery")]
+        public Dictionary<string, int> StoredMastery { get { return Mastery.ToStored(); } set { _mastery = MasteryScores.FromStored(value); } }
+        public bool ShouldSerializeStoredMastery() { return !Mastery.IsEmpty; }
 
         private short Vital(short max, Func<WoundType, short> effect)
         {

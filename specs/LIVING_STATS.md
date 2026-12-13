@@ -42,7 +42,7 @@ default maximum of 1000; experience is a `long`; the six ability scores are byte
   property carries `[BsonDefaultValue]`. Extra elements are still ignored (`BsonIgnoreExtraElements`, unchanged).
 - The Admin API and the website do not carry these fields yet; showing them on the Character page and in the player editor is follow-up work.
 
-Skills, mastery and knowledge (numbers a living has that are not vitals or ability scores) are specified in specs/SKILLS.md. The eight combat skills are built: `Living.Skills` (`SkillLevels`), stored as the optional document `skills` (skill key to int32 level, omitted when none was given). Mastery and knowledge are not built yet.
+Skills, mastery and knowledge (numbers a living has that are not vitals or ability scores) are specified in specs/SKILLS.md. The eight combat skills are built: `Living.Skills` (`SkillLevels`), stored as the optional document `skills` (skill key to int32 level, omitted when none was given). Mastery is built: `Living.Mastery` (`MasteryScores`), stored as the optional document `mastery` (mastery key to int32 score 0..1000, omitted when none was given), with the active count (keys above 0 and below 1000) and a mastered query (1000); no limit or prerequisite is enforced. Knowledge is not built yet.
 
 ## Guild
 

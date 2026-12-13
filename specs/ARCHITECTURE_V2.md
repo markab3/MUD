@@ -95,7 +95,7 @@ MUD.Data.Entity            string Id (Mongo _id), Clone<T>()               MUD.D
 ```
 
 Vitals and conditions: `Living` stores MaxHealth, MaxStamina, MaxAlacrity (Max 1..1000, default 1000), Experience (long), six
-ability scores (byte, default 10) its active wounds (`wounds`: a list of `{ type, remaining }`) and its eight combat skill levels (`skills`: `Living.Skills`, a `SkillLevels` in `MUD.Core/Skills/`; a level is 0 or more with no cap in the data, `SkillBand.ForLevel` gives the band word; specs/SKILLS.md). Health, Stamina and Alacrity are
+ability scores (byte, default 10) its active wounds (`wounds`: a list of `{ type, remaining }`) and its eight combat skill levels (`skills`: `Living.Skills`, a `SkillLevels` in `MUD.Core/Skills/`; a level is 0 or more with no cap in the data, `SkillBand.ForLevel` gives the band word; specs/SKILLS.md) and its mastery scores (`mastery`: `Living.Mastery`, a `MasteryScores` in `MUD.Core/Mastery/`; a score is 0 to 1000, 1000 is mastered, `ActiveCount` counts keys above 0 and below 1000; no limit is enforced). Health, Stamina and Alacrity are
 derived when read: the Max minus the effects of the active wounds (types from the `wound_type` library, `WoundLibrary`), within 0..Max, never
 stored. The wound clock ages the wounds each heartbeat (`Living.AgeWounds`): a player in `DoHeartbeat`, an NPC through `World.WoundedNpcs`
 (see below). No death, exhaustion, stun or unconsciousness behaviour exists yet.

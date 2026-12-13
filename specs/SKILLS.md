@@ -1,6 +1,6 @@
 # Skills, mastery and knowledge
 
-Status: **skills (section 3) are built (card 2 of 4, t_b5f91be0). Mastery (section 4) and knowledge (section 5) are spec only.** Cards 3 (mastery) and 4 (knowledge) build them, in that merge order.
+Status: **skills (section 3) are built (card 2 of 4, t_b5f91be0). Mastery (section 4) is built (card 3 of 4, t_eb0a8181). Knowledge (section 5) is spec only.** Card 4 (knowledge) builds it.
 Written by card t_7adfcac2. Wording marked **(chosen)** is the spec author's decision, not the owner's; everything else is the owner's decision
 or a plain consequence of the repo as it is. Section 9 lists what is unclear.
 
@@ -114,9 +114,12 @@ A mastery with no stored entry is not started and reads 0. Omitted when empty.
 
 - A score is a whole number from **0 to 1000**. 1000 is fully mastered (owner).
 - **Set** and **add** clamp to 0..1000 exactly as skills clamp to their range, with 1000 as the upper edge.
-- **Active** means a score **below 1000**; 1000 is mastered and no longer active (owner: it "drops out of that count"). Nothing counts active
-  masteries yet: the limit is deferred (section 8). By this definition a mastery never started (score 0) is also below 1000; whether that
-  counts as "in progress" for the later limit is not decided (Open point 6).
+- **Active** (in progress) means started and not complete: a score **above 0 and below 1000** **(chosen reading)**. 1000 is mastered and no
+  longer active (owner: it "drops out of that count"); a score of 0 is not started and is not active. The **active count** is the number of
+  keys that are active. It is derived each time it is asked and not stored. Built as `MasteryScores.ActiveCount`; `MasteryScores.IsMastered(key)`
+  says whether a key is at 1000. Nothing enforces a limit or a prerequisite: the limit is deferred (section 8).
+- A key that breaks 4.1 is refused by set and add (they return false, nothing changes). A stored key that breaks 4.1 is ignored at load.
+- Add bounds the added amount to the range before summing, so no amount can overflow.
 - Nothing raises a score in play.
 
 ## 5. Knowledge
@@ -180,6 +183,8 @@ Card 1 (spec): only `specs/SKILLS.md` and a link in `specs/LIVING_STATS.md`.
 
 Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eight skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
 
+Card 3 (mastery), in `MUD.Core/Mastery/`: `MasteryKey` (`IsValid(key)`, the form of 4.1) and `MasteryScores` (a living's scores: `Get`, `Set`, `Add`, `IsMastered`, `ActiveCount`, and the stored form). `Living.Mastery` is the `MasteryScores`; `Living.StoredMastery` is the stored `mastery` document (omitted when empty; null or missing loads empty). Nothing calls set or add in play. Tests: `MUD.Tests/MasteryTests.cs`.
+
 ## 8. Deferred (owner)
 
 - **The mastery limit**: how many masteries a living may have in progress at once, and 1000 dropping a mastery out of that count. No number was
@@ -202,8 +207,8 @@ Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eight skills as named insta
 4. **What a mastery key is when commands are mapped.** Whether it is the command word, a spell name or a separate id is open until the owner
    lists the masteries. Section 4.1 only fixes what a valid string looks like.
 5. **Knowledge on NPCs.** Section 2 follows the owner's "player object". If NPCs should hold knowledge it moves to `Living`.
-6. **Is mastery 0 "in progress"?** "Active" is defined as below 1000 (the card's words), which includes 0. The owner may mean only masteries
-   begun (above 0). Moot until the limit is built.
+6. **Is mastery 0 "in progress"?** Section 4.3 reads "in progress" as started and not complete (above 0, below 1000). If the owner wants a
+   key that is stored at 0 to count, the reading changes. Moot until the limit is built.
 7. **Knowledge amounts out of range.** Refused rather than clamped (5.3); the owner's general direction in these cards is to clamp.
 8. **Tag and key grammar.** Lowercase letters, digits and hyphens, up to 40 characters, is a choice (the repo's keys use underscores; the owner's
    skill examples use hyphens). If the owner wants spaces or capitals in tags, the stored form changes.
