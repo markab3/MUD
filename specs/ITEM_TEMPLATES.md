@@ -115,7 +115,7 @@ new template picks its area from the area dropdown (`ListAreas`) and types only 
 
 - Admin rpcs (`ListItemTemplates` with an optional area filter, `Get`, `Create`, `Update`, `Delete`) for a creator or admin, audited first; see
   specs/ADMIN_API.md "Item templates". The website is `/creator/items` and `/creator/items/edit`; see specs/WEB.md "Item templates pages".
-- Nothing is seeded automatically.
+- Nothing is seeded automatically, except the weapon templates below.
 - No new behaviors, and no new command classes: `clone` (below) is the existing stub; `proto` is still an empty stub.
 
 ## References (card t_0c2a2723)
@@ -146,6 +146,45 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
 - **Out of scope: refreshing.** Nothing re-copies a template into existing rewards. The only way today is to re-import the area file (which
   takes the template as it is). An `update`-style refresh of stale copies (like `update` for generated features) is a separate card
   (filed as a backlog card, see the card's report).
+
+## Weapon templates
+
+Owner request 2026-12-12: basic weapon templates in the default area, one for each combination of a handling skill and a damage skill (the
+eight skills of specs/SKILLS.md). The decisions are the card's reading (t_3bbed7c8); the owner can change any.
+
+- **Repo data.** `MUD.Core/ItemTemplates/weapon-templates.json` (embedded, stored shape, section `itemTemplates`). `WeaponTemplateSeeder`
+  (MUD.Core/ItemTemplates) inserts each template with the stamp `startup`, logs one line per template, and runs in `World.PrepareDefaultArea`
+  right after the default area record is ensured.
+- **Seed once per id.** An existing template is never overwritten, and a template that was seeded once is never seeded again, so one the owner
+  deletes stays deleted. The seeded ids are remembered in the document `weapon_templates` (field `seeded`, a list of ids) of the library meta
+  collection (`terrain_meta`, next to the document `library`). A template that existed before the first run is left alone and counts as seeded.
+- **Skill pair (placeholder).** Each template's `components` holds `{ "weaponSkills": { "handling": "<small|one-handed|two-handed|polearm>",
+  "damage": "<piercing|slashing|cleaving|blunt>" } }` (stored skill keys). Nothing reads it; the later weapon-skills card replaces it.
+- **Hands.** Small and One-Handed 1; Two-Handed and Polearm 2 (the reading that a polearm is held in both hands). Not wearable.
+- **Wounds.** Three bands each, part `any`, scratch / gash / nasty_slash (a hit below 30 is a miss, so bands start at 30). There is no bruise
+  or puncture wound type, so blunt and piercing weapons wound as scratch, gash or slash with those messages.
+
+| id | handling / damage | hands | weight (0.1 oz) | bands: scratch / gash / nasty_slash |
+|---|---|---|---|---|
+| `default.stiletto` | small / piercing | 1 | 60 | 30-60 / 61-90 / 91-100 |
+| `default.hunting_knife` | small / slashing | 1 | 100 | 30-60 / 61-90 / 91-100 |
+| `default.cleaver` | small / cleaving | 1 | 240 | 30-60 / 61-90 / 91-100 |
+| `default.cosh` | small / blunt | 1 | 120 | 30-60 / 61-90 / 91-100 |
+| `default.rapier` | one-handed / piercing | 1 | 320 | 30-50 / 51-70 / 71-100 |
+| `default.sabre` | one-handed / slashing | 1 | 400 | 30-50 / 51-70 / 71-100 |
+| `default.bearded_axe` | one-handed / cleaving | 1 | 480 | 30-50 / 51-70 / 71-100 |
+| `default.mace` | one-handed / blunt | 1 | 560 | 30-50 / 51-70 / 71-100 |
+| `default.estoc` | two-handed / piercing | 2 | 560 | 30-45 / 46-60 / 61-100 |
+| `default.greatsword` | two-handed / slashing | 2 | 800 | 30-45 / 46-60 / 61-100 |
+| `default.great_axe` | two-handed / cleaving | 2 | 1120 | 30-45 / 46-60 / 61-100 |
+| `default.maul` | two-handed / blunt | 2 | 1600 | 30-45 / 46-60 / 61-100 |
+| `default.spear` | polearm / piercing | 2 | 640 | 30-48 / 49-64 / 65-100 |
+| `default.glaive` | polearm / slashing | 2 | 960 | 30-48 / 49-64 / 65-100 |
+| `default.lochaber_axe` | polearm / cleaving | 2 | 1120 | 30-48 / 49-64 / 65-100 |
+| `default.polehammer` | polearm / blunt | 2 | 1200 | 30-48 / 49-64 / 65-100 |
+
+Not verified: the live database (the Mongo repositories were not run; the tests use in-memory fakes). The owner sees the templates on the item
+templates page after the next deploy.
 
 ## Open questions
 

@@ -987,6 +987,7 @@ namespace MUD.Core
             {
                 
                 MUD.Core.Areas.DefaultArea.Ensure(_serviceProvider.GetService<IAreaRepository>(), Console.WriteLine);
+                MUD.Core.ItemTemplates.WeaponTemplateSeeder.Run(_serviceProvider.GetService<IItemTemplateRepository>(), _serviceProvider.GetService<ILibraryMetaRepository>(), MUD.Core.ItemTemplates.WeaponTemplateSeeder.ReadEmbedded(), Console.WriteLine);
                 if (!string.IsNullOrWhiteSpace(_settings.StartRoomKey))
                 {
                     var rooms = GetRoomRepository();
