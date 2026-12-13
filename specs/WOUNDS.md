@@ -159,6 +159,7 @@ Collection **(chosen)** `wound_type`, one document per type.
 |---|---|
 | `id` (`_id`) | string, never changes; the seed ids of section 2 |
 | `name` | display name |
+| `damageType` | string, required, lower case, letters, digits and `_`, at most 30; no fixed list (section 11c). Absent in a record stored before it existed |
 | `health`, `fatigue`, `alacrity` | the effects, integers; a negative number lowers the vital; default 0 |
 | `duration` | heartbeats the wound lasts when inflicted, 1 or more |
 | `perHeartbeat` | optional id of another wound type added each heartbeat while this wound lasts (the bleed); absent = none |
@@ -346,6 +347,83 @@ Not now, by the owner's decision, to be returned to (a parked card exists):
   type>.`, the one wounded the type's `inflictedTarget` text and the rest of the room the `inflictedRoom` text. The wound type is its id or its
   name, either of which may be several words; an unknown type is refused (`There is no wound type '<text>'.`) and so is an unknown living. The same
   type can be given again and stacks. It does not save the player: the wounds are stored with the next save.
+
+## 11c. Damage types (card t_46fa41ca)
+
+Owner request (2026-12-13): "Wounds should be associated with a damage type - just keep damage type a string for now though. Make at least 4 wounds
+for each damage type. One very small, one that's small but a step up, one that is a serious wound that would probably kill if not treated, and one
+catastrophic."
+
+**The field.** Every wound type has `damageType` (stored field, `WoundType.DamageType`, admin `damage_type`): a plain string, stored lower case, letters,
+digits and underscores, at most 30 characters, required. It is NOT an enum and there is no registry and no fixed list in code; the owner said keep it a
+string for now. A record stored before the field existed reads as an empty string. Nothing in combat, `condition`, `score` or the weapon templates reads it.
+
+**Which damage types (concierge's reading, the owner named no list).** The four damage skills of specs/SKILLS.md: `piercing`, `slashing`, `cleaving`,
+`blunt`. `scratch`, `gash` and `nasty_slash` are `slashing` (very small, small, serious). `blood_loss` is `bleeding` (concierge's reading: it is only ever
+applied by another wound, never by a weapon; **flagged for the owner**). The new secondary `internal_injury` is `blunt` (the same kind of reading as
+`blood_loss` for the cleaving, piercing and slashing wounds, but its parent is blunt, so it carries its parent's type; flagged for the owner).
+
+**The tiers.** The tier is NOT stored (the owner asked for no tier field): the tests name the four ids of each damage type (`WoundDamageTypeTests.Tiers`)
+and assert each tier's numbers from the data. The table is the spec of those ids.
+
+**Every number below is chosen, owner may change** (the owner gave no numbers; the existing `scratch`, `gash`, `nasty_slash` and `blood_loss` are
+unchanged). The scale is 0..1000, durations are heartbeats (2 seconds each).
+
+### The peak arithmetic
+
+The stacking rule is section 5: each heartbeat a wound with a per-heartbeat type adds one wound of that type with its full duration, and the secondary is not
+aged in the heartbeat it was added. A parent of duration D adds a secondary of duration S on each of its D heartbeats. The first secondary is removed in
+heartbeat S + 1 (added in heartbeat 1, not aged then, aged in heartbeats 2..S+1), so while D >= S + 1 at most S secondaries are active at once, reached after
+heartbeat S, and the parent is still present then. **Peak combined health loss = the parent's health + S x the secondary's health** (taken with the signs
+dropped); fatigue and alacrity are not part of the peak. Here S = 15 for every secondary and D is 20 or 25, so the peak is reached with 15 secondaries.
+The test `ThePeaks_ComputedFromTheData_ByTheRealWoundClock_AreTheOnesTheSpecTableStates` computes the peak with `Living.AddWound` and `Living.AgeWounds`
+from the shipped data and checks it against this table.
+
+Aims chosen from the owner's words: serious = peak 700 to 1000 ("would probably kill if not treated": nothing treats wounds yet, they only run out);
+catastrophic = immediate loss near or above 800 and a peak above 1000 (kills quickly). Health 0 is death and a living starts with 1000.
+
+### The table
+
+| id | name | damage type | tier | health | fatigue | alacrity | duration | each heartbeat applies | peak health loss |
+|---|---|---|---|---|---|---|---|---|---|
+| `prick` | prick | piercing | very small | -15 | 0 | 0 | 10 | nothing | 15 |
+| `puncture` | puncture | piercing | small | -100 | -40 | 0 | 40 | nothing | 100 |
+| `deep_stab` | deep stab | piercing | serious | -350 | 0 | 0 | 20 | `blood_loss` | 350 + 15 x 30 = **800** |
+| `impalement` | impalement | piercing | catastrophic | -850 | 0 | 0 | 25 | `blood_loss` | 850 + 15 x 30 = **1300** |
+| `scratch` | scratch | slashing | very small | -10 | 0 | 0 | 15 | nothing | 10 |
+| `gash` | gash | slashing | small | -100 | -50 | 0 | 45 | nothing | 100 |
+| `nasty_slash` | nasty slash | slashing | serious | -300 | 0 | 0 | 20 | `blood_loss` | 300 + 15 x 30 = **750** |
+| `savage_slash` | savage slash | slashing | catastrophic | -800 | 0 | 0 | 20 | `blood_loss` | 800 + 15 x 30 = **1250** |
+| `chip` | chip | cleaving | very small | -20 | 0 | 0 | 10 | nothing | 20 |
+| `chop` | chop | cleaving | small | -120 | -60 | 0 | 45 | nothing | 120 |
+| `deep_chop` | deep chop | cleaving | serious | -400 | 0 | 0 | 20 | `blood_loss` | 400 + 15 x 30 = **850** |
+| `cleave` | cleave | cleaving | catastrophic | -900 | 0 | 0 | 20 | `blood_loss` | 900 + 15 x 30 = **1350** |
+| `bruise` | bruise | blunt | very small | -12 | 0 | 0 | 12 | nothing | 12 |
+| `contusion` | contusion | blunt | small | -80 | -80 | -20 | 50 | nothing | 80 |
+| `crushed_ribs` | crushed ribs | blunt | serious | -300 | -100 | -50 | 20 | `internal_injury` | 300 + 15 x 35 = **825** |
+| `pulverized` | pulverized | blunt | catastrophic | -800 | -200 | -100 | 20 | `internal_injury` | 800 + 15 x 35 = **1325** |
+| `blood_loss` | blood loss | bleeding | secondary (not a tier) | -30 | -40 | 0 | 15 | nothing | |
+| `internal_injury` | internal injury | blunt | secondary (not a tier) | -35 | -50 | -10 | 15 | nothing | |
+
+Every number in the table marked "chosen, owner may change" except the existing `scratch`, `gash`, `nasty_slash` and `blood_loss` (unchanged, section 2).
+The blunt wounds hurt fatigue and alacrity more than health, as the owner's concierge suggested; the piercing, cleaving and slashing serious and
+catastrophic wounds bleed through `blood_loss`; the blunt ones through the new `internal_injury`, which is blunt, never inflicted by a weapon band, and
+applies nothing itself (so there is no chain or loop). The texts follow the existing style (`You gash {target}.` / `You are gashed!` / `{target} is gashed.` /
+`Your gash heals.`); `blood_loss` and `internal_injury` have none, as they are added every heartbeat.
+
+**`nasty_slash` is not changed**, although its peak (750, by the same arithmetic) is under the 1000 of a catastrophic wound; it is the owner's
+original serious wound, and the new `savage_slash` is the catastrophic slashing one. The weapon templates (specs/ITEM_TEMPLATES.md) still name only
+`scratch`, `gash` and `nasty_slash`: **none of the 13 new weapon wounds is inflicted by any weapon yet** (the card changes no weapon template).
+
+### The shipped file, the seeder and the one-time backfill
+
+`wound-types.json` carries `damageType` on all 18 types and the 14 new ones (13 new tiered wounds and `internal_injury`). `WoundTypeSeeder` inserts a type
+only when its id has no record, so the 14 new types are inserted at the next start and the four live records stay as stored. Those four have no
+`damageType`, so `WoundDamageTypeBackfill` (`MUD.Core/Wounds/WoundDamageTypeBackfill.cs`, called in `World` right after the seeder) sets ONLY
+`damageType` on each stored wound type that has none, from the shipped file's value for that id, stamped `startup`, and touches nothing else (not the
+version, numbers, name or texts: website edits stay). A stored type with no `damageType` and no entry in the shipped file gets nothing and is logged.
+It is idempotent (a record that has a damage type is not touched). **It is a one-time step: a later card deletes the class and its line in `World`** once
+every live record has a damage type. A type created on the website must have a damage type (required), so no new record lacks one.
 
 ## 12. Open points
 

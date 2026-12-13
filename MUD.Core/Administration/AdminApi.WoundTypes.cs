@@ -21,6 +21,7 @@ namespace MUD.Core.Administration
         public const string WoundTypeNothingChangedMessage = "Nothing was changed.";
         public const string WoundTypeEntity = "wound_type";
         public const int MaxWoundTypeName = 64;
+        public const int MaxWoundDamageType = 30;
 
         private readonly IWoundTypeRepository _woundTypes;
         private readonly WoundLibrary _woundLibrary;
@@ -94,7 +95,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "name", "health", "fatigue", "alacrity", "duration", "perHeartbeat", "messages" })
+                foreach (string field in new[] { "name", "damageType", "health", "fatigue", "alacrity", "duration", "perHeartbeat", "messages" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -180,6 +181,12 @@ namespace MUD.Core.Administration
             if (name.Length == 0) { errors.Add(AdminPlayerValidator.Error("Name", "The name is required.")); }
             else if (name.Length > MaxWoundTypeName) { errors.Add(AdminPlayerValidator.Error("Name", "The name is at most " + MaxWoundTypeName + " characters.")); }
 
+            string damageType = (record.DamageType ?? string.Empty).Trim().ToLowerInvariant();
+            if (damageType.Length == 0) { errors.Add(AdminPlayerValidator.Error("DamageType", "The damage type is required.")); }
+            else if (damageType.Length > MaxWoundDamageType) { errors.Add(AdminPlayerValidator.Error("DamageType", "The damage type is at most " + MaxWoundDamageType + " characters.")); }
+            else if (!damageType.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) { errors.Add(AdminPlayerValidator.Error("DamageType", "The damage type may only use letters, digits and underscores.")); }
+            entry.DamageType = damageType;
+
             entry.Health = Effect(errors, "Health", record.Health);
             entry.Fatigue = Effect(errors, "Fatigue", record.Fatigue);
             entry.Alacrity = Effect(errors, "Alacrity", record.Alacrity);
@@ -234,7 +241,7 @@ namespace MUD.Core.Administration
             {
                 Id = t.Id ?? string.Empty, Name = t.Name ?? string.Empty, Health = t.Health, Fatigue = t.Fatigue, Alacrity = t.Alacrity, Duration = t.Duration,
                 PerHeartbeat = t.PerHeartbeat ?? string.Empty, InflictedActor = t.Messages.InflictedActor, InflictedTarget = t.Messages.InflictedTarget,
-                InflictedRoom = t.Messages.InflictedRoom, Healed = t.Messages.Healed, Version = t.Version,
+                InflictedRoom = t.Messages.InflictedRoom, Healed = t.Messages.Healed, Version = t.Version, DamageType = t.DamageType,
             };
         }
     }

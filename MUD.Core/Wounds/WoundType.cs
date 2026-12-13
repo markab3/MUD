@@ -10,6 +10,7 @@ namespace MUD.Core.Wounds
     public sealed class WoundType : AuthoredEntity
     {
         private string _name = string.Empty;
+        private string _damageType = string.Empty;
         private WoundMessages _messages = new WoundMessages();
 
         [BsonElement("name", Order = 1)]
@@ -36,6 +37,11 @@ namespace MUD.Core.Wounds
 
         [BsonElement("version", Order = 8)]
         public int Version { get; set; } = 1;
+
+        // The kind of damage that causes this wound: a plain lower case string (letters, digits and underscores, at most 30), no fixed list in code
+        // (piercing, slashing, cleaving and blunt for the weapon wounds, bleeding for the bleed). A record stored before the field existed reads as "".
+        [BsonElement("damageType", Order = 9)]
+        public string DamageType { get { return _damageType; } set { _damageType = value ?? string.Empty; } }
     }
 
     // The texts of a wound type. {actor} and {target} stand for the names of the two livings. An empty text is not sent.

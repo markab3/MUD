@@ -284,6 +284,78 @@ public class WoundTypeWebTests
         Assert.Contains("<a class=\"mud-btn mud-btn-block\" id=\"wt-back\" href=\"/creator/wound-types\">Back to the wound types</a>", html);
     }
 
+    // ---- the damage type
+
+    [Fact]
+    public async Task DamageType_List_ShowsItOnTheCard_AndTheLiveFilterMatchesIt()
+    {
+        var core = Core();
+        core.WoundType.WoundTypes["gash"].DamageType = "slashing";
+        core.WoundType.WoundTypes["scratch"].DamageType = "slashing";
+        core.WoundType.WoundTypes["blood_loss"].DamageType = "bleeding";
+        await using var page = await Harness.Page<WoundTypeList>.OpenAsync(core);
+        var html = await page.Html();
+        Assert.Contains("<dt>Damage type</dt><dd>slashing</dd>", html);
+        Assert.Contains("<dt>Damage type</dt><dd>-</dd>", html);   // nasty_slash has none in this fixture
+
+        await page.Settle("BLEED", "ApplyFilterAsync");
+        html = await page.Html();
+        Assert.Contains(">blood loss</strong>", html);
+        Assert.DoesNotContain(">gash</strong>", html);
+        Assert.Contains("1 wound type", html);
+    }
+
+    [Fact]
+    public async Task DamageType_Edit_ShowsATextFieldWithTheValue_Max30()
+    {
+        var core = Core();
+        core.WoundType.WoundTypes["gash"].DamageType = "slashing";
+        await using var page = await Harness.Page<WoundTypeEdit>.OpenAsync(core, Q("gash"));
+        var html = await page.Html();
+        Assert.Contains("<label for=\"wt-damagetype\">Damage type</label>", html);
+        Assert.Matches("<input id=\"wt-damagetype\" value=\"slashing\"[^>]*maxlength=\"30\"", html);
+        await using var fresh = await Harness.Page<WoundTypeEdit>.OpenAsync(Core(), Q());
+        Assert.Matches("<input id=\"wt-damagetype\" value=\"\"", await fresh.Html());
+    }
+
+    [Fact]
+    public async Task DamageType_Edit_SavesItTrimmed_AndCoresSentenceIsShownWhenInvalid()
+    {
+        var core = Core();
+        await using var page = await Harness.Page<WoundTypeEdit>.OpenAsync(core, Q());
+        var p = page.Presenter<WoundTypeEditPresenter>();
+        p.FormId = "thump"; p.FormName = "thump"; p.DamageType = " blunt ";
+        await page.Invoke("SaveAsync");
+        Assert.Equal("blunt", Assert.Single(core.WoundType.WoundTypeSaves).DamageType);
+
+        var bad = Core();
+        bad.WoundType.WoundTypeResult = AdminResult.Invalid;
+        bad.WoundType.WoundTypeErrors.Add(new FieldError { Field = "DamageType", Message = "The damage type is required." });
+        await using var invalid = await Harness.Page<WoundTypeEdit>.OpenAsync(bad, Q());
+        var q = invalid.Presenter<WoundTypeEditPresenter>();
+        q.FormId = "thump"; q.FormName = "thump"; q.DamageType = "";
+        await invalid.Invoke("SaveAsync");
+        var html = await invalid.Html();
+        Assert.Contains("The damage type is required.", html);
+        Assert.Empty(invalid.Nav.Visited);
+    }
+
+    [Fact]
+    public void DamageType_PhoneRules_TheFieldIsAnInputOfTheStyledKind_FullWidthAndAtLeast44px_NoFixedWidth()
+    {
+        var src = Harness.Read("MUD.Web/Components/Pages/WoundTypeEdit.razor");
+        var field = Regex.Match(src, "<div class=\"mud-field\"><label for=\"wt-damagetype\">.*?</div>", RegexOptions.Singleline).Value;
+        Assert.Contains("<input id=\"wt-damagetype\"", field);
+        Assert.DoesNotContain("style=", field);
+        Assert.DoesNotContain("type=\"hidden\"", field);
+        var css = Harness.Read("MUD.Web/wwwroot/css/mobile.css");
+        Assert.Contains("--mud-hit: 44px;", css);
+        Assert.Matches(@"\.mud-btn, [^{]*\binput, select, textarea \{\s*min-height: var\(--mud-hit\)", css);   // every input is 44px high
+        Assert.Contains(".mud-field input { width: 100%; }", css);                                          // fills the column, so no horizontal scroll at 360px
+        Assert.Matches(@"\.mud-field \{ max-width: 100%; \}", css);
+        Assert.DoesNotContain("style=", Harness.Read("MUD.Web/Components/Pages/WoundTypeList.razor"));
+    }
+
     // ---- delete
 
     [Fact]

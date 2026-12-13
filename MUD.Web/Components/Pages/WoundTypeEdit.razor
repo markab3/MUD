@@ -43,6 +43,9 @@ else
                 </div>
                 <div class="mud-field"><label for="wt-name">Name</label>
                     <input id="wt-name" value="@p.FormName" @oninput="e => p.FormName = e.Value?.ToString() ?? string.Empty" maxlength="64" required autocomplete="off" /></div>
+                <div class="mud-field"><label for="wt-damagetype">Damage type</label>
+                    <input id="wt-damagetype" value="@p.DamageType" @oninput="e => p.DamageType = e.Value?.ToString() ?? string.Empty" maxlength="30" required autocomplete="off" autocapitalize="none" spellcheck="false" />
+                    <span class="mud-hint">(lowercase letters, digits and _, at most 30: for example piercing, slashing, cleaving, blunt)</span></div>
                 <div class="mud-field"><label for="wt-duration">Duration (heartbeats)</label>
                     <input id="wt-duration" type="number" inputmode="numeric" min="1" step="1" value="@p.Duration" @oninput="e => p.Duration = e.Value?.ToString() ?? string.Empty" />
                     <span class="mud-hint">(a heartbeat is 2 seconds; the wound heals after this many)</span></div>

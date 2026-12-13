@@ -604,11 +604,11 @@ Policy `CreatorOrAdmin`; all data through `ISeedMapClient` (`ListSeedMaps`, `Get
 The wound library (`specs/WOUNDS.md`), not scoped to an area. Policy `CreatorOrAdmin`; all data through `IWoundTypeClient` (`ListWoundTypes`, `GetWoundType`, `CreateWoundType`, `UpdateWoundType`,
 `DeleteWoundType`). Menu entry **Wound types** in the Creator section (alphabetical, after World).
 
-- **List** `/creator/wound-types` (`WoundTypeList.razor`, `WoundTypeListPresenter`): the help text, a full-width "New wound type" button (`#wt-new`), a live filter (`#wt-filter`, over id and name,
-  client side, with the result count) and one card per type, ordered by id: name, id, effects ("health -100, fatigue -50", only non-zero ones), duration in heartbeats, the type added each heartbeat
+- **List** `/creator/wound-types` (`WoundTypeList.razor`, `WoundTypeListPresenter`): the help text, a full-width "New wound type" button (`#wt-new`), a live filter (`#wt-filter`, over id, name and damage type,
+  client side, with the result count) and one card per type, ordered by id: name, id, damage type ("-" when none), effects ("health -100, fatigue -50", only non-zero ones), duration in heartbeats, the type added each heartbeat
   ("-" for none), version, and "Open <name>" (to `/creator/wound-types/edit?id=<id>`). A notice set by the edit page is shown once.
 - **Edit** `/creator/wound-types/edit` (new) or `?id=<id>` (`WoundTypeEdit.razor`, `WoundTypeEditPresenter`): one page, collapsible `<details>` sections, arrow at the left.
-  *Wound type* (open): the id (typed only for a new type, then read-only), the name, the duration in heartbeats. *Effects* (open): health, fatigue and alacrity (whole numbers, negative lowers the vital)
+  *Wound type* (open): the id (typed only for a new type, then read-only), the name, the *Damage type* text field (`#wt-damagetype`, required, lower case letters, digits and `_`, at most 30; a plain string, no list), the duration in heartbeats. *Effects* (open): health, fatigue and alacrity (whole numbers, negative lowers the vital)
   and the wound added each heartbeat, a native `<select>` ("None" and every other type as "name (id)"; the type itself is not offered). *Texts* (closed): the four texts. *Delete* (existing only, danger):
   a full-width button, `ConfirmDialog` inside the section, and core's refusal text verbatim (it names the wound types and item templates that use the type). The **pinned Save bar** ("Create wound type" /
   "Save wound type") saves; on success the page returns to the list with the notice ("Wound type created." / "Wound type saved." / "Nothing was changed."). No Cancel; a full-width "Back to the wound types" link.
