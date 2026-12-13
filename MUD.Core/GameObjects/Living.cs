@@ -77,7 +77,7 @@ namespace MUD.Core.GameObjects
         private List<Wound> _wounds;
 
         // ---- Skills (specs/SKILLS.md) ----
-        // The eight combat skill levels. Stored as the document "skills" (skill key to level), omitted when none was given; a stored
+        // The skill levels. Stored as the document "skills" (skill key to level), omitted when none was given; a stored
         // document without it, or with null, loads empty and every skill reads 0.
         [BsonIgnore]
         public SkillLevels Skills { get { return _skills ?? (_skills = new SkillLevels()); } }

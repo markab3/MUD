@@ -150,7 +150,7 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
 ## Weapon templates
 
 Owner request 2026-12-12: basic weapon templates in the default area, one for each combination of a handling skill and a damage skill (the
-eight skills of specs/SKILLS.md). The decisions are the card's reading (t_3bbed7c8); the owner can change any.
+eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t_3bbed7c8); the owner can change any.
 
 - **Repo data.** `MUD.Core/ItemTemplates/weapon-templates.json` (embedded, stored shape, section `itemTemplates`). `WeaponTemplateSeeder`
   (MUD.Core/ItemTemplates) inserts each template with the stamp `startup`, logs one line per template, and runs in `World.PrepareDefaultArea`

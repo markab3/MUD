@@ -4,7 +4,7 @@ using MUD.Core.Skills;
 
 namespace MUD.Core.Commands
 {
-    /// <summary>Shows the issuer's eight combat skills, each with its level and band word (specs/SKILLS.md section 3.5). Mastery and knowledge are not shown.</summary>
+    /// <summary>Shows the issuer's skills, each with its level and band word (specs/SKILLS.md section 3.5). Mastery and knowledge are not shown.</summary>
     public class SkillsCommand : ICommand
     {
         public string[] CommandKeywords { get => new string[] { "skills" }; }

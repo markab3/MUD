@@ -8,14 +8,108 @@ using Xunit;
 
 namespace MUD.Tests
 {
-    // Skills (specs/SKILLS.md section 3): the eight skills, the number rules, the bands and the stored shape. No Mongo.
+    // Skills (specs/SKILLS.md section 3): the eleven skills, the number rules, the bands and the stored shape. No Mongo.
     public class SkillsTests
     {
         [Fact]
-        public void TheEightSkillsAreTheClosedList()
+        public void TheElevenSkillsAreTheClosedList()
         {
-            Assert.Equal(new[] { "piercing", "slashing", "cleaving", "blunt", "small", "one-handed", "two-handed", "polearm" }, Skill.All.Select(s => s.Key).ToArray());
-            Assert.Equal(new[] { "Piercing", "Slashing", "Cleaving", "Blunt", "Small", "One-Handed", "Two-Handed", "Polearm" }, Skill.All.Select(s => s.Name).ToArray());
+            Assert.Equal(new[] { "piercing", "slashing", "cleaving", "blunt", "small", "one-handed", "two-handed", "polearm", "dodging", "parrying", "shields" }, Skill.All.Select(s => s.Key).ToArray());
+            Assert.Equal(new[] { "Piercing", "Slashing", "Cleaving", "Blunt", "Small", "One-Handed", "Two-Handed", "Polearm", "Dodging", "Parrying", "Shields" }, Skill.All.Select(s => s.Name).ToArray());
+        }
+
+        [Theory]
+        [InlineData("dodging", "Dodging")]
+        [InlineData("parrying", "Parrying")]
+        [InlineData("shields", "Shields")]
+        public void TheDefensiveSkillsAreFoundByKeyAndDisplayName(string key, string name)
+        {
+            Skill skill = Skill.Find(key);
+            Assert.NotNull(skill);
+            Assert.Equal(key, skill.Key);
+            Assert.Equal(name, skill.Name);
+            Assert.Same(skill, Skill.Find(name));
+            Assert.Same(skill, Skill.Find(" " + name.ToUpperInvariant() + " "));
+        }
+
+        [Fact]
+        public void TheDefensiveSkillsComeAfterTheEightInOrder()
+        {
+            Assert.Equal(new[] { Skill.Dodging, Skill.Parrying, Skill.Shields }, Skill.All.Skip(8).ToArray());
+        }
+
+        [Theory]
+        [InlineData("dodging")]
+        [InlineData("parrying")]
+        [InlineData("shields")]
+        public void DefensiveSkillsHaveLevelsBandsAndClampingLikeTheOthers(string key)
+        {
+            Skill skill = Skill.Find(key);
+            var levels = new SkillLevels();
+            Assert.Equal(0, levels.Get(skill));
+            Assert.Same(SkillBand.Beginner, levels.Band(skill));
+            levels.Set(skill, -5);
+            Assert.Equal(0, levels.Get(skill));
+            levels.Set(skill, 300);
+            Assert.Same(SkillBand.Expert, levels.Band(skill));
+            levels.Set(skill, 600);
+            Assert.Same(SkillBand.GreatMaster, levels.Band(skill));
+            levels.Set(skill, 5000);
+            Assert.Equal(5000, levels.Get(skill));
+            levels.Set(skill, long.MaxValue);
+            Assert.Equal(int.MaxValue, levels.Get(skill));
+            levels.Set(skill, long.MinValue);
+            Assert.Equal(0, levels.Get(skill));
+            levels.Add(skill, -3);
+            Assert.Equal(0, levels.Get(skill));
+            levels.Add(skill, 7);
+            Assert.Equal(7, levels.Get(skill));
+            Assert.Equal(7, levels.ToStored()[key]);
+            Assert.Single(levels.ToStored());
+        }
+
+        [Fact]
+        public void ALivingStoredWithOnlyTheOldEightLoadsAndTheNewThreeReadZero()
+        {
+            var old = new BsonDocument { { "_id", "n1" }, { "skills", new BsonDocument { { "piercing", 10 }, { "slashing", 20 }, { "cleaving", 30 }, { "blunt", 40 }, { "small", 50 }, { "one-handed", 60 }, { "two-handed", 70 }, { "polearm", 80 } } } };
+            var npc = BsonSerializer.Deserialize<NPC>(old);
+            Assert.Equal(80, npc.Skills.Get(Skill.Polearm));
+            Assert.Equal(8, npc.Skills.ToStored().Count);
+            Assert.Equal(0, npc.Skills.Get(Skill.Dodging));
+            Assert.Equal(0, npc.Skills.Get(Skill.Parrying));
+            Assert.Equal(0, npc.Skills.Get(Skill.Shields));
+        }
+
+        [Fact]
+        public void PlayerRoundTripKeepsTheDefensiveLevels()
+        {
+            var player = new Player(null, null, null) { Id = "p1", PlayerName = "Ann" };
+            player.Skills.Set(Skill.Dodging, 310);
+            player.Skills.Set(Skill.Parrying, 0);
+            player.Skills.Set(Skill.Shields, 3_000_000_000L);
+            BsonDocument doc = player.ToBsonDocument();
+            Assert.Equal(BsonType.Int32, doc["skills"]["dodging"].BsonType);
+            var back = BsonSerializer.Deserialize<Player>(doc);
+            Assert.Equal(310, back.Skills.Get(Skill.Dodging));
+            Assert.Equal(0, back.Skills.Get(Skill.Parrying));
+            Assert.Equal(int.MaxValue, back.Skills.Get(Skill.Shields));
+            Assert.Equal(3, back.Skills.ToStored().Count);
+        }
+
+        [Fact]
+        public void NpcRoundTripKeepsTheDefensiveLevels()
+        {
+            var npc = new NPC(null) { Id = "n1" };
+            npc.Skills.Set(Skill.Dodging, 601);
+            npc.Skills.Set(Skill.Parrying, 299);
+            npc.Skills.Set(Skill.Shields, 1);
+            npc.Skills.Set(Skill.Polearm, 9);
+            var back = BsonSerializer.Deserialize<NPC>(npc.ToBsonDocument());
+            Assert.Equal(601, back.Skills.Get(Skill.Dodging));
+            Assert.Equal(299, back.Skills.Get(Skill.Parrying));
+            Assert.Equal(1, back.Skills.Get(Skill.Shields));
+            Assert.Equal(9, back.Skills.Get(Skill.Polearm));
+            Assert.Equal(4, back.Skills.ToStored().Count);
         }
 
         [Fact]
@@ -32,7 +126,7 @@ namespace MUD.Tests
         [Fact]
         public void UnknownSkillRefusalIsASentenceListingTheValidOnes()
         {
-            Assert.Equal("There is no skill called 'archery'. The skills are: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm.", Skill.Refusal("archery"));
+            Assert.Equal("There is no skill called 'archery'. The skills are: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm, Dodging, Parrying, Shields.", Skill.Refusal("archery"));
         }
 
         [Fact]
