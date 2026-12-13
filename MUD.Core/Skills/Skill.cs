@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace MUD.Core.Skills
 {
-    // One of the combat skills (specs/SKILLS.md 3.1). The list is closed: these eight are the only skills.
+    // One of the skills (specs/SKILLS.md 3.1). The list is closed: these eleven are the only skills.
     public sealed class Skill
     {
         public static readonly Skill Piercing = new Skill("piercing", "Piercing");
@@ -15,8 +15,11 @@ namespace MUD.Core.Skills
         public static readonly Skill OneHanded = new Skill("one-handed", "One-Handed");
         public static readonly Skill TwoHanded = new Skill("two-handed", "Two-Handed");
         public static readonly Skill Polearm = new Skill("polearm", "Polearm");
+        public static readonly Skill Dodging = new Skill("dodging", "Dodging");
+        public static readonly Skill Parrying = new Skill("parrying", "Parrying");
+        public static readonly Skill Shields = new Skill("shields", "Shields");
 
-        public static readonly IReadOnlyList<Skill> All = new[] { Piercing, Slashing, Cleaving, Blunt, Small, OneHanded, TwoHanded, Polearm };
+        public static readonly IReadOnlyList<Skill> All = new[] { Piercing, Slashing, Cleaving, Blunt, Small, OneHanded, TwoHanded, Polearm, Dodging, Parrying, Shields };
 
         /// <summary>The stored key: lowercase, hyphens between words.</summary>
         public string Key { get; }

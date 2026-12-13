@@ -15,7 +15,7 @@ Three separate systems.
    built now: no number was given and there is no list of masteries (section 8).
 2. **SKILLS**: much more general, covering things outside of commands or spells. A skill is just a NUMERICAL LEVEL from 0 on up, with no cap in
    the data (getting a skill over 1000 should be astonishingly rare). Bands in words: up to 300 beginner, 300 to 600 expert, 600 and above a
-   great master. FOR NOW ONLY these combat skills: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm. Weapons will use
+   great master. FOR NOW ONLY these combat skills: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm (the defensive skills Dodging, Parrying and Shields were added 2026-12-13, section 3.1). Weapons will use
    some combination of these when fighting, but that is NOT being built now (the attack roll, Fight and Blow are not touched).
 3. **KNOWLEDGE**: things a living KNOWS rather than things it has to practice. The PLAYER object has a list of knowledge items. Each item is
    stored with a GUID identifier and a combination of TAGS and AMOUNTS: for example 10 points of alchemy knowledge from a given source, the source
@@ -51,8 +51,13 @@ Stored keys are **(chosen)** lowercase, with hyphens between words.
 | `one-handed` | One-Handed |
 | `two-handed` | Two-Handed |
 | `polearm` | Polearm |
+| `dodging` | Dodging |
+| `parrying` | Parrying |
+| `shields` | Shields |
 
-The list is closed: **(chosen)** a key not in this table is not a skill, and setting or adding to it is refused (nothing changes). The list grows
+The first eight are the combat skills. The last three, Dodging, Parrying and Shields, are DEFENSIVE skills (owner request 2026-12-13): they
+behave exactly like the others (3.2 to 3.5), but nothing uses them yet (the attack roll, Fight and Blow do not read them). "Defensive" is prose
+only: there is no category type or flag in the code. The list is closed: **(chosen)** a key not in this table is not a skill, and setting or adding to it is refused (nothing changes). The list grows
 only by editing this spec and the code. The display name is the owner's capitalisation from section 1.
 
 ### 3.2 Stored shape
@@ -95,7 +100,7 @@ words shown to a person; no band name is stored.
 
 `skills` (`MUD.Core/Commands/Living/SkillsCommand.cs`, a default command, so any living can issue it) shows the issuer's skills. It takes no
 arguments; arguments are ignored, as `score` ignores them. The header names the living as `score` does (a player's name, with the dead mark; a
-living without one, an NPC, by its short description), then one line per skill, all eight, in the order of 3.1, including those at 0:
+living without one, an NPC, by its short description), then one line per skill, all eleven, in the order of 3.1, including those at 0:
 
 ```
 Skills for ann
@@ -107,6 +112,9 @@ Skills for ann
   One-Handed: 340 (expert)
   Two-Handed: 0 (beginner)
   Polearm: 950 (great master)
+  Dodging: 0 (beginner)
+  Parrying: 0 (beginner)
+  Shields: 0 (beginner)
 ```
 
 The band word is from 3.4, so **(chosen)** level 0 shows `beginner` (the spec puts 0 in the beginner band and gives no other word for it). The
@@ -212,7 +220,7 @@ Field `knowledge` **(chosen name)** on the **player's** document: a list of item
 
 Card 1 (spec): only `specs/SKILLS.md` and a link in `specs/LIVING_STATS.md`.
 
-Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eight skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
+Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eleven skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
 
 The `skills` command (3.5): `SkillsCommand` in `MUD.Core/Commands/Living/`; tests `MUD.Tests/SkillsCommandTests.cs`.
 
