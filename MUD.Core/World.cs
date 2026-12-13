@@ -536,6 +536,7 @@ namespace MUD.Core
             try
             {
                 MUD.Core.Wounds.WoundTypeSeeder.Run(_serviceProvider.GetService<IWoundTypeRepository>(), MUD.Core.Wounds.WoundTypeSeeder.ReadEmbedded(), Console.WriteLine);
+                MUD.Core.Wounds.WoundDamageTypeBackfill.Run(_serviceProvider.GetService<IWoundTypeRepository>(), MUD.Core.Wounds.WoundTypeSeeder.ReadEmbedded(), Console.WriteLine);
                 WoundTypes.Refresh();
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))

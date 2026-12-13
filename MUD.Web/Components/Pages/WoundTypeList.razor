@@ -19,7 +19,7 @@ else
         <a class="mud-btn mud-btn-primary mud-btn-block" id="wt-new" href="@WebRoutes.WoundTypeEdit()">New wound type</a>
         <div class="mud-filter">
             <LiveFilter Id="wt-filter" Applied="@(() => { })" Label="Filter" Value="@p.Filter" MaxLength="@WoundTypeListPresenter.MaxFilterLength" Apply="ApplyFilterAsync"
-                        Hint="(matches the id and the name)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "wound type")" />
+                        Hint="(matches the id, the name and the damage type)" ResultText="@LiveFilterRunner.Count(p.MatchCount, "wound type")" />
         </div>
         @if (p.Total == 0) { <p class="mud-empty" id="wt-empty">There are no wound types yet.</p> }
         else if (p.Filtering && p.MatchCount == 0) { <p class="mud-empty" id="wt-nomatch">No wound type matches the filter.</p> }
@@ -30,6 +30,7 @@ else
                     <strong class="mud-card-title">@t.Name</strong>
                     <dl class="mud-facts">
                         <dt>Id</dt><dd>@t.Id</dd>
+                        <dt>Damage type</dt><dd>@(string.IsNullOrEmpty(t.DamageType) ? "-" : t.DamageType)</dd>
                         <dt>Effects</dt><dd>@WoundTypeListPresenter.EffectsLine(t)</dd>
                         <dt>Duration</dt><dd>@t.Duration heartbeats</dd>
                         <dt>Each heartbeat</dt><dd>@(string.IsNullOrEmpty(t.PerHeartbeat) ? "-" : t.PerHeartbeat)</dd>

@@ -1345,7 +1345,8 @@ message ClaudeUsageReply {
 // id is the library id (^[a-z0-9_]+$, at most 64) and never changes. health, fatigue and alacrity are effects added to the maximum (a negative
 // number lowers the vital), each -32768..32767. duration is in heartbeats, 1 or more. per_heartbeat is the id of ANOTHER wound type that is
 // added each heartbeat while this wound lasts, or empty for none. The four texts use {actor} and {target}; empty = not sent. version is
-// read-only (1 on create, +1 on every edit that changes something; ignored on input).
+// read-only (1 on create, +1 on every edit that changes something; ignored on input). damage_type is required: letters, digits and underscores, at
+// most 30, stored lower case (a plain string, no fixed list; piercing, slashing, cleaving, blunt for weapon wounds, bleeding for the bleed).
 message WoundTypeRecord {
   string id = 1;
   string name = 2;
@@ -1359,6 +1360,7 @@ message WoundTypeRecord {
   string inflicted_room = 10;
   string healed = 11;
   int32 version = 12;
+  string damage_type = 13;
 }
 
 message WoundTypeIdRequest { string token = 1; string id = 2; }

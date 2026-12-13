@@ -60,9 +60,9 @@ namespace MUD.Tests
             public Fixture(bool withStore = true)
             {
                 Library = new WoundLibrary(Types);
-                Types.Items["scratch"] = new WoundType { Id = "scratch", Name = "scratch", Health = -10, Duration = 15 };
-                Types.Items["blood_loss"] = new WoundType { Id = "blood_loss", Name = "blood loss", Health = -30, Fatigue = -40, Duration = 15 };
-                Types.Items["nasty_slash"] = new WoundType { Id = "nasty_slash", Name = "nasty slash", Health = -300, Duration = 20, PerHeartbeat = "blood_loss" };
+                Types.Items["scratch"] = new WoundType { Id = "scratch", Name = "scratch", DamageType = "slashing", Health = -10, Duration = 15 };
+                Types.Items["blood_loss"] = new WoundType { Id = "blood_loss", Name = "blood loss", DamageType = "bleeding", Health = -30, Fatigue = -40, Duration = 15 };
+                Types.Items["nasty_slash"] = new WoundType { Id = "nasty_slash", Name = "nasty slash", DamageType = "slashing", Health = -300, Duration = 20, PerHeartbeat = "blood_loss" };
                 Api = new AdminApi(Host, Players, Rooms, Audit, Sessions, new FakeClock(), Log.Add, max => 0, null, null, null, null, null, withStore ? Items : null, null, null, null, null,
                     withStore ? Types : null, Library);
             }
@@ -82,7 +82,7 @@ namespace MUD.Tests
 
         private static WoundTypeRecord Record(string id = "bruise", string name = "bruise", int health = -20, int duration = 30)
         {
-            return new WoundTypeRecord { Id = id, Name = name, Health = health, Duration = duration };
+            return new WoundTypeRecord { Id = id, Name = name, Health = health, Duration = duration, DamageType = "slashing" };
         }
 
         private static SaveWoundTypeRequest Save(string token, WoundTypeRecord record) { return new SaveWoundTypeRequest { Token = token, WoundType = record }; }
@@ -164,7 +164,7 @@ namespace MUD.Tests
             var token = f.Creator();
             Assert.Null(f.Library.Get("bruise"));
 
-            var reply = f.Api.CreateWoundType(Save(token, new WoundTypeRecord { Id = "bruise", Name = " bruise ", Health = -20, Fatigue = -5, Alacrity = -1, Duration = 30, PerHeartbeat = "scratch", InflictedTarget = "You are bruised.", Version = 99 }));
+            var reply = f.Api.CreateWoundType(Save(token, new WoundTypeRecord { Id = "bruise", Name = " bruise ", Health = -20, Fatigue = -5, Alacrity = -1, Duration = 30, PerHeartbeat = "scratch", InflictedTarget = "You are bruised.", Version = 99, DamageType = "Slashing" }));
 
             Assert.Equal(AdminResult.Ok, reply.Result);
             Assert.Equal(("bruise", "bruise", 1, "scratch"), (reply.WoundType.Id, reply.WoundType.Name, reply.WoundType.Version, reply.WoundType.PerHeartbeat));
@@ -197,7 +197,7 @@ namespace MUD.Tests
             var reply = f.Api.CreateWoundType(Save(token, new WoundTypeRecord { Id = "Bad Id", Name = "", Health = 40000, Fatigue = -40000, Alacrity = 0, Duration = 0 }));
 
             Assert.Equal(AdminResult.Invalid, reply.Result);
-            Assert.Equal(new[] { "Id", "Name", "Health", "Fatigue", "Duration" }, reply.Errors.Select(e => e.Field));
+            Assert.Equal(new[] { "Id", "Name", "DamageType", "Health", "Fatigue", "Duration" }, reply.Errors.Select(e => e.Field));
             Assert.Empty(f.Audit.Rows);
             Assert.Equal(3, f.Types.Items.Count);
             Assert.Equal("Name", f.Api.CreateWoundType(Save(token, Record("long", new string('x', 65)))).Errors.Single().Field);
@@ -244,8 +244,8 @@ namespace MUD.Tests
 
             int inserted = WoundTypeSeeder.Run(f.Types, WoundTypeSeeder.ReadEmbedded(), null);
 
-            // gash is inserted (missing in this fixture); scratch, blood_loss and nasty_slash exist and are left alone
-            Assert.Equal(1, inserted);
+            // the 15 types this fixture lacks are inserted (18 shipped, 3 present); scratch, blood_loss and nasty_slash exist and are left alone
+            Assert.Equal(15, inserted);
             Assert.Equal(-15, f.Types.Items["scratch"].Health);
             Assert.Equal(2, f.Types.Items["scratch"].Version);
         }
@@ -266,6 +266,52 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             Assert.Equal(AdminResult.NotFound, f.Api.UpdateWoundType(Save(f.Creator(), Record("nope"))).Result);
+        }
+
+        [Fact]
+        public void DamageType_IsStoredLowerCase_TrimmedAndRoundTrips_OnListGetCreateAndUpdate()
+        {
+            var f = new Fixture();
+            var token = f.Creator();
+            var made = Record("thump", "thump"); made.DamageType = "  Blunt_2 ";
+
+            var created = f.Api.CreateWoundType(Save(token, made));
+
+            Assert.Equal(AdminResult.Ok, created.Result);
+            Assert.Equal("blunt_2", created.WoundType.DamageType);
+            Assert.Equal("blunt_2", f.Types.Items["thump"].DamageType);
+            Assert.Equal("blunt_2", f.Api.GetWoundType(new WoundTypeIdRequest { Token = token, Id = "thump" }).WoundType.DamageType);
+            Assert.Equal("blunt_2", f.Api.ListWoundTypes(new TokenRequest { Token = token }).WoundTypes.Single(t => t.Id == "thump").DamageType);
+
+            var edited = Record("thump", "thump"); edited.DamageType = "piercing";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateWoundType(Save(token, edited)).Result);
+            Assert.Equal("piercing", f.Types.Items["thump"].DamageType);
+            Assert.Equal(new[] { "damageType", "version" }, f.Audit.Rows.Where(r => r.Field != "*create*").Select(r => r.Field));
+        }
+
+        [Fact]
+        public void DamageType_Required_AtMost30_LettersDigitsUnderscores_WithFixedSentences()
+        {
+            var f = new Fixture();
+            var token = f.Creator();
+            string Problem(string value)
+            {
+                var r = Record(); r.DamageType = value;
+                var reply = f.Api.CreateWoundType(Save(token, r));
+                Assert.Equal(AdminResult.Invalid, reply.Result);
+                var error = reply.Errors.Single();
+                Assert.Equal("DamageType", error.Field);
+                return error.Message;
+            }
+
+            Assert.Equal("The damage type is required.", Problem(""));
+            Assert.Equal("The damage type is required.", Problem("   "));
+            Assert.Equal("The damage type is at most 30 characters.", Problem(new string('a', 31)));
+            Assert.Equal("The damage type may only use letters, digits and underscores.", Problem("two words"));
+            Assert.Equal("The damage type may only use letters, digits and underscores.", Problem("cut-it"));
+            Assert.Empty(f.Audit.Rows);
+            var edge = Record("edge"); edge.DamageType = new string('a', 30);
+            Assert.Equal(AdminResult.Ok, f.Api.CreateWoundType(Save(token, edge)).Result);
         }
 
         [Fact]

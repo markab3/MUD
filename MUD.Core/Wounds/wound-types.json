@@ -1,22 +1,92 @@
 {
   "woundTypes": [
     {
-      "_id": "scratch", "name": "scratch", "health": -10, "fatigue": 0, "alacrity": 0, "duration": 15,
+      "_id": "scratch", "name": "scratch", "damageType": "slashing", "health": -10, "fatigue": 0, "alacrity": 0, "duration": 15,
       "messages": { "inflictedActor": "You scratch {target}.", "inflictedTarget": "You are scratched.", "inflictedRoom": "{target} is scratched.", "healed": "Your scratch heals." },
       "version": 1
     },
     {
-      "_id": "gash", "name": "gash", "health": -100, "fatigue": -50, "alacrity": 0, "duration": 45,
+      "_id": "gash", "name": "gash", "damageType": "slashing", "health": -100, "fatigue": -50, "alacrity": 0, "duration": 45,
       "messages": { "inflictedActor": "You gash {target}.", "inflictedTarget": "You are gashed!", "inflictedRoom": "{target} is gashed.", "healed": "Your gash heals." },
       "version": 1
     },
     {
-      "_id": "nasty_slash", "name": "nasty slash", "health": -300, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
+      "_id": "nasty_slash", "name": "nasty slash", "damageType": "slashing", "health": -300, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
       "messages": { "inflictedActor": "You slash {target} badly.", "inflictedTarget": "You are slashed badly!", "inflictedRoom": "{target} is slashed badly.", "healed": "Your nasty slash closes." },
       "version": 1
     },
     {
-      "_id": "blood_loss", "name": "blood loss", "health": -30, "fatigue": -40, "alacrity": 0, "duration": 15,
+      "_id": "blood_loss", "name": "blood loss", "damageType": "bleeding", "health": -30, "fatigue": -40, "alacrity": 0, "duration": 15,
+      "messages": { "inflictedActor": "", "inflictedTarget": "", "inflictedRoom": "", "healed": "" },
+      "version": 1
+    },
+    {
+      "_id": "savage_slash", "name": "savage slash", "damageType": "slashing", "health": -800, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
+      "messages": { "inflictedActor": "You slash {target} savagely.", "inflictedTarget": "You are slashed savagely!", "inflictedRoom": "{target} is slashed savagely.", "healed": "Your savage slash closes." },
+      "version": 1
+    },
+    {
+      "_id": "prick", "name": "prick", "damageType": "piercing", "health": -15, "fatigue": 0, "alacrity": 0, "duration": 10,
+      "messages": { "inflictedActor": "You prick {target}.", "inflictedTarget": "You are pricked.", "inflictedRoom": "{target} is pricked.", "healed": "Your prick heals." },
+      "version": 1
+    },
+    {
+      "_id": "puncture", "name": "puncture", "damageType": "piercing", "health": -100, "fatigue": -40, "alacrity": 0, "duration": 40,
+      "messages": { "inflictedActor": "You puncture {target}.", "inflictedTarget": "You are punctured!", "inflictedRoom": "{target} is punctured.", "healed": "Your puncture heals." },
+      "version": 1
+    },
+    {
+      "_id": "deep_stab", "name": "deep stab", "damageType": "piercing", "health": -350, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
+      "messages": { "inflictedActor": "You stab {target} deeply.", "inflictedTarget": "You are stabbed deeply!", "inflictedRoom": "{target} is stabbed deeply.", "healed": "Your deep stab closes." },
+      "version": 1
+    },
+    {
+      "_id": "impalement", "name": "impalement", "damageType": "piercing", "health": -850, "fatigue": 0, "alacrity": 0, "duration": 25, "perHeartbeat": "blood_loss",
+      "messages": { "inflictedActor": "You impale {target}.", "inflictedTarget": "You are impaled!", "inflictedRoom": "{target} is impaled.", "healed": "Your impalement closes." },
+      "version": 1
+    },
+    {
+      "_id": "chip", "name": "chip", "damageType": "cleaving", "health": -20, "fatigue": 0, "alacrity": 0, "duration": 10,
+      "messages": { "inflictedActor": "You chip {target}.", "inflictedTarget": "You are chipped.", "inflictedRoom": "{target} is chipped.", "healed": "Your chip heals." },
+      "version": 1
+    },
+    {
+      "_id": "chop", "name": "chop", "damageType": "cleaving", "health": -120, "fatigue": -60, "alacrity": 0, "duration": 45,
+      "messages": { "inflictedActor": "You chop {target}.", "inflictedTarget": "You are chopped!", "inflictedRoom": "{target} is chopped.", "healed": "Your chop heals." },
+      "version": 1
+    },
+    {
+      "_id": "deep_chop", "name": "deep chop", "damageType": "cleaving", "health": -400, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
+      "messages": { "inflictedActor": "You chop {target} deeply.", "inflictedTarget": "You are chopped deeply!", "inflictedRoom": "{target} is chopped deeply.", "healed": "Your deep chop closes." },
+      "version": 1
+    },
+    {
+      "_id": "cleave", "name": "cleave", "damageType": "cleaving", "health": -900, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "blood_loss",
+      "messages": { "inflictedActor": "You cleave {target} open.", "inflictedTarget": "You are cleaved open!", "inflictedRoom": "{target} is cleaved open.", "healed": "Your cleave closes." },
+      "version": 1
+    },
+    {
+      "_id": "bruise", "name": "bruise", "damageType": "blunt", "health": -12, "fatigue": 0, "alacrity": 0, "duration": 12,
+      "messages": { "inflictedActor": "You bruise {target}.", "inflictedTarget": "You are bruised.", "inflictedRoom": "{target} is bruised.", "healed": "Your bruise fades." },
+      "version": 1
+    },
+    {
+      "_id": "contusion", "name": "contusion", "damageType": "blunt", "health": -80, "fatigue": -80, "alacrity": -20, "duration": 50,
+      "messages": { "inflictedActor": "You batter {target}.", "inflictedTarget": "You are battered!", "inflictedRoom": "{target} is battered.", "healed": "Your contusion fades." },
+      "version": 1
+    },
+    {
+      "_id": "crushed_ribs", "name": "crushed ribs", "damageType": "blunt", "health": -300, "fatigue": -100, "alacrity": -50, "duration": 20, "perHeartbeat": "internal_injury",
+      "messages": { "inflictedActor": "You crush {target}'s ribs.", "inflictedTarget": "Your ribs are crushed!", "inflictedRoom": "{target}'s ribs are crushed.", "healed": "Your ribs knit." },
+      "version": 1
+    },
+    {
+      "_id": "pulverized", "name": "pulverized", "damageType": "blunt", "health": -800, "fatigue": -200, "alacrity": -100, "duration": 20, "perHeartbeat": "internal_injury",
+      "messages": { "inflictedActor": "You pulverize {target}.", "inflictedTarget": "You are pulverized!", "inflictedRoom": "{target} is pulverized.", "healed": "Your shattered bones knit." },
+      "version": 1
+    },
+    {
+      "_id": "internal_injury", "name": "internal injury", "damageType": "blunt", "health": -35, "fatigue": -50, "alacrity": -10, "duration": 15,
       "messages": { "inflictedActor": "", "inflictedTarget": "", "inflictedRoom": "", "healed": "" },
       "version": 1
     }

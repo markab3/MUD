@@ -39,6 +39,7 @@ public sealed class WoundTypeEditPresenter
 
     public string FormId { get; set; } = string.Empty;
     public string FormName { get; set; } = string.Empty;
+    public string DamageType { get; set; } = string.Empty;
     public string Health { get; set; } = "0";
     public string Fatigue { get; set; } = "0";
     public string Alacrity { get; set; } = "0";
@@ -72,6 +73,7 @@ public sealed class WoundTypeEditPresenter
             EditingId = found.Id;
             FormId = found.Id;
             FormName = found.Name;
+            DamageType = found.DamageType;
             Health = found.Health.ToString();
             Fatigue = found.Fatigue.ToString();
             Alacrity = found.Alacrity.ToString();
@@ -105,7 +107,7 @@ public sealed class WoundTypeEditPresenter
         }
         var record = new WoundTypeRecord
         {
-            Id = IsNew ? FormId.Trim() : EditingId!, Name = FormName.Trim(), Health = health, Fatigue = fatigue, Alacrity = alacrity, Duration = duration,
+            Id = IsNew ? FormId.Trim() : EditingId!, Name = FormName.Trim(), DamageType = DamageType.Trim(), Health = health, Fatigue = fatigue, Alacrity = alacrity, Duration = duration,
             PerHeartbeat = PerHeartbeat ?? string.Empty, InflictedActor = InflictedActor, InflictedTarget = InflictedTarget, InflictedRoom = InflictedRoom, Healed = Healed,
         };
         try

@@ -17,9 +17,9 @@ public class FakeWoundTypeClient : IWoundTypeClient
     public List<WoundTypeRecord> WoundTypeSaves { get; } = new();
     public Dictionary<string, WoundTypeRecord> WoundTypes { get; } = new();
 
-    public FakeWoundTypeClient AddWoundType(string id, string name = "", int health = 0, int fatigue = 0, int alacrity = 0, int duration = 10, string perHeartbeat = "")
+    public FakeWoundTypeClient AddWoundType(string id, string name = "", int health = 0, int fatigue = 0, int alacrity = 0, int duration = 10, string perHeartbeat = "", string damageType = "")
     {
-        WoundTypes[id] = new WoundTypeRecord { Id = id, Name = string.IsNullOrEmpty(name) ? id : name, Health = health, Fatigue = fatigue, Alacrity = alacrity, Duration = duration, PerHeartbeat = perHeartbeat, Version = 1 };
+        WoundTypes[id] = new WoundTypeRecord { Id = id, Name = string.IsNullOrEmpty(name) ? id : name, Health = health, Fatigue = fatigue, Alacrity = alacrity, Duration = duration, PerHeartbeat = perHeartbeat, DamageType = damageType, Version = 1 };
         return this;
     }
 

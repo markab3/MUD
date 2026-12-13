@@ -590,11 +590,11 @@ The wound library (`specs/WOUNDS.md` 7.1 and 8), card t_e6aa6b5c. Logic: `MUD.Co
 
 - **Roles.** Every call needs a creator or admin (a player gets `Forbidden`, no session `Unauthenticated`). Writes go through `Mutate` (game thread) and are audited first, entity `wound_type`,
   `entity_id` = the id. The reads write and audit nothing.
-- **Contract.** `WoundTypeRecord { id, name, health, fatigue, alacrity, duration, per_heartbeat, inflicted_actor, inflicted_target, inflicted_room, healed, version }`
+- **Contract.** `WoundTypeRecord { id, name, health, fatigue, alacrity, duration, per_heartbeat, inflicted_actor, inflicted_target, inflicted_room, healed, version, damage_type }` (`damage_type = 13`, additive: a client that does not know it reads and sends an empty string, which an update refuses as `DamageType`)
   (`version` is read-only: 1 on create, +1 on every edit that changes something; empty `per_heartbeat` = none). `ListWoundTypes(TokenRequest) -> ListWoundTypesReply { wound_types }` (ordered by id),
   `GetWoundType(WoundTypeIdRequest { token, id }) -> GetWoundTypeReply { found, wound_type }`, `CreateWoundType` / `UpdateWoundType(SaveWoundTypeRequest { token, wound_type }) -> WoundTypeEditReply
   { result, errors[ {field, message} ], message, wound_type }`, `DeleteWoundType(WoundTypeIdRequest) -> WoundTypeEditReply`.
-- **Rules (`INVALID`, fields named in `errors`).** `Id`: `^[a-z0-9_]+$`, at most 64. `Name`: required, at most 64. `Health`, `Fatigue`, `Alacrity`: each -32768..32767. `Duration`: 1 or more.
+- **Rules (`INVALID`, fields named in `errors`).** `Id`: `^[a-z0-9_]+$`, at most 64. `Name`: required, at most 64. `DamageType` (card t_46fa41ca): required, trimmed and stored lower case, letters, digits and underscores, at most 30, no fixed list; the sentences are "The damage type is required.", "The damage type is at most 30 characters." and "The damage type may only use letters, digits and underscores."; an update that changes it audits the field `damageType`. `Health`, `Fatigue`, `Alacrity`: each -32768..32767. `Duration`: 1 or more.
   `PerHeartbeat`: when set, the id of another existing wound type (not the type itself). The texts are trimmed. An update never changes the id.
 - **Results.** `OK`; `NO_CHANGE` (update with nothing changed; no audit, no write); `INVALID`; `NOT_FOUND` (update or delete of an unknown id); `ALREADY_EXISTS` (create of a taken id);
   `REFUSED` (delete of a type in use, the message names the users: "This wound type is still used by: item template t.sword, wound type nasty_slash. Nothing was changed.", users sorted;
@@ -606,6 +606,7 @@ The wound library (`specs/WOUNDS.md` 7.1 and 8), card t_e6aa6b5c. Logic: `MUD.Co
 - **Reads** answer from the stored records; with no store the list is empty and `GetWoundType` says not found; a database failure answers gRPC `Unavailable`.
 - **Web.** `IWoundTypeClient` has `ListWoundTypesAsync(token)`, `GetWoundTypeAsync` (null for an unknown id), `CreateWoundTypeAsync`, `UpdateWoundTypeAsync`, `DeleteWoundTypeAsync`;
   `FakeWoundTypeClient` (MUD.Web.Tests) implements them (`AddWoundType`, `WoundTypeResult`, `WoundTypeMessage`, `WoundTypeErrors`).
+- **Start-up backfill (card t_46fa41ca).** `WoundDamageTypeBackfill` runs after `WoundTypeSeeder`: it sets only `damageType` on stored wound types that have none, from the shipped `wound-types.json`, stamped `startup` (specs/WOUNDS.md 11c). One-time; a later card deletes it.
 - **Not verified here:** `WoundTypeRepository` was not run against a real MongoDB (no database in the sandbox); the fake covers every branch. Nothing was run against a live game.
 
 ## Behavior catalogue (`ListBehaviors`)

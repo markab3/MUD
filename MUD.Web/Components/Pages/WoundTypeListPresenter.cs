@@ -3,7 +3,7 @@ using MUD.Web.Services;
 
 namespace MUD.Web.Components.Pages;
 
-// The wound library list (/creator/wound-types): one card per wound type, a live filter over id and name, a New button and Open. Read-only here;
+// The wound library list (/creator/wound-types): one card per wound type, a live filter over id, name and damage type, a New button and Open. Read-only here;
 // the edit page changes and deletes. Free of the renderer.
 public sealed class WoundTypeListPresenter
 {
@@ -27,7 +27,7 @@ public sealed class WoundTypeListPresenter
     public string? Error { get; private set; }
     public string? Notice { get; set; }
 
-    // Case-insensitive text matched against the id and the name. Empty = no filter.
+    // Case-insensitive text matched against the id, the name and the damage type. Empty = no filter.
     public string Filter { get; set; } = string.Empty;
     public bool Filtering => !string.IsNullOrWhiteSpace(Filter);
     public int Total => _types.Count;
@@ -66,6 +66,6 @@ public sealed class WoundTypeListPresenter
     {
         if (!Filtering) { return true; }
         var needle = Filter.Trim();
-        return type.Id.Contains(needle, StringComparison.OrdinalIgnoreCase) || type.Name.Contains(needle, StringComparison.OrdinalIgnoreCase);
+        return type.Id.Contains(needle, StringComparison.OrdinalIgnoreCase) || type.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) || type.DamageType.Contains(needle, StringComparison.OrdinalIgnoreCase);
     }
 }

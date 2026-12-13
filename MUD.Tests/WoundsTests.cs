@@ -78,7 +78,7 @@ namespace MUD.Tests
         {
             var golden = new BsonDocument
             {
-                { "_id", "nasty_slash" }, { "name", "nasty slash" }, { "health", -300 }, { "fatigue", 0 }, { "alacrity", -5 }, { "duration", 20 }, { "perHeartbeat", "blood_loss" },
+                { "_id", "nasty_slash" }, { "name", "nasty slash" }, { "damageType", "slashing" }, { "health", -300 }, { "fatigue", 0 }, { "alacrity", -5 }, { "duration", 20 }, { "perHeartbeat", "blood_loss" },
                 { "messages", new BsonDocument { { "inflictedActor", "a" }, { "inflictedTarget", "t" }, { "inflictedRoom", "r" }, { "healed", "h" } } },
                 { "version", 2 }, { "updatedAt", Stamp }, { "updatedBy", "Cora" },
             };
@@ -89,7 +89,7 @@ namespace MUD.Tests
             Assert.Equal(golden.Names.OrderBy(n => n, StringComparer.Ordinal).ToList(), back.Names.OrderBy(n => n, StringComparer.Ordinal).ToList());
             foreach (BsonElement e in golden) { Assert.Equal(e.Value, back[e.Name]); Assert.Equal(e.Value.BsonType, back[e.Name].BsonType); }
             Assert.Equal(BsonType.String, back["_id"].BsonType);
-            Assert.Equal(((short)-300, (short)0, (short)-5, 20, "blood_loss", 2), (type.Health, type.Fatigue, type.Alacrity, type.Duration, type.PerHeartbeat, type.Version));
+            Assert.Equal(((short)-300, (short)0, (short)-5, 20, "blood_loss", 2, "slashing"), (type.Health, type.Fatigue, type.Alacrity, type.Duration, type.PerHeartbeat, type.Version, type.DamageType));
             Assert.Equal(("a", "t", "r", "h"), (type.Messages.InflictedActor, type.Messages.InflictedTarget, type.Messages.InflictedRoom, type.Messages.Healed));
         }
 
@@ -105,6 +105,9 @@ namespace MUD.Tests
 
             Assert.Null(type.PerHeartbeat);
             Assert.False(type.ToBsonDocument(typeof(WoundType)).Contains("perHeartbeat"));
+            // a record stored before the damage type existed reads as "" and is written back with an empty damageType
+            Assert.Equal(string.Empty, type.DamageType);
+            Assert.Equal(string.Empty, type.ToBsonDocument(typeof(WoundType))["damageType"].AsString);
             Assert.Equal((0, 0, 0), ((int)type.Health, (int)type.Fatigue, (int)type.Alacrity));
         }
 
@@ -122,7 +125,7 @@ namespace MUD.Tests
         [Fact]
         public void TheSeedIsTheOwnersLibrary_WithTheChosenDurations()
         {
-            Assert.Equal(new[] { "blood_loss", "gash", "nasty_slash", "scratch" }, _store.List().Select(t => t.Id).ToArray());
+            Assert.Equal(new[] { "blood_loss", "bruise", "chip", "chop", "cleave", "contusion", "crushed_ribs", "deep_chop", "deep_stab", "gash", "impalement", "internal_injury", "nasty_slash", "prick", "pulverized", "puncture", "savage_slash", "scratch" }, _store.List().Select(t => t.Id).ToArray());
             Assert.Equal(((short)-10, (short)0, (short)0, 15, (string)null), (Type("scratch").Health, Type("scratch").Fatigue, Type("scratch").Alacrity, Type("scratch").Duration, Type("scratch").PerHeartbeat));
             Assert.Equal(((short)-100, (short)-50, (short)0, 45, (string)null), (Type("gash").Health, Type("gash").Fatigue, Type("gash").Alacrity, Type("gash").Duration, Type("gash").PerHeartbeat));
             Assert.Equal(((short)-300, (short)0, (short)0, 20, "blood_loss"), (Type("nasty_slash").Health, Type("nasty_slash").Fatigue, Type("nasty_slash").Alacrity, Type("nasty_slash").Duration, Type("nasty_slash").PerHeartbeat));
@@ -134,9 +137,9 @@ namespace MUD.Tests
         public void SeedingTwiceInsertsNothingTheSecondTime()
         {
             var store = new FakeWoundTypeRepository();
-            Assert.Equal(4, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), null));
+            Assert.Equal(18, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), null));
             Assert.Equal(0, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), null));
-            Assert.Equal(4, store.List().Count);
+            Assert.Equal(18, store.List().Count);
         }
 
         [Fact]
@@ -160,10 +163,10 @@ namespace MUD.Tests
             store.Insert(new WoundType { Id = "scratch", Name = "mine", Duration = 3 }, "Cora");
             var log = new List<string>();
 
-            Assert.Equal(3, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), log.Add));
+            Assert.Equal(17, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), log.Add));
 
             Assert.Equal("mine", store.Get("scratch").Name);
-            Assert.Equal(3, log.Count);
+            Assert.Equal(17, log.Count);
         }
 
         [Fact]
