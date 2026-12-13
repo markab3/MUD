@@ -28,10 +28,13 @@ namespace MUD.Core.Commands
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             string returnString = string.Empty;
-            var knownCommandList = commandIssuer.KnownCommands.Length == 0 ? string.Empty : commandIssuer.KnownCommands.GetListText();
-            if (!string.IsNullOrWhiteSpace(knownCommandList))
+            // The living's learned commands come first, each with its mastery score (specs/SKILLS.md 4.4): "hide (340/1000)", "hide (mastered)" at 1000.
+            // A learned command with no mastery entry reads 0. Masteries of words the living does not know are not shown.
+            var learnedCommandList = commandIssuer.KnownCommands
+                .Select(c => commandIssuer.Mastery.IsMastered(c) ? c + " (mastered)" : c + " (" + commandIssuer.Mastery.Get(c) + "/1000)").ToArray();
+            if (learnedCommandList.Length > 0)
             {
-                returnString += string.Format("Known Commands:\r\n\r\n{0}\r\n\r\n", knownCommandList);
+                returnString += string.Format("Learned Commands:\r\n\r\n{0}\r\n\r\n", learnedCommandList.GetListText());
             }
 
             // The verbs the items on the person supply, each shown with the item that supplies it.

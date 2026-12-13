@@ -178,12 +178,98 @@ namespace MUD.Tests
             Say(wizard, "commands");
 
             string forThief = thief.Messages.Last();
-            Assert.Contains("Known Commands:\r\n\r\nwhistle", forThief);
+            Assert.Contains("Learned Commands:\r\n\r\nwhistle (0/1000)", forThief);
             Assert.Contains("Default Commands:", forThief);
             string forWizard = wizard.Messages.Last();
             Assert.DoesNotContain("whistle", forWizard);
-            Assert.DoesNotContain("Known Commands", forWizard);
+            Assert.DoesNotContain("Learned Commands", forWizard);
             Assert.Contains("Default Commands:", forWizard);
+        }
+
+        [Fact]
+        public void ALearnedCommandWithAPartialScoreShowsItOutOf1000_AtTheTop()
+        {
+            World world = NewWorld();
+            Witness thief = Add(world, "thief");
+            thief.LearnCommand("whistle");
+            thief.Mastery.Set("whistle", 340);
+
+            Say(thief, "commands");
+
+            string text = thief.Messages.Last();
+            Assert.StartsWith("Learned Commands:\r\n\r\nwhistle (340/1000)\r\n\r\nDefault Commands:", text);
+        }
+
+        [Fact]
+        public void ALearnedCommandAt1000ShowsMastered()
+        {
+            World world = NewWorld();
+            Witness thief = Add(world, "thief");
+            thief.LearnCommand("whistle");
+            thief.Mastery.Set("whistle", 1000);
+
+            Say(thief, "commands");
+
+            Assert.Contains("Learned Commands:\r\n\r\nwhistle (mastered)\r\n\r\n", thief.Messages.Last());
+            Assert.DoesNotContain("1000", thief.Messages.Last());
+        }
+
+        [Fact]
+        public void SeveralLearnedCommandsAreListedInTheOrderTaughtEachWithItsOwnScore()
+        {
+            World world = NewWorld();
+            Witness thief = Add(world, "thief");
+            thief.LearnCommand("hide");
+            thief.LearnCommand("whistle");
+            thief.Mastery.Set("whistle", 5);
+
+            Say(thief, "commands");
+
+            Assert.StartsWith("Learned Commands:\r\n\r\nhide (0/1000) and whistle (5/1000)\r\n\r\n", thief.Messages.Last());
+        }
+
+        [Fact]
+        public void AMasteryForACommandTheLivingDoesNotKnowIsNotShown()
+        {
+            World world = NewWorld();
+            Witness thief = Add(world, "thief");
+            thief.LearnCommand("whistle");
+            thief.Mastery.Set("fireball", 700);
+            Witness wizard = Add(world, "wizard");
+            wizard.Mastery.Set("fireball", 700);
+
+            Say(thief, "commands");
+            Say(wizard, "commands");
+
+            Assert.DoesNotContain("fireball", thief.Messages.Last());
+            Assert.DoesNotContain("fireball", wizard.Messages.Last());
+            Assert.DoesNotContain("Learned Commands", wizard.Messages.Last());
+        }
+
+        [Fact]
+        public void TheLearnedSectionStaysFirstForACreatorWithItemCommands_AndTheOtherSectionsAreAsBefore()
+        {
+            World world = NewWorld();
+            Witness plain = Add(world, "plain");
+            plain.Roles.Creator = true;
+            plain.Inventory.Add(new Wand { Id = "i.wand", ShortDescription = "wand of missiles", Handles = new List<string> { "wand" }, Plurals = new List<string>(), Uses = 1, MaxUses = 1 });
+            Witness thief = Add(world, "thief");
+            thief.Roles.Creator = true;
+            thief.Inventory.Add(new Wand { Id = "i.wand2", ShortDescription = "wand of missiles", Handles = new List<string> { "wand" }, Plurals = new List<string>(), Uses = 1, MaxUses = 1 });
+            thief.LearnCommand("whistle");
+            thief.Mastery.Set("whistle", 340);
+
+            Say(plain, "commands");
+            Say(thief, "commands");
+
+            string withoutLearned = plain.Messages.Last();
+            string withLearned = thief.Messages.Last();
+            Assert.StartsWith("Item Commands:", withoutLearned);
+            Assert.StartsWith("Learned Commands:\r\n\r\nwhistle (340/1000)\r\n\r\n", withLearned);
+            Assert.True(withLearned.IndexOf("Item Commands:") < withLearned.IndexOf("Default Commands:"));
+            Assert.True(withLearned.IndexOf("Default Commands:") < withLearned.IndexOf("Creator Commands:"));
+            // Everything after the learned section is exactly what a living with no learned commands gets.
+            Assert.Equal(withoutLearned, withLearned.Substring(withLearned.IndexOf("Item Commands:")));
         }
 
         [Fact]
