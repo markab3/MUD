@@ -1,0 +1,212 @@
+{
+  "itemTemplates": [
+    {
+      "_id": "default.stiletto", "area": "default", "short": "stiletto",
+      "long": "A slim dagger with a narrow, round-sectioned blade that tapers to a needle point. The hilt is small and the weight sits close to the hand, which makes it quick to turn.",
+      "handles": ["stiletto", "dagger"], "adjectives": ["slim", "narrow"], "plurals": ["stilettos", "daggers"],
+      "components": { "weaponSkills": { "handling": "small", "damage": "piercing" } },
+      "weight": 60, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
+        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
+        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.hunting_knife", "area": "default", "short": "hunting knife",
+      "long": "A broad single-edged knife with a gently curved blade and a stag horn grip. It is balanced just ahead of the guard and is made for skinning as much as for fighting.",
+      "handles": ["knife"], "adjectives": ["hunting", "broad", "curved"], "plurals": ["knives"],
+      "components": { "weaponSkills": { "handling": "small", "damage": "slashing" } },
+      "weight": 100, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
+        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
+        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.cleaver", "area": "default", "short": "cleaver",
+      "long": "A heavy rectangular blade on a short wooden handle, thick along the spine and ground sharp along the edge. Nearly all of its weight is in the blade, so it falls hard.",
+      "handles": ["cleaver"], "adjectives": ["heavy", "broad"], "plurals": ["cleavers"],
+      "components": { "weaponSkills": { "handling": "small", "damage": "cleaving" } },
+      "weight": 240, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
+        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
+        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.cosh", "area": "default", "short": "cosh",
+      "long": "A short leather-wrapped club with a lead-weighted head and a loop of cord at the grip. It is small enough to hide in a sleeve and it is heavy at the end.",
+      "handles": ["cosh", "club"], "adjectives": ["short", "leather", "weighted"], "plurals": ["coshes", "clubs"],
+      "components": { "weaponSkills": { "handling": "small", "damage": "blunt" } },
+      "weight": 120, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
+        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
+        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.rapier", "area": "default", "short": "rapier",
+      "long": "A long, slender sword with a stiff blade and a swept hilt of curved steel bars that guards the hand. The balance is near the guard, so the point is easy to place.",
+      "handles": ["rapier", "sword"], "adjectives": ["long", "slender", "swept-hilted"], "plurals": ["rapiers", "swords"],
+      "components": { "weaponSkills": { "handling": "one-handed", "damage": "piercing" } },
+      "weight": 320, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
+        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
+        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.sabre", "area": "default", "short": "sabre",
+      "long": "A sword with a single curved edge and a knuckle guard of brass. The blade is balanced a little forward of the hand, which lets a swing carry through.",
+      "handles": ["sabre", "saber", "sword"], "adjectives": ["curved", "single-edged", "brass-guarded"], "plurals": ["sabres", "sabers", "swords"],
+      "components": { "weaponSkills": { "handling": "one-handed", "damage": "slashing" } },
+      "weight": 400, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
+        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
+        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.bearded_axe", "area": "default", "short": "bearded axe",
+      "long": "An iron axe with a long, downward-hanging beard on the blade and a handle of ash about two feet long. The head is heavy and the handle is short enough to swing with one hand.",
+      "handles": ["axe", "hatchet"], "adjectives": ["bearded", "iron", "single-handed"], "plurals": ["axes", "hatchets"],
+      "components": { "weaponSkills": { "handling": "one-handed", "damage": "cleaving" } },
+      "weight": 480, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
+        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
+        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.mace", "area": "default", "short": "mace",
+      "long": "A short iron-shod haft topped with a head of flanged steel ridges. The head is heavy and the haft ends in a leather-wound grip with a wrist loop.",
+      "handles": ["mace"], "adjectives": ["flanged", "iron", "steel"], "plurals": ["maces"],
+      "components": { "weaponSkills": { "handling": "one-handed", "damage": "blunt" } },
+      "weight": 560, "hands": 1,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
+        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
+        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.estoc", "area": "default", "short": "estoc",
+      "long": "A long, stiff sword with a blade of triangular section and no useful edge, made to be thrust. It is held in two hands, one often placed on the blade near the guard for control.",
+      "handles": ["estoc", "sword"], "adjectives": ["long", "stiff", "two-handed"], "plurals": ["estocs", "swords"],
+      "components": { "weaponSkills": { "handling": "two-handed", "damage": "piercing" } },
+      "weight": 560, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
+        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
+        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.greatsword", "area": "default", "short": "greatsword",
+      "long": "A very long double-edged sword with a wide crossguard and a grip long enough for both hands. The blade is flat and heavy, and the balance sits a hand's width above the guard.",
+      "handles": ["greatsword", "sword"], "adjectives": ["great", "long", "double-edged", "two-handed"], "plurals": ["greatswords", "swords"],
+      "components": { "weaponSkills": { "handling": "two-handed", "damage": "slashing" } },
+      "weight": 800, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
+        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
+        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.great_axe", "area": "default", "short": "great axe",
+      "long": "An axe with a broad crescent blade on a haft as long as a man's arm and a half. The head is heavy and pulls the whole weapon forward into the swing.",
+      "handles": ["axe"], "adjectives": ["great", "broad", "two-handed", "crescent-bladed"], "plurals": ["axes"],
+      "components": { "weaponSkills": { "handling": "two-handed", "damage": "cleaving" } },
+      "weight": 1120, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
+        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
+        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.maul", "area": "default", "short": "maul",
+      "long": "A massive iron head on a thick ash haft, built to be swung with both arms. Most of the weight is in the head, and the haft is bound with iron straps below it.",
+      "handles": ["maul", "hammer"], "adjectives": ["massive", "iron", "two-handed"], "plurals": ["mauls", "hammers"],
+      "components": { "weaponSkills": { "handling": "two-handed", "damage": "blunt" } },
+      "weight": 1600, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
+        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
+        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.spear", "area": "default", "short": "spear",
+      "long": "A straight ash shaft about seven feet long, tipped with a leaf-shaped iron head. It is balanced a third of the way back from the point.",
+      "handles": ["spear"], "adjectives": ["long", "ash", "leaf-bladed"], "plurals": ["spears"],
+      "components": { "weaponSkills": { "handling": "polearm", "damage": "piercing" } },
+      "weight": 640, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
+        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
+        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.glaive", "area": "default", "short": "glaive",
+      "long": "A single-edged blade like a long knife, set on the end of a six foot shaft. The blade curves slightly and is sharpened on one side only.",
+      "handles": ["glaive", "polearm"], "adjectives": ["single-edged", "long", "curved"], "plurals": ["glaives", "polearms"],
+      "components": { "weaponSkills": { "handling": "polearm", "damage": "slashing" } },
+      "weight": 960, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
+        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
+        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.lochaber_axe", "area": "default", "short": "lochaber axe",
+      "long": "A broad axe blade with a hooked tip that curls back along a long wooden pole. A strip of iron runs down both sides of the pole below the head, and the weapon is top heavy.",
+      "handles": ["axe", "polearm"], "adjectives": ["lochaber", "broad", "hooked"], "plurals": ["axes", "polearms"],
+      "components": { "weaponSkills": { "handling": "polearm", "damage": "cleaving" } },
+      "weight": 1120, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
+        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
+        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    },
+    {
+      "_id": "default.polehammer", "area": "default", "short": "polehammer",
+      "long": "A pole of ash fitted at the top with a steel hammer face on one side and a short curved spike on the other. It is top heavy and meant to be swung with both hands near the end.",
+      "handles": ["polehammer", "hammer", "polearm"], "adjectives": ["steel", "long", "top-heavy"], "plurals": ["polehammers", "hammers", "polearms"],
+      "components": { "weaponSkills": { "handling": "polearm", "damage": "blunt" } },
+      "weight": 1200, "hands": 2,
+      "woundBands": [
+        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
+        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
+        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+      ],
+      "version": 1
+    }
+  ]
+}
