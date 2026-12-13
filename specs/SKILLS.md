@@ -91,6 +91,27 @@ owner's "600 and above" exactly). Flagged as Open point 2.
 A level of 0 is **(chosen)** in the beginner band; no word for it is added, because the owner gave none (Open point 3). Band names are English
 words shown to a person; no band name is stored.
 
+### 3.5 Display: the `skills` command
+
+`skills` (`MUD.Core/Commands/Living/SkillsCommand.cs`, a default command, so any living can issue it) shows the issuer's skills. It takes no
+arguments; arguments are ignored, as `score` ignores them. The header names the living as `score` does (a player's name, with the dead mark; a
+living without one, an NPC, by its short description), then one line per skill, all eight, in the order of 3.1, including those at 0:
+
+```
+Skills for ann
+  Piercing: 0 (beginner)
+  Slashing: 120 (beginner)
+  Cleaving: 0 (beginner)
+  Blunt: 0 (beginner)
+  Small: 0 (beginner)
+  One-Handed: 340 (expert)
+  Two-Handed: 0 (beginner)
+  Polearm: 950 (great master)
+```
+
+The band word is from 3.4, so **(chosen)** level 0 shows `beginner` (the spec puts 0 in the beginner band and gives no other word for it). The
+line layout (two spaces, `Name: level (band)`) is **(chosen)**. Nothing else is shown: no mastery, no knowledge. `score` is unchanged.
+
 ## 4. Mastery
 
 ### 4.1 The mastery key
@@ -183,6 +204,8 @@ Card 1 (spec): only `specs/SKILLS.md` and a link in `specs/LIVING_STATS.md`.
 
 Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eight skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
 
+The `skills` command (3.5): `SkillsCommand` in `MUD.Core/Commands/Living/`; tests `MUD.Tests/SkillsCommandTests.cs`.
+
 Card 3 (mastery), in `MUD.Core/Mastery/`: `MasteryKey` (`IsValid(key)`, the form of 4.1) and `MasteryScores` (a living's scores: `Get`, `Set`, `Add`, `IsMastered`, `ActiveCount`, and the stored form). `Living.Mastery` is the `MasteryScores`; `Living.StoredMastery` is the stored `mastery` document (omitted when empty; null or missing loads empty). Nothing calls set or add in play. Tests: `MUD.Tests/MasteryTests.cs`.
 
 Card 4 (knowledge), in `MUD.Core/Knowledge/`: `KnowledgeItem` (a guid and its tags; also the stored form), `KnowledgeList` (the player's items: `Add(guid, tag and amount pairs)`, `Contains`, `Count`, `Total(tag)` as a 64-bit number, and the stored form) and `KnowledgeResult` (what an add did, in the style of `EquipResult`: an outcome `Added`, `GuidInvalid`, `GuidAlreadyAdded`, `NoTags`, `TagInvalid`, `TagRepeated` or `AmountInvalid`, plus `Added` and, for a refusal, a plain `Refusal` sentence). `Player.Knowledge` is the `KnowledgeList`; `Player.StoredKnowledge` is the stored `knowledge` list (omitted when empty; null or missing loads empty). A save writes it with the other fields because `Player.SavedFields` sets every field except `_id`. The tag grammar is `MasteryKey`'s. An add is refused (nothing changes) for every breach of 5.1 and 5.3; a stored item that breaks the rules or repeats a guid is ignored at load. NPCs have no knowledge. Nothing calls `Add` in play. Tests: `MUD.Tests/KnowledgeTests.cs`.
@@ -193,7 +216,7 @@ Card 4 (knowledge), in `MUD.Core/Knowledge/`: `KnowledgeItem` (a guid and its ta
   given. Not built.
 - **Prerequisites** between masteries (the lock picking / pick pocketing example). No list of masteries exists. Not built.
 - **Gaining**: no way for skill levels, mastery scores or knowledge to be gained in play.
-- **Display**: no command shows skills, mastery or knowledge; `score` is unchanged. The concierge will ask the owner.
+- **Display of mastery and knowledge**: no command shows them; `score` is unchanged. The concierge will ask the owner. (Skills are shown by `skills`, 3.5.)
 - **Granting**: how a living is given knowledge or training. The concierge will ask the owner.
 - **Weapons using skills**: weapons will use some combination of the combat skills when fighting; the attack roll, Fight and Blow are not touched.
 - **Books** carrying knowledge by guid.
