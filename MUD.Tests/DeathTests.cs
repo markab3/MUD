@@ -59,7 +59,7 @@ namespace MUD.Tests
         // One more nasty slash on top of Weaken: health 0 (-1200 clamps to 0).
         private void Finish(Living who) { who.AddWound(Type("nasty_slash")); }
 
-        private static InventoryItem Sword() { return new InventoryItem { ShortDescription = "a sword", WoundBands = new List<WoundBand> { new WoundBand { Part = "any", From = 0, To = 100, Wound = "gash" } } }; }
+        private static InventoryItem Sword() { return new Weapon { ShortDescription = "a sword", Hands = 1, WoundBands = new List<WoundBand> { new WoundBand { Part = "any", From = 0, To = 100, Wound = "gash" } } }; }
 
         private void WorldBeats(int count)
         {

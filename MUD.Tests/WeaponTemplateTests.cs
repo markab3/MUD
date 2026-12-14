@@ -45,8 +45,8 @@ namespace MUD.Tests
                 .Select(e => BsonSerializer.Deserialize<ItemTemplate>(e.AsBsonDocument)).ToList();
         }
 
-        private static string Handling(ItemTemplate t) { return t.Components["weaponSkills"]["handling"].AsString; }
-        private static string Damage(ItemTemplate t) { return t.Components["weaponSkills"]["damage"].AsString; }
+        private static string Handling(ItemTemplate t) { Assert.Equal("weapon", t.Kind); Assert.Null(t.Components); return t.Handling; }
+        private static string Damage(ItemTemplate t) { return t.Damage; }
 
         [Fact]
         public void TheSixteenPairs_ArePresentOnceEach()
@@ -54,6 +54,17 @@ namespace MUD.Tests
             var pairs = Shipped().Select(t => Handling(t) + "/" + Damage(t)).ToList();
             Assert.Equal(16, pairs.Count);
             foreach (string h in Handlings) { foreach (string d in Damages) { Assert.Single(pairs, h + "/" + d); } }
+        }
+
+        [Fact]
+        public void EveryShippedTemplateMakesAWeaponWithItsTwoSkills()
+        {
+            foreach (ItemTemplate t in Shipped())
+            {
+                var weapon = Assert.IsType<MUD.Core.GameObjects.Weapon>(t.ToItem());
+                Assert.Equal((t.Handling, t.Damage), (weapon.Handling, weapon.Damage));
+                Assert.Equal(3, weapon.WoundBands.Count);
+            }
         }
 
         [Fact]

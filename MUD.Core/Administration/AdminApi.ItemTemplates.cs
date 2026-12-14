@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "usable", "uses", "maxUses" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "handling", "damage", "uses", "maxUses" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -223,17 +223,38 @@ namespace MUD.Core.Administration
                 entry.Properties = new ItemProperties
                 {
                     Weight = record.Weight, Hands = record.Hands, Wearable = record.Wearable, Slots = slots, Armor = record.Armor, Covers = covers, WoundBands = bands,
-                }.Normalised();
+                };
             }
 
-            string usable = (record.Usable ?? string.Empty).Trim();
-            Add(errors, "Usable", ItemTemplateRules.CheckUsable(usable, record.Uses, record.MaxUses));
-            if (usable.Length > 0 && errors.All(e => e.Field != "Usable"))
+            // The kind (specs/ITEM_KINDS.md). TRANSITIONAL: the old field usable is read as the kind when kind is empty, until card 3 removes it.
+            string kind = (record.Kind ?? string.Empty).Trim();
+            if (kind.Length == 0) { kind = (record.Usable ?? string.Empty).Trim(); }
+            Add(errors, "Kind", ItemTemplateRules.CheckKind(kind));
+            if (kind.Length > 0 && errors.All(e => e.Field != "Kind"))
             {
-                entry.Usable = usable;
-                entry.Uses = record.Uses;
-                entry.MaxUses = record.MaxUses;
+                entry.Kind = kind;
+
+                // A field the kind does not own is not an error and is not stored: the entry's Prototype decides at save time.
+                if (entry.Prototype is IUsable)
+                {
+                    Add(errors, "Uses", ItemTemplateRules.CheckUses(record.Uses, record.MaxUses));
+                    entry.Uses = record.Uses;
+                    entry.MaxUses = record.MaxUses;
+                }
+                if (entry.Prototype is Weapon)
+                {
+                    string handling = (record.Handling ?? string.Empty).Trim();
+                    string damage = (record.Damage ?? string.Empty).Trim();
+                    Add(errors, "Handling", Weapon.Check(1, handling, null));
+                    Add(errors, "Damage", Weapon.Check(1, null, damage));
+                    if (errors.All(e => e.Field != "Hands")) { Add(errors, "Hands", Weapon.Check(record.Hands, null, null)); }
+                    entry.Handling = handling;
+                    entry.Damage = damage;
+                }
             }
+
+            // What the kind owns is what is stored (specs/ITEM_KINDS.md section 2); a plain template owns everything the old shape had, so it is Normalised only.
+            entry.Properties = entry.Prototype.Owned(entry.Properties);
 
             if (record.Behaviors != null && record.Behaviors.Count > ItemTemplateRules.MaxBehaviors)
             {
@@ -326,7 +347,9 @@ namespace MUD.Core.Administration
                 ComponentsJson = e.Components == null ? string.Empty : CompactJson(e.Components), Version = e.Version,
             };
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
-            record.Usable = e.Usable ?? string.Empty; record.Uses = e.Uses; record.MaxUses = e.MaxUses;
+            record.Kind = e.Kind ?? string.Empty; record.Handling = e.Handling ?? string.Empty; record.Damage = e.Damage ?? string.Empty;
+            record.Usable = e.Prototype is IUsable ? e.Kind : string.Empty; // TRANSITIONAL (card 3 removes usable)
+            record.Uses = e.Uses; record.MaxUses = e.MaxUses;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Armor = e.Armor;
             record.Covers.AddRange(e.Covers ?? new List<string>());

@@ -358,7 +358,9 @@ namespace MUD.Core.Import
                     reward.Plurals = new List<string>(template.Plurals ?? new List<string>());
                     reward.Components = template.ComponentsForItem();
                     reward.Behaviors = template.BehaviorsForItem();
-                    reward.Usable = template.Usable;
+                    reward.Kind = template.Kind;
+                    reward.Handling = template.Handling;
+                    reward.Damage = template.Damage;
                     reward.Uses = template.Uses;
                     reward.MaxUses = template.MaxUses;
                     // The template's item properties, with the keys the file gave on top.
@@ -523,12 +525,14 @@ namespace MUD.Core.Import
 
         private static BsonValue SearchEntryId(BsonDocument doc) { return doc.GetValue("id", BsonNull.Value); }
 
-        // The stored reward: a Food or a Wand with its uses when the definition (copied from a template) says so, else an ordinary item.
+        // The stored reward: an item of the kind the definition (copied from a template) names, with the fields of that kind, else a plain item.
         private static InventoryItem ToRewardItem(SearchPropertyDefinition def)
         {
-            InventoryItem item = UsableItem.Create(def.Reward.Usable) ?? new InventoryItem();
-            var usable = item as UsableItem;
+            InventoryItem item = InventoryItem.Create(def.Reward.Kind) ?? new InventoryItem();
+            var usable = item as IUsable;
             if (usable != null) { usable.Uses = def.Reward.Uses; usable.MaxUses = def.Reward.MaxUses; }
+            var weapon = item as Weapon;
+            if (weapon != null) { weapon.Handling = def.Reward.Handling; weapon.Damage = def.Reward.Damage; }
             item.Id = def.Id + ".reward";
             item.ShortDescription = def.Reward.Short;
             item.LongDescription = def.Reward.Long;
@@ -539,7 +543,7 @@ namespace MUD.Core.Import
             item.Behaviors = new List<MUD.Core.Behaviors.BehaviorRef>(def.Reward.Behaviors ?? new List<MUD.Core.Behaviors.BehaviorRef>());
             item.TemplateId = def.Reward.TemplateId;
             item.TemplateVersion = def.Reward.TemplateVersion;
-            item.Properties = def.Reward.PropertiesOver(null).Normalised();
+            item.Properties = item.Owned(def.Reward.PropertiesOver(null));
             return item;
         }
 

@@ -275,6 +275,15 @@ namespace MUD.Core.Import
             if (doc.TryGetValue("wearable", out var wr) && wr.IsBoolean) { stored.Wearable = wr.AsBoolean; }
             if (doc.TryGetValue("slots", out var sl) && sl.IsBsonArray) { stored.Slots = sl.AsBsonArray.Where(v => v.IsString).Select(v => v.AsString).ToList(); }
             item.SetProperties(stored);
+            // The kind is the last entry of the class discriminator when it is one of the kinds (the array form the driver writes).
+            var discriminator = doc.GetValue("_t", BsonNull.Value);
+            var className = discriminator.IsBsonArray && discriminator.AsBsonArray.Count > 0 ? discriminator.AsBsonArray.Last().AsString : discriminator.IsString ? discriminator.AsString : null;
+            var kindWord = MUD.Core.GameObjects.InventoryItem.KindOfClass(className);
+            if (kindWord != null)
+            {
+                item.Kind = kindWord;
+                if (kindWord == MUD.Core.GameObjects.Weapon.KindName) { item.Handling = Str(doc, "handling"); item.Damage = Str(doc, "damage"); }
+            }
             // Provenance of a reward copied from an item template; the copy itself is exported inline (components and behaviors of a
             // reward are not part of the file form).
             var templateId = doc.GetValue("templateId", BsonNull.Value);
@@ -490,6 +499,10 @@ namespace MUD.Core.Import
             WriteList(sb, indent, "handles", item.Handles);
             WriteList(sb, indent, "adjectives", item.Adjectives);
             WriteList(sb, indent, "plurals", item.Plurals);
+            // The kind and a weapon's skills (specs/ITEM_KINDS.md), when there are any.
+            if (!string.IsNullOrEmpty(item.Kind)) { sb.Append(indent).Append("kind: ").Append(item.Kind).Append('\n'); }
+            if (!string.IsNullOrEmpty(item.Handling)) { sb.Append(indent).Append("handling: ").Append(item.Handling).Append('\n'); }
+            if (!string.IsNullOrEmpty(item.Damage)) { sb.Append(indent).Append("damage: ").Append(item.Damage).Append('\n'); }
             // Item properties: a key is written only when it is not the default.
             if (item.Weight.GetValueOrDefault() != 0) { sb.Append(indent).Append("weight: ").Append(Num(item.Weight.Value)).Append('\n'); }
             if (item.Hands.GetValueOrDefault() != 0) { sb.Append(indent).Append("hands: ").Append(Num(item.Hands.Value)).Append('\n'); }

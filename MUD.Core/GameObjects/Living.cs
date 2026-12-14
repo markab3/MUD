@@ -783,7 +783,7 @@ namespace MUD.Core.GameObjects
         // dropping the item takes the command away at once; never stored, taught or registered.
         public CommandSource GetItemCommandSource()
         {
-            return new CommandSource(ItemsOnPerson().OfType<UsableItem>().Select(item => item.SuppliedCommand()).Where(c => c != null).ToList());
+            return new CommandSource(ItemsOnPerson().OfType<IUsable>().Select(item => item.SuppliedCommand()).Where(c => c != null).ToList());
         }
 
         public CommandSource GetKnownCommandSource()

@@ -38,7 +38,7 @@ namespace MUD.Core.Commands
             }
 
             // The verbs the items on the person supply, each shown with the item that supplies it.
-            var itemCommandList = commandIssuer.ItemsOnPerson().OfType<UsableItem>()
+            var itemCommandList = commandIssuer.ItemsOnPerson().OfType<IUsable>()
                 .Where(i => i.SuppliedCommand() != null)
                 .Select(i => string.Join(", ", i.SuppliedCommand().CommandKeywords) + " (from the " + i.ShortDescription + ")").ToArray();
             if (itemCommandList.Length > 0)
