@@ -935,12 +935,11 @@ message ItemTemplateRecord {
   int32 hands = 12;
   bool wearable = 13;
   repeated string slots = 14;
-  // Usable items (specs/ITEM_TEMPLATES.md "Usable items"): usable is "food", "wand" or empty (an ordinary item). uses is what a new item
-  // starts with, max_uses the most it can have; both are 0 and ignored for an ordinary item. Added after the first release: a client that
-  // does not send them leaves an ordinary item.
-  // TRANSITIONAL (specs/ITEM_KINDS.md): kept readable only until the website card (card 3) moves to kind, then removed. Core reads it as
-  // kind when kind (23) is empty, and fills it for a food or wand template.
-  string usable = 15;
+  // Usable items (specs/ITEM_TEMPLATES.md "Usable items"): uses is what a new item starts with, max_uses the most it can have; both are 0
+  // and ignored for a kind that is not food or wand. Added after the first release: a client that does not send them leaves 0.
+  // Field 15 was "usable" (food, wand or empty); it became kind (23) and is removed (specs/ITEM_KINDS.md).
+  reserved 15;
+  reserved "usable";
   int32 uses = 16;
   int32 max_uses = 17;
   // Combat (specs/WOUNDS.md 7.3). armor is 0 or more and, like covers (body part names: head, neck, torso, left arm, right arm, hands,

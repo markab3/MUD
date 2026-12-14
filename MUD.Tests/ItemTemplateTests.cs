@@ -323,7 +323,6 @@ namespace MUD.Tests
             Assert.Equal((0, false, 0), (stored.Uses, stored.Wearable, stored.Armor));   // not owned by a weapon: not stored
             ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
             Assert.Equal(("weapon", "polearm", "piercing"), (got.Kind, got.Handling, got.Damage));
-            Assert.Equal(string.Empty, got.Usable);
         }
 
         [Theory]
@@ -360,17 +359,6 @@ namespace MUD.Tests
             Assert.Equal(kind == "armor", doc.Contains("armor") && doc.Contains("covers"));
             Assert.Equal(kind == "armor" || kind == "clothing", doc.Contains("wearable"));
             Assert.Equal(kind == "shield" || kind == "holdable", doc.Contains("hands"));
-        }
-
-        [Fact]
-        public void TheOldUsableFieldIsStillReadAsTheKind_AndFilledForFoodAndWand()
-        {
-            var f = new Fixture();
-            var record = Record(); record.Usable = "wand"; record.Uses = 2; record.MaxUses = 2;
-            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
-            Assert.Equal(AdminResult.Ok, reply.Result);
-            Assert.Equal("wand", f.Items.Items["t.sword"].Kind);
-            Assert.Equal(("wand", "wand"), (reply.Template.Kind, reply.Template.Usable));
         }
 
         [Fact]

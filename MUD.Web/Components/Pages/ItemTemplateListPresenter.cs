@@ -71,6 +71,9 @@ public sealed class ItemTemplateListPresenter
         }
     }
 
+    // The kind of a template as plain text ("Weapon"); an unknown stored word is shown as it is.
+    public static string KindText(ItemTemplateRecord item) => ItemKindChoice.Of(item.Kind)?.Label ?? item.Kind;
+
     // One muted line for a template with weight, hands or slots set ("Weight 4 oz; one-handed; worn on torso armor, arms"); null when none is.
     public static string? EquipmentLine(ItemTemplateRecord item)
     {

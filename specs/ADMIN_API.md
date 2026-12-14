@@ -365,10 +365,10 @@ by copying the Areas pattern above (five touch points: `admin.proto`, `AdminApi.
   `WoundBands` (an unknown part, a roll outside 0..100, or a first roll above the last). `armor` and `covers` sent for a template that is not
   wearable are not an error and are not stored; the wound type id of a band is not checked. The update audit adds the fields `armor`,
   `covers` and `woundBands`.
-  `usable` (string = 15: `food`, `wand` or empty), `uses` (int32 = 16) and `max_uses` (int32 = 17): additive, so a client that does not know them
-  sends and reads an ordinary item. `INVALID` with `FieldError` field `Usable` (a type that is not food or wand, a negative number, or `uses` above
-  `max_uses`); for an empty `usable` the numbers are ignored and not stored. The update audit adds the fields `usable`, `uses` and `maxUses`
-  (specs/ITEM_TEMPLATES.md "Usable items").
+  `uses` (int32 = 16) and `max_uses` (int32 = 17): additive, so a client that does not know them sends and reads an ordinary item. Field 15 was
+  `usable` (`food`, `wand` or empty); it became `kind` (23) and is removed and reserved (specs/ITEM_KINDS.md). `INVALID` with `FieldError` field `Kind`
+  (a word that is no kind) or `Uses` (a negative number, or `uses` above `max_uses`); the numbers of a kind that is not food or wand are ignored and
+  not stored. The update audit adds the fields `kind`, `uses` and `maxUses` (specs/ITEM_TEMPLATES.md "Usable items").
 - **Reads** answer from the stored documents. With no store the list is empty and `GetItemTemplate` says not found; if the database throws, the
   call answers gRPC `Unavailable`. Lists are never null: a stored document with a missing or null list is returned with an empty list.
 - **Fields** (`INVALID` lists every broken field; messages are fixed sentences, nothing echoed): `Id` is `<area>.<local>` with the area prefix

@@ -62,7 +62,7 @@ each left out when default, so stored documents without them load as 0 / none / 
 - **No area-file keys.** Armor, covers and bands are not keys of a search reward in a room file; they reach an item through an item template
   (`template:` rewards copy them) or the admin API. The area file exporter does not write them.
 - **No creator `edit` path.** `MUD.Core/Commands/Creator/EditCommand.cs` exists but is an empty file, so no creator command sets item
-  properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website (card 6): the item template edit page has a collapsible Armor section (wearable templates only: an armor value and one checkbox per body part for covers) and a collapsible Weapon wounds section (any template: a list of bands, each row a body part select with `any` and the eight parts, a first and last roll 0..100 and a wound type select from the wound library, with Add wound band and Remove band buttons). The page applies the rules above before sending and shows the sentences inline (specs/WEB_BLAZOR.md "Item template pages").
+  properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website (card 6): the item template edit page has a collapsible Armor section (armor kind only: an armor value and one checkbox per body part for covers) and a collapsible Weapon wounds section (weapon kind only: handling and damage selects and a list of bands, each row a body part select with `any` and the eight parts, a first and last roll 0..100 and a wound type select from the wound library, with Add wound band and Remove band buttons). The page applies the rules above before sending and shows the sentences inline (specs/WEB_BLAZOR.md "Item template pages").
 
 > **Built (specs/ITEM_KINDS.md):** dedicated item kinds Holdable (Weapon, Shield, Wand), Armor, Clothing and Food; the template
 > field `usable` became the general `kind`; `ItemKindMigration` converted stored items and templates from the flags below. A plain item owns none of hands, wearable, slots, armor, covers or woundBands any more; the kind that owns a field stores it.
@@ -98,9 +98,9 @@ and are now item types again, this time stored and registered. The decisions bel
 - **Template fields.** `kind` (since specs/ITEM_KINDS.md; it was `usable`: `"food"`, `"wand"`, now also the other kinds, absent = plain), `uses`, `maxUses` (not stored when 0, never negative, `uses` not above
   `maxUses`; not looked at, not stored and not copied for an ordinary template). `ToItem()` and a search reward copied from a template make a `Food` or
   `Wand` with the same uses; the area-file reward definition carries the three through the import (they are not keys of the file form).
-- **Admin API.** `ItemTemplateRecord` carries `kind` (23; `usable` = 15 is transitional until the website card), `uses` (int32 = 16) and `max_uses` (int32 = 17), additive (specs/ADMIN_API.md). A
+- **Admin API.** `ItemTemplateRecord` carries `kind` (23; the old `usable` = 15 is removed and reserved), `uses` (int32 = 16) and `max_uses` (int32 = 17), additive (specs/ADMIN_API.md). A
   bad type or number is `INVALID`, field `Usable`. The audit lists `usable`, `uses` and `maxUses` as fields like the equipment ones.
-- **Website.** The item template edit page has a collapsible "Usable item" section (specs/WEB_BLAZOR.md "Item template pages").
+- **Website.** The item template edit page has a Kind section whose uses fields show for Food and Wand (specs/WEB_BLAZOR.md "Item template pages").
 - **Migration (one-time, to be deleted).** `UsableItemMigration` (MUD.Core/Repositories), run at start-up by MUD.Main right after
   `ThievesGuildHideMigration`: stored items (players: carried, held, worn; rooms: floor items and search rewards) and item templates that carry the
   component `food.servings` or `wand.charges` or the entry `food/Food` or `wand/Wand` become Food or Wand (the same uses; Food gets `maxUses` equal to its

@@ -71,22 +71,50 @@ public class ItemTemplateEquipmentTests
         foreach (var slots in new[] { "Torso", "torso  armor", "torso\ntorso", string.Join("\n", Enumerable.Range(0, 9).Select(i => "s" + (char)('a' + i))), new string('x', 31), "torso armor 2" })
         {
             var q = await NewForm(new FakeCore().AddArea("t"));
-            q.Wearable = true; q.Slots = slots;
+            q.Kind = "clothing"; q.Slots = slots;
             Assert.Equal(ItemTemplateEditOutcome.Invalid, await q.SaveAsync());
             Assert.All(q.Problems, m => Assert.StartsWith("Slots:", m));
         }
     }
 
     [Fact]
-    public async Task Save_CarriesTheFourFields_SlotsOnePerLine_TrimmedAndWithoutBlankLines()
+    public async Task Save_CarriesWeightAndSlots_SlotsOnePerLine_TrimmedAndWithoutBlankLines_AndNoHandsForAWornKind()
     {
         var core = new FakeCore().AddArea("t");
         var p = await NewForm(core);
-        p.Weight = " 350 "; p.Hands = 2; p.Wearable = true; p.Slots = " torso armor \r\n\r\narms\n";
+        p.Weight = " 350 "; p.Hands = 2; p.Kind = "armor"; p.Slots = " torso armor \r\n\r\narms\n";
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
         var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
-        Assert.Equal((350, 2, true), (sent.Weight, sent.Hands, sent.Wearable));
+        Assert.Equal((350, 0, true), (sent.Weight, sent.Hands, sent.Wearable));
         Assert.Equal(new[] { "torso armor", "arms" }, sent.Slots);
+    }
+
+    [Theory]
+    [InlineData("weapon", 2)]
+    [InlineData("holdable", 2)]
+    [InlineData("wand", 2)]
+    [InlineData("shield", 1)]
+    public async Task Save_AHeldKindSendsItsHands_AndAShieldAlwaysOne(string kind, int expected)
+    {
+        var core = new FakeCore().AddArea("t");
+        var p = await NewForm(core);
+        p.Kind = kind; p.Hands = 2; p.Slots = "torso";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal((expected, false), (sent.Hands, sent.Wearable));
+        Assert.Empty(sent.Slots);
+    }
+
+    [Fact]
+    public async Task ChoosingAHeldKind_GivesOneHand_AndAHandsOtherThanOneOrTwoIsReported()
+    {
+        var p = await NewForm(new FakeCore().AddArea("t"));
+        p.Kind = "weapon";
+        Assert.Equal(1, p.Hands);
+        p.Hands = 3;
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Equal("Hands: choose one-handed or two-handed.", Assert.Single(p.Problems));
+        Assert.True(p.EquipmentProblemsShown);
     }
 
     [Fact]
@@ -106,10 +134,10 @@ public class ItemTemplateEquipmentTests
     {
         var core = new FakeCore().AddArea("t").AddItemTemplate("t.plate", "a steel breastplate");
         var record = core.ItemTemplate.ItemTemplates["t.plate"];
-        record.Weight = 40; record.Hands = 1; record.Wearable = true; record.Slots.AddRange(new[] { "torso armor", "arms" });
+        record.Kind = "armor"; record.Weight = 40; record.Hands = 0; record.Wearable = true; record.Slots.AddRange(new[] { "torso armor", "arms" });
         var p = Make(core, "t.plate");
         await p.LoadAsync();
-        Assert.Equal(("40", 1, true), (p.Weight, p.Hands, p.Wearable));
+        Assert.Equal(("40", 0, true), (p.Weight, p.Hands, p.Wearable));
         Assert.Equal(new[] { "torso armor", "arms" }, p.SlotList);
         Assert.True(p.EquipmentSet);
     }

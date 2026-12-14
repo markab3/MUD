@@ -1,7 +1,7 @@
 # Item kinds (holdable, weapon, shield, wand, armor, clothing, food)
 
 Cards t_1a0579a8 (the first spec) and t_5e70c0bb (card 2 of 3: the core types, built). Card 3 is the website. Status: **built in core**
-(MUD.Core, the admin API and the area file); the website still uses the transitional `usable` field.
+(MUD.Core, the admin API and the area file) and in the website (card t_76ede07d): the admin record's `usable` (15) is removed and the item template pages use `kind`.
 
 Owner direction 2026-12-13: "I don't think we have separate weapon, armor, clothing classes in the core code do we? ... it would make sense to have
 dedicated classes." Then: "Dedicated item classes."
@@ -138,12 +138,13 @@ Order at start-up: `ThievesGuildHideMigration`, `UsableItemMigration`, `ItemKind
   writes them for a reward whose class is a kind, with the other keys (weight, hands, wearable, slots). Armor value, covers and wound bands still have
   no file key and are lost on an inline round trip; a template reward keeps its provenance (`x-gen`). `ItemDefinition.Usable` became
   `ItemDefinition.Kind`, plus `Handling` and `Damage`.
-- **Admin API.** `ItemTemplateRecord.kind` = **23**, `handling` = 21, `damage` = 22 (additive). `usable` (15) stays as a **transitional** member:
-  read as the kind when `kind` is empty, and filled for a food or wand template; **card 3 removes it** (the website still sends it). `INVALID` field
+- **Admin API.** `ItemTemplateRecord.kind` = **23**, `handling` = 21, `damage` = 22 (additive). `usable` (15) was a transitional member and is
+  **removed and reserved** (card 3; core no longer reads or fills it). `INVALID` field
   `Kind` (a word that is no kind), `Uses`, `Handling`, `Damage`, `Hands` (a weapon with hands other than 1 or 2). The audit lists `kind`, `handling`,
   `damage`, `uses`, `maxUses` (the field `usable` is gone from it).
-- **Website (card 3 of 3).** The "Usable item" section becomes a **Kind** section (a native select: Plain item, Holdable, Weapon, Shield, Wand,
-  Armor, Clothing, Food) that shows only the fields of the chosen kind, and moves the page off `usable`. Page rules follow specs/WEB_BLAZOR.md.
+- **Website (card 3 of 3, built).** The "Usable item" section became a **Kind** section (a native select: Plain item, Food, Wand, Holdable item, Weapon,
+  Shield, Armor, Clothing) that shows only the fields of the chosen kind and sends only those. Changing the kind of a stored template says in a sentence
+  what is dropped. The list shows the kind as plain text. Details: specs/WEB_BLAZOR.md "Item template pages".
 
 ## 8. Deferred
 

@@ -39,7 +39,7 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.Wearable = true; p.Armor = " 25 ";
+        p.Kind = "armor"; p.Armor = " 25 ";
         p.SetCovers("torso", true); p.SetCovers("left arm", true); p.SetCovers("neck", true); p.SetCovers("neck", false);
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
         var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
@@ -52,7 +52,7 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.Wearable = false; p.Armor = "abc"; p.SetCovers("head", true);
+        p.Kind = string.Empty; p.Armor = "abc"; p.SetCovers("head", true);
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
         var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
         Assert.Equal(0, sent.Armor);
@@ -67,7 +67,7 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.Wearable = true; p.Armor = armor;
+        p.Kind = "armor"; p.Armor = armor;
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
         Assert.Equal("Armor: must be a whole number, 0 or more.", Assert.Single(p.Problems));
         Assert.True(p.ArmorProblemsShown);
@@ -79,7 +79,7 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.Wearable = true; p.Covers = new List<string> { "tail" };
+        p.Kind = "armor"; p.Covers = new List<string> { "tail" };
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
         Assert.StartsWith("Covers: each covered body part must be one of: head, neck, torso, left arm, right arm, hands, legs, feet.", Assert.Single(p.Problems));
         Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
@@ -90,17 +90,17 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.Wearable = true; p.Covers = new List<string> { "head", "head" };
+        p.Kind = "armor"; p.Covers = new List<string> { "head", "head" };
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
         Assert.Equal("Covers: a body part is listed twice.", Assert.Single(p.Problems));
     }
 
     [Fact]
-    public async Task Save_WoundBands_AreSentInOrder_AnyItem()
+    public async Task Save_WoundBands_AreSentInOrder_ForAWeapon()
     {
         var core = Core();
         var p = await NewForm(core);
-        p.AddWoundBand(); p.AddWoundBand();
+        p.Kind = "weapon"; p.AddWoundBand(); p.AddWoundBand();
         p.WoundBands[0].Part = "torso"; p.WoundBands[0].First = "30"; p.WoundBands[0].Last = "50"; p.WoundBands[0].Wound = "scratch";
         p.WoundBands[1].Part = "any"; p.WoundBands[1].First = "51"; p.WoundBands[1].Last = "100"; p.WoundBands[1].Wound = "gash";
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
@@ -112,7 +112,7 @@ public class ItemTemplateWoundsTests
     public async Task AddWoundBand_StartsAsAnyPartFrom0To100_WithTheFirstTypeOfTheLibrary_AndRemoveTakesItOut()
     {
         var p = await NewForm(Core());
-        p.AddWoundBand();
+        p.Kind = "weapon"; p.AddWoundBand();
         var row = Assert.Single(p.WoundBands);
         Assert.Equal(("any", "0", "100", "gash", true), (row.Part, row.First, row.Last, row.Wound, row.IsNew));
         Assert.False(p.RemoveWoundBand(5));
@@ -131,7 +131,7 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.AddWoundBand();
+        p.Kind = "weapon"; p.AddWoundBand();
         p.WoundBands[0].Part = part; p.WoundBands[0].First = first; p.WoundBands[0].Last = last;
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
         Assert.Equal(message, Assert.Single(p.Problems));
@@ -145,7 +145,7 @@ public class ItemTemplateWoundsTests
     {
         var core = Core();
         var p = await NewForm(core);
-        p.AddWoundBand(); p.AddWoundBand();
+        p.Kind = "weapon"; p.AddWoundBand(); p.AddWoundBand();
         p.WoundBands[0].First = "0"; p.WoundBands[0].Last = "0";
         p.WoundBands[1].First = "100"; p.WoundBands[1].Last = "100";
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
@@ -164,23 +164,36 @@ public class ItemTemplateWoundsTests
     }
 
     [Fact]
-    public async Task EditPresenter_FillsTheFieldsFromTheStoredTemplate_AndSavesThemBack()
+    public async Task EditPresenter_FillsAnArmorFromTheStoredTemplate_AndSavesItBack()
     {
         var core = Core().AddItemTemplate("t.plate", "a breastplate");
         var stored = core.ItemTemplate.ItemTemplates["t.plate"];
-        stored.Wearable = true; stored.Armor = 40; stored.Covers.AddRange(new[] { "torso", "legs" });
-        stored.WoundBands.Add(new WoundBandRecord { BodyPart = "head", FirstRoll = 51, LastRoll = 100, WoundType = "gash" });
+        stored.Kind = "armor"; stored.Wearable = true; stored.Armor = 40; stored.Covers.AddRange(new[] { "torso", "legs" });
         var p = Make(core, "t.plate");
         await p.LoadAsync();
         Assert.Equal("40", p.Armor);
         Assert.Equal(new[] { "torso", "legs" }, p.Covers);
-        var row = Assert.Single(p.WoundBands);
-        Assert.Equal(("head", "51", "100", "gash"), (row.Part, row.First, row.Last, row.Wound));
         Assert.True(p.ArmorSet);
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
         var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
-        Assert.Equal((40, 51, 100), (sent.Armor, sent.WoundBands[0].FirstRoll, sent.WoundBands[0].LastRoll));
+        Assert.Equal((40, true), (sent.Armor, sent.Wearable));
         Assert.Equal(new[] { "torso", "legs" }, sent.Covers);
+    }
+
+    [Fact]
+    public async Task EditPresenter_FillsAWeaponsBandsFromTheStoredTemplate_AndSavesThemBack()
+    {
+        var core = Core().AddItemTemplate("t.sword", "a sword");
+        var stored = core.ItemTemplate.ItemTemplates["t.sword"];
+        stored.Kind = "weapon"; stored.Hands = 1;
+        stored.WoundBands.Add(new WoundBandRecord { BodyPart = "head", FirstRoll = 51, LastRoll = 100, WoundType = "gash" });
+        var p = Make(core, "t.sword");
+        await p.LoadAsync();
+        var row = Assert.Single(p.WoundBands);
+        Assert.Equal(("head", "51", "100", "gash"), (row.Part, row.First, row.Last, row.Wound));
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal((51, 100), (sent.WoundBands[0].FirstRoll, sent.WoundBands[0].LastRoll));
     }
 
     [Fact]

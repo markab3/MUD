@@ -62,9 +62,10 @@ public sealed class ItemTemplateEditPresenter
 
     // Units of 0.1 oz, as typed (empty = 0).
     public string? Weight { get; set; }
-    // 0 cannot be wielded, 1 one-handed, 2 two-handed.
+    // 1 one-handed, 2 two-handed; only a held kind owns it (0 until one is chosen).
     public int Hands { get; set; }
-    public bool Wearable { get; set; }
+    // Armor and clothing are worn: they own the slots.
+    public bool Wearable => Choice?.OwnsSlots == true;
     // One slot per line.
     public string? Slots { get; set; }
     // Slot names other templates already use, for the suggestion under the Slots box. Empty when the list could not be read.
@@ -76,7 +77,7 @@ public sealed class ItemTemplateEditPresenter
     public List<string> SlotList => (Slots ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
 
     // The Equipment section starts open when any of its values is set.
-    public bool EquipmentSet => WeightValue > 0 || Hands != 0 || Wearable;
+    public bool EquipmentSet => WeightValue > 0 || (Choice?.OwnsHands == true && Hands != 0) || (Wearable && SlotList.Count > 0);
 
     // True while a problem about the section's fields is listed, so the section is open to show it.
     public bool EquipmentProblemsShown => Problems.Any(m => m.StartsWith("Weight", StringComparison.Ordinal) || m.StartsWith("Hands", StringComparison.Ordinal) || m.StartsWith("Slots", StringComparison.Ordinal));
@@ -93,7 +94,7 @@ public sealed class ItemTemplateEditPresenter
         {
             problems.Add("Weight: must be a whole number from 0 to " + ItemWeight.Max + " (units of 0.1 oz).");
         }
-        if (Hands < 0 || Hands > MaxHands) { problems.Add("Hands: choose cannot be wielded, one-handed or two-handed."); }
+        if (Choice?.OwnsHands == true && Hands != 1 && Hands != MaxHands) { problems.Add("Hands: choose one-handed or two-handed."); }
         if (Wearable)
         {
             var slots = SlotList;
@@ -145,11 +146,11 @@ public sealed class ItemTemplateEditPresenter
         return true;
     }
 
-    // Problems with armor and covers (fixed sentences naming the field; ignored while not wearable, as core does not store them then).
+    // Problems with armor and covers (fixed sentences naming the field; ignored for a kind that is not armor, as core does not store them then).
     public IReadOnlyList<string> ArmorProblems()
     {
         var problems = new List<string>();
-        if (!Wearable) { return problems; }
+        if (Choice?.OwnsArmor != true) { return problems; }
         var armor = (Armor ?? string.Empty).Trim();
         if (armor.Length > 0 && !int.TryParse(armor, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)) { problems.Add("Armor: must be a whole number, 0 or more."); }
         if (Covers.Any(c => !BodyPartNames.Contains(c))) { problems.Add("Covers: each covered body part must be one of: " + string.Join(", ", BodyPartNames) + "."); }
@@ -161,6 +162,7 @@ public sealed class ItemTemplateEditPresenter
     public IReadOnlyList<string> WoundBandProblems()
     {
         var problems = new List<string>();
+        if (Choice?.OwnsWeapon != true) { return problems; }
         for (var i = 0; i < WoundBands.Count; i++)
         {
             var band = WoundBands[i];
@@ -177,39 +179,78 @@ public sealed class ItemTemplateEditPresenter
         return problems;
     }
 
-    // ---- usable item (specs/ITEM_TEMPLATES.md "Usable items"): the type and the uses as form text. Core is the judge; the page applies the same rules first.
-    // The types core offers, as (value, label); the empty value is an ordinary item.
-    public static readonly IReadOnlyList<(string Value, string Label)> UsableTypes = new[] { (string.Empty, "Ordinary item"), ("food", "Food (eat; the last serving removes it)"), ("wand", "Wand (zap or use; stays when empty)") };
+    // ---- kind (specs/ITEM_KINDS.md): the kind word, the uses of food and wand, and the two skills of a weapon, as form text. Core is the judge; the page
+    // applies the same rules first and sends only what the chosen kind owns.
+    public static readonly IReadOnlyList<(string Value, string Label)> Handlings = new[] { ("small", "Small"), ("one-handed", "One-Handed"), ("two-handed", "Two-Handed"), ("polearm", "Polearm") };
+    public static readonly IReadOnlyList<(string Value, string Label)> Damages = new[] { ("piercing", "Piercing"), ("slashing", "Slashing"), ("cleaving", "Cleaving"), ("blunt", "Blunt") };
 
-    // "", "food" or "wand".
-    public string? Usable { get; set; }
+    private string _kind = string.Empty;
+    // The kind as it was stored (edit), to say what a change drops. Empty for a new template.
+    private string _storedKind = string.Empty;
+
+    // "" (plain item), food, wand, holdable, weapon, shield, armor or clothing. Choosing a held kind gives hands 1 when none is chosen yet.
+    public string Kind
+    {
+        get => _kind;
+        set { _kind = value ?? string.Empty; if (Choice?.OwnsHands == true && Hands != 1 && Hands != MaxHands) { Hands = 1; } }
+    }
+    // The choice of the current kind; null for a word that is not a kind.
+    public ItemKindChoice? Choice => ItemKindChoice.Of(Kind);
     // Uses a new item starts with, and the most it can have, as typed (empty = 0).
     public string? Uses { get; set; }
     public string? MaxUses { get; set; }
+    // The weapon's two skill keys (empty = not set).
+    public string? Handling { get; set; }
+    public string? Damage { get; set; }
 
-    public bool IsUsable => !string.IsNullOrEmpty(Usable);
     public int UsesValue => ParseUses(Uses);
     public int MaxUsesValue => ParseUses(MaxUses);
     private static int ParseUses(string? text) => int.TryParse((text ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
 
-    // The Usable section starts open when the template is usable or one of its problems is listed.
-    public bool UsableProblemsShown => Problems.Any(m => m.StartsWith("Usable", StringComparison.Ordinal) || m.StartsWith("Uses", StringComparison.Ordinal) || m.StartsWith("Maximum uses", StringComparison.Ordinal));
+    // True while a problem about the kind's own fields is listed.
+    public bool KindProblemsShown => Problems.Any(m => m.StartsWith("Kind", StringComparison.Ordinal) || m.StartsWith("Uses", StringComparison.Ordinal) || m.StartsWith("Maximum uses", StringComparison.Ordinal)
+        || m.StartsWith("Handling", StringComparison.Ordinal) || m.StartsWith("Damage", StringComparison.Ordinal));
 
-    // Problems with the type and uses the page can see before sending (fixed sentences naming the field). Uses are not looked at for an ordinary item.
-    public IReadOnlyList<string> UsableProblems()
+    // A plain sentence shown before saving when the kind of a stored template is changed and the form still holds fields the new kind does not own; null otherwise.
+    public string? KindChangeNote
+    {
+        get
+        {
+            if (IsNew || Choice == null || Kind == _storedKind) { return null; }
+            var dropped = new List<string>();
+            if (!Choice.OwnsHands && Choice.FixedHands == 0 && Hands != 0) { dropped.Add("hands"); }
+            if (!Choice.OwnsSlots && SlotList.Count > 0) { dropped.Add("slots"); }
+            if (!Choice.OwnsArmor && (ArmorValue > 0 || Covers.Count > 0)) { dropped.Add("armor value and covered body parts"); }
+            if (!Choice.OwnsWeapon && WoundBands.Count > 0) { dropped.Add("wound bands"); }
+            if (!Choice.OwnsWeapon && (!string.IsNullOrEmpty(Handling) || !string.IsNullOrEmpty(Damage))) { dropped.Add("handling and damage"); }
+            if (!Choice.OwnsUses && (UsesValue > 0 || MaxUsesValue > 0)) { dropped.Add("uses"); }
+            if (dropped.Count == 0) { return null; }
+            return "Saving this template as " + Choice.Label.ToLowerInvariant() + " keeps its weight and descriptions and drops the fields that kind does not own: " + string.Join(", ", dropped) + ".";
+        }
+    }
+
+    // Problems with the kind, the uses and the weapon skills the page can see before sending (fixed sentences naming the field). Fields the kind does not own are not looked at.
+    public IReadOnlyList<string> KindProblems()
     {
         var problems = new List<string>();
-        if (!IsUsable) { return problems; }
-        if (!UsableTypes.Any(t => t.Value == Usable)) { problems.Add("Usable: choose an ordinary item, food or a wand."); return problems; }
-        foreach (var (label, text) in new[] { ("Uses", Uses), ("Maximum uses", MaxUses) })
+        if (Choice == null) { problems.Add("Kind: choose one of " + string.Join(", ", ItemKindChoice.All.Select(k => k.Label.ToLowerInvariant())) + "."); return problems; }
+        if (Choice.OwnsUses)
         {
-            var typed = (text ?? string.Empty).Trim();
-            if (typed.Length > 0 && !int.TryParse(typed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
+            foreach (var (label, text) in new[] { ("Uses", Uses), ("Maximum uses", MaxUses) })
             {
-                problems.Add(label + ": must be a whole number, 0 or more.");
+                var typed = (text ?? string.Empty).Trim();
+                if (typed.Length > 0 && !int.TryParse(typed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
+                {
+                    problems.Add(label + ": must be a whole number, 0 or more.");
+                }
             }
+            if (problems.Count == 0 && UsesValue > MaxUsesValue) { problems.Add("Uses: cannot be more than the maximum uses."); }
         }
-        if (problems.Count == 0 && UsesValue > MaxUsesValue) { problems.Add("Uses: cannot be more than the maximum uses."); }
+        if (Choice.OwnsWeapon)
+        {
+            if (!string.IsNullOrEmpty(Handling) && Handlings.All(h => h.Value != Handling)) { problems.Add("Handling: choose one of " + string.Join(", ", Handlings.Select(h => h.Value)) + "."); }
+            if (!string.IsNullOrEmpty(Damage) && Damages.All(d => d.Value != Damage)) { problems.Add("Damage: choose one of " + string.Join(", ", Damages.Select(d => d.Value)) + "."); }
+        }
         return problems;
     }
     // The (module, type) pairs core or a module provides, for the catalogue link under each behavior. Null when the catalogue could not be read.
@@ -399,12 +440,14 @@ public sealed class ItemTemplateEditPresenter
         }).ToList();
         Weight = item.Weight == 0 ? string.Empty : item.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Hands = item.Hands;
-        Wearable = item.Wearable;
         Slots = string.Join("\n", item.Slots);
         Armor = item.Armor == 0 ? string.Empty : item.Armor.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Covers = item.Covers.ToList();
         WoundBands = item.WoundBands.Select(b => new WoundBandRow { Part = b.BodyPart, First = b.FirstRoll.ToString(System.Globalization.CultureInfo.InvariantCulture), Last = b.LastRoll.ToString(System.Globalization.CultureInfo.InvariantCulture), Wound = b.WoundType }).ToList();
-        Usable = item.Usable;
+        Kind = item.Kind ?? string.Empty;
+        _storedKind = Kind;
+        Handling = item.Handling;
+        Damage = item.Damage;
         Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         MaxUses = item.MaxUses == 0 ? string.Empty : item.MaxUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Version = item.Version;
@@ -425,21 +468,29 @@ public sealed class ItemTemplateEditPresenter
             if (configProblem != null) { Problems.Add("Behavior " + (i + 1) + " config: " + configProblem); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
             foreach (var p in Behaviors[i].FieldProblems) { Problems.Add("Behavior " + (i + 1) + " " + p.Key + " " + p.Value); Behaviors[i].Problem = Problems[^1]; Behaviors[i].Generation++; }
         }
+        Problems.AddRange(KindProblems());
         Problems.AddRange(EquipmentProblems());
         Problems.AddRange(ArmorProblems());
         Problems.AddRange(WoundBandProblems());
-        Problems.AddRange(UsableProblems());
         if (Problems.Count > 0) { return ItemTemplateEditOutcome.Invalid; }
 
         var record = new ItemTemplateRecord
         {
             Id = FullId, Area = Area, Short = Short ?? string.Empty, Long = Long ?? string.Empty,
             ComponentsJson = (Components ?? string.Empty).Trim(),
-            Weight = WeightValue, Hands = Hands, Wearable = Wearable,
+            Kind = Kind, Weight = WeightValue,
         };
-        if (Wearable) { record.Slots.AddRange(SlotList); record.Armor = ArmorValue; record.Covers.AddRange(Covers); }
-        record.WoundBands.AddRange(WoundBands.Select(b => new WoundBandRecord { BodyPart = b.Part, FirstRoll = b.FirstRoll!.Value, LastRoll = b.LastRoll!.Value, WoundType = b.Wound }));
-        if (IsUsable) { record.Usable = Usable!; record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
+        // Only what the kind owns is sent.
+        if (Choice!.OwnsHands) { record.Hands = Hands; }
+        if (Choice.FixedHands > 0) { record.Hands = Choice.FixedHands; }
+        if (Choice.OwnsSlots) { record.Wearable = true; record.Slots.AddRange(SlotList); }
+        if (Choice.OwnsArmor) { record.Armor = ArmorValue; record.Covers.AddRange(Covers); }
+        if (Choice.OwnsWeapon)
+        {
+            record.Handling = Handling ?? string.Empty; record.Damage = Damage ?? string.Empty;
+            record.WoundBands.AddRange(WoundBands.Select(b => new WoundBandRecord { BodyPart = b.Part, FirstRoll = b.FirstRoll!.Value, LastRoll = b.LastRoll!.Value, WoundType = b.Wound }));
+        }
+        if (Choice.OwnsUses) { record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));
         record.Plurals.AddRange(ItemTemplateWords.Split(Plurals));

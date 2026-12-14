@@ -57,6 +57,7 @@ else
                             <dl class="mud-facts">
                                 <dt>Id</dt><dd>@i.Id</dd>
                                 <dt>Handles</dt><dd>@(i.Handles.Count == 0 ? "-" : string.Join(", ", i.Handles))</dd>
+                                <dt>Kind</dt><dd>@ItemTemplateListPresenter.KindText(i)</dd>
                                 <dt>Version</dt><dd>@i.Version</dd>
                             </dl>
                             @if (ItemTemplateListPresenter.EquipmentLine(i) is { } equipment) { <p class="mud-muted mud-equipline">@equipment</p> }
