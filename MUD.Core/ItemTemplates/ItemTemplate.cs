@@ -52,47 +52,76 @@ namespace MUD.Core.ItemTemplates
         [BsonElement("slots", Order = 12)]
         public List<string> Slots { get { return _properties.Slots; } set { _properties.Slots = value; } }
 
-        public bool ShouldSerializeSlots() { return Wearable && Slots.Count > 0; }
+        public bool ShouldSerializeSlots() { return Prototype.OwnsWearing && Wearable && Slots.Count > 0; }
 
         // Armor, covered body parts and weapon wound bands (specs/WOUNDS.md 7.3), as on an InventoryItem.
         [BsonElement("armor", Order = 16)]
         public int Armor { get { return _properties.Armor; } set { _properties.Armor = value; } }
 
-        public bool ShouldSerializeArmor() { return Wearable && Armor != 0; }
+        public bool ShouldSerializeArmor() { return Prototype.OwnsArmor && Wearable && Armor != 0; }
 
         [BsonElement("covers", Order = 17)]
         public List<string> Covers { get { return _properties.Covers; } set { _properties.Covers = value; } }
 
-        public bool ShouldSerializeCovers() { return Wearable && Covers.Count > 0; }
+        public bool ShouldSerializeCovers() { return Prototype.OwnsArmor && Wearable && Covers.Count > 0; }
 
         [BsonElement("woundBands", Order = 18)]
         public List<MUD.Core.Fighting.WoundBand> WoundBands { get { return _properties.WoundBands; } set { _properties.WoundBands = value; } }
 
-        public bool ShouldSerializeWoundBands() { return WoundBands.Count > 0; }
+        public bool ShouldSerializeWoundBands() { return Prototype.OwnsWoundBands && WoundBands.Count > 0; }
 
-        // Usable items (specs/ITEM_TEMPLATES.md "Usable items"): "food" or "wand"; null = an ordinary item. Uses and maxUses are not stored
-        // when 0 (and are only meant for a usable template).
-        [BsonElement("usable", Order = 13)]
+        public bool ShouldSerializeHands() { return Prototype.OwnsHands && Hands != 0; }
+
+        public bool ShouldSerializeWearable() { return Prototype.OwnsWearing && Wearable; }
+
+        // The kind of the item this template makes (specs/ITEM_KINDS.md section 5): food, wand, weapon, armor, clothing or shield; null = a plain
+        // item. Stored as "kind", omitted for a plain template. It replaces the field "usable" (see LegacyUsable).
+        [BsonElement("kind", Order = 13)]
         [BsonIgnoreIfNull]
-        public string Usable { get; set; }
+        public string Kind { get; set; }
 
+        // TRANSITIONAL, to be deleted with ItemKindMigration: the field "usable" of a template stored before the kinds. It is read so the migration
+        // can rename it to Kind, and is never written (the migration clears it and the repository then drops it).
+        [BsonElement("usable", Order = 19)]
+        [BsonIgnoreIfNull]
+        public string LegacyUsable { get; set; }
+
+        // Uses and maxUses are not stored when 0 or when the kind is not a Food or a Wand.
         [BsonElement("uses", Order = 14)]
-        [BsonDefaultValue(0)]
-        [BsonIgnoreIfDefault]
         public int Uses { get; set; }
 
+        public bool ShouldSerializeUses() { return Prototype is IUsable && Uses != 0; }
+
         [BsonElement("maxUses", Order = 15)]
-        [BsonDefaultValue(0)]
-        [BsonIgnoreIfDefault]
         public int MaxUses { get; set; }
 
+        public bool ShouldSerializeMaxUses() { return Prototype is IUsable && MaxUses != 0; }
+
+        // A weapon's two skills (stored skill keys); only for a weapon template and not stored when empty.
+        [BsonElement("handling", Order = 20)]
+        public string Handling { get; set; }
+
+        public bool ShouldSerializeHandling() { return Prototype is Weapon && !string.IsNullOrEmpty(Handling); }
+
+        [BsonElement("damage", Order = 21)]
+        public string Damage { get; set; }
+
+        public bool ShouldSerializeDamage() { return Prototype is Weapon && !string.IsNullOrEmpty(Damage); }
+
+        // A new item of this template's kind with nothing copied yet; the plain item for no kind or a word that is no kind. What the template
+        // asks the item about the fields it owns.
+        [BsonIgnore]
+        public InventoryItem Prototype { get { return InventoryItem.Create(Kind) ?? new InventoryItem(); } }
+
         // A new item (new id) holding a copy of everything the template defines (specs/ITEM_TEMPLATES.md "References"). Used by the importer
-        // (reward) and the clone command. The copy is independent of the template afterwards. A usable template makes a Food or a Wand.
+        // (reward) and the clone command. The copy is independent of the template afterwards. The item is of the template's kind.
         public InventoryItem ToItem()
         {
-            InventoryItem item = UsableItem.Create(Usable) ?? new InventoryItem();
-            var usable = item as UsableItem;
+            InventoryItem item = Prototype;
+            var usable = item as IUsable;
             if (usable != null) { usable.Uses = Uses; usable.MaxUses = MaxUses; }
+            var weapon = item as Weapon;
+            if (weapon != null) { weapon.Handling = Handling; weapon.Damage = Damage; }
             item.ShortDescription = Short;
             item.LongDescription = Long;
             item.Handles = new List<string>(Handles);
@@ -100,7 +129,7 @@ namespace MUD.Core.ItemTemplates
             item.Plurals = new List<string>(Plurals);
             item.Components = ComponentsForItem();
             item.Behaviors = BehaviorsForItem();
-            item.Properties = Properties.Normalised();
+            item.Properties = item.Owned(Properties);
             return item;
         }
 

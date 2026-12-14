@@ -52,7 +52,7 @@ namespace MUD.Tests
 
         private static InventoryItem Sword(params WoundBand[] bands)
         {
-            return new InventoryItem { ShortDescription = "a sword", WoundBands = bands.ToList() };
+            return new Weapon { ShortDescription = "a sword", Hands = 1, WoundBands = bands.ToList() };
         }
 
         private static WoundBand Band(string part, int from, int to, string wound) { return new WoundBand { Part = part, From = from, To = to, Wound = wound }; }
@@ -61,7 +61,7 @@ namespace MUD.Tests
 
         private static void Wear(Living who, string name, int armor, params string[] covers)
         {
-            who.WornItems.Add(new InventoryItem { ShortDescription = name, Wearable = true, Armor = armor, Covers = covers.ToList() });
+            who.WornItems.Add(new Armor { ShortDescription = name, Armor = armor, Covers = covers.ToList() });
         }
 
         // Ann's attack is the first to be asked; Bob's roll is 0 (a miss) unless the test gives the dice more values.
@@ -205,6 +205,28 @@ namespace MUD.Tests
             Hold(_ann, Sword(Band("any", 0, 100, "gash")));
             Round(60, Torso, 0);
             Assert.Equal(new[] { "scratch" }, WoundTypes(_bob));
+        }
+
+        [Fact]
+        public void OnlyAWeaponIsAWeapon_AShieldAndAHoldableWithBandsAreSkipped()
+        {
+            Hold(_ann, new Shield { ShortDescription = "a shield", WoundBands = { Band("any", 0, 100, "gash") } });
+            Hold(_ann, new Holdable { ShortDescription = "a torch", Hands = 1, WoundBands = { Band("any", 0, 100, "gash") } });
+            Round(60, Torso, 0);
+            Assert.Empty(_bob.Wounds);
+            Hold(_ann, Sword(Band("any", 0, 100, "scratch")));
+            Round(60, Torso, 0);
+            Assert.Equal(new[] { "scratch" }, WoundTypes(_bob));
+        }
+
+        [Fact]
+        public void OnlyWornArmorProtects_ClothingAndPlainItemsNeverCount()
+        {
+            Hold(_ann, Sword(Band("any", 0, 100, "gash")));
+            _bob.WornItems.Add(new Clothing { ShortDescription = "a robe", Covers = { "torso" }, Armor = 90 });
+            _bob.WornItems.Add(new InventoryItem { ShortDescription = "a rag", Wearable = true, Covers = { "torso" }, Armor = 90 });
+            Round(30, Torso, 0);
+            Assert.Equal(new[] { "gash" }, WoundTypes(_bob));
         }
 
         // ---- the round ----

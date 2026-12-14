@@ -128,7 +128,7 @@ namespace MUD.Core.Repositories
         // The item template converted in place; false when it has no marker or is already usable.
         private static bool ConvertTemplate(ItemTemplate template)
         {
-            if (template.Usable != null) { return false; }
+            if (template.Kind != null || template.LegacyUsable != null) { return false; }
             BsonDocument servings = TemplateComponent(template, "food", "servings");
             BsonDocument charges = TemplateComponent(template, "wand", "charges");
             bool foodEntry = template.Behaviors.RemoveAll(b => b != null && b.Module == "food" && b.Type == "Food") > 0;
@@ -139,7 +139,7 @@ namespace MUD.Core.Repositories
             RemoveTemplateComponent(template, "wand", "charges");
 
             bool food = servings != null || foodEntry;
-            template.Usable = food ? Food.KindName : Wand.KindName;
+            template.Kind = food ? Food.KindName : Wand.KindName;
             template.Uses = food ? Number(servings, "servings") : Number(charges, "current");
             template.MaxUses = food ? template.Uses : Number(charges, "max");
             return true;

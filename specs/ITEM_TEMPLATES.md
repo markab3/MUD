@@ -64,8 +64,8 @@ each left out when default, so stored documents without them load as 0 / none / 
 - **No creator `edit` path.** `MUD.Core/Commands/Creator/EditCommand.cs` exists but is an empty file, so no creator command sets item
   properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website (card 6): the item template edit page has a collapsible Armor section (wearable templates only: an armor value and one checkbox per body part for covers) and a collapsible Weapon wounds section (any template: a list of bands, each row a body part select with `any` and the eight parts, a first and last roll 0..100 and a wound type select from the wound library, with Add wound band and Remove band buttons). The page applies the rules above before sending and shows the sentences inline (specs/WEB_BLAZOR.md "Item template pages").
 
-> **Planned change (specs/ITEM_KINDS.md, not built):** dedicated item kinds Weapon, Armor, Clothing and Shield next to Food and Wand; the template
-> field `usable` becomes the general `kind`; a one-time migration converts stored items and templates from the flags below.
+> **Built (specs/ITEM_KINDS.md):** dedicated item kinds Holdable (Weapon, Shield, Wand), Armor, Clothing and Food; the template
+> field `usable` became the general `kind`; `ItemKindMigration` converted stored items and templates from the flags below. A plain item owns none of hands, wearable, slots, armor, covers or woundBands any more; the kind that owns a field stores it.
 
 ## Usable items (Food and Wand)
 
@@ -95,10 +95,10 @@ and are now item types again, this time stored and registered. The decisions bel
   `uses_left` (int, 0 after the last use). The built-in Food and Wand do nothing beyond the messages; the effect (heal, message, anything) is a behavior
   on the hook, from a creator (item template behaviors) or a module. The use is spent whatever the effect does, and a failing effect costs the use.
   It is not raised for an empty item, for no noun or for no match.
-- **Template fields.** `usable` (`"food"`, `"wand"` or absent = ordinary), `uses`, `maxUses` (not stored when 0, never negative, `uses` not above
+- **Template fields.** `kind` (since specs/ITEM_KINDS.md; it was `usable`: `"food"`, `"wand"`, now also the other kinds, absent = plain), `uses`, `maxUses` (not stored when 0, never negative, `uses` not above
   `maxUses`; not looked at, not stored and not copied for an ordinary template). `ToItem()` and a search reward copied from a template make a `Food` or
   `Wand` with the same uses; the area-file reward definition carries the three through the import (they are not keys of the file form).
-- **Admin API.** `ItemTemplateRecord` carries `usable` (string = 15), `uses` (int32 = 16) and `max_uses` (int32 = 17), additive (specs/ADMIN_API.md). A
+- **Admin API.** `ItemTemplateRecord` carries `kind` (23; `usable` = 15 is transitional until the website card), `uses` (int32 = 16) and `max_uses` (int32 = 17), additive (specs/ADMIN_API.md). A
   bad type or number is `INVALID`, field `Usable`. The audit lists `usable`, `uses` and `maxUses` as fields like the equipment ones.
 - **Website.** The item template edit page has a collapsible "Usable item" section (specs/WEB_BLAZOR.md "Item template pages").
 - **Migration (one-time, to be deleted).** `UsableItemMigration` (MUD.Core/Repositories), run at start-up by MUD.Main right after
@@ -161,8 +161,8 @@ eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t
 - **Seed once per id.** An existing template is never overwritten, and a template that was seeded once is never seeded again, so one the owner
   deletes stays deleted. The seeded ids are remembered in the document `weapon_templates` (field `seeded`, a list of ids) of the library meta
   collection (`terrain_meta`, next to the document `library`). A template that existed before the first run is left alone and counts as seeded.
-- **Skill pair (placeholder).** Each template's `components` holds `{ "weaponSkills": { "handling": "<small|one-handed|two-handed|polearm>",
-  "damage": "<piercing|slashing|cleaving|blunt>" } }` (stored skill keys). Nothing reads it; the later weapon-skills card replaces it.
+- **Skill pair.** Each template has `kind: weapon` and the real fields `handling` (`small`, `one-handed`, `two-handed`, `polearm`) and `damage`
+  (`piercing`, `slashing`, `cleaving`, `blunt`), stored skill keys (specs/ITEM_KINDS.md). Nothing reads them in combat yet. The old `components.weaponSkills` placeholder is removed by `ItemKindMigration`.
 - **Hands.** Small and One-Handed 1; Two-Handed and Polearm 2 (the reading that a polearm is held in both hands). Not wearable.
 - **Wounds.** Three bands each, part `any`, scratch / gash / nasty_slash (a hit below 30 is a miss, so bands start at 30). There is no bruise
   or puncture wound type, so blunt and piercing weapons wound as scratch, gash or slash with those messages.

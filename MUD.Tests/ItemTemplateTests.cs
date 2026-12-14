@@ -212,14 +212,14 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             ItemTemplateRecord record = Record("t.bread", shortText: "a loaf of bread");
-            record.Usable = "food"; record.Uses = 3; record.MaxUses = 3;
+            record.Kind = "food"; record.Uses = 3; record.MaxUses = 3;
 
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
 
             Assert.Equal(AdminResult.Ok, reply.Result);
             ItemTemplate stored = f.Items.Items["t.bread"];
-            Assert.Equal(("food", 3, 3), (stored.Usable, stored.Uses, stored.MaxUses));
-            Assert.Equal(("food", 3, 3), (reply.Template.Usable, reply.Template.Uses, reply.Template.MaxUses));
+            Assert.Equal(("food", 3, 3), (stored.Kind, stored.Uses, stored.MaxUses));
+            Assert.Equal(("food", 3, 3), (reply.Template.Kind, reply.Template.Uses, reply.Template.MaxUses));
         }
 
         [Fact]
@@ -244,12 +244,12 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             ItemTemplateRecord record = Record();
-            record.Usable = usable; record.Uses = uses; record.MaxUses = maxUses;
+            record.Kind = usable; record.Uses = uses; record.MaxUses = maxUses;
 
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
 
             Assert.Equal(AdminResult.Invalid, reply.Result);
-            Assert.Equal("Usable", Assert.Single(reply.Errors).Field);
+            Assert.Equal(usable == "potion" ? "Kind" : "Uses", Assert.Single(reply.Errors).Field);
             Assert.Empty(f.Items.Items);
         }
 
@@ -259,7 +259,7 @@ namespace MUD.Tests
             var f = new Fixture();
             string token = f.Creator();
             ItemTemplateRecord record = Record("t.wand", shortText: "a wand");
-            record.Usable = "wand"; record.Uses = 2; record.MaxUses = 2;
+            record.Kind = "wand"; record.Uses = 2; record.MaxUses = 2;
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
             f.Audit.Rows.Clear();
 
@@ -274,9 +274,9 @@ namespace MUD.Tests
         [Fact]
         public void ToItemMakesAFoodOrAWandWithTheUsesAndAnOrdinaryItemOtherwise()
         {
-            Food food = Assert.IsType<Food>(new ItemTemplate { Id = "t.b", Short = "bread", Long = "l", Usable = "food", Uses = 2, MaxUses = 3 }.ToItem());
+            Food food = Assert.IsType<Food>(new ItemTemplate { Id = "t.b", Short = "bread", Long = "l", Kind = "food", Uses = 2, MaxUses = 3 }.ToItem());
             Assert.Equal((2, 3), (food.Uses, food.MaxUses));
-            Wand wand = Assert.IsType<Wand>(new ItemTemplate { Id = "t.w", Short = "wand", Long = "l", Usable = "wand", Uses = 1, MaxUses = 4 }.ToItem());
+            Wand wand = Assert.IsType<Wand>(new ItemTemplate { Id = "t.w", Short = "wand", Long = "l", Kind = "wand", Uses = 1, MaxUses = 4 }.ToItem());
             Assert.Equal((1, 4), (wand.Uses, wand.MaxUses));
             Assert.Equal(typeof(InventoryItem), new ItemTemplate { Id = "t.s", Short = "sword", Long = "l" }.ToItem().GetType());
         }
@@ -288,14 +288,14 @@ namespace MUD.Tests
             {
                 { "_id", "default.bread" }, { "area", "default" }, { "short", "loaf of bread" }, { "long", "A tasty loaf of fresh bread." },
                 { "handles", new BsonArray { "bread", "loaf" } }, { "adjectives", new BsonArray() }, { "plurals", new BsonArray { "loaves" } },
-                { "behaviors", new BsonArray() }, { "usable", "food" }, { "uses", 3 }, { "maxUses", 3 },
+                { "behaviors", new BsonArray() }, { "kind", "food" }, { "uses", 3 }, { "maxUses", 3 },
                 { "version", 2 }, { "updatedAt", new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc) }, { "updatedBy", "Cora" },
             };
 
             ItemTemplate template = BsonSerializer.Deserialize<ItemTemplate>(golden);
             BsonDocument back = template.ToBsonDocument(typeof(ItemTemplate));
 
-            Assert.Equal(("food", 3, 3), (template.Usable, template.Uses, template.MaxUses));
+            Assert.Equal(("food", 3, 3), (template.Kind, template.Uses, template.MaxUses));
             Assert.Equal(golden.Names.OrderBy(n => n, StringComparer.Ordinal), back.Names.OrderBy(n => n, StringComparer.Ordinal));
             foreach (BsonElement e in golden) { Assert.Equal(e.Value, back[e.Name]); }
         }
@@ -304,7 +304,87 @@ namespace MUD.Tests
         public void AnOldTemplateDocumentWithoutUsableFieldsLoadsAsOrdinary()
         {
             ItemTemplate template = BsonSerializer.Deserialize<ItemTemplate>(new BsonDocument { { "_id", "a.b" }, { "area", "a" } });
-            Assert.Equal((null, 0, 0), (template.Usable, template.Uses, template.MaxUses));
+            Assert.Equal((null, 0, 0), (template.Kind, template.Uses, template.MaxUses));
+        }
+
+        // ---------------------------------------------------------------- item kinds (specs/ITEM_KINDS.md)
+
+        [Fact]
+        public void AWeaponTemplateStoresKindHandlingAndDamage_AndGetReturnsThem()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record();
+            record.Kind = "weapon"; record.Hands = 2; record.Handling = " polearm "; record.Damage = "piercing"; record.Uses = 5; record.Wearable = true; record.Armor = 4;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+
+            ItemTemplate stored = f.Items.Items["t.sword"];
+            Assert.Equal(("weapon", "polearm", "piercing", 2), (stored.Kind, stored.Handling, stored.Damage, (int)stored.Hands));
+            Assert.Equal((0, false, 0), (stored.Uses, stored.Wearable, stored.Armor));   // not owned by a weapon: not stored
+            ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
+            Assert.Equal(("weapon", "polearm", "piercing"), (got.Kind, got.Handling, got.Damage));
+            Assert.Equal(string.Empty, got.Usable);
+        }
+
+        [Theory]
+        [InlineData(0, "", "", "Hands")]
+        [InlineData(3, "", "", "Hands")]
+        [InlineData(1, "sword", "", "Handling")]
+        [InlineData(1, "", "fire", "Damage")]
+        public void ABadWeaponIsRefusedNamingTheField(int hands, string handling, string damage, string field)
+        {
+            var f = new Fixture();
+            var record = Record();
+            record.Kind = "weapon"; record.Hands = hands; record.Handling = handling; record.Damage = damage;
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal(field, Assert.Single(reply.Errors).Field);
+            Assert.Empty(f.Items.Items);
+        }
+
+        [Theory]
+        [InlineData("armor")]
+        [InlineData("clothing")]
+        [InlineData("shield")]
+        [InlineData("holdable")]
+        public void EachOtherKindIsStoredAndKeepsOnlyItsFields(string kind)
+        {
+            var f = new Fixture();
+            var record = Record();
+            record.Kind = kind; record.Hands = 2; record.Wearable = false; record.Armor = 6; record.Covers.Add("head"); record.Handling = "small";
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator(), record)).Result);
+            ItemTemplate stored = f.Items.Items["t.sword"];
+            Assert.Equal(kind, stored.Kind);
+            BsonDocument doc = stored.ToDefinitionDocument();
+            Assert.False(doc.Contains("handling"));
+            Assert.Equal(kind == "armor", doc.Contains("armor") && doc.Contains("covers"));
+            Assert.Equal(kind == "armor" || kind == "clothing", doc.Contains("wearable"));
+            Assert.Equal(kind == "shield" || kind == "holdable", doc.Contains("hands"));
+        }
+
+        [Fact]
+        public void TheOldUsableFieldIsStillReadAsTheKind_AndFilledForFoodAndWand()
+        {
+            var f = new Fixture();
+            var record = Record(); record.Usable = "wand"; record.Uses = 2; record.MaxUses = 2;
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            Assert.Equal("wand", f.Items.Items["t.sword"].Kind);
+            Assert.Equal(("wand", "wand"), (reply.Template.Kind, reply.Template.Usable));
+        }
+
+        [Fact]
+        public void ChangingTheKindIsAuditedAsKind()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record(); record.Kind = "clothing"; record.Wearable = true;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            f.Audit.Rows.Clear();
+            record.Kind = "armor";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, record)).Result);
+            AuditRecord row = Assert.Single(f.Audit.Rows, r => r.Field == "kind");
+            Assert.Equal(("clothing", "armor"), (row.Old.AsString, row.New.AsString));
         }
 
         // ---------------------------------------------------------------- roles and tokens
@@ -398,14 +478,14 @@ namespace MUD.Tests
             var f = new Fixture();
             string token = f.Creator();
             var record = Record();
-            record.Weight = 350; record.Hands = 2; record.Wearable = true;
+            record.Kind = "armor"; record.Weight = 350; record.Wearable = true;
             record.Slots.AddRange(new[] { " torso armor ", "arms" });
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
             ItemTemplate stored = f.Items.Items["t.sword"];
-            Assert.Equal((350, 2, true), (stored.Weight, stored.Hands, stored.Wearable));
+            Assert.Equal((350, 0, true), (stored.Weight, stored.Hands, stored.Wearable));
             Assert.Equal(new[] { "torso armor", "arms" }, stored.Slots);
             ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
-            Assert.Equal((350, 2, true), (got.Weight, got.Hands, got.Wearable));
+            Assert.Equal((350, 0, true), (got.Weight, got.Hands, got.Wearable));
             Assert.Equal(new[] { "torso armor", "arms" }, got.Slots);
             Assert.Equal(350, f.Api.ListItemTemplates(new ListItemTemplatesRequest { Token = token }).Templates.Single().Weight);
             Assert.Equal(350, Assert.Single(f.Audit.Rows).New.AsBsonDocument["weight"].AsInt32);
@@ -430,15 +510,15 @@ namespace MUD.Tests
         {
             var f = WithSword(out string token);
             var edit = Record();
-            edit.Weight = 40; edit.Hands = 1; edit.Wearable = true; edit.Slots.Add("hands armor");
+            edit.Kind = "armor"; edit.Weight = 40; edit.Wearable = true; edit.Slots.Add("hands armor");
             Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, edit)).Result);
-            Assert.Equal(new[] { "weight", "hands", "wearable", "slots", "version" }, f.Audit.Rows.Select(r => r.Field));
+            Assert.Equal(new[] { "weight", "wearable", "slots", "kind", "version" }, f.Audit.Rows.Select(r => r.Field));
             AuditRecord weight = f.Audit.Rows.First(r => r.Field == "weight");
             Assert.True(weight.Old.IsBsonNull);   // a default is not stored, so the old value is absent
             Assert.Equal(40, weight.New.AsInt32);
             f.Audit.Rows.Clear();
             var again = Record();
-            again.Weight = 41; again.Hands = 1; again.Wearable = true; again.Slots.Add("hands armor");
+            again.Kind = "armor"; again.Weight = 41; again.Wearable = true; again.Slots.Add("hands armor");
             Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, again)).Result);
             AuditRecord changed = f.Audit.Rows.First(r => r.Field == "weight");
             Assert.Equal((40, 41), (changed.Old.AsInt32, changed.New.AsInt32));
@@ -510,21 +590,16 @@ namespace MUD.Tests
             var f = new Fixture();
             string token = f.Creator();
             var record = Record();
-            record.Wearable = true; record.Armor = 12; record.Covers.AddRange(new[] { " torso ", "left arm" });
-            record.WoundBands.Add(BandRecord("torso", 30, 50, "scratch")); record.WoundBands.Add(BandRecord("any", 51, 100, "unknown_type_is_not_checked_here"));
+            record.Kind = "armor"; record.Wearable = true; record.Armor = 12; record.Covers.AddRange(new[] { " torso ", "left arm" });
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
             ItemTemplate stored = f.Items.Items["t.sword"];
             Assert.Equal(12, stored.Armor);
             Assert.Equal(new[] { "torso", "left arm" }, stored.Covers);
-            Assert.Equal(new[] { ("torso", 30, 50, "scratch"), ("any", 51, 100, "unknown_type_is_not_checked_here") }, stored.WoundBands.Select(b => (b.Part, b.From, b.To, b.Wound)));
             ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
             Assert.Equal(12, got.Armor);
             Assert.Equal(new[] { "torso", "left arm" }, got.Covers);
-            Assert.Equal(2, got.WoundBands.Count);
-            Assert.Equal((51, 100, "any"), (got.WoundBands[1].FirstRoll, got.WoundBands[1].LastRoll, got.WoundBands[1].BodyPart));
             BsonDocument created = Assert.Single(f.Audit.Rows).New.AsBsonDocument;
             Assert.Equal(12, created["armor"].AsInt32);
-            Assert.Equal(2, created["woundBands"].AsBsonArray.Count);
         }
 
         [Fact]
@@ -532,7 +607,7 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             string token = f.Creator();
-            var record = Record(); record.Armor = 5; record.Covers.Add("head"); record.WoundBands.Add(BandRecord("any", 30, 100, "gash"));
+            var record = Record(); record.Kind = "weapon"; record.Hands = 1; record.Armor = 5; record.Covers.Add("head"); record.WoundBands.Add(BandRecord("any", 30, 100, "gash"));
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
             ItemTemplate stored = f.Items.Items["t.sword"];
             Assert.Equal(0, stored.Armor);
@@ -577,9 +652,9 @@ namespace MUD.Tests
         public void Combat_UpdateAuditsOneRowPerChangedField()
         {
             var f = WithSword(out string token);
-            var edit = Record(); edit.Wearable = true; edit.Armor = 3; edit.Covers.Add("feet"); edit.WoundBands.Add(BandRecord("any", 30, 100, "scratch"));
+            var edit = Record(); edit.Kind = "armor"; edit.Wearable = true; edit.Armor = 3; edit.Covers.Add("feet");
             Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, edit)).Result);
-            Assert.Equal(new[] { "wearable", "armor", "covers", "woundBands", "version" }, f.Audit.Rows.Select(r => r.Field));
+            Assert.Equal(new[] { "wearable", "armor", "covers", "kind", "version" }, f.Audit.Rows.Select(r => r.Field));
         }
 
         // ---------------------------------------------------------------- create

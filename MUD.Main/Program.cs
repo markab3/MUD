@@ -245,6 +245,15 @@ namespace MUD.Main
             {
                 Console.WriteLine("UsableItemMigration failed: " + ex.Message);
             }
+            try
+            {
+                // One-time step (ItemKindMigration): delete it, and this call, once it has run on the live database.
+                new MUD.Core.Repositories.ItemKindMigration(_gameWorld.GetPlayerRepository(), _gameWorld.GetRoomRepository(), _gameWorld.GetItemTemplateRepository(), Console.WriteLine).Run();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ItemKindMigration failed: " + ex.Message);
+            }
             _gameWorld.LoginThrottle = _loginThrottle;
             Thread gameWorldThread = new Thread(_gameWorld.Start);
             gameWorldThread.Start();

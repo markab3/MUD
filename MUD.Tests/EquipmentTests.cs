@@ -57,7 +57,8 @@ namespace MUD.Tests
 
         private static InventoryItem Item(string name, int weight = 0, int hands = 0, params string[] wornSlots)
         {
-            var item = new InventoryItem { Id = "i." + name.Replace(' ', '-'), ShortDescription = name, Handles = new List<string> { name.Split(' ').Last() }, Plurals = new List<string>() };
+            InventoryItem item = (wornSlots != null && wornSlots.Length > 0) ? new Clothing() : hands > 0 ? new Holdable() : new InventoryItem();
+            item.Id = "i." + name.Replace(' ', '-'); item.ShortDescription = name; item.Handles = new List<string> { name.Split(' ').Last() }; item.Plurals = new List<string>();
             item.Weight = (short)weight;
             item.Hands = (byte)hands;
             if (wornSlots != null && wornSlots.Length > 0) { item.Wearable = true; item.Slots = wornSlots.ToList(); }

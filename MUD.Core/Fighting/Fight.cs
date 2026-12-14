@@ -52,7 +52,7 @@ namespace MUD.Core.Fighting
             }
 
             BodyPart part = BodyPart.Pick(dice);
-            var covering = defender.WornItems.Where(i => i.Covers.Contains(part.Name)).ToList();
+            var covering = defender.WornItems.Where(i => i.Kind == Armor.KindName && i.Covers.Contains(part.Name)).ToList();
             int adjusted = roll - covering.Sum(i => i.Armor);
             if (adjusted < MissBelow)
             {
@@ -63,8 +63,8 @@ namespace MUD.Core.Fighting
                     you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + ".");
             }
 
-            // The first weapon the attacker holds: the first held item that has wound bands.
-            InventoryItem weapon = attacker.HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item).FirstOrDefault(i => i.WoundBands.Count > 0);
+            // The first weapon the attacker holds: the first held item that is a Weapon.
+            InventoryItem weapon = attacker.HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item).FirstOrDefault(i => i.Kind == Weapon.KindName);
             WoundBand band = weapon == null ? null : weapon.WoundBands.FirstOrDefault(b => b.Matches(part, adjusted));
             WoundType wound = band == null || attacker.World.WoundTypes == null ? null : attacker.World.WoundTypes.Get(band.Wound);
             if (wound == null)

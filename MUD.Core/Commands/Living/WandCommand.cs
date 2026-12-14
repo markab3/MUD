@@ -51,7 +51,7 @@ namespace MUD.Core.Commands
                 return;
             }
 
-            wand.Use(commandIssuer);
+            ((IUsable)wand).Use(commandIssuer);
             commandIssuer.ReceiveMessage(string.Format("You zap the {0}. Nothing happens.", wand.ShortDescription));
         }
     }

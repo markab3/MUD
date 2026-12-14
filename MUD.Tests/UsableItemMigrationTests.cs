@@ -163,16 +163,16 @@ namespace MUD.Tests
             UsableItemMigration migration = s.Run();
 
             ItemTemplate bread = s.Templates.Items["default.bread"];
-            Assert.Equal(("food", 0, 0, 1), (bread.Usable, bread.Uses, bread.MaxUses, bread.Version));
+            Assert.Equal(("food", 0, 0, 1), (bread.Kind, bread.Uses, bread.MaxUses, bread.Version));
             Assert.Empty(bread.Behaviors);
             ItemTemplate food = s.Templates.Items["t.food"];
-            Assert.Equal(("food", 5, 5, 4), (food.Usable, food.Uses, food.MaxUses, food.Version));
+            Assert.Equal(("food", 5, 5, 4), (food.Kind, food.Uses, food.MaxUses, food.Version));
             Assert.Null(food.Components);
             ItemTemplate wand = s.Templates.Items["t.wand"];
-            Assert.Equal(("wand", 2, 6, 2), (wand.Usable, wand.Uses, wand.MaxUses, wand.Version));
+            Assert.Equal(("wand", 2, 6, 2), (wand.Kind, wand.Uses, wand.MaxUses, wand.Version));
             Assert.True(wand.Components.Contains("keep")); Assert.False(wand.Components.Contains("wand"));
             Assert.Equal("Keep", Assert.Single(wand.Behaviors).Type);
-            Assert.Null(s.Templates.Items["t.sword"].Usable);
+            Assert.Null(s.Templates.Items["t.sword"].Kind);
             Assert.Equal("UsableItemMigration", bread.UpdatedBy);
             Assert.Equal(3, migration.Templates);
         }

@@ -277,6 +277,18 @@ namespace MUD.Core.Import
             if (Get(rewardMap, "slots") != null) { reward.Slots = StringList(rewardMap, "slots", rctx); }
             if (reward.TemplateRef == null)
             {
+                // The item kind and a weapon's two skills (specs/ITEM_KINDS.md). A kind of the list is made by InventoryItem.Create; none = plain.
+                reward.Kind = Scalar(rewardMap, "kind", rctx, false);
+                reward.Handling = Scalar(rewardMap, "handling", rctx, false);
+                reward.Damage = Scalar(rewardMap, "damage", rctx, false);
+                var kindProblem = MUD.Core.ItemTemplates.ItemTemplateRules.CheckKind(reward.Kind);
+                if (kindProblem != null) { _errors.Add(rctx + ": " + kindProblem); }
+                else if (reward.Kind == MUD.Core.GameObjects.Weapon.KindName)
+                {
+                    var weaponProblem = MUD.Core.GameObjects.Weapon.Check(reward.Hands.GetValueOrDefault(), reward.Handling, reward.Damage);
+                    if (weaponProblem != null) { _errors.Add(rctx + ": " + weaponProblem); }
+                }
+                else if (reward.Handling != null || reward.Damage != null) { _errors.Add(rctx + ": handling and damage are only for a weapon."); }
                 var problem = reward.PropertiesOver(null).Check();
                 if (problem != null) { _errors.Add(rctx + ": " + problem); }
             }
@@ -421,14 +433,14 @@ namespace MUD.Core.Import
                 if (rewardMap != null)
                 {
                     var rctx = sctx + ".reward";
-                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots" }, rctx);
+                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots", "kind", "handling", "damage" }, rctx);
                     if (Get(rewardMap, "template") != null)
                     {
                         // A reference to an item template (specs/ROOM_FILES.md): the importer copies the template's fields. Only short and
                         // long may accompany it, as overrides.
-                        foreach (var inline in new[] { "handles", "adjectives", "plurals" })
+                        foreach (var inline in new[] { "handles", "adjectives", "plurals", "kind", "handling", "damage" })
                         {
-                            if (Get(rewardMap, inline) != null) { _errors.Add(rctx + ": '" + inline + "' cannot be given with 'template' (only 'short' and 'long' override the template)."); }
+                            if (Get(rewardMap, inline) != null) { _errors.Add(rctx + ": '" + inline + "' cannot be given with 'template' (only 'short' and 'long' override the template; the kind comes from the template)."); }
                         }
                         var templateId = Scalar(rewardMap, "template", rctx, true);
                         if (templateId != null)

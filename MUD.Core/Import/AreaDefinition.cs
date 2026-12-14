@@ -187,8 +187,13 @@ namespace MUD.Core.Import
 
         public int? TemplateVersion { get; set; }
 
-        // Copied from the template by the importer (a Food or Wand template makes a Food or Wand reward); null and 0 for an inline reward.
-        public string Usable { get; set; }
+        // Copied from the template by the importer (a template of a kind makes a reward of that kind, specs/ITEM_KINDS.md section 8); null and 0 for an inline reward.
+        public string Kind { get; set; }
+
+        // A Weapon template's two skills, copied from the template; null for any other kind.
+        public string Handling { get; set; }
+
+        public string Damage { get; set; }
 
         public int Uses { get; set; }
 
