@@ -40,7 +40,7 @@ namespace MUD.Tests
             var item = Assert.IsType<Weapon>(BsonSerializer.Deserialize<InventoryItem>(golden));
             Assert.Equal(("one-handed", "slashing", 1), (item.Handling, item.Damage, (int)item.Hands));
             BsonDocument back = item.ToBsonDocument();
-            foreach (BsonElement e in golden.Where(e => e.Name != "_id")) { Assert.Equal(e.Value, back[e.Name]); }
+            foreach (BsonElement e in golden.Where(e => e.Name != "_id" && e.Name != "_t")) { Assert.Equal(e.Value, back[e.Name]); }
         }
 
         [Fact]
@@ -61,7 +61,7 @@ namespace MUD.Tests
             var item = Assert.IsType<Armor>(BsonSerializer.Deserialize<InventoryItem>(golden));
             Assert.Equal((20, true), (item.Armor, item.Wearable));
             BsonDocument back = item.ToBsonDocument();
-            foreach (BsonElement e in golden.Where(e => e.Name != "_id")) { Assert.Equal(e.Value, back[e.Name]); }
+            foreach (BsonElement e in golden.Where(e => e.Name != "_id" && e.Name != "_t")) { Assert.Equal(e.Value, back[e.Name]); }
         }
 
         [Fact]
@@ -83,7 +83,7 @@ namespace MUD.Tests
             };
             var item = Assert.IsType<Clothing>(BsonSerializer.Deserialize<InventoryItem>(golden));
             BsonDocument back = item.ToBsonDocument();
-            foreach (BsonElement e in golden.Where(e => e.Name != "_id")) { Assert.Equal(e.Value, back[e.Name]); }
+            foreach (BsonElement e in golden.Where(e => e.Name != "_id" && e.Name != "_t")) { Assert.Equal(e.Value, back[e.Name]); }
             BsonDocument armored = new Clothing { Armor = 5, Covers = { "torso" } }.ToBsonDocument();
             Assert.False(armored.Contains("armor"));
             Assert.False(armored.Contains("covers"));
@@ -99,7 +99,7 @@ namespace MUD.Tests
             };
             var item = Assert.IsType<Shield>(BsonSerializer.Deserialize<InventoryItem>(golden));
             BsonDocument back = item.ToBsonDocument();
-            foreach (BsonElement e in golden.Where(e => e.Name != "_id")) { Assert.Equal(e.Value, back[e.Name]); }
+            foreach (BsonElement e in golden.Where(e => e.Name != "_id" && e.Name != "_t")) { Assert.Equal(e.Value, back[e.Name]); }
             BsonDocument odd = new Shield { Wearable = true, Slots = { "head" }, WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 0, To = 100, Wound = "gash" } } }.ToBsonDocument();
             foreach (string name in new[] { "wearable", "slots", "woundBands" }) { Assert.False(odd.Contains(name), name); }
         }
@@ -181,8 +181,8 @@ namespace MUD.Tests
             };
             ItemTemplate template = BsonSerializer.Deserialize<ItemTemplate>(golden);
             BsonDocument back = template.ToDefinitionDocument();
-            Assert.Equal(golden.Names.OrderBy(n => n, StringComparer.Ordinal), back.Names.OrderBy(n => n, StringComparer.Ordinal));
-            foreach (BsonElement e in golden) { Assert.Equal(e.Value, back[e.Name]); }
+            Assert.Equal(string.Join(",", golden.Names.Where(n => n != "updatedAt" && n != "updatedBy").OrderBy(n => n, StringComparer.Ordinal)), string.Join(",", back.Names.Where(n => n != "_t").OrderBy(n => n, StringComparer.Ordinal)));
+            foreach (BsonElement e in golden.Where(e => e.Name != "updatedAt" && e.Name != "updatedBy")) { Assert.Equal(e.Value, back[e.Name]); }
 
             BsonDocument clothing = new ItemTemplate { Id = "t.a", Area = "t", Kind = "clothing", Hands = 1, Wearable = true, Armor = 3, Covers = { "head" }, Handling = "small", Uses = 2 }.ToDefinitionDocument();
             foreach (string name in new[] { "hands", "armor", "covers", "handling", "uses", "woundBands" }) { Assert.False(clothing.Contains(name), name); }

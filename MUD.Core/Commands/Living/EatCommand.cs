@@ -38,7 +38,7 @@ namespace MUD.Core.Commands
             }
 
             string name = food.ShortDescription;
-            int left = food.Use(commandIssuer);
+            int left = ((IUsable)food).Use(commandIssuer);
             commandIssuer.ReceiveMessage(string.Format("You eat some of the {0}.", name));
             commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} eats some of the {1}.", commandIssuer.DisplayName, name), new Living[] { commandIssuer });
             if (left <= 0)

@@ -35,6 +35,5 @@ namespace MUD.Core.GameObjects
 
         InventoryItem IUsable.Item { get { return this; } }
 
-        public int Use(Living user) { return ((IUsable)this).Use(user); }
     }
 }
