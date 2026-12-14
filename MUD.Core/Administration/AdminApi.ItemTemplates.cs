@@ -226,9 +226,8 @@ namespace MUD.Core.Administration
                 };
             }
 
-            // The kind (specs/ITEM_KINDS.md). TRANSITIONAL: the old field usable is read as the kind when kind is empty, until card 3 removes it.
+            // The kind (specs/ITEM_KINDS.md).
             string kind = (record.Kind ?? string.Empty).Trim();
-            if (kind.Length == 0) { kind = (record.Usable ?? string.Empty).Trim(); }
             Add(errors, "Kind", ItemTemplateRules.CheckKind(kind));
             if (kind.Length > 0 && errors.All(e => e.Field != "Kind"))
             {
@@ -348,7 +347,6 @@ namespace MUD.Core.Administration
             };
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
             record.Kind = e.Kind ?? string.Empty; record.Handling = e.Handling ?? string.Empty; record.Damage = e.Damage ?? string.Empty;
-            record.Usable = e.Prototype is IUsable ? e.Kind : string.Empty; // TRANSITIONAL (card 3 removes usable)
             record.Uses = e.Uses; record.MaxUses = e.MaxUses;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Armor = e.Armor;

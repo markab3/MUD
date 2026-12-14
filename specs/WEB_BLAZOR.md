@@ -667,27 +667,36 @@ existing one writes its original id and area (neither has a setter the form can 
 (`ItemTemplateWords.CheckJsonObject`); core validates everything else. Component data and behavior configs are shown indented and sent as typed (core
 re-serialises them compactly). No draft storage (the terrain editor's `DraftStore`) is used here.
 
+**Kind (card t_76ede07d, specs/ITEM_KINDS.md).** The edit page has an always open `<details id="it-kind-section" class="mud-section mud-collapse">` "Kind"
+(arrow at the left) before Equipment: `#it-kind` (native select: Plain item / Food / Wand / Holdable item / Weapon / Shield / Armor / Clothing; the one list is
+`ItemKindChoice.All`, which also says which fields each kind owns) and, for Food and Wand only, `#it-uses` and `#it-maxuses` (number inputs, min 0, step 1,
+`inputmode="numeric"`, full width) with a hint that an effect is added as a behavior on the `item.used` hook (`item.used` is also in
+`ItemTemplateEditPresenter.KnownHooks`). The page shows only the sections of the chosen kind and the presenter sends only what the kind owns (the rest is not
+sent, so core stores none of it): Equipment always has `#it-weight`; `#it-hands` (native select: One-handed / Two-handed) for Holdable, Weapon and Wand (choosing
+one of them gives One-handed; a Shield is always one hand and shows none); `#it-slots` for Armor and Clothing; the Armor section for Armor; the Weapon wounds
+section (with `#it-handling` and `#it-damage`, native selects of the stored skill keys with "Not set") for Weapon. There is no Wearable checkbox: Armor and
+Clothing are worn. **Changing the kind of a stored template** keeps the shared fields (descriptions, weight, behaviors) and, when the form still holds fields the
+new kind does not own, shows a plain sentence `p#it-kind-note` ("Saving this template as clothing keeps its weight and descriptions and drops the fields that kind
+does not own: armor value and covered body parts.") before saving; there is no confirmation dialog. Before sending, the presenter applies core's rules and shows
+`Kind: ...`, `Uses: ...`, `Maximum uses: ...`, `Handling: ...`, `Damage: ...`, `Hands: ...` next to the fields (a field the kind does not own is not judged);
+core's `FieldError`s for the same fields are shown the same way. The list shows the kind as plain text in the card's facts (`Kind`, no badge;
+`ItemTemplateListPresenter.KindText`). Asserted in `ItemTemplateKindTests`, `ItemTemplateEquipmentTests` and `ItemTemplatePageRenderTests`.
+
 **Equipment (card t_960a360e).** The edit page has one `<details id="it-equipment" class="mud-section mud-collapse">` section "Equipment" (arrow at the left,
-closed unless weight, hands or wearable is set or one of its problems is listed): `#it-weight` (number, min 0, max 32767, step 1) with a live hint
-`#it-weight-calc` (`= 4 oz`, `= 2 lb 3 oz` above 16 oz, `= 0 oz` for none; `ItemWeight`, a value type holding the 0.1 oz unit), `#it-hands` (native select:
-Cannot be wielded / One-handed / Two-handed (both hands)), `#it-wearable` (checkbox) and, only while wearable, `#it-slots` (textarea, one slot per line) with
+closed unless weight, a held kind's hands or worn slots are set or one of its problems is listed): `#it-weight` (number, min 0, max 32767, step 1) with a live hint
+`#it-weight-calc` (`= 4 oz`, `= 2 lb 3 oz` above 16 oz, `= 0 oz` for none; `ItemWeight`, a value type holding the 0.1 oz unit), `#it-hands` (see Kind) and, for a
+worn kind, `#it-slots` (textarea, one slot per line) with
 the slot names other wearable templates use listed under it (`#it-slots-known`, read from the `ListItemTemplates` call the page makes anyway; a failure means
 no suggestions; there is no `<datalist>` because a textarea cannot take one). Before sending, the presenter applies the same rules as core and shows the
-problem as `Weight: ...`, `Hands: ...` or `Slots: ...` (slots are ignored while not wearable); core's `FieldError`s for the same fields are shown the same way.
+problem as `Weight: ...`, `Hands: ...` or `Slots: ...`; core's `FieldError`s for the same fields are shown the same way.
 The list shows `ItemTemplateListPresenter.EquipmentLine` ("Weight 4 oz; one-handed; worn on torso armor, arms") in a muted `p.mud-equipline` when any is set.
-**Usable item (card t_ebaf27f2).** A second collapsible `<details id="it-usable-section" class="mud-section mud-collapse">` "Usable item" (arrow at the left,
-closed unless the template is usable or one of its problems is listed) after Equipment: `#it-usable` (native select: Ordinary item / Food / Wand) and, only
-while a type is chosen, `#it-uses` and `#it-maxuses` (number inputs, min 0, step 1, `inputmode="numeric"`, full width like the other fields) with a hint that
-an effect is added as a behavior on the `item.used` hook (`item.used` is also in `ItemTemplateEditPresenter.KnownHooks`). Before sending, the presenter
-applies core's rules and shows `Usable: ...`, `Uses: ...` or `Maximum uses: ...` next to the section (not for an ordinary item); core's `Usable` field errors
-are shown the same way. The list shows nothing new. Rendered HTML and the presenter are asserted in `ItemTemplateUsableTests` and
-`ItemTemplatePageRenderTests`. Not verified here: the layout at 360px and touch targets in a real browser.
+Not verified here: the layout at 360px and touch targets in a real browser.
 
 **Armor and weapon wounds (card t_417f0a4b).** `ItemTemplateEdit` also injects `IWoundTypeClient` (the presenter reads the wound library with `ListWoundTypes`; a
-failure leaves the type selects with only the types already on bands). After Equipment: while `#it-wearable` is ticked, a collapsible
+failure leaves the type selects with only the types already on bands). After Equipment: for the Armor kind, a collapsible
 `<details id="it-armor-section">` "Armor" (open when an armor value or a cover is set or a problem is listed) with `#it-armor` (number, min 0, step 1) and a
-`fieldset#it-covers` of eight `.mud-check` checkboxes `#it-covers-<part>` (spaces become `-`, so `#it-covers-left-arm`). Then, for every template,
-`<details id="it-wounds-section">` "Weapon wounds (N)" (open when it has bands or a problem is listed): one `.mud-row-card` per band, fields stacked one per
+`fieldset#it-covers` of eight `.mud-check` checkboxes `#it-covers-<part>` (spaces become `-`, so `#it-covers-left-arm`). Then, for the Weapon kind only,
+`<details id="it-wounds-section">` "Weapon wounds (N)" (open when it has bands or a problem is listed; it holds `#it-handling` and `#it-damage` above the rows): one `.mud-row-card` per band, fields stacked one per
 line (`.mud-field`: `#it-wound-<n>-part` native select `any` plus the eight parts, `#it-wound-<n>-first` and `-last` number inputs 0..100, `#it-wound-<n>-wound`
 native select of the library), a full width danger button `#it-wound-<n>-remove` and, under the rows, a full width `#it-wound-add`. A row with a problem has
 `.mud-bh-bad` and `p.mud-error#it-wound-<n>-problem`. Before sending, the presenter applies the rules of core (armor whole number 0 or more; each cover one of

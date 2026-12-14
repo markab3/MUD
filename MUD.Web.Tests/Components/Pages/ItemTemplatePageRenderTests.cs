@@ -279,42 +279,81 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
-    public async Task EditPage_EquipmentSection_IsAClosedDetailsWithTheFieldsAndAHint_SlotsOnlyWhenWearable()
+    public async Task EditPage_ANewTemplate_IsAPlainItem_WithTheKindSelectAndOnlyTheWeightInEquipment()
     {
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query());
         var html = await page.Html();
+        Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-kind-section\" open>", html);
+        Assert.Contains("<summary><h2>Kind</h2></summary>", html);
+        Assert.Contains("<select id=\"it-kind\"", html);
+        foreach (var label in new[] { "Plain item", "Food", "Wand", "Holdable item", "Weapon", "Shield", "Armor", "Clothing" }) { Assert.Contains(">" + label + "</option>", html); }
         Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-equipment\">", html);   // closed: no open attribute
         Assert.Contains("<summary><h2>Equipment</h2></summary>", html);
         Assert.Contains("id=\"it-weight\" type=\"number\"", html);
         Assert.Contains("min=\"0\" max=\"32767\"", html);
         Assert.Contains("= 0 oz", html);
-        Assert.Contains("Cannot be wielded", html); Assert.Contains("One-handed", html); Assert.Contains("Two-handed (both hands)", html);
-        Assert.Contains("id=\"it-wearable\" type=\"checkbox\"", html);
+        Assert.DoesNotContain("id=\"it-hands\"", html);
+        Assert.DoesNotContain("id=\"it-wearable\"", html);
         Assert.DoesNotContain("id=\"it-slots\"", html);
-    }
-
-    [Fact]
-    public async Task EditPage_UsableSection_IsAClosedDetailsWithTheTypeSelect_AndTheUsesOnlyWhenUsable()
-    {
-        await using var page = await Page<ItemTemplateEdit>.OpenAsync(Seeded(), Query());
-        var html = await page.Html();
-        Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-usable-section\">", html);   // closed: no open attribute
-        Assert.Contains("<summary><h2>Usable item</h2></summary>", html);
-        Assert.Contains("<select id=\"it-usable\"", html);
-        Assert.Contains("Ordinary item", html); Assert.Contains("Food (eat; the last serving removes it)", html); Assert.Contains("Wand (zap or use; stays when empty)", html);
         Assert.DoesNotContain("id=\"it-uses\"", html);
         Assert.DoesNotContain("id=\"it-maxuses\"", html);
+        Assert.DoesNotContain("id=\"it-armor-section\"", html);
+        Assert.DoesNotContain("id=\"it-wounds-section\"", html);
+        Assert.DoesNotContain("it-usable", html);
+    }
+
+    // The sections each kind shows: kind, hands, slots, uses, armor section, weapon section.
+    [Theory]
+    [InlineData("", false, false, false, false, false)]
+    [InlineData("food", false, false, true, false, false)]
+    [InlineData("wand", true, false, true, false, false)]
+    [InlineData("holdable", true, false, false, false, false)]
+    [InlineData("weapon", true, false, false, false, true)]
+    [InlineData("shield", false, false, false, false, false)]
+    [InlineData("armor", false, true, false, true, false)]
+    [InlineData("clothing", false, true, false, false, false)]
+    public async Task EditPage_ShowsOnlyTheFieldsOfTheChosenKind(string kind, bool hands, bool slots, bool uses, bool armor, bool weapon)
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(WithWoundLibrary(Seeded()), Query());
+        page.Presenter.Kind = kind;
+        await page.Invoke("StateHasChanged");
+        var html = await page.Html();
+        Assert.Equal(hands, html.Contains("id=\"it-hands\""));
+        Assert.Equal(slots, html.Contains("id=\"it-slots\""));
+        Assert.Equal(uses, html.Contains("id=\"it-uses\"") && html.Contains("id=\"it-maxuses\""));
+        Assert.Equal(armor, html.Contains("id=\"it-armor-section\"") && html.Contains("id=\"it-armor\""));
+        Assert.Equal(weapon, html.Contains("id=\"it-wounds-section\"") && html.Contains("id=\"it-handling\"") && html.Contains("id=\"it-damage\"") && html.Contains("id=\"it-wound-add\""));
+        Assert.Matches("<option value=\"" + kind + "\" selected", html);
     }
 
     [Fact]
-    public async Task EditPage_AUsableTemplate_OpensTheSection_SelectsTheTypeAndShowsTheUses()
+    public async Task EditPage_AWeapon_HasTheHandsSelectOfOneAndTwo_AndTheHandlingAndDamageSelectsOfTheStoredSkills()
+    {
+        var core = WithWoundLibrary(Seeded());
+        var sword = core.ItemTemplate.ItemTemplates["a.sword"];
+        sword.Kind = "weapon"; sword.Hands = 2; sword.Handling = "polearm"; sword.Damage = "piercing";
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("<select id=\"it-hands\"", html);
+        Assert.DoesNotContain("Cannot be wielded", html);
+        Assert.Matches("<option value=\"2\" selected", html);
+        Assert.Contains("<select id=\"it-handling\"", html);
+        foreach (var key in new[] { "small", "one-handed", "two-handed", "polearm" }) { Assert.Contains("<option value=\"" + key + "\"", html); }
+        Assert.Matches("<option value=\"polearm\" selected", html);
+        Assert.Contains("<select id=\"it-damage\"", html);
+        foreach (var key in new[] { "piercing", "slashing", "cleaving", "blunt" }) { Assert.Contains("<option value=\"" + key + "\"", html); }
+        Assert.Matches("<option value=\"piercing\" selected", html);
+        Assert.Contains("id=\"it-equipment\" open", html);
+    }
+
+    [Fact]
+    public async Task EditPage_AFoodTemplate_ShowsTheKindAndTheUses()
     {
         var core = Seeded().AddItemTemplate("a.bread", "a loaf of bread");
         var bread = core.ItemTemplate.ItemTemplates["a.bread"];
-        bread.Usable = "food"; bread.Uses = 3; bread.MaxUses = 3;
+        bread.Kind = "food"; bread.Uses = 3; bread.MaxUses = 3;
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.bread"));
         var html = await page.Html();
-        Assert.Contains("id=\"it-usable-section\" open", html);
         Assert.Matches("<option value=\"food\" selected", html);
         Assert.Contains("id=\"it-uses\" type=\"number\"", html);
         Assert.Contains("id=\"it-maxuses\" type=\"number\"", html);
@@ -322,11 +361,29 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
+    public async Task EditPage_ChangingTheKindOfAStoredTemplate_SaysWhatIsDropped_BeforeSaving_WithNoDialog()
+    {
+        var core = WithWoundLibrary(Seeded());
+        var sword = core.ItemTemplate.ItemTemplates["a.sword"];
+        sword.Kind = "weapon"; sword.Hands = 1; sword.Handling = "one-handed";
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        Assert.DoesNotContain("id=\"it-kind-note\"", await page.Html());
+        page.Presenter.Kind = "shield";
+        await page.Invoke("StateHasChanged");
+        var html = await page.Html();
+        Assert.Contains("<p class=\"mud-hint\" id=\"it-kind-note\" role=\"status\">Saving this template as shield keeps its weight and descriptions and drops the fields that kind does not own: handling and damage.</p>", html);
+        Assert.DoesNotContain("mud-confirm", html);
+        await page.Invoke("SaveAsync");
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal(("shield", 1, string.Empty), (sent.Kind, sent.Hands, sent.Handling));
+    }
+
+    [Fact]
     public async Task EditPage_ATemplateWithEquipment_OpensTheSection_ShowsTheHint_TheSlots_AndTheNamesOtherTemplatesUse()
     {
         var core = Seeded().AddItemTemplate("a.plate", "a steel breastplate");
         var plate = core.ItemTemplate.ItemTemplates["a.plate"];
-        plate.Weight = 350; plate.Hands = 0; plate.Wearable = true; plate.Slots.AddRange(new[] { "torso armor", "arms" });
+        plate.Kind = "armor"; plate.Weight = 350; plate.Hands = 0; plate.Wearable = true; plate.Slots.AddRange(new[] { "torso armor", "arms" });
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.plate"));
         var html = await page.Html();
         Assert.Contains("id=\"it-equipment\" open", html);
@@ -585,9 +642,11 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
-    public async Task EditPage_ANonWearableTemplate_HasNoArmorSection_AndAClosedWeaponWoundsSectionWithAnAddButton()
+    public async Task EditPage_AWeaponWithNoBands_HasNoArmorSection_AndAClosedWeaponWoundsSectionWithAnAddButton()
     {
-        await using var page = await Page<ItemTemplateEdit>.OpenAsync(WithWoundLibrary(Seeded()), Query("a.sword"));
+        var core = WithWoundLibrary(Seeded());
+        core.ItemTemplate.ItemTemplates["a.sword"].Kind = "weapon"; core.ItemTemplate.ItemTemplates["a.sword"].Hands = 1;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         var html = await page.Html();
         Assert.DoesNotContain("id=\"it-armor-section\"", html);
         Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-wounds-section\">", html);   // closed: no open attribute
@@ -597,11 +656,11 @@ public class ItemTemplatePageRenderTests
     }
 
     [Fact]
-    public async Task EditPage_AWearableTemplate_ShowsTheArmorValueAndOneCheckboxPerBodyPart_WithTheCoveredOnesTicked()
+    public async Task EditPage_AnArmorTemplate_ShowsTheArmorValueAndOneCheckboxPerBodyPart_WithTheCoveredOnesTicked()
     {
         var core = WithWoundLibrary(Seeded());
         var sword = core.ItemTemplate.ItemTemplates["a.sword"];
-        sword.Wearable = true; sword.Armor = 12; sword.Covers.AddRange(new[] { "torso", "left arm" });
+        sword.Kind = "armor"; sword.Wearable = true; sword.Armor = 12; sword.Covers.AddRange(new[] { "torso", "left arm" });
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         var html = await page.Html();
         Assert.Contains("id=\"it-armor-section\" open", html);
@@ -620,7 +679,7 @@ public class ItemTemplatePageRenderTests
     public async Task EditPage_AWeaponTemplate_OpensTheSection_AndEachRowHasTheNativeSelectsTheRollsAndARemoveButton()
     {
         var core = WithWoundLibrary(Seeded());
-        core.ItemTemplate.ItemTemplates["a.sword"].WoundBands.Add(new WoundBandRecord { BodyPart = "head", FirstRoll = 51, LastRoll = 100, WoundType = "gash" });
+        core.ItemTemplate.ItemTemplates["a.sword"].Kind = "weapon"; core.ItemTemplate.ItemTemplates["a.sword"].Hands = 1; core.ItemTemplate.ItemTemplates["a.sword"].WoundBands.Add(new WoundBandRecord { BodyPart = "head", FirstRoll = 51, LastRoll = 100, WoundType = "gash" });
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         var html = await page.Html();
         Assert.Contains("id=\"it-wounds-section\" open", html);
@@ -641,7 +700,7 @@ public class ItemTemplatePageRenderTests
     public async Task EditPage_ABandWhoseTypeIsNotInTheLibrary_StaysSelectedAndSaysSo()
     {
         var core = WithWoundLibrary(Seeded());
-        core.ItemTemplate.ItemTemplates["a.sword"].WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 0, LastRoll = 10, WoundType = "gone" });
+        core.ItemTemplate.ItemTemplates["a.sword"].Kind = "weapon"; core.ItemTemplate.ItemTemplates["a.sword"].Hands = 1; core.ItemTemplate.ItemTemplates["a.sword"].WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 0, LastRoll = 10, WoundType = "gone" });
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         Assert.Contains("<option value=\"gone\" selected", await page.Html());
         Assert.Contains("gone (not in the library)", await page.Html());
@@ -652,6 +711,7 @@ public class ItemTemplatePageRenderTests
     {
         var core = WithWoundLibrary(Seeded());
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.Kind = "weapon";
         page.Presenter.AddWoundBand();
         page.Presenter.AddWoundBand();
         page.Presenter.RemoveWoundBand(0);
@@ -665,6 +725,7 @@ public class ItemTemplatePageRenderTests
     {
         var core = WithWoundLibrary(Seeded());
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        page.Presenter.Kind = "weapon";
         page.Presenter.AddWoundBand();
         page.Presenter.WoundBands[0].First = "60"; page.Presenter.WoundBands[0].Last = "50";
         await page.Invoke("SaveAsync");
@@ -679,7 +740,7 @@ public class ItemTemplatePageRenderTests
     public async Task EditPage_ABadArmor_OpensTheArmorSection_AndShowsTheSentence()
     {
         var core = WithWoundLibrary(Seeded());
-        core.ItemTemplate.ItemTemplates["a.sword"].Wearable = true;
+        core.ItemTemplate.ItemTemplates["a.sword"].Kind = "armor"; core.ItemTemplate.ItemTemplates["a.sword"].Wearable = true;
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         page.Presenter.Armor = "-3";
         await page.Invoke("SaveAsync");
@@ -695,10 +756,10 @@ public class ItemTemplatePageRenderTests
     {
         var core = WithWoundLibrary(Seeded());
         var sword = core.ItemTemplate.ItemTemplates["a.sword"];
-        sword.Wearable = true; sword.WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 0, LastRoll = 10, WoundType = "scratch" });
+        sword.Kind = "weapon"; sword.Hands = 1; sword.WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 0, LastRoll = 10, WoundType = "scratch" });
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         var html = await page.Html();
-        var markup = html.Substring(html.IndexOf("id=\"it-armor-section\"", StringComparison.Ordinal), html.IndexOf("id=\"it-usable-section\"", StringComparison.Ordinal) - html.IndexOf("id=\"it-armor-section\"", StringComparison.Ordinal));
+        var markup = html.Substring(html.IndexOf("id=\"it-wounds-section\"", StringComparison.Ordinal), html.IndexOf("Behaviors (", StringComparison.Ordinal) - html.IndexOf("id=\"it-wounds-section\"", StringComparison.Ordinal));
         Assert.DoesNotContain("style=", markup);
         Assert.DoesNotContain("<table", markup);
         // Every control is an input, select or button, which the stylesheet makes 44px high; the checkboxes sit in a .mud-check label of 44px.
@@ -712,7 +773,17 @@ public class ItemTemplatePageRenderTests
         Assert.Matches(@"\.mud-field textarea, \.mud-field select \{ width: 100%;", css);
         Assert.Contains(".mud-field input { width: 100%; }", css);
         Assert.Matches(@"\.mud-fieldset \{[^}]*min-width: 0;", css);
-        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // armor value + part, first, last, wound type of the one band
+        Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // handling, damage + part, first, last, wound type of the one band
+
+        core.AddItemTemplate("a.plate", "a steel breastplate");
+        var plate = core.ItemTemplate.ItemTemplates["a.plate"];
+        plate.Kind = "armor"; plate.Wearable = true;
+        await using var armorPage = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.plate"));
+        var armorHtml = await armorPage.Html();
+        var armorMarkup = armorHtml.Substring(armorHtml.IndexOf("id=\"it-armor-section\"", StringComparison.Ordinal), armorHtml.IndexOf("Behaviors (", StringComparison.Ordinal) - armorHtml.IndexOf("id=\"it-armor-section\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("style=", armorMarkup);
+        Assert.DoesNotContain("<table", armorMarkup);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(armorMarkup, "class=\"mud-field\"").Count);   // the armor value; the covers are a fieldset of 44px checkboxes
     }
 
 
