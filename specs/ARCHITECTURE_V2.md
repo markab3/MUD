@@ -85,13 +85,16 @@ MUD.Data.Entity            string Id (Mongo _id), Clone<T>()               MUD.D
  |    |                    RoomCommandSource built from Exits, TellRoom/EnterRoom/ExitRoom, Save/SaveState,
  |    |                    ApplyDefinition, ApplyWebEdit                    Room.cs
  |    +-- InventoryItem    empty                                           InventoryItem.cs
- |    |    +-- Holdable     hands (held in the hand)                     Holdable.cs
- |    |    |    +-- Weapon  woundBands, handling, damage              Weapon.cs
- |    |    |    +-- Shield  hands 1; no numbers yet                   Shield.cs
- |    |    |    +-- Wand    zap, use (IUsable; supplied: WandCommand)       Wand.cs
- |    |    +-- Armor        wearable, slots, armor, covers              Armor.cs
- |    |    +-- Clothing     wearable, slots                             Clothing.cs
- |    |    +-- Food         eat (IUsable; removed at 0)                 Food.cs
+ |    |    +-- Weapon       IHoldable: hands, woundBands, handling, damage   Weapon.cs
+ |    |    +-- Shield       IHoldable: hands 1; no numbers yet               Shield.cs
+ |    |    +-- Wand         IHoldable, IUsable: zap, use (supplied: WandCommand)   Wand.cs
+ |    |    +-- Torch        IHoldable: hands 1; nothing else (new)           Torch.cs
+ |    |    +-- Armor        IWearable: slots, armor, covers                  Armor.cs
+ |    |    +-- Clothing     IWearable: slots                                 Clothing.cs
+ |    |    +-- Food         IUsable: eat (removed at 0)                      Food.cs
+ |    |    +-- Pouch        IContainer: contents, capacity (new)             Pouch.cs
+ |    |    +-- Knapsack     IContainer, IWearable (new)                      Knapsack.cs
+ |    |    (revised 2026-12-15, specs/ITEM_KINDS.md, specified not built: capabilities are interfaces; the class Holdable is gone)
  |    +-- Feature          RoomLine, one look text (Long), virtual getters    Feature.cs
  +-- Exit (plain class)    Name, DestinationId                             Exit.cs
  +-- ExtendedProperty (abstract, an Entity) objectContext, InitializeProperty(), RemoveProperty()   Properties/ExtendedProperty.cs
@@ -107,7 +110,7 @@ See [LIVING_STATS.md](LIVING_STATS.md) and [WOUNDS.md](WOUNDS.md).
 
 How behaviour is attached today:
 
-- **Inheritance**: `Living` -> `Player`/`NPC`; `GameObject` -> `Room`, `InventoryItem` (kinds: `Holdable` with `Weapon`, `Shield`, `Wand`; `Armor`; `Clothing`; `Food`; `Food` and `Wand` implement `IUsable`: item types with uses, the default command `eat`, the `zap`/`use` command a held `Wand` supplies itself (`WandCommand`, in no registry) and the `item.used` event; specs/ITEM_TEMPLATES.md "Usable items"). Subclass
+- **Inheritance**: `Living` -> `Player`/`NPC`; `GameObject` -> `Room`, `InventoryItem` (kinds, revised 2026-12-15 in specs/ITEM_KINDS.md (specified, not built): capabilities are interfaces `IHoldable` (`Weapon`, `Shield`, `Wand`, `Torch`), `IWearable` (`Armor`, `Clothing`, `Knapsack`), `IContainer` (`Pouch`, `Knapsack`) and `IUsable`, with no `Holdable` class; the code on `hermes` today still has the `Holdable` base class; `Food` and `Wand` implement `IUsable`: item types with uses, the default command `eat`, the `zap`/`use` command a held `Wand` supplies itself (`WandCommand`, in no registry) and the `item.used` event; specs/ITEM_TEMPLATES.md "Usable items"). Subclass
   behaviour is by `virtual` overrides (`Examine`, `GetRoomLine`, ...). Mongo persists the class through the BSON
   discriminator, with class maps registered by `MongoDBClassMapManager` and objects constructed through DI
   (`World.LoadTypes()` registers every non-abstract `Entity` as a transient).
@@ -351,7 +354,7 @@ core-owned operations apply to it.
 | `room` | `Room` | `Description`, `Exits`, `Position` (area, X/Y/Z), `Contents` | Occupants derived from location, not stored. Carries behavior list. The `secretexit` behavior (`SecretExit`, hooks `command.entered` + `heartbeat`; see ROOM_FILES 4.6) gives a room a per-player hidden control (player component `search.found`, granted by a core search entry with a `discovery`) and a timed runtime-only exit (`Room.OpenTemporaryExit`, not stored) |
 | `player` | `Player` | `Description`, `Location`, `Container`, `Account`, `Roles`, `Body` | Carries behavior list. Account holds name, NameKey, password (plaintext for now), Retired, term preference |
 | `npc` | `NPC` | `Description`, `Location`, `Container`, `Body` | No Account. Carries behavior list |
-| `item` | `InventoryItem` | `Description`, `Location` | Carries behavior list. Items have kinds (specs/ITEM_KINDS.md): `Holdable` (`Weapon`, `Shield`, `Wand`), `Armor`, `Clothing`, `Food`; `Food` and `Wand` are `IUsable`, stored with `uses` and `maxUses`; the commands `eat` and `zap`/`use` act on the matching item on the person and raise the After event `item.used`, which behaviors answer to do an effect |
+| `item` | `InventoryItem` | `Description`, `Location` | Carries behavior list. Items have kinds (specs/ITEM_KINDS.md; revised 2026-12-15, specified not built: capabilities are interfaces, no `Holdable` class, new kinds `Torch`, `Pouch`, `Knapsack`): `Weapon`, `Shield`, `Wand`, `Torch` (`IHoldable`), `Armor`, `Clothing` (`IWearable`), `Pouch`, `Knapsack` (`IContainer`), `Food`; `Food` and `Wand` are `IUsable`, stored with `uses` and `maxUses`; the commands `eat` and `zap`/`use` act on the matching item on the person and raise the After event `item.used`, which behaviors answer to do an effect |
 | `feature` | `Feature` | `Description`, `FeatureText` | **Inert (D14): no behavior list.** Stays attached to a room (embedded or child entity: not decided, see G14) |
 
 `Living` disappears as a type: "living" becomes a query ("has `Location` and `Body`"). `if (x is Living)` becomes `if (x.Has<Body>())`.
@@ -505,7 +508,7 @@ documents; purging orphaned module data is deferred (open item).
 |---|---|
 | `Living` : `Player`, `NPC` | kinds + components; `Living` = "has Location + Body" |
 | `Room` subclass via `class:` | plain `room` kind + behavior entries; ROOM_FILES 8 `class:` is superseded (D39) |
-| `InventoryItem` kinds | `Holdable`/`Weapon`/`Shield`/`Wand`, `Armor`, `Clothing`, `Food`; `ItemKindMigration` (done; Food and Wand:  `eat` default command, `zap` supplied by the wand, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
+| `InventoryItem` kinds | `Weapon`/`Shield`/`Wand`/`Torch` (`IHoldable`), `Armor`/`Clothing` (`IWearable`), `Pouch`/`Knapsack` (`IContainer`), `Food` (revised 2026-12-15, specs/ITEM_KINDS.md: interfaces, no `Holdable`; specified, not built); `ItemKindMigration` (done; to be deleted by card t_9e909f59; Food and Wand:  `eat` default command, `zap` supplied by the wand, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
 | `AdminProperty`, `CreatorProperty` | `Roles` core component |
 | `BleedingProperty` (heartbeat) | a behavior entry on the living: `Hook = heartbeat`, `Type = "Bleeding"` with a component for its remaining duration; timed effects time themselves out (D11) |
 | `BasicSearchProperty` | search stays baked into core like look (D2); its per-room configuration (reward, cooldown) becomes a core component, so ROOM_FILES 7.4's "cooldowns reset on every boot" gap is fixed by moving `_nextReward` into component state. No extension slot is created for search |

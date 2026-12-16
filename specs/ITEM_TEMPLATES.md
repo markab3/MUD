@@ -64,6 +64,8 @@ each left out when default, so stored documents without them load as 0 / none / 
 - **No creator `edit` path.** `MUD.Core/Commands/Creator/EditCommand.cs` exists but is an empty file, so no creator command sets item
   properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website (card 6): the item template edit page has a collapsible Armor section (armor kind only: an armor value and one checkbox per body part for covers) and a collapsible Weapon wounds section (weapon kind only: handling and damage selects and a list of bands, each row a body part select with `any` and the eight parts, a first and last roll 0..100 and a wound type select from the wound library, with Add wound band and Remove band buttons). The page applies the rules above before sending and shows the sentences inline (specs/WEB_BLAZOR.md "Item template pages").
 
+> **Revised 2026-12-15 (specs/ITEM_KINDS.md, specified, not yet built):** capabilities are interfaces (`IHoldable`, `IWearable`, `IContainer`, `IUsable`), not base classes; the class `Holdable` and the kind word `holdable` go; new concrete classes `Torch`, `Pouch`, `Knapsack` with the kind words `torch`, `pouch`, `knapsack`; a container kind needs a `capacity` (weight units) on its template; a container's weight is its own plus its contents'. Where the paragraph below names `Holdable`, read the revision.
+>
 > **Built (specs/ITEM_KINDS.md):** dedicated item kinds Holdable (Weapon, Shield, Wand), Armor, Clothing and Food; the template
 > field `usable` became the general `kind`; `ItemKindMigration` converted stored items and templates from the flags below. A plain item owns none of hands, wearable, slots, armor, covers or woundBands any more; the kind that owns a field stores it.
 
@@ -162,7 +164,7 @@ eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t
   deletes stays deleted. The seeded ids are remembered in the document `weapon_templates` (field `seeded`, a list of ids) of the library meta
   collection (`terrain_meta`, next to the document `library`). A template that existed before the first run is left alone and counts as seeded.
 - **Skill pair.** Each template has `kind: weapon` and the real fields `handling` (`small`, `one-handed`, `two-handed`, `polearm`) and `damage`
-  (`piercing`, `slashing`, `cleaving`, `blunt`), stored skill keys (specs/ITEM_KINDS.md). Nothing reads them in combat yet. The old `components.weaponSkills` placeholder is removed by `ItemKindMigration`.
+  (`piercing`, `slashing`, `cleaving`, `blunt`), stored skill keys (specs/ITEM_KINDS.md). Nothing reads them in combat yet. The old `components.weaponSkills` placeholder was removed by `ItemKindMigration` (which has run and is to be deleted, specs/ITEM_KINDS.md section 10).
 - **Hands.** Small and One-Handed 1; Two-Handed and Polearm 2 (the reading that a polearm is held in both hands). Not wearable.
 - **Wounds.** Three bands each, part `any`, scratch / gash / nasty_slash (a hit below 30 is a miss, so bands start at 30). There is no bruise
   or puncture wound type, so blunt and piercing weapons wound as scratch, gash or slash with those messages.

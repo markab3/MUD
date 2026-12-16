@@ -667,7 +667,7 @@ existing one writes its original id and area (neither has a setter the form can 
 (`ItemTemplateWords.CheckJsonObject`); core validates everything else. Component data and behavior configs are shown indented and sent as typed (core
 re-serialises them compactly). No draft storage (the terrain editor's `DraftStore`) is used here.
 
-**Kind (card t_76ede07d, specs/ITEM_KINDS.md).** The edit page has an always open `<details id="it-kind-section" class="mud-section mud-collapse">` "Kind"
+**Kind (card t_76ede07d, specs/ITEM_KINDS.md; revised 2026-12-15, specified for card t_df22b3a7, not built: the list becomes Plain item / Food / Wand / Weapon / Shield / Torch / Armor / Clothing / Pouch / Knapsack, "Holdable item" goes, and Pouch and Knapsack show a capacity number input; read "Holdable" below as that revision).** The edit page has an always open `<details id="it-kind-section" class="mud-section mud-collapse">` "Kind"
 (arrow at the left) before Equipment: `#it-kind` (native select: Plain item / Food / Wand / Holdable item / Weapon / Shield / Armor / Clothing; the one list is
 `ItemKindChoice.All`, which also says which fields each kind owns) and, for Food and Wand only, `#it-uses` and `#it-maxuses` (number inputs, min 0, step 1,
 `inputmode="numeric"`, full width) with a hint that an effect is added as a behavior on the `item.used` hook (`item.used` is also in
