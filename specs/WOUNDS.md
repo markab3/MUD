@@ -180,7 +180,7 @@ an edit of a type changes every wound of it already on a living (Open point 3).
 
 ### 7.3 Item: armor, coverage, weapon bands (cards 3 and 6)
 
-> Since specs/ITEM_KINDS.md: **armor** means an item of the class `Armor` (worn; only it has `armor` and `covers`), and **weapon** an item of the class `Weapon` (held; only it has the bands). Clothing, plain items and the other holdables are neither.
+> Since specs/ITEM_KINDS.md: **armor** means an item of the class `Armor` (worn; only it has `armor` and `covers`), and **weapon** an item of the class `Weapon` (held; only it has the bands). Clothing, plain items, containers and the other holdable classes (`Shield`, `Wand`, `Torch`) are neither. Combat is unchanged by the 2026-12-15 revision (specs/ITEM_KINDS.md section 5): a worn `Knapsack` is not `Armor`, and an item inside a container is not worn or held, so it counts for nothing.
 
 - `armor`: integer 0 or more, the item's armor value; absent = 0. Armor counts only while the item is **worn**.
 - `covers`: list of body part names (section 3), no repeats; absent = none. **A new list, separate from `slots`.**
@@ -437,7 +437,7 @@ Unclear in the owner's words; nothing here is decided and the build cards should
 3. **Editing a wound type** changes wounds already on livings, since a wound stores only type and remaining time. Intended?
 4. **Wounds on NPCs and offline players.** The heartbeat reaches only players. Do the wounds of a player who is not logged in age?
    (As stated they are stored with remaining heartbeats, so they would not.) How the NPC clock runs is for card 2.
-5. **"The first weapon".** Since specs/ITEM_KINDS.md: the first entry of `HeldItems` that is a `Weapon` (only a Weapon has wound bands; a Shield, a Holdable or a Wand is skipped). Earlier it was read as the first held item with wound bands; the owner may mean the first held item at all
+5. **"The first weapon".** Since specs/ITEM_KINDS.md: the first entry of `HeldItems` that is a `Weapon` (only a Weapon has wound bands; a Shield, a Torch or a Wand is skipped; revised 2026-12-15: the class `Holdable` is gone, and `Weapon`, `Shield`, `Wand` and `Torch` implement the interface `IHoldable`, specs/ITEM_KINDS.md). Earlier it was read as the first held item with wound bands; the owner may mean the first held item at all
    (so a held lantern means no weapon). Weapons that are worn rather than held are not considered.
 6. **Messages** for a miss, a deflection, a round with no wound and for a death are not decided (only the per-type wound messages are
    offered, 7.1).
