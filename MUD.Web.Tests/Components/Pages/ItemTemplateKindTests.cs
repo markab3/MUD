@@ -23,7 +23,7 @@ public class ItemTemplateKindTests
     private static void FillEverything(ItemTemplateEditPresenter p)
     {
         p.Weight = "40"; p.Hands = 2; p.Slots = "torso armor"; p.Armor = "7"; p.SetCovers("torso", true);
-        p.Handling = "polearm"; p.Damage = "piercing"; p.Uses = "2"; p.MaxUses = "4";
+        p.Handling = "polearm"; p.Damage = "piercing"; p.Uses = "2"; p.MaxUses = "4"; p.Capacity = "800";
         p.AddWoundBand(); p.WoundBands[0].Part = "any"; p.WoundBands[0].First = "0"; p.WoundBands[0].Last = "100"; p.WoundBands[0].Wound = "gash";
     }
 
@@ -35,23 +35,25 @@ public class ItemTemplateKindTests
     }
 
     [Fact]
-    public void TheChoices_AreThePlainItemAndTheSevenKinds_InOrder()
+    public void TheChoices_AreThePlainItemAndTheNineKinds_InOrder()
     {
-        Assert.Equal(new[] { "", "food", "wand", "holdable", "weapon", "shield", "armor", "clothing" }, ItemKindChoice.All.Select(k => k.Value));
-        Assert.Equal(new[] { "Plain item", "Food", "Wand", "Holdable item", "Weapon", "Shield", "Armor", "Clothing" }, ItemKindChoice.All.Select(k => k.Label));
+        Assert.Equal(new[] { "", "food", "wand", "weapon", "shield", "torch", "armor", "clothing", "pouch", "knapsack" }, ItemKindChoice.All.Select(k => k.Value));
+        Assert.Equal(new[] { "Plain item", "Food", "Wand", "Weapon", "Shield", "Torch", "Armor", "Clothing", "Pouch", "Knapsack" }, ItemKindChoice.All.Select(k => k.Label));
     }
 
     [Theory]
-    // kind, hands sent, weapon fields, slots, armor, uses
-    [InlineData("", 0, false, false, false, false)]
-    [InlineData("food", 0, false, false, false, true)]
-    [InlineData("wand", 2, false, false, false, true)]
-    [InlineData("holdable", 2, false, false, false, false)]
-    [InlineData("weapon", 2, true, false, false, false)]
-    [InlineData("shield", 1, false, false, false, false)]
-    [InlineData("armor", 0, false, true, true, false)]
-    [InlineData("clothing", 0, false, true, false, false)]
-    public async Task Save_SendsOnlyTheFieldsTheKindOwns(string kind, int hands, bool weapon, bool slots, bool armor, bool uses)
+    // kind, hands sent, weapon fields, slots, armor, uses, capacity
+    [InlineData("", 0, false, false, false, false, false)]
+    [InlineData("food", 0, false, false, false, true, false)]
+    [InlineData("wand", 2, false, false, false, true, false)]
+    [InlineData("weapon", 2, true, false, false, false, false)]
+    [InlineData("shield", 1, false, false, false, false, false)]
+    [InlineData("torch", 1, false, false, false, false, false)]
+    [InlineData("armor", 0, false, true, true, false, false)]
+    [InlineData("clothing", 0, false, true, false, false, false)]
+    [InlineData("pouch", 0, false, false, false, false, true)]
+    [InlineData("knapsack", 0, false, true, false, false, true)]
+    public async Task Save_SendsOnlyTheFieldsTheKindOwns(string kind, int hands, bool weapon, bool slots, bool armor, bool uses, bool capacity)
     {
         var core = Core();
         var p = await NewForm(core);
@@ -70,6 +72,7 @@ public class ItemTemplateKindTests
         if (!slots) { Assert.False(sent.Wearable); Assert.Empty(sent.Slots); }
         if (!armor) { Assert.Equal(0, sent.Armor); Assert.Empty(sent.Covers); }
         if (!uses) { Assert.Equal((0, 0), (sent.Uses, sent.MaxUses)); }
+        Assert.Equal(capacity ? 800 : 0, sent.Capacity);
     }
 
     [Theory]
@@ -105,7 +108,7 @@ public class ItemTemplateKindTests
         var p = await NewForm(core);
         p.Kind = "potion";
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
-        Assert.Equal("Kind: choose one of plain item, food, wand, holdable item, weapon, shield, armor, clothing.", Assert.Single(p.Problems));
+        Assert.Equal("Kind: choose one of plain item, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.", Assert.Single(p.Problems));
         Assert.True(p.KindProblemsShown);
         Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
     }
@@ -186,6 +189,68 @@ public class ItemTemplateKindTests
         Assert.Null(p.KindChangeNote);
     }
 
+    [Theory]
+    [InlineData("pouch")]
+    [InlineData("knapsack")]
+    public async Task Save_AContainerNeedsACapacityAboveZero_AndJunkIsReported(string kind)
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = kind;
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Equal("Capacity: a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing.", Assert.Single(p.Problems));
+        Assert.True(p.EquipmentProblemsShown);
+
+        p.Capacity = "0";
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Single(p.Problems);
+
+        p.Capacity = "-5";
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Equal("Capacity: must be a whole number, 0 or more (units of 0.1 oz).", Assert.Single(p.Problems));
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+
+        p.Capacity = " 4800 ";
+        Assert.Equal("= 30 lb 0 oz", p.CapacityHint);
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        Assert.Equal((kind, 4800), (Assert.Single(core.ItemTemplate.ItemTemplateSaves).Kind, core.ItemTemplate.ItemTemplateSaves[0].Capacity));
+    }
+
+    [Fact]
+    public async Task ACapacityIsNotJudgedOrSent_ForAKindThatIsNotAContainer()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "torch"; p.Capacity = "zzz";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        Assert.Equal(0, Assert.Single(core.ItemTemplate.ItemTemplateSaves).Capacity);
+    }
+
+    [Fact]
+    public async Task ChangingAPouchToAKnapsack_KeepsTheCapacity_AndChangingItToATorchDropsIt()
+    {
+        var core = Core().AddItemTemplate("t.bag", "a bag");
+        var bag = core.ItemTemplate.ItemTemplates["t.bag"];
+        bag.Kind = "pouch"; bag.Capacity = 800; bag.Weight = 40;
+        var p = Make(core, "t.bag");
+        await p.LoadAsync();
+        Assert.Equal("800", p.Capacity);
+
+        p.Kind = "knapsack";
+        Assert.Null(p.KindChangeNote);
+        p.Slots = "back";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal(("knapsack", 800, 40, true), (sent.Kind, sent.Capacity, sent.Weight, sent.Wearable));
+        Assert.Equal(new[] { "back" }, sent.Slots);
+
+        p.Kind = "torch";
+        Assert.Equal("Saving this template as torch keeps its weight and descriptions and drops the fields that kind does not own: slots, capacity.", p.KindChangeNote);
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var torch = core.ItemTemplate.ItemTemplateSaves[1];
+        Assert.Equal(("torch", 0, 1, 40, false), (torch.Kind, torch.Capacity, torch.Hands, torch.Weight, torch.Wearable));
+    }
+
     [Fact]
     public async Task TheKindChangeNote_IsNotShownForANewTemplate_OrWhenNothingIsDropped()
     {
@@ -219,7 +284,8 @@ public class ItemTemplateKindTests
     {
         Assert.Equal("Plain item", ItemTemplateListPresenter.KindText(new ItemTemplateRecord()));
         Assert.Equal("Weapon", ItemTemplateListPresenter.KindText(new ItemTemplateRecord { Kind = "weapon" }));
-        Assert.Equal("Holdable item", ItemTemplateListPresenter.KindText(new ItemTemplateRecord { Kind = "holdable" }));
+        Assert.Equal("Knapsack", ItemTemplateListPresenter.KindText(new ItemTemplateRecord { Kind = "knapsack" }));
+        Assert.Equal("holdable", ItemTemplateListPresenter.KindText(new ItemTemplateRecord { Kind = "holdable" }));
         Assert.Equal("mystery", ItemTemplateListPresenter.KindText(new ItemTemplateRecord { Kind = "mystery" }));
     }
 }
