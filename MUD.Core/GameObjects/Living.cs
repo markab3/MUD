@@ -258,10 +258,10 @@ namespace MUD.Core.GameObjects
         [BsonIgnore]
         public int CarriedWeight
         {
-            get { return ItemsOnPerson().Sum(item => (int)item.Weight); }
+            get { return ItemsOnPerson().Sum(item => item.TotalWeight); }
         }
 
-        // Everything on this living: carried, then held, then worn.
+        // Everything on this living: carried, then held, then worn. The contents of a container are not on the person (specs/ITEM_KINDS.md rule 10).
         public IEnumerable<InventoryItem> ItemsOnPerson()
         {
             return Inventory.Concat(HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item)).Concat(WornItems);
@@ -280,7 +280,7 @@ namespace MUD.Core.GameObjects
 
         public bool CanCarryMore(InventoryItem item)
         {
-            return CarriedWeight + item.Weight <= MaxCarriedWeight;
+            return CarriedWeight + item.TotalWeight <= MaxCarriedWeight;
         }
 
         // The entry holding something in the given hand, or null (a two-handed item is in both).

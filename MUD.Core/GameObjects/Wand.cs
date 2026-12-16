@@ -4,12 +4,17 @@ using MUD.Core.Commands;
 namespace MUD.Core.GameObjects
 {
     // A wand: held, and each use is a charge. A wand with no charges left stays with its holder and fizzles.
-    public class Wand : Holdable, IUsable
+    public class Wand : InventoryItem, IHoldable, IUsable
     {
-        public new const string KindName = "wand";
+        public const string KindName = "wand";
         public const string VerbWord = "zap";
 
         public override string Kind { get { return KindName; } }
+
+        [BsonElement("hands")]
+        [BsonDefaultValue((byte)0)]
+        [BsonIgnoreIfDefault]
+        public byte Hands { get { return (byte)Properties.Hands; } set { Properties.Hands = value; } }
 
         [BsonElement("uses")]
         public int Uses { get; set; }

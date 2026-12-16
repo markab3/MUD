@@ -23,10 +23,10 @@ namespace MUD.Core.Commands
         internal EquipResult Apply(Living wearer, InventoryItem item)
         {
             if (!wearer.Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
-            if (!item.Wearable) { return EquipResult.Failed(EquipOutcome.NotWearable, item); }
-            foreach (string slot in item.Slots)
+            if (!(item is IWearable wearable) || !wearable.Wearable) { return EquipResult.Failed(EquipOutcome.NotWearable, item); }
+            foreach (string slot in wearable.Slots)
             {
-                InventoryItem covering = wearer.WornItems.FirstOrDefault(worn => worn.Slots.Contains(slot));
+                InventoryItem covering = wearer.WornItems.FirstOrDefault(worn => worn is IWearable wornWearable && wornWearable.Slots.Contains(slot));
                 if (covering != null) { return EquipResult.SlotBlocked(item, covering, slot); }
             }
             wearer.Inventory.Remove(item);

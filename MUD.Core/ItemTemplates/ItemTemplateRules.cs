@@ -54,6 +54,15 @@ namespace MUD.Core.ItemTemplates
             return null;
         }
 
+        // The capacity of a pouch or knapsack template (units of 0.1 oz): not negative, and above 0 for a container kind. Returns the problem or null.
+        public static string CheckCapacity(int capacity)
+        {
+            if (capacity < 0) { return "capacity cannot be negative."; }
+            return null;
+        }
+
+        public const string ContainerNeedsCapacity = "a pouch or knapsack needs a capacity above 0 (units of 0.1 oz).";
+
         // The uses of a Food or Wand template: not negative, and uses does not exceed maxUses. Returns the first problem or null.
         public static string CheckUses(int uses, int maxUses)
         {

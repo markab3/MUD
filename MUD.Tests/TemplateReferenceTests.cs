@@ -324,8 +324,9 @@ rooms:
             var plate = new ItemTemplate { Id = "t.plate", Area = "t", Kind = "clothing", Short = "a breastplate", Weight = 4000, Hands = 0, Wearable = true, Slots = { "torso armor" } };
             Run(new CloneCommand(id => plate), p, "clone t.plate");
             var item = Assert.Single(p.Inventory);
-            Assert.Equal((4000, true), ((int)item.Weight, item.Wearable));
-            Assert.Equal(new[] { "torso armor" }, item.Slots);
+            var clothing = Assert.IsType<Clothing>(item);
+            Assert.Equal((4000, true), ((int)clothing.Weight, clothing.Wearable));
+            Assert.Equal(new[] { "torso armor" }, clothing.Slots);
         }
 
         [Fact]

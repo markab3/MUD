@@ -363,6 +363,7 @@ namespace MUD.Core.Import
                     reward.Damage = template.Damage;
                     reward.Uses = template.Uses;
                     reward.MaxUses = template.MaxUses;
+                    reward.Capacity = template.Capacity;
                     // The template's item properties, with the keys the file gave on top.
                     var properties = reward.PropertiesOver(template.Properties);
                     var propertiesProblem = properties.Check();
@@ -533,6 +534,8 @@ namespace MUD.Core.Import
             if (usable != null) { usable.Uses = def.Reward.Uses; usable.MaxUses = def.Reward.MaxUses; }
             var weapon = item as Weapon;
             if (weapon != null) { weapon.Handling = def.Reward.Handling; weapon.Damage = def.Reward.Damage; }
+            var container = item as IContainer;
+            if (container != null) { container.Capacity = def.Reward.Capacity; }
             item.Id = def.Id + ".reward";
             item.ShortDescription = def.Reward.Short;
             item.LongDescription = def.Reward.Long;

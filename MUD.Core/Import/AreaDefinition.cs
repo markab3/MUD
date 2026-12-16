@@ -190,6 +190,9 @@ namespace MUD.Core.Import
         // Copied from the template by the importer (a template of a kind makes a reward of that kind, specs/ITEM_KINDS.md section 8); null and 0 for an inline reward.
         public string Kind { get; set; }
 
+        // The capacity of a pouch or knapsack copied from an item template; no file key sets it (specs/ITEM_KINDS.md section 8).
+        public int Capacity { get; set; }
+
         // A Weapon template's two skills, copied from the template; null for any other kind.
         public string Handling { get; set; }
 

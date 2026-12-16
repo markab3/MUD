@@ -345,7 +345,7 @@ namespace MUD.Tests
         [InlineData("armor")]
         [InlineData("clothing")]
         [InlineData("shield")]
-        [InlineData("holdable")]
+        [InlineData("torch")]
         public void EachOtherKindIsStoredAndKeepsOnlyItsFields(string kind)
         {
             var f = new Fixture();
@@ -358,7 +358,44 @@ namespace MUD.Tests
             Assert.False(doc.Contains("handling"));
             Assert.Equal(kind == "armor", doc.Contains("armor") && doc.Contains("covers"));
             Assert.Equal(kind == "armor" || kind == "clothing", doc.Contains("wearable"));
-            Assert.Equal(kind == "shield" || kind == "holdable", doc.Contains("hands"));
+            Assert.Equal(kind == "shield" || kind == "torch", doc.Contains("hands"));
+        }
+
+        [Theory]
+        [InlineData("pouch")]
+        [InlineData("knapsack")]
+        public void AContainerTemplateNeedsACapacityAboveZero(string kind)
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record(); record.Kind = kind; record.Capacity = 0;
+            var reply = f.Api.CreateItemTemplate(Save(token, record));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal(("Capacity", "A pouch or knapsack needs a capacity above 0 (units of 0.1 oz)."), (Assert.Single(reply.Errors).Field, Assert.Single(reply.Errors).Message));
+            record.Capacity = -5;
+            Assert.Equal("Capacity cannot be negative.", f.Api.CreateItemTemplate(Save(token, record)).Errors.First().Message);
+            Assert.Empty(f.Items.Items);
+            record.Capacity = 800; record.Weight = 40;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            Assert.Equal(800, f.Items.Items["t.sword"].Capacity);
+            Assert.Equal(800, f.Api.ListItemTemplates(new ListItemTemplatesRequest { Token = token }).Templates.Single().Capacity);
+            Assert.Equal(40, f.Api.ListItemTemplates(new ListItemTemplatesRequest { Token = token }).Templates.Single().Weight);   // the item's own weight
+        }
+
+        [Fact]
+        public void ACapacityOnATemplateOfAnotherKindIsClearedAndAKnapsackKeepsItsSlots()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record(); record.Kind = "weapon"; record.Hands = 1; record.Capacity = 800;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            Assert.False(f.Items.Items["t.sword"].ToDefinitionDocument().Contains("capacity"));
+            var sack = Record("t.sack"); sack.Kind = "knapsack"; sack.Capacity = 4800; sack.Wearable = true; sack.Slots.Add("back"); sack.Hands = 2;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, sack)).Result);
+            BsonDocument doc = f.Items.Items["t.sack"].ToDefinitionDocument();
+            Assert.Equal(new[] { "back" }, doc["slots"].AsBsonArray.Select(v => v.AsString));
+            Assert.False(doc.Contains("hands"));
+            Assert.Equal(typeof(Knapsack), f.Items.Items["t.sack"].ToItem().GetType());
         }
 
         [Fact]
