@@ -986,6 +986,186 @@ namespace MUD.Tests
             Assert.Empty(pat.KnownCommands);
         }
 
+        // ---- skills on the player edit (the request carries the whole list of skills the player will have; typed levels) ----
+
+        private static UpdatePlayerRequest SkillEdit(string token, string nameKey, params string[] keyAndLevel)
+        {
+            UpdatePlayerRequest request = PlayerEdit(token, nameKey);
+            for (int i = 0; i < keyAndLevel.Length; i += 2) { request.Skills.Add(new SkillSetting { Key = keyAndLevel[i], Level = keyAndLevel[i + 1] }); }
+            return request;
+        }
+
+        [Fact]
+        public void AddingASkillAtZeroStoresZero_ReadsPresent_IsOkNotNoChange_AndIsAuditedAsAdded()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+
+            UpdatePlayerReply reply = f.Api.UpdatePlayer(SkillEdit(token, "pat", "slashing", "0"));
+
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            PlayerSkill shown = Assert.Single(reply.Player.Skills);
+            Assert.Equal("slashing", shown.Key);
+            Assert.Equal(0, shown.Level);
+            Assert.True(pat.Skills.Has(MUD.Core.Skills.Skill.Slashing));
+            Assert.False(pat.Skills.Has(MUD.Core.Skills.Skill.Piercing));
+            Assert.Equal(new BsonDocument { { "slashing", 0 } }, f.Players.Stored[pat.Id]["skills"]);
+            AuditRecord row = Assert.Single(f.Audit.Rows);
+            Assert.Equal("skills.slashing", row.Field);
+            Assert.Equal(BsonNull.Value, row.Old);
+            Assert.Equal(new BsonString("added, level 0"), row.New);
+            Assert.Empty(pat.Messages);
+
+            // Reloaded from the stored document the skill is still present at 0, not absent.
+            var reloaded = MongoDB.Bson.Serialization.BsonSerializer.Deserialize<Player>(f.Players.Stored[pat.Id]);
+            Assert.True(reloaded.Skills.Has(MUD.Core.Skills.Skill.Slashing));
+            Assert.Equal(0, reloaded.Skills.Get(MUD.Core.Skills.Skill.Slashing));
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdatePlayer(SkillEdit(token, "pat", "slashing", "0")).Result);
+        }
+
+        [Fact]
+        public void AddThenSetALevel_OnlyTheChangedSkillsAreWrittenAndAudited_AndTheStoredShapeKeepsTheOthers()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            pat.Skills.Set(MUD.Core.Skills.Skill.Blunt, 300);
+            pat.Skills.Set(MUD.Core.Skills.Skill.Dodging, 5);
+            f.Players.Stored[pat.Id] = pat.ToBsonDocument();
+            string token = f.Login("cris");
+
+            UpdatePlayerReply reply = f.Api.UpdatePlayer(SkillEdit(token, "pat", "blunt", "300", "dodging", " 450 ", "Shields", "7"));
+
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            Assert.Equal(new[] { "blunt:300", "dodging:450", "shields:7" }, reply.Player.Skills.Select(s => s.Key + ":" + s.Level).ToArray());
+            Assert.Equal(450, pat.Skills.Get(MUD.Core.Skills.Skill.Dodging));
+            Assert.Equal(new BsonDocument { { "blunt", 300 }, { "dodging", 450 }, { "shields", 7 } }, f.Players.Stored[pat.Id]["skills"]);
+            Assert.Equal(new[] { "skills.dodging", "skills.shields" }, f.Audit.Rows.Select(r => r.Field).OrderBy(x => x).ToArray());
+            AuditRecord changed = f.Audit.Rows.Single(r => r.Field == "skills.dodging");
+            Assert.Equal(new BsonInt32(5), changed.Old);
+            Assert.Equal(new BsonInt32(450), changed.New);
+            Assert.Equal(new BsonString("added, level 7"), f.Audit.Rows.Single(r => r.Field == "skills.shields").New);
+        }
+
+        [Fact]
+        public void ASkillLeftOutOfTheListIsLeftAsStored()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            pat.Skills.Set(MUD.Core.Skills.Skill.Blunt, 300);
+            f.Players.Stored[pat.Id] = pat.ToBsonDocument();
+            string token = f.Login("cris");
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(SkillEdit(token, "pat", "polearm", "1")).Result);
+
+            Assert.Equal(300, pat.Skills.Get(MUD.Core.Skills.Skill.Blunt));
+            Assert.Equal(new BsonDocument { { "blunt", 300 }, { "polearm", 1 } }, f.Players.Stored[pat.Id]["skills"]);
+        }
+
+        [Fact]
+        public void AMaximumLevelIsAccepted()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(SkillEdit(token, "pat", "polearm", "2147483647")).Result);
+
+            Assert.Equal(int.MaxValue, pat.Skills.Get(MUD.Core.Skills.Skill.Polearm));
+        }
+
+        [Theory]
+        [InlineData("nonsuch", "5", "There is no skill called 'nonsuch'. The skills are: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm, Dodging, Parrying, Shields.")]
+        [InlineData("blunt", "-1", "The level of Blunt must be a whole number, 0 or more.")]
+        [InlineData("blunt", "abc", "The level of Blunt must be a whole number, 0 or more.")]
+        [InlineData("blunt", "", "The level of Blunt must be a whole number, 0 or more.")]
+        [InlineData("blunt", "1.5", "The level of Blunt must be a whole number, 0 or more.")]
+        [InlineData("blunt", "2147483648", "The level of Blunt cannot be more than 2147483647.")]
+        [InlineData("blunt", "99999999999999999999999", "The level of Blunt cannot be more than 2147483647.")]
+        public void ABadSkillIsRefusedWithItsOwnSentence_AndNothingIsSaved(string key, string level, string sentence)
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+
+            UpdatePlayerReply reply = f.Api.UpdatePlayer(SkillEdit(token, "pat", "polearm", "3", key, level));
+
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            FieldError error = Assert.Single(reply.Errors);
+            Assert.Equal("Skills", error.Field);
+            Assert.Equal(sentence, error.Message);
+            Assert.True(pat.Skills.IsEmpty);
+            Assert.Empty(f.Audit.Rows);
+            Assert.False(f.Players.Stored[pat.Id].Contains("skills"));
+        }
+
+        [Fact]
+        public void ALaterPlayerSaveKeepsTheWebEditOfSkills()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(SkillEdit(token, "pat", "parrying", "0", "small", "12")).Result);
+
+            Assert.True(pat.Save(true));
+
+            Assert.Equal(new BsonDocument { { "small", 12 }, { "parrying", 0 } }.ToDictionary(e => e.Name, e => e.Value.AsInt32), f.Players.Stored[pat.Id]["skills"].AsBsonDocument.ToDictionary(e => e.Name, e => e.Value.AsInt32));
+        }
+
+        [Fact]
+        public void SkillEditsFollowThePlayerRules_ACreatorIsRefused_AndAnAdminCannotEditAnAdmin()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            f.AddPlayer("Adam", admin: true);
+            f.AddPlayer("Ada", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            string creator = f.Login("cris");
+            AdminApiTests.Refused(() => f.Api.UpdatePlayer(SkillEdit(creator, "pat", "blunt", "5")));
+            string adam = f.Login("adam");
+
+            Assert.Equal(AdminResult.Forbidden, f.Api.UpdatePlayer(SkillEdit(adam, "ada", "blunt", "5")).Result);
+            Assert.True(pat.Skills.IsEmpty);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void SkillEditAuditFailureRefusesTheEdit()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            string token = f.Login("cris");
+            f.Audit.FailInsert = true;
+
+            Assert.Equal(AdminResult.AuditFailed, f.Api.UpdatePlayer(SkillEdit(token, "pat", "blunt", "5")).Result);
+
+            Assert.True(pat.Skills.IsEmpty);
+            Assert.False(f.Players.Stored[pat.Id].Contains("skills"));
+        }
+
+        [Fact]
+        public void GetPlayerListsOnlyTheStoredSkills_ZeroIncluded_InTheOrderOfTheSkillList()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", admin: true);
+            AdminApiPerson pat = f.AddPlayer("Pat");
+            pat.Skills.Set(MUD.Core.Skills.Skill.Shields, 0);
+            pat.Skills.Set(MUD.Core.Skills.Skill.Piercing, 650);
+            string token = f.Login("cris");
+
+            PlayerDetail detail = f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" }).Player;
+
+            Assert.Equal(new[] { "piercing:650", "shields:0" }, detail.Skills.Select(s => s.Key + ":" + s.Level).ToArray());
+            Assert.Empty(f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "cris" }).Player.Skills);
+        }
+
         [Fact]
         public void AKnownCommandThatIsNotALearnedCommandIsRejectedWithAFieldErrorAndNothingIsSaved()
         {

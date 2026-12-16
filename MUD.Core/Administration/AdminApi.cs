@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using MongoDB.Bson;
@@ -11,6 +13,7 @@ using MUD.Core.Generation.Terrains;
 using MUD.Core.Modules;
 using MUD.Core.Repositories;
 using MUD.Core.Repositories.Interfaces;
+using MUD.Core.Skills;
 using MUD.Data;
 
 namespace MUD.Core.Administration
@@ -781,6 +784,32 @@ namespace MUD.Core.Administration
                 return unknown;
             }
 
+            // The whole list of skills the player will have comes with an edit. A level is typed text: a whole number, 0 or more, at most int.MaxValue.
+            // A skill left out of the list is left as stored (nothing here removes a skill); for a repeated key the later entry wins.
+            var requestedSkills = new Dictionary<Skill, int>();
+            var skillErrors = new List<FieldError>();
+            foreach (SkillSetting setting in request.Skills)
+            {
+                Skill skill = Skill.Find(setting.Key);
+                if (skill == null) { skillErrors.Add(AdminPlayerValidator.Error("Skills", Skill.Refusal(setting.Key))); continue; }
+                BigInteger level;
+                if (!BigInteger.TryParse((setting.Level ?? string.Empty).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out level) || level < 0)
+                {
+                    skillErrors.Add(AdminPlayerValidator.Error("Skills", "The level of " + skill.Name + " must be a whole number, 0 or more."));
+                }
+                else if (level > int.MaxValue)
+                {
+                    skillErrors.Add(AdminPlayerValidator.Error("Skills", "The level of " + skill.Name + " cannot be more than " + int.MaxValue.ToString(CultureInfo.InvariantCulture) + "."));
+                }
+                else { requestedSkills[skill] = (int)level; }
+            }
+            if (skillErrors.Count > 0)
+            {
+                var badSkills = new UpdatePlayerReply { Result = AdminResult.Invalid, Player = current };
+                badSkills.Errors.AddRange(skillErrors);
+                return badSkills;
+            }
+
             var set = new BsonDocument();
             var rows = new List<AuditChange>();
             DiffOptionalText(rows, set, PlayerFields.ShortDescription, target.ShortDescription, checkedPlayer.Short);
@@ -795,6 +824,30 @@ namespace MUD.Core.Administration
             {
                 set[PlayerFields.KnownCommands] = new BsonArray(requestedWords);
                 rows.Add(new AuditChange(PlayerFields.KnownCommands, new BsonArray(target.KnownCommands), new BsonArray(requestedWords)));
+            }
+            // One audit row per skill that is added (old value absent, new "added, level N") or whose level differs (old level, new level).
+            // The document written is the whole `skills` document the player will have, in the shape Living.StoredSkills stores.
+            var newSkills = SkillLevels.FromStored(target.StoredSkills);
+            var skillRows = new List<AuditChange>();
+            foreach (Skill skill in Skill.All)
+            {
+                int level;
+                if (!requestedSkills.TryGetValue(skill, out level)) { continue; }
+                if (!target.Skills.Has(skill))
+                {
+                    skillRows.Add(new AuditChange("skills." + skill.Key, BsonNull.Value, "added, level " + level.ToString(CultureInfo.InvariantCulture)));
+                }
+                else if (target.Skills.Get(skill) != level)
+                {
+                    skillRows.Add(new AuditChange("skills." + skill.Key, target.Skills.Get(skill), level));
+                }
+                else { continue; }
+                newSkills.Set(skill, level);
+            }
+            if (skillRows.Count > 0)
+            {
+                set[PlayerFields.Skills] = new BsonDocument(newSkills.ToStored().ToDictionary(e => e.Key, e => (object)e.Value));
+                rows.AddRange(skillRows);
             }
             if (retiredChange.HasValue)
             {
@@ -820,6 +873,12 @@ namespace MUD.Core.Administration
 
             // Persisted; now the live object follows. Player.Save never writes these fields, so a later save cannot undo the edit.
             if (knownChanged) { target.KnownCommands = requestedWords.ToArray(); }
+            // Player.Save writes the whole snapshot including `skills`, so the live object takes the new levels before any later save.
+            foreach (Skill skill in Skill.All)
+            {
+                int level;
+                if (requestedSkills.TryGetValue(skill, out level) && (!target.Skills.Has(skill) || target.Skills.Get(skill) != level)) { target.Skills.Set(skill, level); }
+            }
             if (textChanged)
             {
                 target.ShortDescription = checkedPlayer.Short;
@@ -1563,7 +1622,8 @@ namespace MUD.Core.Administration
                 Guild = player.Guild ?? string.Empty,
                 KnownCommands = { player.KnownCommands },
                 Retired = player.Retired,
-                Role = RoleOf(player)
+                Role = RoleOf(player),
+                Skills = { Skill.All.Where(skill => player.Skills.Has(skill)).Select(skill => new PlayerSkill { Key = skill.Key, Level = player.Skills.Get(skill) }) }
             };
         }
 

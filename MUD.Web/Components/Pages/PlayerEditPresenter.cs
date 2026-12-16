@@ -1,4 +1,5 @@
 using MUD.Contracts;
+using MUD.Core.Skills;
 using MUD.Web.Services;
 
 namespace MUD.Web.Components.Pages;
@@ -45,6 +46,22 @@ public sealed class PlayerEditPresenter
     public string? Guild { get; set; }
     // The known commands as plain words, one per line (what the page's text box holds); core validates them against the learned commands.
     public string? KnownCommands { get; set; }
+
+    // The skills the player has (stored, level 0 included), in the order of the game's skill list, with the level as typed. A skill with no entry
+    // is one the player does not have: AddSkill gives it an entry at 0 in the form only; the save sends the whole list and core adds it. Nothing here removes one.
+    public List<PlayerSkillEntry> Skills { get; set; } = new();
+    public IEnumerable<Skill> AbsentSkills => Skill.All.Where(s => Skills.All(e => e.Key != s.Key));
+
+    public void AddSkill(Skill skill)
+    {
+        if (Skills.Any(e => e.Key == skill.Key)) { return; }
+        Skills.Add(new PlayerSkillEntry { Key = skill.Key });
+        Skills = Skills.OrderBy(e => Skill.All.ToList().FindIndex(s => s.Key == e.Key)).ToList();
+    }
+
+    // Core's message about this skill's level after an Invalid reply, shown under its row; null when there is none.
+    public string? SkillProblem(Skill skill) => Problems.FirstOrDefault(m => m.StartsWith("The level of " + skill.Name + " ", StringComparison.Ordinal));
+    public bool IsSkillProblem(string message) => Skill.All.Any(s => message.StartsWith("The level of " + s.Name + " ", StringComparison.Ordinal));
     public bool Retired { get; set; }
     public AccountRole Role { get; set; }
 
@@ -116,6 +133,7 @@ public sealed class PlayerEditPresenter
         DraftOffer = null;
         if (d == null) { return; }
         Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class; Guild = d.Guild; KnownCommands = d.KnownCommands;
+        Skills = d.Skills.Select(s => new PlayerSkillEntry { Key = s.Key, Level = s.Level }).ToList();
         // A role or retired flag the editor may not set is not taken from a draft; core would refuse it anyway.
         if (CanSetRetired) { Retired = d.Retired; }
         if (CanSetRole) { Role = d.Role == AccountRole.Admin ? Role : d.Role; }
@@ -151,6 +169,7 @@ public sealed class PlayerEditPresenter
                 Role = ToAdminRole(Role),
             };
             request.KnownCommands.AddRange((KnownCommands ?? string.Empty).Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0));
+            request.Skills.AddRange(Skills.Select(s => new SkillSetting { Key = s.Key, Level = s.Level ?? string.Empty }));
             var reply = await _playerClient.UpdatePlayerAsync(_token, request, cancellation);
             switch (reply.Result)
             {
@@ -213,6 +232,7 @@ public sealed class PlayerEditPresenter
         Class = player.Class;
         Guild = player.Guild;
         KnownCommands = string.Join('\n', player.KnownCommands);
+        Skills = player.Skills.Select(s => new PlayerSkillEntry { Key = s.Key, Level = s.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ToList();
         Retired = player.Retired;
         Role = SessionAuthentication.RoleFrom(player.Role);
         Describe(player);

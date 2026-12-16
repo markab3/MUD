@@ -76,6 +76,16 @@ public class FakePlayerClient : IPlayerClient
                 current.Guild = request.Guild;
                 current.KnownCommands.Clear();
                 current.KnownCommands.AddRange(request.KnownCommands);
+                foreach (var setting in request.Skills)
+                {
+                    var have = current.Skills.FirstOrDefault(s => s.Key == setting.Key);
+                    if (have == null) { current.Skills.Add(new PlayerSkill { Key = setting.Key, Level = int.Parse(setting.Level) }); }
+                    else { have.Level = int.Parse(setting.Level); }
+                }
+                // Core lists the skills in the order of the game's skill list.
+                var ordered = current.Skills.OrderBy(s => MUD.Core.Skills.Skill.All.ToList().FindIndex(k => k.Key == s.Key)).ToList();
+                current.Skills.Clear();
+                current.Skills.AddRange(ordered);
                 if (request.HasRetired) { current.Retired = request.Retired; }
                 if (request.HasRole) { current.Role = request.Role; }
                 Players[request.NameKey] = current;
