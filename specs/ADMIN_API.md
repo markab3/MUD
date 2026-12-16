@@ -102,7 +102,7 @@ CORE_API 7.2, not needed by any page). Each is a later addition if a page turns 
   differs is changed (same field, old and new level as numbers); an equal one is neither written nor audited. A skills-only change is `OK`, not `NO_CHANGE`.
   A skill left out of the list is left as stored: removal does not exist. The `skills` document is written whole (field-level `$set`, the shape
   `Living.StoredSkills` writes), then the live player's `Skills.Set` follows, so a later `Player.Save` keeps the edit. Same role rule as the other player fields.
-- An editor may edit only players of strictly lower role. Only an admin sets roles or retires, nobody grants above their own role, and the last
+- Only an admin may edit players, and an admin may edit any player, admins and themselves included. Only an admin sets roles or retires, nobody grants above their own role, and the last
   admin cannot be demoted.
 - Exits to a room that does not exist need `confirm_dangling`.
 - The default room (`StartRoomKey`) can never be deleted. A deleted room's contents go to a random usable neighbour, else the default room; if

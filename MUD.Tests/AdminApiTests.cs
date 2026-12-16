@@ -1119,20 +1119,21 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void SkillEditsFollowThePlayerRules_ACreatorIsRefused_AndAnAdminCannotEditAnAdmin()
+        public void SkillEditsFollowThePlayerRules_ACreatorIsRefused_AndAnAdminCanEditAnAdmin()
         {
             var f = new Fixture();
             f.AddPlayer("Cris", creator: true);
             f.AddPlayer("Adam", admin: true);
-            f.AddPlayer("Ada", admin: true);
+            AdminApiPerson ada = f.AddPlayer("Ada", admin: true);
             AdminApiPerson pat = f.AddPlayer("Pat");
             string creator = f.Login("cris");
             AdminApiTests.Refused(() => f.Api.UpdatePlayer(SkillEdit(creator, "pat", "blunt", "5")));
-            string adam = f.Login("adam");
-
-            Assert.Equal(AdminResult.Forbidden, f.Api.UpdatePlayer(SkillEdit(adam, "ada", "blunt", "5")).Result);
             Assert.True(pat.Skills.IsEmpty);
             Assert.Empty(f.Audit.Rows);
+            string adam = f.Login("adam");
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(SkillEdit(adam, "ada", "blunt", "5")).Result);
+            Assert.False(ada.Skills.IsEmpty);
         }
 
         [Fact]
@@ -1269,15 +1270,47 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void AnAdminCannotGrantAboveTheirOwnRoleOrEditAnotherAdminAndTheLastAdminIsGuarded()
+        public void AnAdminCanEditAnyPlayer_AdminsAndThemselvesIncluded()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Adam", admin: true);
+            f.AddPlayer("Ada", admin: true);
+            f.AddPlayer("Cris", creator: true);
+            f.AddPlayer("Pat");
+            string adam = f.Login("adam");
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(adam, "pat", shortText: "Pat one")).Result);
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(adam, "cris", shortText: "Cris one")).Result);
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(adam, "ada", shortText: "Ada one")).Result);
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(adam, "adam", shortText: "Adam one")).Result);
+        }
+
+        [Fact]
+        public void ACreatorAndAPlayerAreForbiddenFromEveryPlayerCall()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Adam", admin: true);
+            f.AddPlayer("Cris", creator: true);
+            f.AddPlayer("Pat");
+            foreach (string who in new[] { "cris", "pat" })
+            {
+                string token = f.Login(who);
+                Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.UpdatePlayer(PlayerEdit(token, "pat", shortText: "Changed"))).Failure);
+                Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.UpdatePlayer(PlayerEdit(token, "adam", shortText: "Changed"))).Failure);
+                Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" })).Failure);
+                Assert.Equal(AdminFailure.Forbidden, Refused(() => f.Api.ListPlayers(new ListPlayersRequest { Token = token })).Failure);
+            }
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void AnAdminMayChangeTheirOwnRoleOrRetireThemselvesOnlyWhileAnotherAdminExists_AndTheLastAdminIsGuarded()
         {
             var f = new Fixture();
             f.AddPlayer("Adam", admin: true);
             f.AddPlayer("Ada", admin: true);
             string adam = f.Login("adam");
-            Assert.Equal(AdminResult.Forbidden, f.Api.UpdatePlayer(PlayerEdit(adam, "ada", role: AdminRole.Player)).Result);
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(PlayerEdit(adam, "ada", role: AdminRole.Player)).Result);
             // Defensive guard: with one admin left the demotion is reported as the last admin, ahead of the generic rule.
-            f.Players.Stored["p.ada"]["roles"]["admin"] = false;
             Assert.Equal(AdminResult.LastAdmin, f.Api.UpdatePlayer(PlayerEdit(adam, "adam", role: AdminRole.Player)).Result);
             Assert.Equal(AdminRole.Admin, f.Api.GetSession(new TokenRequest { Token = adam }).Role);
         }

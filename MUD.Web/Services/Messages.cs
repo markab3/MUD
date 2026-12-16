@@ -58,7 +58,7 @@ public static class Messages
     public const string PlayerLastAdmin = "The last Admin cannot lose the Admin role.";
     public const string PlayerSaved = "Saved. The running game has the change now.";
     public const string PlayerNoChange = "Nothing was changed.";
-    public const string PlayerCannotEdit = "You cannot edit this player: you may only edit players whose role is lower than yours.";
+    public const string PlayerCannotEdit = "You cannot edit this player: only an admin can edit players.";
     // New in the Blazor UI (WEB_BLAZOR.md 6.4 draft restore, 4.1 ConfirmDialog for destructive actions).
     public const string PlayerDraftFound = "Unsaved changes from an earlier visit were found on this device. The player may have changed in the meantime; saving them overwrites it (last write wins).";
     public const string RetirePlayerConfirm = "Retire this character? It can no longer log in until an Admin un-retires it.";
