@@ -3,10 +3,10 @@ using MUD.Contracts;
 
 namespace MUD.Web.Services;
 
-// Players (creator or admin).
+// Players (admin only).
 public interface IPlayerClient
 {
-    // Players (creator or admin). Core applies the rules, audits every changed field and updates the live player; edits are last
+    // Players (admin only). Core applies the rules, audits every changed field and updates the live player; edits are last
     // write wins (D30). Same exceptions as the room calls. The reply never carries a password.
     Task<ListPlayersReply> ListPlayersAsync(string token, string nameFilter, bool descending, int page, int pageSize, CancellationToken cancellation = default);
 

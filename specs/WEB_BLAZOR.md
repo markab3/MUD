@@ -42,7 +42,7 @@ From the repo at `d5ed91a` (`hermes`).
 | `/creator/world/export` | `MapExportEndpoint` (minimal API GET, not a component) | CreatorOrAdmin | `ExportAreaAsync`; file `<area>.yaml`, `text/yaml; charset=utf-8`, attachment, `Cache-Control: no-store`; anonymous -> challenge, player -> 403, invalid prefix / errors / core down -> redirect to the map with a notice. Mapped beside `LogoutEndpoint` in `Program.cs`; read-only, no antiforgery |
 | `/creator/rooms/{key}` | `RoomEdit` (463) | CreatorOrAdmin | `GetRoom`; Save `UpdateRoom`, Move `MoveRoom`, Delete `DeleteRoom`, Regen `RegenerateRooms`, Update `UpdateRooms`; Add/Remove exit, Add/Remove/MoveUp/MoveDown feature are no-write round trips |
 | `/creator/players` | `PlayerList` (71) | AdminOnly | `ListPlayers` (`q`, `sort`, `page`, 50 per page) |
-| `/creator/players/{nameKey}` | `PlayerEdit` (184) | AdminOnly | `GetPlayer`, `UpdatePlayer`; `PlayerRules` hides controls |
+| `/creator/players/{nameKey}` | `PlayerEdit` (184) | AdminOnly | `GetPlayer`, `UpdatePlayer`; `PlayerRules` hides controls; only an admin can edit players, and an admin can edit any player, admins and themselves included |
 | `/creator/behaviors` | `Behaviors` | CreatorOrAdmin | `ListBehaviors` (read-only catalogue; see BEHAVIOR_CATALOGUE.md and WEB.md "Behaviors page") |
 | `/creator/commands` | `Commands` | CreatorOrAdmin | `ListCommands` (read-only catalogue; see COMMAND_CATALOGUE.md and WEB.md "Commands page") |
 | `/creator/modules` | `Modules` (108) | CreatorOrAdmin (buttons admin only) | `ListModules`; `GetModuleLog`; `Start/Stop/RestartModule`; `TempData["Notice"]` |

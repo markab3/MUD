@@ -205,8 +205,8 @@ or creator -> `/access-denied`). Owner decision: creators have no access to the 
   characters, no fixed vocabulary; descriptions follow the room rules), `Retired`, and the role. `CurrentLocationId` is NOT
   editable (owner decision Q12). The name key comes from the route only. There is no password, name, inventory or
   equipment field in the contract's player messages or on the page model.
-- Authority is core's: it re-reads the editor's CURRENT role on every call (D31). You may edit only players whose role is
-  strictly lower than yours; since the rpcs are admin only, in practice an Admin edits Creators and Players and nobody edits an Admin through the web.
+- Authority is core's: it re-reads the editor's CURRENT role on every call (D31). Only an Admin may edit players, and an Admin may edit any
+  player, Admins and themselves included.
   Only an Admin may change roles (nobody grants a role above their own) or retire/un-retire another player. A last-Admin check
   refuses lowering the only Admin. The page only hides controls the editor may not use (`PlayerRules`); core re-checks every change
   and answers with a result (`Ok`, `NoChange`, `Invalid` with field messages, `Forbidden`, `LastAdmin`, `AuditFailed`, `NotFound`, `Failed`).

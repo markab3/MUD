@@ -151,11 +151,11 @@ public class PlayerEditPresenterTests
     }
 
     [Fact]
-    public async Task Load_ByCreator_OfAPlayer_AllowsEditing_ButNotRoleOrRetire()
+    public async Task Load_ByCreator_OfAPlayer_ShowsNoEditControls()
     {
         var p = Make(Core(), AccountRole.Creator, "ann");
         await p.LoadAsync();
-        Assert.True(p.CanEdit);
+        Assert.False(p.CanEdit);
         Assert.False(p.CanSetRole);
         Assert.False(p.CanSetRetired);
     }
@@ -171,11 +171,13 @@ public class PlayerEditPresenterTests
     }
 
     [Fact]
-    public async Task Load_ByAdmin_OfAnAdmin_IsReadOnly_AdminOfPlayerAndCreatorIsEditable()
+    public async Task Load_ByAdmin_OfAnAdmin_IsEditable_AsIsAPlayerAndACreator()
     {
         var eve = Make(Core(), AccountRole.Admin, "eve");
         await eve.LoadAsync();
-        Assert.False(eve.CanEdit);
+        Assert.True(eve.CanEdit);
+        Assert.True(eve.CanSetRole);
+        Assert.True(eve.CanSetRetired);
         var ann = Make(Core(), AccountRole.Admin, "ann");
         await ann.LoadAsync();
         Assert.True(ann.CanEdit);

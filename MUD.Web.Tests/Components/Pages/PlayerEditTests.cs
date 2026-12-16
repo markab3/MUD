@@ -18,13 +18,13 @@ public class PlayerRulesTests
     [Theory]
     [InlineData(AccountRole.Player, AccountRole.Player, false)]
     [InlineData(AccountRole.Player, AccountRole.Creator, false)]
-    [InlineData(AccountRole.Creator, AccountRole.Player, true)]
+    [InlineData(AccountRole.Creator, AccountRole.Player, false)]
     [InlineData(AccountRole.Creator, AccountRole.Creator, false)]
     [InlineData(AccountRole.Creator, AccountRole.Admin, false)]
     [InlineData(AccountRole.Admin, AccountRole.Player, true)]
     [InlineData(AccountRole.Admin, AccountRole.Creator, true)]
-    [InlineData(AccountRole.Admin, AccountRole.Admin, false)]
-    public void CanEdit_RequiresStrictlyHigherRole(AccountRole editor, AccountRole target, bool expected) =>
+    [InlineData(AccountRole.Admin, AccountRole.Admin, true)]
+    public void CanEdit_OnlyAnAdminEdits_AnyPlayerIncludingAdmins(AccountRole editor, AccountRole target, bool expected) =>
         Assert.Equal(expected, PlayerRules.CanEdit(editor, target));
 
     [Theory]
@@ -32,7 +32,7 @@ public class PlayerRulesTests
     [InlineData(AccountRole.Admin, AccountRole.Player, AccountRole.Creator, true)]
     [InlineData(AccountRole.Admin, AccountRole.Creator, AccountRole.Player, true)]
     [InlineData(AccountRole.Admin, AccountRole.Player, AccountRole.Admin, true)]         // not above own role
-    [InlineData(AccountRole.Admin, AccountRole.Admin, AccountRole.Player, false)]        // nobody edits an Admin
+    [InlineData(AccountRole.Admin, AccountRole.Admin, AccountRole.Player, true)]         // an Admin edits an Admin (last-Admin guard is core's)
     public void CanSetRole(AccountRole editor, AccountRole target, AccountRole to, bool expected) =>
         Assert.Equal(expected, PlayerRules.CanSetRole(editor, target, to));
 
@@ -46,7 +46,7 @@ public class PlayerRulesTests
     [InlineData(AccountRole.Creator, AccountRole.Player, false)]
     [InlineData(AccountRole.Admin, AccountRole.Player, true)]
     [InlineData(AccountRole.Admin, AccountRole.Creator, true)]
-    [InlineData(AccountRole.Admin, AccountRole.Admin, false)]
-    public void OnlyAnAdminRetires_AndNeverAnAdmin(AccountRole editor, AccountRole target, bool expected) =>
+    [InlineData(AccountRole.Admin, AccountRole.Admin, true)]
+    public void OnlyAnAdminRetires_AnyPlayer(AccountRole editor, AccountRole target, bool expected) =>
         Assert.Equal(expected, PlayerRules.CanSetRetired(editor, target));
 }

@@ -8,11 +8,9 @@ using MUD.Data;
 namespace MUD.Core.Administration
 {
     /// <summary>
-    /// What an editor may do to a target (owner decisions in specs/WEB_EDITING.md section 15): an editor may edit only players of strictly
-    /// LOWER role than their own (a creator edits players; an admin edits creators and players; nobody edits an admin), may not grant a role
-    /// above their own, and retiring or un-retiring another player is an admin power. Pure functions; the same rules the website applied
-    /// before core took over the edits. The player rpcs are now admin only (the rpc entry points check that), so the editor passed in here is
-    /// always an Admin; the functions are kept unchanged.
+    /// What an editor may do to a target (owner policy 2026-12-16): an admin may edit any player, admins and themselves included, and only
+    /// an admin may edit anyone. Nobody grants a role above their own, and retiring or un-retiring is an admin power. Pure functions; the
+    /// website keeps an identical copy (MUD.Web PlayerRules).
     /// </summary>
     public static class AdminPlayerRules
     {
@@ -20,7 +18,7 @@ namespace MUD.Core.Administration
 
         public static bool CanEdit(AdminRole editor, AdminRole target)
         {
-            return editor >= AdminRole.Creator && editor > target;
+            return editor == AdminRole.Admin;
         }
 
         public static bool CanSetRole(AdminRole editor, AdminRole target, AdminRole newRole)
