@@ -16,6 +16,7 @@ namespace MUD.Data
         public const string Guild = "guild";
         public const string KnownCommands = "KnownCommands";
         public const string Retired = "Retired";
+        public const string Skills = "skills";
 
         // The roles component (decisions D45, G30): an embedded document { creator, admin, currentDirectory }. The Admin
         // service changes creator and admin; currentDirectory belongs to the game.

@@ -1,3 +1,4 @@
+using MUD.Core.Skills;
 using MUD.Web.Services;
 
 namespace MUD.Web.Components.Pages;
@@ -12,6 +13,8 @@ public sealed class PlayerEditDraft
     public string? Class { get; set; }
     public string? Guild { get; set; }
     public string? KnownCommands { get; set; }
+    // The skills the player has (stored, level 0 included), as typed; a skill with no entry is one the player does not have.
+    public List<PlayerSkillEntry> Skills { get; set; } = new();
     public bool Retired { get; set; }
     public AccountRole Role { get; set; }
 
@@ -21,6 +24,7 @@ public sealed class PlayerEditDraft
     public static PlayerEditDraft From(PlayerEditPresenter p) => new()
     {
         Short = p.Short, Long = p.Long, Race = p.Race, Gender = p.Gender, Class = p.Class, Guild = p.Guild, KnownCommands = p.KnownCommands,
+        Skills = p.Skills.Select(s => new PlayerSkillEntry { Key = s.Key, Level = s.Level }).ToList(),
         Retired = p.Retired, Role = p.Role,
     };
 }

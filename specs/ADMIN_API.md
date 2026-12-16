@@ -93,6 +93,15 @@ CORE_API 7.2, not needed by any page). Each is a later addition if a page turns 
   and lower-cased, blanks and repeats are dropped, the order is kept, and an empty list clears it. Every word must be a command of the category Learned
   (`World.AllCommands`); otherwise the call is `INVALID` with one field error named `KnownCommands` per word (`There is no learned command called <word>.`)
   and nothing is saved. The audit row is field `KnownCommands`, old -> new as arrays. The live player follows the saved list at once.
+  `skills` (`PlayerDetail.skills`: repeated `PlayerSkill { key, level }`, field 12; `UpdatePlayerRequest.skills`: repeated `SkillSetting { key, level }`, field 12; both
+  additive) carries presence. The record lists only the skills the player HAS (stored, level 0 included), in `Skill.All` order; a never-given skill is not
+  listed. The request is the whole list of skills the player will have, the level as typed text (so core judges it). Refused as `INVALID` with a field error
+  named `Skills`, nothing saved: an unknown key (`Skill.Refusal`: `There is no skill called 'x'. The skills are: ...`), a level that is not a whole number
+  0 or more (`The level of <Skill> must be a whole number, 0 or more.`), a level above 2147483647 (`The level of <Skill> cannot be more than 2147483647.`).
+  A skill in the list the player does not have is ADDED, even at 0 (audit row field `skills.<key>`, old null, new `added, level N`); a skill whose level
+  differs is changed (same field, old and new level as numbers); an equal one is neither written nor audited. A skills-only change is `OK`, not `NO_CHANGE`.
+  A skill left out of the list is left as stored: removal does not exist. The `skills` document is written whole (field-level `$set`, the shape
+  `Living.StoredSkills` writes), then the live player's `Skills.Set` follows, so a later `Player.Save` keeps the edit. Same role rule as the other player fields.
 - An editor may edit only players of strictly lower role. Only an admin sets roles or retires, nobody grants above their own role, and the last
   admin cannot be demoted.
 - Exits to a room that does not exist need `confirm_dangling`.

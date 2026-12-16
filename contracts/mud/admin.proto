@@ -399,6 +399,22 @@ message PlayerDetail {
   string guild = 10;
   // The command words the player knows, in order. Added after the other fields (additive).
   repeated string known_commands = 11;
+  // The skills the player HAS (stored, level 0 included), in the order of the game's skill list. A skill never given is not listed.
+  // Added after the other fields (additive).
+  repeated PlayerSkill skills = 12;
+}
+
+// A skill the player has and its whole level.
+message PlayerSkill {
+  string key = 1;
+  int32 level = 2;
+}
+
+// A skill the edit says the player will have. The level is the text as typed, so that core judges it (a whole number, 0 or more,
+// at most 2147483647) and a number too big for int32 or not a number can be refused with a sentence.
+message SkillSetting {
+  string key = 1;
+  string level = 2;
 }
 
 message ListPlayersRequest {
@@ -443,6 +459,9 @@ message UpdatePlayerRequest {
   string guild = 10;
   // The command words the player should know, in order; each must be a learned command. Always the whole list: empty clears it.
   repeated string known_commands = 11;
+  // The whole list of skills the player will have. A skill in the list that the player does not have is added (even at 0); a skill
+  // left out of the list is left as stored, never removed. Added after the other fields (additive).
+  repeated SkillSetting skills = 12;
 }
 
 message UpdatePlayerReply {

@@ -65,6 +65,29 @@ else
                         <span class="mud-hint" id="pe-known-hint">(One command word per line. Only learned commands can be listed.)</span></div>
                 </div>
             </details>
+            <details class="mud-section mud-collapse" id="pe-skills" open="@(p.Skills.Any(s => s.IsNonZero) || p.Problems.Any(p.IsSkillProblem))">
+                <summary><h2>Skills</h2></summary>
+                <div class="mud-section-body">
+                    @foreach (var skill in MUD.Core.Skills.Skill.All.Where(s => p.Skills.Any(e => e.Key == s.Key)))
+                    {
+                        var entry = p.Skills.First(e => e.Key == skill.Key);
+                        var problem = p.SkillProblem(skill);
+                        <div class="mud-field" id="pe-skill-@skill.Key"><label for="pe-skill-@skill.Key-level">@skill.Name</label>
+                            <input id="pe-skill-@skill.Key-level" type="number" inputmode="numeric" min="0" step="1" value="@entry.Level" @onchange="e => Edit(() => entry.Level = e.Value?.ToString() ?? string.Empty)" aria-describedby="pe-skill-@skill.Key-band" />
+                            <span class="mud-static" id="pe-skill-@skill.Key-band">@entry.BandWord</span>
+                            @if (problem != null) { <span role="alert" class="mud-error">@problem</span> }</div>
+                    }
+                    @if (p.AbsentSkills.Any())
+                    {
+                        <h3>Skills not yet known</h3>
+                        @foreach (var skill in p.AbsentSkills)
+                        {
+                            <div class="mud-field" id="pe-skill-@skill.Key-absent"><span>@skill.Name</span>
+                                <button type="button" class="mud-btn mud-btn-block" id="pe-skill-@skill.Key-add" aria-label="Add @skill.Name" @onclick="() => Edit(() => p.AddSkill(skill))">Add</button></div>
+                        }
+                    }
+                </div>
+            </details>
             @if (p.CanSetRole)
             {
                 <div class="mud-field"><label for="pe-role">Role</label>

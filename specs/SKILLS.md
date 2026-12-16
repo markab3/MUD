@@ -79,6 +79,10 @@ living has no entries (like `guild`), so an NPC or player that never trained any
 - **Add** (a signed whole number is added to the current level): the result is clamped the same way, so adding a negative number cannot go below
   0, and adding past the type limit stops at the limit. Add never overflows.
 - A skill read with no stored entry is 0. **(chosen)** Setting a level to 0 stores `0`; an entry is never removed.
+- **Present versus absent.** A skill is **present** when the stored `skills` document has an entry for it (`SkillLevels.Has`), at any level
+  including 0; it is **absent** when there is no entry, and then it only reads 0. `Living.StoredSkills` writes every held entry, a 0 too
+  (`ShouldSerializeStoredSkills` is false only when no skill is held at all), so a 0 that was added reloads present. The website's player
+  editor shows the two apart (section 3.6).
 - Nothing raises a level in play (section 8).
 
 ### 3.4 Bands
@@ -95,6 +99,20 @@ owner's "600 and above" exactly). Flagged as Open point 2.
 
 A level of 0 is **(chosen)** in the beginner band; no word for it is added, because the owner gave none (Open point 3). Band names are English
 words shown to a person; no band name is stored.
+
+### 3.6 The website's player editor (admin only)
+
+The player edit page has a collapsible section Skills (closed unless a level is not 0 or a problem names a skill). It lists first the skills
+the player HAS (present, level 0 included), each with a number box and the band word of the typed level (`SkillBand.ForLevel`); then the group
+Skills not yet known: the absent ones, in the order of `Skill.All`, each with a full-width Add button. Add moves the skill into the first group
+at level 0 in the form only; the page's Save stores it (a present skill at 0). An absent skill has no number box. The admin API carries only
+the present skills (`PlayerDetail.skills`); the update carries the whole list the player will have (`UpdatePlayerRequest.skills`, key and
+level as typed text). A skill in the list that the player does not have is added, even at 0 (audit row `skills.<key>`, old absent, new
+`added, level N`); a changed level is audited old and new (`skills.<key>`); a skill left out of the list is left as stored. **Removing a
+skill is not built**: a present skill cannot be taken away on the page. Level text must be a whole number from 0 to 2147483647 or the edit is
+refused with a sentence naming the skill; an unknown key is refused with `Skill.Refusal`. Skills are written as the whole `skills` document
+the player will have (field-level `$set`, same shape as `StoredSkills`); the live player follows at once, so a later `Player.Save` (which writes
+the whole snapshot, `skills` included) keeps the edit.
 
 ### 3.5 Display: the `skills` command
 
@@ -220,7 +238,7 @@ Field `knowledge` **(chosen name)** on the **player's** document: a list of item
 
 Card 1 (spec): only `specs/SKILLS.md` and a link in `specs/LIVING_STATS.md`.
 
-Card 2 (skills), in `MUD.Core/Skills/`: `Skill` (the eleven skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
+Card 2 (skills), namespace `MUD.Core.Skills` (the files `Skill.cs` and `SkillBand.cs` now live in `MUD.Data/` so the website, which references only `MUD.Data`, uses them instead of copying the names and band edges; `SkillLevels.cs` stays in `MUD.Core/Skills/`; `SkillLevels.Has(skill)` tells present from absent): `Skill` (the eleven skills as named instances: `Key`, `Name`, `All`, `Find(text)` by key or display name ignoring case, `Refusal(text)` the sentence for an unknown name that lists the valid ones), `SkillLevels` (a living's levels: `Get`, `Set`, `Add`, `Band`, and the stored form) and `SkillBand` (`ForLevel(level)`, the band word). `Living.Skills` is the `SkillLevels`; `Living.StoredSkills` is the stored `skills` document (omitted when empty; null or missing loads empty). A stored key that is not a skill is ignored at load. Nothing calls `Find`/`Refusal` yet: no command sets a skill (section 8). Tests: `MUD.Tests/SkillsTests.cs`. Combat is untouched.
 
 The `skills` command (3.5): `SkillsCommand` in `MUD.Core/Commands/Living/`; tests `MUD.Tests/SkillsCommandTests.cs`.
 
@@ -238,12 +256,12 @@ Card 4 (knowledge), in `MUD.Core/Knowledge/`: `KnowledgeItem` (a guid and its ta
 - **Granting**: how a living is given knowledge or training. The concierge will ask the owner.
 - **Weapons using skills**: weapons will use some combination of the combat skills when fighting; the attack roll, Fight and Blow are not touched.
 - **Books** carrying knowledge by guid.
-- Also not built, by the owner's list: a website page, admin API fields.
+- Also not built, by the owner's list: a website page and admin API fields for mastery and knowledge (skill levels have them, 3.6). Not built for skills either: removing a skill from a player, the player list showing skills, a creator command to set them.
 
 ## 9. Open points
 
-1. **Website player editor.** Should skills and mastery (and knowledge) appear in the website's player editor and the admin API? The owner said
-   no website page and no admin API fields for these cards. Left out; the shapes above can be carried later.
+1. **Website player editor.** Skill levels are in the website's player editor and the admin API (3.6). Mastery and knowledge are still not:
+   the shapes above can be carried later.
 2. **Band boundaries.** "up to 300", "300 to 600" and "600 and above" overlap at the edges. Section 3.4 chose: 0 to 299 beginner, 300 to 599
    expert, 600 and above great master. If the owner meant 300 as beginner, the table moves by one.
 3. **A word for level 0.** None given. Level 0 is in the beginner band and has no word; a word such as "untrained" would be added only if the owner wants one.

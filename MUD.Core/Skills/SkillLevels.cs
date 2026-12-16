@@ -12,6 +12,9 @@ namespace MUD.Core.Skills
 
         public bool IsEmpty { get { return _levels.Count == 0; } }
 
+        /// <summary>True when the skill was given a level (0 included); false when it was never given and only reads 0.</summary>
+        public bool Has(Skill skill) { return _levels.ContainsKey(skill); }
+
         public int Get(Skill skill)
         {
             int level;

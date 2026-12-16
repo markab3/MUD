@@ -905,6 +905,20 @@ the text. No new control, colour or CSS: the section and field use `.mud-collaps
 44px and 360px rules hold by the shared classes. Tests: `PlayerKnownCommandsTests` (presenter, rendered section, source guards). Not verified
 here: the layout at 360px and the touch targets in a real browser (none in the run).
 
+## Appendix L. Skills on the player edit page (card t_230cc764)
+
+`PlayerEdit.razor` has a second collapsible section `<details class="mud-section mud-collapse" id="pe-skills">` "Skills" after Known commands (arrow at the
+left by the shared rule; closed unless a held skill is not 0 or a problem names a skill), inside the form so the pinned Save sends it; no Cancel. First the
+skills the player HAS (`PlayerEditPresenter.Skills`, a `PlayerSkillEntry` each: key and level as typed): a `.mud-field` with the skill's name as label above a
+`type=number inputmode=numeric min=0 step=1` box (`#pe-skill-<key>-level`) and the band word as plain text (`#pe-skill-<key>-band`, from `SkillBand.ForLevel`
+through `PlayerSkillEntry.BandWord`; the web copies no band edge; empty while the text is not a level). Then the heading "Skills not yet known" and, for each
+absent skill in `Skill.All` order, its name and a full-width `.mud-btn.mud-btn-block` Add button (`#pe-skill-<key>-add`, label Add, `aria-label` "Add <name>"). Add
+(`PlayerEditPresenter.AddSkill`) moves the skill into the held list at 0, in `Skill.All` order, in the form only. Removal is not built. A problem is core's sentence
+`The level of <Skill> ...` shown in `.mud-error` under its row. The save sends the whole held list as `SkillSetting`s; the draft keeps it (`PlayerEditDraft.Skills`).
+"Add" is a local-only button in `ReconnectGuardTests`. `Skill` and `SkillBand` moved to `MUD.Data` (same namespace `MUD.Core.Skills`) because the web project
+references only `MUD.Data`. Tests: `PlayerSkillsTests`. Not verified here: the layout at 360px and the touch targets in a real browser (none in the run); a
+submitted Invalid page rendered through the real component (the string renderer cannot submit), which is guarded in the source and in the presenter.
+
 ## Appendix I. Wound type damage type as built (card t_46fa41ca)
 
 `WoundTypeEdit` has a **Damage type** text field (`#wt-damagetype`, a `.mud-field` input in the open *Wound type* section, `maxlength` 30, required, no autocapitalize, with a hint) between the name and the duration; it is a plain string and not a select, because the owner said to keep the damage type a string for now. The presenter (`WoundTypeEditPresenter.DamageType`) loads it from `GetWoundType`, trims it and sends it as `damage_type`; core lowercases and validates it and its field message (`The damage type is required.`, `... at most 30 characters.`, `... may only use letters, digits and underscores.`) is listed above the form like the other field messages. `WoundTypeList` shows `Damage type` on each card (`-` when a stored type has none) and the live filter (`#wt-filter`, hint "(matches the id, the name and the damage type)") matches it too. No new control, colour or CSS: the field uses `.mud-field` and the shared input rule, so the 44px targets (`--mud-hit`) and the 360px rule (`.mud-field` is full width and a column) hold by the shared classes. Tests: `WoundTypeWebTests` (`DamageType_*`: list card and live filter, edit field and value, save trimmed, core's sentence shown, phone-rule source guards). Not verified here: the layout at 360px and the touch targets in a real browser (none in the run).
