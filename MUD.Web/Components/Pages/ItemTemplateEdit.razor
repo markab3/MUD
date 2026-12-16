@@ -97,6 +97,12 @@ else
                 <div class="mud-field"><label for="it-weight">Weight</label>
                     <input id="it-weight" type="number" inputmode="numeric" min="0" max="@ItemWeight.Max" step="1" value="@p.Weight" @oninput="e => p.Weight = e.Value?.ToString()" aria-describedby="it-weight-hint" />
                     <span class="mud-hint" id="it-weight-hint">(units of 0.1 oz) <strong id="it-weight-calc">@p.WeightHint</strong></span></div>
+                @if (p.Choice?.OwnsCapacity == true)
+                {
+                    <div class="mud-field"><label for="it-capacity">Capacity</label>
+                        <input id="it-capacity" type="number" inputmode="numeric" min="1" step="1" required value="@p.Capacity" @oninput="e => p.Capacity = e.Value?.ToString()" aria-describedby="it-capacity-hint" />
+                        <span class="mud-hint" id="it-capacity-hint">(the most the contents may weigh, units of 0.1 oz; required, 0 holds nothing) <strong id="it-capacity-calc">@p.CapacityHint</strong></span></div>
+                }
                 @if (p.Choice?.OwnsHands == true)
                 {
                     <div class="mud-field"><label for="it-hands">Hands</label>

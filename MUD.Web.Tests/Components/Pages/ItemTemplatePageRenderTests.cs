@@ -286,7 +286,7 @@ public class ItemTemplatePageRenderTests
         Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-kind-section\" open>", html);
         Assert.Contains("<summary><h2>Kind</h2></summary>", html);
         Assert.Contains("<select id=\"it-kind\"", html);
-        foreach (var label in new[] { "Plain item", "Food", "Wand", "Holdable item", "Weapon", "Shield", "Armor", "Clothing" }) { Assert.Contains(">" + label + "</option>", html); }
+        foreach (var label in new[] { "Plain item", "Food", "Wand", "Weapon", "Shield", "Torch", "Armor", "Clothing", "Pouch", "Knapsack" }) { Assert.Contains(">" + label + "</option>", html); }
         Assert.Contains("<details class=\"mud-section mud-collapse\" id=\"it-equipment\">", html);   // closed: no open attribute
         Assert.Contains("<summary><h2>Equipment</h2></summary>", html);
         Assert.Contains("id=\"it-weight\" type=\"number\"", html);
@@ -302,22 +302,25 @@ public class ItemTemplatePageRenderTests
         Assert.DoesNotContain("it-usable", html);
     }
 
-    // The sections each kind shows: kind, hands, slots, uses, armor section, weapon section.
+    // The sections each kind shows: hands, slots, uses, armor section, weapon section, capacity.
     [Theory]
-    [InlineData("", false, false, false, false, false)]
-    [InlineData("food", false, false, true, false, false)]
-    [InlineData("wand", true, false, true, false, false)]
-    [InlineData("holdable", true, false, false, false, false)]
-    [InlineData("weapon", true, false, false, false, true)]
-    [InlineData("shield", false, false, false, false, false)]
-    [InlineData("armor", false, true, false, true, false)]
-    [InlineData("clothing", false, true, false, false, false)]
-    public async Task EditPage_ShowsOnlyTheFieldsOfTheChosenKind(string kind, bool hands, bool slots, bool uses, bool armor, bool weapon)
+    [InlineData("", false, false, false, false, false, false)]
+    [InlineData("food", false, false, true, false, false, false)]
+    [InlineData("wand", true, false, true, false, false, false)]
+    [InlineData("weapon", true, false, false, false, true, false)]
+    [InlineData("shield", false, false, false, false, false, false)]
+    [InlineData("torch", false, false, false, false, false, false)]
+    [InlineData("armor", false, true, false, true, false, false)]
+    [InlineData("clothing", false, true, false, false, false, false)]
+    [InlineData("pouch", false, false, false, false, false, true)]
+    [InlineData("knapsack", false, true, false, false, false, true)]
+    public async Task EditPage_ShowsOnlyTheFieldsOfTheChosenKind(string kind, bool hands, bool slots, bool uses, bool armor, bool weapon, bool capacity)
     {
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(WithWoundLibrary(Seeded()), Query());
         page.Presenter.Kind = kind;
         await page.Invoke("StateHasChanged");
         var html = await page.Html();
+        Assert.Equal(capacity, html.Contains("id=\"it-capacity\"") && html.Contains("id=\"it-capacity-calc\""));
         Assert.Equal(hands, html.Contains("id=\"it-hands\""));
         Assert.Equal(slots, html.Contains("id=\"it-slots\""));
         Assert.Equal(uses, html.Contains("id=\"it-uses\"") && html.Contains("id=\"it-maxuses\""));
@@ -749,7 +752,57 @@ public class ItemTemplatePageRenderTests
         Assert.Contains("<li>Armor: must be a whole number, 0 or more.</li>", html);
     }
 
+    [Fact]
+    public async Task EditPage_AKnapsack_ShowsItsStoredCapacityWithThePoundAndOunceHint_AndTheSlots_InAnOpenEquipmentSection()
+    {
+        var core = Seeded();
+        var pack = core.ItemTemplate.ItemTemplates["a.sword"];
+        pack.Kind = "knapsack"; pack.Capacity = 4800; pack.Wearable = true; pack.Slots.Add("back");
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        Assert.Contains("id=\"it-equipment\" open", html);
+        Assert.Contains("id=\"it-capacity\" type=\"number\"", html);
+        Assert.Contains("required", html.Substring(html.IndexOf("id=\"it-capacity\"", StringComparison.Ordinal), 160));
+        Assert.Contains("value=\"4800\"", html);
+        Assert.Contains("= 30 lb 0 oz", html);
+        Assert.Contains("id=\"it-slots\"", html);
+        Assert.DoesNotContain("id=\"it-hands\"", html);
+        Assert.Contains("0 holds nothing", html);
+    }
+
+    [Fact]
+    public async Task EditPage_ACapacityOfZero_IsReportedNextToTheField_AndNothingIsSaved()
+    {
+        var core = Seeded();
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query());
+        page.Presenter.NewArea = "a"; page.Presenter.NewLocal = "pouch"; page.Presenter.Short = "a pouch"; page.Presenter.Long = "Small.";
+        page.Presenter.Kind = "pouch";
+        await page.Invoke("SaveAsync");
+        var html = await page.Html();
+        Assert.Contains("<li>Capacity: a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing.</li>", html);
+        Assert.Contains("id=\"it-equipment\" open", html);
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+    }
+
     // ---- phone layout rules (palette variables only; touch targets; no fixed widths)
+
+    [Fact]
+    public async Task TheCapacityField_IsAnInputInAMudFieldWithNoFixedWidth_InsideTheCollapsibleEquipmentSection()
+    {
+        var core = Seeded();
+        var pack = core.ItemTemplate.ItemTemplates["a.sword"];
+        pack.Kind = "pouch"; pack.Capacity = 800;
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
+        var html = await page.Html();
+        var start = html.IndexOf("id=\"it-equipment\"", StringComparison.Ordinal);
+        var markup = html.Substring(start, html.IndexOf("Behaviors (", StringComparison.Ordinal) - start);
+        Assert.DoesNotContain("style=", markup);
+        Assert.DoesNotContain("<table", markup);
+        Assert.Contains("<div class=\"mud-field\"><label for=\"it-capacity\">Capacity</label>", markup);
+        Assert.Contains("<summary><h2>Equipment</h2></summary>", markup);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // weight and capacity, one per line
+        Assert.Contains("id=\"it-save\"", html);   // the pinned Save bar
+    }
 
     [Fact]
     public async Task TheArmorAndWoundFields_UseOnlyClassesThatAreAtLeast44pxHigh_AndNothingFixedWide()

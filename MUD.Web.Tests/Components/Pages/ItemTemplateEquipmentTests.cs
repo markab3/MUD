@@ -91,7 +91,7 @@ public class ItemTemplateEquipmentTests
 
     [Theory]
     [InlineData("weapon", 2)]
-    [InlineData("holdable", 2)]
+    [InlineData("torch", 1)]
     [InlineData("wand", 2)]
     [InlineData("shield", 1)]
     public async Task Save_AHeldKindSendsItsHands_AndAShieldAlwaysOne(string kind, int expected)

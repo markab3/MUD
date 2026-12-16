@@ -3,7 +3,7 @@
 Cards t_1a0579a8 (the first spec), t_5e70c0bb (the core types, built), t_76ede07d (the website, built) and, for this revision, t_5d0d1528 (card 1 of 3:
 this spec), t_9e909f59 (card 2 of 3: core) and t_df22b3a7 (card 3 of 3: website). Status: **the item kinds of PRs 223 and 224 are built; this revision
 (owner decisions of 2026-12-15) is BUILT IN CORE by card 2 (t_9e909f59; section 15 says what it did and where reality differs from the text below);
-the website (card 3) is NOT built.** Where this file says "today" it describes the code on `hermes` at commit 4390071, before card 2; where it says
+the website (card 3, t_df22b3a7) is BUILT: see section 8.** Where this file says "today" it describes the code on `hermes` at commit 4390071, before card 2; where it says
 "after" it describes what card 2 built.
 
 Owner direction 2026-12-13: "I don't think we have separate weapon, armor, clothing classes in the core code do we? ... it would make sense to have
@@ -374,10 +374,13 @@ carries the two sentences above; the audit lists `capacity`. `kind` accepts `tor
 kind of a reward whose class is a kind (`KindOfClass`) and, as today, does not write what it has no key for; a container's contents are runtime state and
 are not exported.
 
-**Website (card 3).** The Kind select is the one dropdown of decision 3, listing: **Plain item, Food, Wand, Weapon, Shield, Torch, Armor, Clothing, Pouch,
-Knapsack** (the entry "Holdable item" goes). It shows only the fields of the chosen class: hands for Weapon and Wand (Shield and Torch fix 1), slots for Armor,
-Clothing and Knapsack, a **capacity** number input (min 0, step 1, full width, units of 0.1 oz) for Pouch and Knapsack. Creators cannot pick interfaces. The
-presenter applies the capacity sentences before sending, like the others. Details of the existing page stay in specs/WEB_BLAZOR.md.
+**Website (card 3, built).** The Kind select is the one dropdown of decision 3, listing: **Plain item, Food, Wand, Weapon, Shield, Torch, Armor, Clothing, Pouch,
+Knapsack** (the entry "Holdable item" is gone). It shows only the fields of the chosen class: hands for Weapon and Wand (Shield and Torch fix 1), slots for Armor,
+Clothing and Knapsack, a **capacity** number input (min 1, step 1, required, full width, units of 0.1 oz, with the pound-and-ounce hint of the weight) for Pouch
+and Knapsack, in the Equipment section. Creators cannot pick interfaces. The presenter applies the capacity sentences before sending, like the others: a
+capacity of 0 or none is refused on the page with `Capacity: a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing.`
+Changing the kind drops the fields the new kind does not own (the note names `capacity` when a container becomes something else). The list shows the kind as
+plain text. Details of the existing page stay in specs/WEB_BLAZOR.md.
 
 ## 9. Combat, equipment and the other commands
 

@@ -667,18 +667,20 @@ existing one writes its original id and area (neither has a setter the form can 
 (`ItemTemplateWords.CheckJsonObject`); core validates everything else. Component data and behavior configs are shown indented and sent as typed (core
 re-serialises them compactly). No draft storage (the terrain editor's `DraftStore`) is used here.
 
-**Kind (card t_76ede07d, specs/ITEM_KINDS.md; revised 2026-12-15, specified for card t_df22b3a7, not built: the list becomes Plain item / Food / Wand / Weapon / Shield / Torch / Armor / Clothing / Pouch / Knapsack, "Holdable item" goes, and Pouch and Knapsack show a capacity number input; read "Holdable" below as that revision).** The edit page has an always open `<details id="it-kind-section" class="mud-section mud-collapse">` "Kind"
-(arrow at the left) before Equipment: `#it-kind` (native select: Plain item / Food / Wand / Holdable item / Weapon / Shield / Armor / Clothing; the one list is
+**Kind (card t_76ede07d, specs/ITEM_KINDS.md; revised 2026-12-15 by card t_df22b3a7: the list is Plain item / Food / Wand / Weapon / Shield / Torch / Armor / Clothing / Pouch / Knapsack, "Holdable item" is gone, and Pouch and Knapsack show a required capacity).** The edit page has an always open `<details id="it-kind-section" class="mud-section mud-collapse">` "Kind"
+(arrow at the left) before Equipment: `#it-kind` (native select: Plain item / Food / Wand / Weapon / Shield / Torch / Armor / Clothing / Pouch / Knapsack, every row a concrete class and no checklist of capabilities; the one list is
 `ItemKindChoice.All`, which also says which fields each kind owns) and, for Food and Wand only, `#it-uses` and `#it-maxuses` (number inputs, min 0, step 1,
 `inputmode="numeric"`, full width) with a hint that an effect is added as a behavior on the `item.used` hook (`item.used` is also in
 `ItemTemplateEditPresenter.KnownHooks`). The page shows only the sections of the chosen kind and the presenter sends only what the kind owns (the rest is not
-sent, so core stores none of it): Equipment always has `#it-weight`; `#it-hands` (native select: One-handed / Two-handed) for Holdable, Weapon and Wand (choosing
-one of them gives One-handed; a Shield is always one hand and shows none); `#it-slots` for Armor and Clothing; the Armor section for Armor; the Weapon wounds
-section (with `#it-handling` and `#it-damage`, native selects of the stored skill keys with "Not set") for Weapon. There is no Wearable checkbox: Armor and
-Clothing are worn. **Changing the kind of a stored template** keeps the shared fields (descriptions, weight, behaviors) and, when the form still holds fields the
+sent, so core stores none of it): Equipment always has `#it-weight`; `#it-hands` (native select: One-handed / Two-handed) for Weapon and Wand (choosing
+one of them gives One-handed; a Shield and a Torch are always one hand and show none); `#it-slots` for Armor, Clothing and Knapsack; `#it-capacity` (number
+input, min 1, step 1, required, full width, units of 0.1 oz, with the live hint `#it-capacity-calc` in pounds and ounces like the weight) for Pouch and Knapsack,
+sent as `capacity` and shown in Equipment right after the weight; the Armor section for Armor; the Weapon wounds
+section (with `#it-handling` and `#it-damage`, native selects of the stored skill keys with "Not set") for Weapon. There is no Wearable checkbox: Armor,
+Clothing and Knapsack are worn; a Pouch is carried, not worn. **Changing the kind of a stored template** keeps the shared fields (descriptions, weight, behaviors) and, when the form still holds fields the
 new kind does not own, shows a plain sentence `p#it-kind-note` ("Saving this template as clothing keeps its weight and descriptions and drops the fields that kind
 does not own: armor value and covered body parts.") before saving; there is no confirmation dialog. Before sending, the presenter applies core's rules and shows
-`Kind: ...`, `Uses: ...`, `Maximum uses: ...`, `Handling: ...`, `Damage: ...`, `Hands: ...` next to the fields (a field the kind does not own is not judged);
+`Kind: ...`, `Uses: ...`, `Maximum uses: ...`, `Handling: ...`, `Damage: ...`, `Hands: ...`, `Capacity: ...` (a container with no capacity or 0 is refused with "a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing."; the Equipment section opens to show it) next to the fields (a field the kind does not own is not judged);
 core's `FieldError`s for the same fields are shown the same way. The list shows the kind as plain text in the card's facts (`Kind`, no badge;
 `ItemTemplateListPresenter.KindText`). Asserted in `ItemTemplateKindTests`, `ItemTemplateEquipmentTests` and `ItemTemplatePageRenderTests`.
 

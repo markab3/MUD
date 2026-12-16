@@ -77,10 +77,10 @@ public sealed class ItemTemplateEditPresenter
     public List<string> SlotList => (Slots ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
 
     // The Equipment section starts open when any of its values is set.
-    public bool EquipmentSet => WeightValue > 0 || (Choice?.OwnsHands == true && Hands != 0) || (Wearable && SlotList.Count > 0);
+    public bool EquipmentSet => WeightValue > 0 || (Choice?.OwnsHands == true && Hands != 0) || (Wearable && SlotList.Count > 0) || (Choice?.OwnsCapacity == true && CapacityValue > 0);
 
     // True while a problem about the section's fields is listed, so the section is open to show it.
-    public bool EquipmentProblemsShown => Problems.Any(m => m.StartsWith("Weight", StringComparison.Ordinal) || m.StartsWith("Hands", StringComparison.Ordinal) || m.StartsWith("Slots", StringComparison.Ordinal));
+    public bool EquipmentProblemsShown => Problems.Any(m => m.StartsWith("Weight", StringComparison.Ordinal) || m.StartsWith("Hands", StringComparison.Ordinal) || m.StartsWith("Slots", StringComparison.Ordinal) || m.StartsWith("Capacity", StringComparison.Ordinal));
 
     // "= 4 oz" for 40; "= 2 lb 3 oz" for 350; "= 0 oz" for none.
     public string WeightHint => "= " + new ItemWeight(WeightValue).Text;
@@ -188,7 +188,7 @@ public sealed class ItemTemplateEditPresenter
     // The kind as it was stored (edit), to say what a change drops. Empty for a new template.
     private string _storedKind = string.Empty;
 
-    // "" (plain item), food, wand, holdable, weapon, shield, armor or clothing. Choosing a held kind gives hands 1 when none is chosen yet.
+    // "" (plain item), food, wand, weapon, shield, torch, armor, clothing, pouch or knapsack. Choosing a held kind gives hands 1 when none is chosen yet.
     public string Kind
     {
         get => _kind;
@@ -202,6 +202,12 @@ public sealed class ItemTemplateEditPresenter
     // The weapon's two skill keys (empty = not set).
     public string? Handling { get; set; }
     public string? Damage { get; set; }
+    // The capacity of a pouch or knapsack in weight units (0.1 oz), as typed (empty = 0).
+    public string? Capacity { get; set; }
+
+    public int CapacityValue => ParseUses(Capacity);
+    // "= 4 oz" for 40, like the weight hint.
+    public string CapacityHint => "= " + new ItemWeight(CapacityValue).Text;
 
     public int UsesValue => ParseUses(Uses);
     public int MaxUsesValue => ParseUses(MaxUses);
@@ -224,6 +230,7 @@ public sealed class ItemTemplateEditPresenter
             if (!Choice.OwnsWeapon && WoundBands.Count > 0) { dropped.Add("wound bands"); }
             if (!Choice.OwnsWeapon && (!string.IsNullOrEmpty(Handling) || !string.IsNullOrEmpty(Damage))) { dropped.Add("handling and damage"); }
             if (!Choice.OwnsUses && (UsesValue > 0 || MaxUsesValue > 0)) { dropped.Add("uses"); }
+            if (!Choice.OwnsCapacity && CapacityValue > 0) { dropped.Add("capacity"); }
             if (dropped.Count == 0) { return null; }
             return "Saving this template as " + Choice.Label.ToLowerInvariant() + " keeps its weight and descriptions and drops the fields that kind does not own: " + string.Join(", ", dropped) + ".";
         }
@@ -245,6 +252,15 @@ public sealed class ItemTemplateEditPresenter
                 }
             }
             if (problems.Count == 0 && UsesValue > MaxUsesValue) { problems.Add("Uses: cannot be more than the maximum uses."); }
+        }
+        if (Choice.OwnsCapacity)
+        {
+            var typedCapacity = (Capacity ?? string.Empty).Trim();
+            if (typedCapacity.Length > 0 && !int.TryParse(typedCapacity, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
+            {
+                problems.Add("Capacity: must be a whole number, 0 or more (units of 0.1 oz).");
+            }
+            else if (CapacityValue == 0) { problems.Add("Capacity: a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing."); }
         }
         if (Choice.OwnsWeapon)
         {
@@ -448,6 +464,7 @@ public sealed class ItemTemplateEditPresenter
         _storedKind = Kind;
         Handling = item.Handling;
         Damage = item.Damage;
+        Capacity = item.Capacity == 0 ? string.Empty : item.Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         MaxUses = item.MaxUses == 0 ? string.Empty : item.MaxUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Version = item.Version;
@@ -490,6 +507,7 @@ public sealed class ItemTemplateEditPresenter
             record.Handling = Handling ?? string.Empty; record.Damage = Damage ?? string.Empty;
             record.WoundBands.AddRange(WoundBands.Select(b => new WoundBandRecord { BodyPart = b.Part, FirstRoll = b.FirstRoll!.Value, LastRoll = b.LastRoll!.Value, WoundType = b.Wound }));
         }
+        if (Choice.OwnsCapacity) { record.Capacity = CapacityValue; }
         if (Choice.OwnsUses) { record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));
