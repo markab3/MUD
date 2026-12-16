@@ -2,8 +2,9 @@
 
 Cards t_1a0579a8 (the first spec), t_5e70c0bb (the core types, built), t_76ede07d (the website, built) and, for this revision, t_5d0d1528 (card 1 of 3:
 this spec), t_9e909f59 (card 2 of 3: core) and t_df22b3a7 (card 3 of 3: website). Status: **the item kinds of PRs 223 and 224 are built; this revision
-(owner decisions of 2026-12-15) is SPECIFIED ONLY. Nothing in it is built.** Where this file says "today" it describes the code on `hermes` at commit
-4390071; where it says "after" it describes what card 2 builds.
+(owner decisions of 2026-12-15) is BUILT IN CORE by card 2 (t_9e909f59; section 15 says what it did and where reality differs from the text below);
+the website (card 3) is NOT built.** Where this file says "today" it describes the code on `hermes` at commit 4390071, before card 2; where it says
+"after" it describes what card 2 built.
 
 Owner direction 2026-12-13: "I don't think we have separate weapon, armor, clothing classes in the core code do we? ... it would make sense to have
 dedicated classes." Then: "Dedicated item classes."
@@ -427,7 +428,7 @@ What goes, exactly (facts from `hermes` 4390071):
 5. **Comments that name it**: `InventoryItem.cs` (the comments on `Kind` and on the old "plain item owns all of them" note) and the layout
    document, `specs/PROJECT_LAYOUT.md` (the table row naming `MUD.Core/Repositories/ItemKindMigration.cs`; `MUD.Tests/ProjectLayoutTests.cs` fails when a
    path written in backticks there no longer exists, so card 2 must edit that row and the row that names `MUD.Core/GameObjects/Holdable.cs` in the same
-   commit that deletes the files). Specs that mention it (this file, ITEM_TEMPLATES, ARCHITECTURE_V2) are amended by card 2 to say it was deleted.
+   commit that deletes the files). Specs that mention it (this file, ITEM_TEMPLATES, ARCHITECTURE_V2) were amended by card 2 to say it was deleted.
 6. **What does NOT go**: `ItemTemplate.LegacyUsable` (the old field `usable`). Its comment says it goes with this migration, but **`UsableItemMigration`
    still reads it** (`ConvertTemplate`: `template.Kind != null || template.LegacyUsable != null`) and its tests set it. Deleting `LegacyUsable` means
    changing or deleting `UsableItemMigration` too, which this card does not order (open point 11). `WeaponTemplateSeeder` and `weapon-templates.json` stay
@@ -495,6 +496,61 @@ classes; `Pouch` and `Knapsack` (names are the concierge's); capacity in weight;
 13. **The contents line** lists direct contents only and is shown to any viewer of a container, including one on the floor.
 14. **Unknown, not decided:** what happens to a container's contents when it is destroyed or when a template's capacity is lowered later (nothing happens;
     no rule is written); the slots a knapsack takes (the template gives them); whether `inventory` should mark a container as holding something.
+
+## 15. Built by card 2 (core): what reality differs in, and the decisions taken
+
+Everything in sections 2 to 10 is built in `MUD.Core` as written, except as listed here. The text above is kept as the spec; this section wins where they differ.
+
+**Differences from the text above**
+1. **Section 4, nesting depth.** Tested: a chain of 20 containers, each holding the next, with an item at the bottom, round-trips through the driver
+   (`ContainerTests.NestingTwentyContainersDeepRoundTripsThroughTheDriver`). No limit is set in the code (no new safeguard). The driver's own maximum
+   document nesting was **not** looked up or tested beyond 20 containers (about 40 levels of document).
+2. **Section 4, how a nested item is written.** In the test, an item inside a container's `contents` array is written with `_t` as a **single class name**
+   (`"Pouch"`, `"Weapon"`), not the array `["Entity","GameObject","InventoryItem","Weapon"]` shown in the examples. That is what the driver wrote when the
+   item was serialized as an `InventoryItem` (the declared type of the list); the reason is not investigated. Both forms are read (the last name decides).
+   The golden-document test pins the written form.
+3. **Section 4, the alias.** `RegisterDiscriminator(typeof(Torch), "Holdable")` is in `World`, in the one-time class-map block, after `RegisterEntityClasses`.
+4. **Interface members.** `IContainer` declares `Contents` and `Capacity`; the rules are **default interface members** written once on the interface:
+   `ContentsWeight`, `Holds(item)`, `Add(item)` (returns `ContainerAddResult`: `Added`, `TooHeavy`, `InsideItself`, `InsideWhatItHolds`) and `DescribeContents()`.
+   A default interface member is reached through the interface, so code (and tests) write `((IContainer)pouch).Add(item)`. `IHoldable` declares `Hands`
+   (byte); `IWearable` declares `Wearable` and `Slots`.
+5. **`Hands`, `Wearable` and `Slots` are gone from `InventoryItem`.** Each implementing class declares its own stored property over its `Properties` bundle.
+   Code that held an `InventoryItem` and read `item.Hands` now asks `item is IHoldable holdable`. A plain item has no `Hands` property: **a stored
+   `hands` value on an old plain item is no longer read** (it was read and then dropped on the next save; now it is dropped on read). The live database
+   has no such item (section 4). `Properties` stays on `InventoryItem` (templates and the importer use it).
+6. **Copies of per-capability properties (the count the card asked for).** `Hands` 4 (`Weapon`, `Shield`, `Wand`, `Torch`), `Wearable` 3 and `Slots` 3
+   (`Armor`, `Clothing`, `Knapsack`), `Contents` 2 and `Capacity` 2 (`Pouch`, `Knapsack`): **14**, as section 2 predicted. Each is a one-line property over the
+   bundle (no logic is copied), except `Contents` and `Capacity` which are plain stored members; `Armor`, `Clothing` and `Knapsack` also carry the
+   same `ShouldSerializeSlots` line (3 more one-line copies, not counted in the 14).
+7. **Flags.** Removed: `OwnsHands`, `OwnsWearing` (replaced by `this is IHoldable`, `this is IWearable` in `Owned`, and `Prototype is IHoldable/IWearable` in
+   `ItemTemplate`). Kept: `OwnsArmor`, `OwnsWoundBands` (one class each owns them; reasons in section 2). `ItemKindChoice` (web) is untouched (card 3).
+8. **`Knapsack.Owned` and `Torch.Owned`** fix wearable true and hands 1 like `Armor`, `Clothing` and `Shield` do.
+9. **Template.** `ItemTemplate.Capacity` (stored `capacity`, only for a container kind, cleared on other kinds). `ItemTemplateRules.CheckCapacity` gives
+   `capacity cannot be negative.`; the needs-a-capacity sentence is `ItemTemplateRules.ContainerNeedsCapacity`. The admin API field is `capacity = 24`; the
+   audit lists `capacity`. A capacity on a `torch`, `weapon` etc. template is cleared, not an error. `ToItem()` makes a container empty with the capacity.
+10. **Area file.** No `capacity` key for an inline reward (as specified); a `template:` reward copies the template's capacity (`ItemDefinition.Capacity`, set by the importer, not exported).
+11. **Commands.** `PutCommand` (new) and the second form of `GetCommand` as specified. `put` splits at the last ` in `; `get ... from` splits at the first
+    ` from `. `put` finds the item among all items on the person and then refuses a held or worn one with the `drop` sentence; the container is the first match.
+    `get ... from` moves every match; neither writes the room. The contents line is `InventoryItem.Examine(examiner)` (any viewer, any container, direct contents only).
+12. **`ItemKindMigration`** (file, call in `MUD.Main/Program.cs`, its tests) is deleted; no repository member went (section 10 item 4); `LegacyUsable` stays,
+    its comment now says `UsableItemMigration` reads it.
+
+**Decisions taken by the card (listed in the PR as well)**
+- The rules of adding live on `IContainer` (default members) and not in a command, so `Room` can implement the interface later and every caller gets them.
+- `ContainerAddResult` is a named type for the one answer of `Add`, instead of a bool plus a second question for the reason.
+- `TotalWeight` is on `InventoryItem` (an int, `[BsonIgnore]`); for a non-container it is the own weight.
+- The capacity comparison is `item.TotalWeight > Capacity - ContentsWeight`, so a huge capacity cannot overflow.
+- `InventoryItem.Examine(Living)` is overridden for the contents line (the one place every `look` goes through).
+- Existing tests changed only where the types they used no longer exist: `Holdable` became `Torch` (`CombatRoundTests`, `EquipmentTests`, `ItemPropertiesTests`,
+  `ItemKindTests`); reads of `item.Hands/Wearable/Slots` on an `InventoryItem` became `Properties.*` or an interface cast (`DeathTests`, `EquipmentTests`,
+  `ItemPropertiesTests`, `TemplateReferenceTests`, `TweakCommandTests`); the `holdable` template theory case became `torch` and the kind sentence changed.
+  `EquipmentTests.LookDropAndVerbsFindHeldAndWornItems` no longer types `wear bread` (a `Food` is not an `IWearable`, so it cannot be worn any more); the
+  bread is placed in the worn list by the test instead, and its other assertions are unchanged. No combat assertion changed.
+- Tests removed: the ten `ItemKindMigration` tests and their helpers (as section 10 lists). No flaky test was removed.
+
+**Not verified.** Nothing ran against a real MongoDB (none is available in the sandbox): the driver round trips are the driver's `ToBsonDocument` /
+`BsonSerializer.Deserialize` in process, not a stored collection. The website (card 3) was not run: `ItemKindChoice` still lists `holdable`, which core now
+refuses, until card 3. The driver's maximum nesting depth was not found. A live database was not read.
 
 ## 14. History (earlier versions of this spec, kept for the stored examples they gave)
 

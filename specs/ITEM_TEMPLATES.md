@@ -67,7 +67,7 @@ each left out when default, so stored documents without them load as 0 / none / 
 > **Revised 2026-12-15 (specs/ITEM_KINDS.md, specified, not yet built):** capabilities are interfaces (`IHoldable`, `IWearable`, `IContainer`, `IUsable`), not base classes; the class `Holdable` and the kind word `holdable` go; new concrete classes `Torch`, `Pouch`, `Knapsack` with the kind words `torch`, `pouch`, `knapsack`; a container kind needs a `capacity` (weight units) on its template; a container's weight is its own plus its contents'. Where the paragraph below names `Holdable`, read the revision.
 >
 > **Built (specs/ITEM_KINDS.md):** dedicated item kinds Holdable (Weapon, Shield, Wand), Armor, Clothing and Food; the template
-> field `usable` became the general `kind`; `ItemKindMigration` converted stored items and templates from the flags below. A plain item owns none of hands, wearable, slots, armor, covers or woundBands any more; the kind that owns a field stores it.
+> field `usable` became the general `kind`; `ItemKindMigration` converted stored items and templates from the flags below (it has run and was deleted by card t_9e909f59). A plain item owns none of hands, wearable, slots, armor, covers or woundBands any more; the kind that owns a field stores it.
 
 ## Usable items (Food and Wand)
 
@@ -164,7 +164,7 @@ eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t
   deletes stays deleted. The seeded ids are remembered in the document `weapon_templates` (field `seeded`, a list of ids) of the library meta
   collection (`terrain_meta`, next to the document `library`). A template that existed before the first run is left alone and counts as seeded.
 - **Skill pair.** Each template has `kind: weapon` and the real fields `handling` (`small`, `one-handed`, `two-handed`, `polearm`) and `damage`
-  (`piercing`, `slashing`, `cleaving`, `blunt`), stored skill keys (specs/ITEM_KINDS.md). Nothing reads them in combat yet. The old `components.weaponSkills` placeholder was removed by `ItemKindMigration` (which has run and is to be deleted, specs/ITEM_KINDS.md section 10).
+  (`piercing`, `slashing`, `cleaving`, `blunt`), stored skill keys (specs/ITEM_KINDS.md). Nothing reads them in combat yet. The old `components.weaponSkills` placeholder was removed by `ItemKindMigration` (which has run and was deleted, specs/ITEM_KINDS.md section 10).
 - **Hands.** Small and One-Handed 1; Two-Handed and Polearm 2 (the reading that a polearm is held in both hands). Not wearable.
 - **Wounds.** Three bands each, part `any`, scratch / gash / nasty_slash (a hit below 30 is a miss, so bands start at 30). There is no bruise
   or puncture wound type, so blunt and piercing weapons wound as scratch, gash or slash with those messages.

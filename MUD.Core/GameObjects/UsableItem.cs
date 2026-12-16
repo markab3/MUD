@@ -9,7 +9,7 @@ namespace MUD.Core.GameObjects
     // are supplied by the wand itself (WandCommand); this type holds the state (uses left and the most it ever had), the verb, the text of an empty one,
     // and what becomes of the item when the uses run out. What a use does beyond the built-in messages is answered by behaviors on the hook item.used
     // (specs/ITEM_TEMPLATES.md "Usable items"). Stored as the item's flat fields "uses" and "maxUses" on the class itself.
-    // An interface and not a base class because a Wand is a Holdable and Food is not (specs/ITEM_KINDS.md section 2): C# has one base class per type.
+    // An interface and not a base class because a Wand is an IHoldable and Food is not (specs/ITEM_KINDS.md section 2): C# has one base class per type.
     public interface IUsable
     {
         // The item itself (the interface is implemented by Food and Wand, which are items).

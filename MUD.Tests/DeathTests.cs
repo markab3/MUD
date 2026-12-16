@@ -240,8 +240,8 @@ namespace MUD.Tests
 
             InventoryItem corpse = Assert.Single(_hall.Items);
             Assert.Equal("corpse", corpse.ShortDescription);
-            Assert.Equal((0, 0, 0, false), ((int)corpse.Weight, (int)corpse.Hands, corpse.Armor, corpse.Wearable));
-            Assert.Empty(corpse.Behaviors); Assert.Empty(corpse.WoundBands); Assert.Empty(corpse.Slots);
+            Assert.Equal((0, 0, 0, false), ((int)corpse.Weight, corpse.Properties.Hands, corpse.Armor, corpse.Properties.Wearable));
+            Assert.Empty(corpse.Behaviors); Assert.Empty(corpse.WoundBands); Assert.Empty(corpse.Properties.Slots);
             Assert.Same(_hall, ann.CurrentLocation);
             Assert.Contains(ann, _hall.Occupants);
             Assert.Contains(coin, ann.Inventory);
@@ -252,7 +252,7 @@ namespace MUD.Tests
         {
             var ann = Place(new DeathPerson(_world, "ann")); var rat = Place(new DeathMob(_world, "rat"));
             var tooth = new InventoryItem { ShortDescription = "a tooth" };
-            var cloth = new InventoryItem { ShortDescription = "a rag", Wearable = true };
+            var cloth = new Clothing { ShortDescription = "a rag" };
             var stick = new InventoryItem { ShortDescription = "a stick" };
             rat.Inventory.Add(tooth); rat.WornItems.Add(cloth); rat.HeldItems.Add(new HeldItem(stick, Grip.Right));
             _world.Combat.Begin(ann, rat);

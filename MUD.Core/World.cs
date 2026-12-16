@@ -236,6 +236,8 @@ namespace MUD.Core
 
                     // Add Things that go to the DB.
                     classMapManager.RegisterEntityClasses(libAssemblies);
+                    // The old name of a plain held item (the class Holdable, removed): a stored item that lists it loads as a Torch (specs/ITEM_KINDS.md section 4).
+                    MongoDB.Bson.Serialization.BsonSerializer.RegisterDiscriminator(typeof(MUD.Core.GameObjects.Torch), "Holdable");
                     _classMapsRegistered = true;
                 }
             }

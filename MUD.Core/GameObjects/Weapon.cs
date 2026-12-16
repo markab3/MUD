@@ -7,9 +7,9 @@ namespace MUD.Core.GameObjects
 {
     // A weapon (specs/ITEM_KINDS.md): held in one or two hands, with the wound bands of what it inflicts (specs/WOUNDS.md 7.3) and the two skills
     // it is used with, stored as the skill keys of specs/SKILLS.md 3.1. Not wearable. Nothing reads handling and damage in combat yet.
-    public class Weapon : Holdable
+    public class Weapon : InventoryItem, IHoldable
     {
-        public new const string KindName = "weapon";
+        public const string KindName = "weapon";
 
         // The valid words of the two skills, in the order of the skill list.
         public static readonly IReadOnlyList<string> Handlings = new[] { Skill.Small.Key, Skill.OneHanded.Key, Skill.TwoHanded.Key, Skill.Polearm.Key };
@@ -17,6 +17,10 @@ namespace MUD.Core.GameObjects
 
         public override string Kind { get { return KindName; } }
 
+        [BsonElement("hands")]
+        [BsonDefaultValue((byte)0)]
+        [BsonIgnoreIfDefault]
+        public byte Hands { get { return (byte)Properties.Hands; } set { Properties.Hands = value; } }
 
         public override bool OwnsWoundBands { get { return true; } }
 

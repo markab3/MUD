@@ -10,25 +10,27 @@ namespace MUD.Core.GameObjects
         public InventoryItem() {}
 
         // The word of the kind of this item (specs/ITEM_KINDS.md): "none" for a plain item; each kind class says its own. The one place an item says what it
-        // is: combat, the item templates, the importer, the admin API and ItemKindMigration all ask here and not their own tests of flags.
+        // is: combat, the item templates, the importer, the admin API all ask here and not their own tests of flags.
         public const string PlainKindName = "none";
 
         [BsonIgnore]
         public virtual string Kind { get { return PlainKindName; } }
 
         // The words for the kinds in an item template (field "kind"), besides the plain item.
-        public static readonly IReadOnlyList<string> Kinds = new[] { Food.KindName, Wand.KindName, Holdable.KindName, Weapon.KindName, GameObjects.Armor.KindName, Clothing.KindName, Shield.KindName };
+        public static readonly IReadOnlyList<string> Kinds = new[] { Food.KindName, Wand.KindName, Weapon.KindName, Shield.KindName, Torch.KindName, GameObjects.Armor.KindName, Clothing.KindName, Pouch.KindName, Knapsack.KindName };
 
         // A new item of the kind, or null for an unknown kind (and for the plain word: a plain item is `new InventoryItem()`).
         public static InventoryItem Create(string kind)
         {
             if (kind == Food.KindName) { return new Food(); }
             if (kind == Wand.KindName) { return new Wand(); }
-            if (kind == Holdable.KindName) { return new Holdable(); }
             if (kind == Weapon.KindName) { return new Weapon(); }
+            if (kind == Shield.KindName) { return new Shield(); }
+            if (kind == Torch.KindName) { return new Torch(); }
             if (kind == GameObjects.Armor.KindName) { return new GameObjects.Armor(); }
             if (kind == Clothing.KindName) { return new Clothing(); }
-            if (kind == Shield.KindName) { return new Shield(); }
+            if (kind == Pouch.KindName) { return new Pouch(); }
+            if (kind == Knapsack.KindName) { return new Knapsack(); }
             return null;
         }
 
@@ -43,14 +45,8 @@ namespace MUD.Core.GameObjects
             return null;
         }
 
-        // Which of the flat fields this kind owns. A field a kind does not own is not stored (cleared on save). A plain item owns all of them,
-        // as before the kinds existed, so a stored item of the old shape loads and saves unchanged until ItemKindMigration has made it a kind.
-        [BsonIgnore]
-        public virtual bool OwnsHands { get { return false; } }
-
-        // wearable and slots.
-        [BsonIgnore]
-        public virtual bool OwnsWearing { get { return false; } }
+        // Which of the flat fields this kind owns. A field a kind does not own is not stored (cleared on save). Hands are owned by an IHoldable and
+        // wearable and slots by an IWearable (specs/ITEM_KINDS.md section 2), so those two are asked of the interfaces and are no flags.
 
         // armor and covers.
         [BsonIgnore]
@@ -63,8 +59,8 @@ namespace MUD.Core.GameObjects
         public virtual ItemProperties Owned(ItemProperties properties)
         {
             ItemProperties copy = properties.Normalised();
-            if (!OwnsHands) { copy.Hands = 0; }
-            if (!OwnsWearing) { copy.Wearable = false; copy.Slots = new List<string>(); }
+            if (!(this is IHoldable)) { copy.Hands = 0; }
+            if (!(this is IWearable)) { copy.Wearable = false; copy.Slots = new List<string>(); }
             if (!OwnsArmor) { copy.Armor = 0; copy.Covers = new List<string>(); }
             if (!OwnsWoundBands) { copy.WoundBands = new List<MUD.Core.Fighting.WoundBand>(); }
             return copy;
@@ -83,7 +79,8 @@ namespace MUD.Core.GameObjects
 
         // Gameplay properties (specs/ITEM_TEMPLATES.md "Item properties"). Stored flat as weight, hands, wearable and slots, each omitted
         // when it has its default, so a stored item without them loads as 0 / 0 / false / empty and an item with defaults stores as before.
-        // Slots on an item that is not wearable are not stored (cleared on save). The rules live on ItemProperties.
+        // Hands are stored by the IHoldable classes, wearable and slots by the IWearable classes (each declares its own property over this bundle).
+        // The rules live on ItemProperties.
         [BsonIgnore]
         public ItemProperties Properties
         {
@@ -98,37 +95,28 @@ namespace MUD.Core.GameObjects
         [BsonIgnoreIfDefault]
         public short Weight { get { return (short)_properties.Weight; } set { _properties.Weight = value; } }
 
-        [BsonElement("hands")]
-        [BsonDefaultValue((byte)0)]
-        [BsonIgnoreIfDefault]
-        public byte Hands { get { return (byte)_properties.Hands; } set { _properties.Hands = value; } }
+        // The weight of this item and of everything inside it, recursively (specs/ITEM_KINDS.md section 3, rules 2 and 3): worked out each time it is
+        // asked, never stored. An item that is not an IContainer weighs its own weight. An int: a pack of heavy items exceeds a short.
+        [BsonIgnore]
+        public int TotalWeight { get { return Weight + (this is IContainer container ? container.ContentsWeight : 0); } }
 
-        public bool ShouldSerializeHands() { return OwnsHands && Hands != 0; }
-
-        [BsonElement("wearable")]
-        [BsonDefaultValue(false)]
-        [BsonIgnoreIfDefault]
-        public bool Wearable { get { return _properties.Wearable; } set { _properties.Wearable = value; } }
-
-        public bool ShouldSerializeWearable() { return OwnsWearing && Wearable; }
-
-        [BsonElement("slots")]
-        public List<string> Slots { get { return _properties.Slots; } set { _properties.Slots = value; } }
-
-        // Driver convention: slots are written only for a wearable item that has some.
-        public bool ShouldSerializeSlots() { return OwnsWearing && Wearable && Slots.Count > 0; }
+        // The description, then (for a container) what is inside it.
+        public override string Examine(Living examiner)
+        {
+            return this is IContainer container ? Examine() + "\r\n" + container.DescribeContents() : Examine();
+        }
 
         // Armor, the covered body parts and the weapon's wound bands (specs/WOUNDS.md 7.3), stored flat like the others and omitted when
         // default. Armor and covers are not stored for an item that is not wearable.
         [BsonElement("armor")]
         public int Armor { get { return _properties.Armor; } set { _properties.Armor = value; } }
 
-        public bool ShouldSerializeArmor() { return OwnsArmor && Wearable && Armor != 0; }
+        public bool ShouldSerializeArmor() { return OwnsArmor && _properties.Wearable && Armor != 0; }
 
         [BsonElement("covers")]
         public List<string> Covers { get { return _properties.Covers; } set { _properties.Covers = value; } }
 
-        public bool ShouldSerializeCovers() { return OwnsArmor && Wearable && Covers.Count > 0; }
+        public bool ShouldSerializeCovers() { return OwnsArmor && _properties.Wearable && Covers.Count > 0; }
 
         [BsonElement("woundBands")]
         public List<MUD.Core.Fighting.WoundBand> WoundBands { get { return _properties.WoundBands; } set { _properties.WoundBands = value; } }

@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "handling", "damage", "uses", "maxUses" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "handling", "damage", "uses", "maxUses", "capacity" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -239,6 +239,12 @@ namespace MUD.Core.Administration
                     Add(errors, "Uses", ItemTemplateRules.CheckUses(record.Uses, record.MaxUses));
                     entry.Uses = record.Uses;
                     entry.MaxUses = record.MaxUses;
+                }
+                if (entry.Prototype is IContainer)
+                {
+                    Add(errors, "Capacity", ItemTemplateRules.CheckCapacity(record.Capacity));
+                    if (record.Capacity == 0) { Add(errors, "Capacity", ItemTemplateRules.ContainerNeedsCapacity); }
+                    entry.Capacity = record.Capacity;
                 }
                 if (entry.Prototype is Weapon)
                 {
@@ -347,7 +353,7 @@ namespace MUD.Core.Administration
             };
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
             record.Kind = e.Kind ?? string.Empty; record.Handling = e.Handling ?? string.Empty; record.Damage = e.Damage ?? string.Empty;
-            record.Uses = e.Uses; record.MaxUses = e.MaxUses;
+            record.Uses = e.Uses; record.MaxUses = e.MaxUses; record.Capacity = e.Capacity;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Armor = e.Armor;
             record.Covers.AddRange(e.Covers ?? new List<string>());

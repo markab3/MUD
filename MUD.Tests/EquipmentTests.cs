@@ -57,19 +57,18 @@ namespace MUD.Tests
 
         private static InventoryItem Item(string name, int weight = 0, int hands = 0, params string[] wornSlots)
         {
-            InventoryItem item = (wornSlots != null && wornSlots.Length > 0) ? new Clothing() : hands > 0 ? new Holdable() : new InventoryItem();
+            InventoryItem item = (wornSlots != null && wornSlots.Length > 0) ? new Clothing() : hands > 0 ? new Torch() : new InventoryItem();
             item.Id = "i." + name.Replace(' ', '-'); item.ShortDescription = name; item.Handles = new List<string> { name.Split(' ').Last() }; item.Plurals = new List<string>();
             item.Weight = (short)weight;
-            item.Hands = (byte)hands;
-            if (wornSlots != null && wornSlots.Length > 0) { item.Wearable = true; item.Slots = wornSlots.ToList(); }
+            item.Properties.Hands = hands;
+            if (wornSlots != null && wornSlots.Length > 0) { item.Properties.Wearable = true; item.Properties.Slots = wornSlots.ToList(); }
             return item;
         }
 
         // A wearable item that covers no slot (the gold necklace).
         private static InventoryItem Trinket(string name)
         {
-            InventoryItem item = Item(name);
-            item.Wearable = true;
+            Clothing item = new Clothing { Id = "i." + name.Replace(' ', '-'), ShortDescription = name, Handles = new List<string> { name.Split(' ').Last() }, Plurals = new List<string>() };
             return item;
         }
 
@@ -114,11 +113,11 @@ namespace MUD.Tests
 
             Assert.Equal(Hand.Left, loaded.DominantHand);
             Assert.Equal("rope", Assert.Single(loaded.Inventory).ShortDescription);
-            Assert.Equal(new[] { "torso armor" }, Assert.Single(loaded.WornItems).Slots);
+            Assert.Equal(new[] { "torso armor" }, ((IWearable)Assert.Single(loaded.WornItems)).Slots);
             Assert.Equal(2, loaded.HeldItems.Count);
             Assert.Equal(Grip.Left, loaded.HeldItems[0].Grip);
             Assert.Equal(Grip.Both, loaded.HeldItems[1].Grip);
-            Assert.Equal(2, loaded.HeldItems[1].Item.Hands);
+            Assert.Equal(2, ((IHoldable)loaded.HeldItems[1].Item).Hands);
             Assert.Equal(570, loaded.CarriedWeight);
         }
 
@@ -421,7 +420,8 @@ namespace MUD.Tests
             scene.Player.Inventory.Add(bread);
 
             Say(scene, "wield wand");
-            Say(scene, "wear bread");
+            // Food is not wearable: the bread is put on the body by hand to look at the held and worn lists.
+            scene.Player.Inventory.Remove(bread); scene.Player.WornItems.Add(bread);
             Assert.Empty(scene.Player.Inventory);
 
             Say(scene, "zap wand");

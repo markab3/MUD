@@ -52,7 +52,7 @@ namespace MUD.Core.ItemTemplates
         [BsonElement("slots", Order = 12)]
         public List<string> Slots { get { return _properties.Slots; } set { _properties.Slots = value; } }
 
-        public bool ShouldSerializeSlots() { return Prototype.OwnsWearing && Wearable && Slots.Count > 0; }
+        public bool ShouldSerializeSlots() { return Prototype is IWearable && Wearable && Slots.Count > 0; }
 
         // Armor, covered body parts and weapon wound bands (specs/WOUNDS.md 7.3), as on an InventoryItem.
         [BsonElement("armor", Order = 16)]
@@ -70,18 +70,17 @@ namespace MUD.Core.ItemTemplates
 
         public bool ShouldSerializeWoundBands() { return Prototype.OwnsWoundBands && WoundBands.Count > 0; }
 
-        public bool ShouldSerializeHands() { return Prototype.OwnsHands && Hands != 0; }
+        public bool ShouldSerializeHands() { return Prototype is IHoldable && Hands != 0; }
 
-        public bool ShouldSerializeWearable() { return Prototype.OwnsWearing && Wearable; }
+        public bool ShouldSerializeWearable() { return Prototype is IWearable && Wearable; }
 
-        // The kind of the item this template makes (specs/ITEM_KINDS.md section 5): food, wand, weapon, armor, clothing or shield; null = a plain
+        // The kind of the item this template makes (specs/ITEM_KINDS.md section 5): food, wand, weapon, shield, torch, armor, clothing, pouch or knapsack; null = a plain
         // item. Stored as "kind", omitted for a plain template. It replaces the field "usable" (see LegacyUsable).
         [BsonElement("kind", Order = 13)]
         [BsonIgnoreIfNull]
         public string Kind { get; set; }
 
-        // TRANSITIONAL, to be deleted with ItemKindMigration: the field "usable" of a template stored before the kinds. It is read so the migration
-        // can rename it to Kind, and is never written (the migration clears it and the repository then drops it).
+        // TRANSITIONAL: the field "usable" of a template stored before the kinds. UsableItemMigration still reads it, and it is never written.
         [BsonElement("usable", Order = 19)]
         [BsonIgnoreIfNull]
         public string LegacyUsable { get; set; }
@@ -96,6 +95,12 @@ namespace MUD.Core.ItemTemplates
         public int MaxUses { get; set; }
 
         public bool ShouldSerializeMaxUses() { return Prototype is IUsable && MaxUses != 0; }
+
+        // The capacity of a pouch or knapsack, in weight units; only for a container template and not stored when 0.
+        [BsonElement("capacity", Order = 22)]
+        public int Capacity { get; set; }
+
+        public bool ShouldSerializeCapacity() { return Prototype is IContainer && Capacity != 0; }
 
         // A weapon's two skills (stored skill keys); only for a weapon template and not stored when empty.
         [BsonElement("handling", Order = 20)]
@@ -122,6 +127,9 @@ namespace MUD.Core.ItemTemplates
             if (usable != null) { usable.Uses = Uses; usable.MaxUses = MaxUses; }
             var weapon = item as Weapon;
             if (weapon != null) { weapon.Handling = Handling; weapon.Damage = Damage; }
+            // A container is made empty: a template has no contents.
+            var container = item as IContainer;
+            if (container != null) { container.Capacity = Capacity; }
             item.ShortDescription = Short;
             item.LongDescription = Long;
             item.Handles = new List<string>(Handles);

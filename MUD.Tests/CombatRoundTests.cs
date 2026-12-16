@@ -208,10 +208,10 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void OnlyAWeaponIsAWeapon_AShieldAndAHoldableWithBandsAreSkipped()
+        public void OnlyAWeaponIsAWeapon_AShieldAndATorchWithBandsAreSkipped()
         {
             Hold(_ann, new Shield { ShortDescription = "a shield", WoundBands = { Band("any", 0, 100, "gash") } });
-            Hold(_ann, new Holdable { ShortDescription = "a torch", Hands = 1, WoundBands = { Band("any", 0, 100, "gash") } });
+            Hold(_ann, new Torch { ShortDescription = "a torch", WoundBands = { Band("any", 0, 100, "gash") } });
             Round(60, Torso, 0);
             Assert.Empty(_bob.Wounds);
             Hold(_ann, Sword(Band("any", 0, 100, "scratch")));
@@ -224,7 +224,7 @@ namespace MUD.Tests
         {
             Hold(_ann, Sword(Band("any", 0, 100, "gash")));
             _bob.WornItems.Add(new Clothing { ShortDescription = "a robe", Covers = { "torso" }, Armor = 90 });
-            _bob.WornItems.Add(new InventoryItem { ShortDescription = "a rag", Wearable = true, Covers = { "torso" }, Armor = 90 });
+            _bob.WornItems.Add(new InventoryItem { ShortDescription = "a rag", Properties = new ItemProperties { Wearable = true, Covers = { "torso" }, Armor = 90 } });
             Round(30, Torso, 0);
             Assert.Equal(new[] { "gash" }, WoundTypes(_bob));
         }

@@ -118,8 +118,8 @@ namespace MUD.Tests
         {
             var doc = new BsonDocument { { "_id", "i.old" }, { "ShortDescription", "a lamp" }, { "behaviors", new BsonArray() } };
             var item = BsonSerializer.Deserialize<InventoryItem>(doc);
-            Assert.Equal((0, 0, false), ((int)item.Weight, (int)item.Hands, item.Wearable));
-            Assert.Empty(item.Slots);
+            Assert.Equal((0, 0, false), ((int)item.Weight, item.Properties.Hands, item.Properties.Wearable));
+            Assert.Empty(item.Properties.Slots);
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace MUD.Tests
         [Fact]
         public void ANewItemRoundTrips()
         {
-            var item = new Armor { ShortDescription = "a breastplate", Weight = 4000, Hands = 0, Wearable = true, Slots = { "torso armor", "arms armor" } };
+            var item = new Armor { ShortDescription = "a breastplate", Weight = 4000, Wearable = true, Slots = { "torso armor", "arms armor" } };
             var doc = item.ToBsonDocument();
             Assert.Equal(4000, doc["weight"].AsInt32);
             Assert.False(doc.Contains("hands"));
@@ -145,9 +145,9 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void AHeldItemStoresHands_AndSlotsAreNotStoredWhenNotWearable()
+        public void AHeldItemStoresHands_AndNoSlots()
         {
-            var doc = new Holdable { Hands = 2, Slots = { "feet" } }.ToBsonDocument();
+            var doc = new Torch { Hands = 2 }.ToBsonDocument();
             Assert.Equal(2, doc["hands"].AsInt32);
             Assert.False(doc.Contains("wearable"));
             Assert.False(doc.Contains("slots"));
@@ -177,10 +177,11 @@ namespace MUD.Tests
         {
             var template = new ItemTemplate { Id = "t.a", Area = "t", Short = "a helm", Kind = "clothing", Weight = 300, Wearable = true, Slots = { "head" }, Version = 4 };
             var item = template.ToItem();
-            Assert.Equal((300, true), ((int)item.Weight, item.Wearable));
-            Assert.Equal(new[] { "head" }, item.Slots);
+            var clothing = Assert.IsType<Clothing>(item);
+            Assert.Equal((300, true), ((int)clothing.Weight, clothing.Wearable));
+            Assert.Equal(new[] { "head" }, clothing.Slots);
             template.Slots.Add("face");
-            Assert.Equal(new[] { "head" }, item.Slots);
+            Assert.Equal(new[] { "head" }, clothing.Slots);
             Assert.Null(item.TemplateId);
         }
 
@@ -188,7 +189,7 @@ namespace MUD.Tests
         public void ToItemClearsSlotsOfANonWearableTemplate()
         {
             var item = new ItemTemplate { Id = "t.a", Area = "t", Slots = { "head" } }.ToItem();
-            Assert.Empty(item.Slots);
+            Assert.Empty(item.Properties.Slots);
         }
     }
 
@@ -250,7 +251,7 @@ namespace MUD.Tests
         [Fact]
         public void ArmorAndCoversAreNotStoredByAWeapon_ButBandsAre()
         {
-            var doc = new Weapon { Hands = 1, Armor = 4, Wearable = true, Covers = { "head" }, WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 30, To = 100, Wound = "gash" } } }.ToBsonDocument();
+            var doc = new Weapon { Hands = 1, Armor = 4, Covers = { "head" }, WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 30, To = 100, Wound = "gash" } } }.ToBsonDocument();
             Assert.False(doc.Contains("armor"));
             Assert.False(doc.Contains("covers"));
             Assert.True(doc.Contains("woundBands"));

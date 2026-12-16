@@ -172,7 +172,7 @@ namespace MUD.Tests
         public void ANamedItemOnTheCreatorIsSet()
         {
             var scene = new Scene();
-            InventoryItem lamp = scene.Item("lamp");
+            var lamp = new Clothing { ShortDescription = "lamp", Handles = new List<string> { "lamp" }, Plurals = new List<string>() };
             scene.Creator.Inventory.Add(lamp);
 
             Assert.Equal("Set wearable of lamp to True.", scene.Tweak("tweak lamp wearable true"));

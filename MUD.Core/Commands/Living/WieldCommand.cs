@@ -28,10 +28,10 @@ namespace MUD.Core.Commands
         internal EquipResult Apply(Living holder, InventoryItem item, Hand? side)
         {
             if (!holder.Inventory.Contains(item)) { return EquipResult.Failed(EquipOutcome.NotAvailable, item); }
-            if (item.Hands <= 0) { return EquipResult.Failed(EquipOutcome.NotWieldable, item); }
+            if (!(item is IHoldable holdable) || holdable.Hands <= 0) { return EquipResult.Failed(EquipOutcome.NotWieldable, item); }
 
             Grip grip;
-            if (item.Hands >= 2)
+            if (holdable.Hands >= 2)
             {
                 HeldItem inTheWay = holder.HeldIn(Hand.Right) ?? holder.HeldIn(Hand.Left);
                 if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }

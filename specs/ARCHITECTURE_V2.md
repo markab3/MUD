@@ -508,7 +508,7 @@ documents; purging orphaned module data is deferred (open item).
 |---|---|
 | `Living` : `Player`, `NPC` | kinds + components; `Living` = "has Location + Body" |
 | `Room` subclass via `class:` | plain `room` kind + behavior entries; ROOM_FILES 8 `class:` is superseded (D39) |
-| `InventoryItem` kinds | `Weapon`/`Shield`/`Wand`/`Torch` (`IHoldable`), `Armor`/`Clothing` (`IWearable`), `Pouch`/`Knapsack` (`IContainer`), `Food` (revised 2026-12-15, specs/ITEM_KINDS.md: interfaces, no `Holdable`; specified, not built); `ItemKindMigration` (done; to be deleted by card t_9e909f59; Food and Wand:  `eat` default command, `zap` supplied by the wand, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
+| `InventoryItem` kinds | `Weapon`/`Shield`/`Wand`/`Torch` (`IHoldable`), `Armor`/`Clothing` (`IWearable`), `Pouch`/`Knapsack` (`IContainer`), `Food` (revised 2026-12-15, specs/ITEM_KINDS.md: interfaces, no `Holdable`; built in core by card t_9e909f59; `ItemKindMigration` has run and is deleted; Food and Wand:  `eat` default command, `zap` supplied by the wand, event `item.used`; the earlier behavior form was migrated by `UsableItemMigration`) |
 | `AdminProperty`, `CreatorProperty` | `Roles` core component |
 | `BleedingProperty` (heartbeat) | a behavior entry on the living: `Hook = heartbeat`, `Type = "Bleeding"` with a component for its remaining duration; timed effects time themselves out (D11) |
 | `BasicSearchProperty` | search stays baked into core like look (D2); its per-room configuration (reward, cooldown) becomes a core component, so ROOM_FILES 7.4's "cooldowns reset on every boot" gap is fixed by moving `_nextReward` into component state. No extension slot is created for search |

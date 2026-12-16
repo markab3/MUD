@@ -78,8 +78,8 @@ Files directly in `MUD.Core/`: `World.cs` (the composition of the game and the `
 | `MUD.Core/Behaviors/` | Behavior plumbing: `BehaviorRef` (the entry stored on an entity), hook names, who holds entries, the in-process registry. Subfolders hold the core behaviors by what they attach to | A behavior of a module (that is in the module project); component machinery (`Components/`); event dispatch (`Events/`) | `BehaviorRef`, `IBehaviorHolder`, `InProcessBehaviorRegistry` |
 | `MUD.Core/Behaviors/Catalogue/` | Describing and validating behaviors: `BehaviorInfo`, the description parser, `BehaviorValidator` (BEHAVIOR_CATALOGUE.md) | A behavior's own code | `BehaviorInfo`, `BehaviorValidator` |
 | `MUD.Core/GameObjects/UsableItem.cs` | The interface `IUsable` (uses, verb, what happens when the uses run out) | Command rules | `IUsable` |
-| `MUD.Core/GameObjects/Holdable.cs`, `Weapon.cs`, `Shield.cs`, `Armor.cs`, `Clothing.cs`, `Food.cs`, `Wand.cs` | The item kinds (specs/ITEM_KINDS.md) | Command rules | the kind classes |
-| `MUD.Core/Repositories/ItemKindMigration.cs` | One-time step giving stored items and templates their kind | Rules | `ItemKindMigration` |
+| `MUD.Core/GameObjects/IHoldable.cs`, `IWearable.cs`, `IContainer.cs`, `ContainerAddResult.cs` | The item capabilities as interfaces, and the rules of adding to a container (specs/ITEM_KINDS.md) | Command rules | `IHoldable`, `IWearable`, `IContainer` |
+| `MUD.Core/GameObjects/Weapon.cs`, `Shield.cs`, `Torch.cs`, `Armor.cs`, `Clothing.cs`, `Food.cs`, `Wand.cs`, `Pouch.cs`, `Knapsack.cs` | The item kinds (specs/ITEM_KINDS.md) | Command rules | the kind classes |
 | `MUD.Core/Behaviors/Rooms/` | Core behaviors that attach to rooms | Item or living behaviors | `SecretExitBehavior` |
 | `MUD.Core/Behaviors/Livings/` | Core behaviors that attach to players and NPCs, with their own data class | Anything attaching to an item or room | `BleedingBehavior`, `BleedingStatus` |
 | `MUD.Core/Commands/` | The command machinery: `ICommand`, queue, execution, source, categories | One command's code (the subfolders) | `ICommand`, `CommandQueue`, `CommandExecution` |
