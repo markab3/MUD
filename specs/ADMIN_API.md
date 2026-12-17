@@ -701,6 +701,9 @@ Additive in `contracts/mud/admin.proto`; nothing existing changes.
   (18). Each is applied only when the caller sent it (proto3 field presence): a caller that predates them leaves the stored value alone. An empty
   text clears; `outside` false clears the flag. `UpdateRoom` writes one audit row per changed field (`NightDescription`, `Outside`, `SunsetMessage`,
   `SunriseMessage`) and the live room changes at once. `CreateRoom` takes them too. The website always sends all four.
+- Light level (card t_d61afc00, specs/ROOM_LIGHT.md): `RoomDetail.light` (17, `int32`, always sent, 120 when none is stored) and `RoomEditRequest.optional
+  light` (19), applied only when sent. A value outside 0 to 255 is refused with field `Light` and `Light level must be a whole number from 0 to 255.`
+  `UpdateRoom` writes one audit row `Light` when it changes; `CreateRoom` takes it too (120 when not sent).
 - `RoomFeature.night_description` travels with the feature list (`features_present`); empty clears it. A matched feature keeps its other stored data.
 - Validation: the night description uses `RoomRules.CheckLong` when not empty (field `NightDescription`, a feature's `Features[i].NightDescription`
   with `CheckFeatureLong`), the sun messages `CheckFeatureOptionalText` (fields `SunsetMessage`, `SunriseMessage`), all after the normal text

@@ -929,6 +929,12 @@ description."), the checkbox `#re-outside` labelled `Outside` with the hint `Ope
 `Night look text (optional)` textarea (`#re-f<i>-night`) after its look text. No new class or colour: `.mud-field`, `.mud-check` and `.mud-hint`
 already give full width, 44px targets and no horizontal scroll at 360px.
 
+**Light level (card t_d61afc00).** After the Outside checkbox: a number field `#re-light` labelled `Light level` (`type=number`, `min=0 max=255 step=1`,
+the shared `.mud-field`, 44px), hint `Dark below 30, average 120, too bright above 210.` Inside the form, so the pinned Save sends it; no Cancel.
+`RoomEditPresenter.Light` (int?, 120 by default) is always sent; an emptied field blocks the save with `Messages.RoomLightInvalid` ("Light level must
+be a whole number from 0 to 255.") and core judges the range. `RoomEditDraft.LightSet`/`Light`: a draft saved before the field existed leaves the
+stored level alone. `Light` was added to the public-setter list in `ThePresenter_HasNoSetterForTheKey_AndNoRevisionOrPasswordState`.
+
 `RoomEditPresenter` has `NightDescription`, `Outside`, `SunsetMessage`, `SunriseMessage` (and `FeatureInput.NightDescription`); the save sends all four
 every time (trimmed; empty clears) and core judges them. The draft (`RoomEditDraft`) keeps them as nullable: a draft saved before these fields
 existed restores without touching them. The public-setter list in `ThePresenter_HasNoSetterForTheKey_AndNoRevisionOrPasswordState` gained the four

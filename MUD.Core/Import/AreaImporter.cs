@@ -103,12 +103,12 @@ namespace MUD.Core.Import
         // The complete definition-field list (spec section 5). Everything else is state.
         public static readonly string[] DefinitionFields = new[]
         {
-            "ShortDescription", "LongDescription", "NightDescription", "Outside", "SunsetMessage", "SunriseMessage", "Handles", "Adjectives", "Plurals",
+            "ShortDescription", "LongDescription", "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage", "Handles", "Adjectives", "Plurals",
             "Exits", "Features", "search", "behaviors", "gen", "Area", "X", "Y", "Z"
         };
 
         // Definition fields a room stores only when set (omitted when false or empty).
-        private static readonly string[] OptionalRoomFields = new[] { "NightDescription", "Outside", "SunsetMessage", "SunriseMessage" };
+        private static readonly string[] OptionalRoomFields = new[] { "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage" };
 
         private readonly IRoomImportStore _store;
         private readonly MUD.Core.Repositories.Interfaces.IAreaRepository _areas;
@@ -389,6 +389,7 @@ namespace MUD.Core.Import
                 ShortDescription = def.Short,
                 LongDescription = def.Long,
                 NightDescription = def.NightDescription,
+                Light = def.Light,
                 Outside = def.Outside,
                 SunsetMessage = def.SunsetMessage,
                 SunriseMessage = def.SunriseMessage,
@@ -432,7 +433,7 @@ namespace MUD.Core.Import
                 {
                     // Written when the file sets it. When it does not, a stored value is cleared (false or null); a room that never had it stays without it.
                     if (carrierDoc.Contains(field)) { desired[field] = carrierDoc[field]; }
-                    else if (existing != null && existing.Contains(field)) { desired[field] = field == "Outside" ? (BsonValue)BsonBoolean.False : BsonNull.Value; }
+                    else if (existing != null && existing.Contains(field)) { desired[field] = field == "Outside" ? (BsonValue)BsonBoolean.False : field == "Light" ? new BsonInt32(Room.DefaultLight) : BsonNull.Value; }
                     continue;
                 }
                 desired[field] = carrierDoc.GetValue(field, BsonNull.Value);

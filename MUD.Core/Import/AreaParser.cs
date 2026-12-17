@@ -120,7 +120,7 @@ namespace MUD.Core.Import
         private RoomDefinition ParseRoom(YamlMappingNode node, int index, string prefix, int? defaultZ)
         {
             var ctx = string.Format("rooms[{0}]", index);
-            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "nightDescription", "sunsetMessage", "sunriseMessage" }, ctx);
+            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "light", "nightDescription", "sunsetMessage", "sunriseMessage" }, ctx);
 
             var room = new RoomDefinition();
             room.LocalKey = Scalar(node, "key", ctx, true);
@@ -156,6 +156,12 @@ namespace MUD.Core.Import
             var outside = Scalar(node, "outside", ctx, false);
             if (outside == "true") { room.Outside = true; }
             else if (outside != null && outside != "false") { _errors.Add(ctx + ": 'outside' must be true or false."); }
+            var light = Scalar(node, "light", ctx, false);
+            if (light != null)
+            {
+                if (byte.TryParse(light, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var level)) { room.Light = level; }
+                else { _errors.Add(ctx + ": 'light' must be a whole number from 0 to 255."); }
+            }
             room.Handles = StringList(node, "handles", ctx);
             room.Adjectives = StringList(node, "adjectives", ctx);
             room.Plurals = StringList(node, "plurals", ctx);

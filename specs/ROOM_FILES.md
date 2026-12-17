@@ -298,6 +298,9 @@ Optional room keys, all omitted when unset (an empty text is the same as omitted
 (`NightDescription`, `Outside`, `SunsetMessage`, `SunriseMessage` on the room, `NightDescription` on a feature): an import writes the file's value, and
 a file that no longer sets one clears the stored value; a room that never had it is not given the key. The exporter writes them only when set.
 
+`light` (card t_d61afc00, specs/ROOM_LIGHT.md) is an optional whole number 0 to 255, default 120, omitted by the exporter when 120; anything else is
+refused with `'light' must be a whole number from 0 to 255.` It is a definition field (`Light`): a file without it puts the stored room back to 120.
+
 **Deprecated alias `detail` (accepted for one more release).** Old area files
 may still carry `detail:` on a feature. The parser accepts it as an alias of
 `long`: a non-empty `detail` WINS and becomes `long` (it is what players have

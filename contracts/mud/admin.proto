@@ -309,6 +309,9 @@ message RoomDetail {
   // The room's own sunset and sunrise texts. Empty means the default text.
   string sunset_message = 15;
   string sunrise_message = 16;
+  // The room's light level, 0 to 255. 120 is an average well-lit room; below 30 is too dark to see the description, above 210 too bright.
+  // Always sent (120 for a room that stores none).
+  int32 light = 17;
 }
 
 // One behavior entry of a room (BehaviorRef). config_json is the entry's config as compact JSON text; "{}" when there is none, never empty.
@@ -362,6 +365,8 @@ message RoomEditRequest {
   optional bool outside = 16;
   optional string sunset_message = 17;
   optional string sunrise_message = 18;
+  // Applied only when the caller sent it. A whole number 0 to 255; anything else is refused with a field error on "Light".
+  optional int32 light = 19;
 }
 
 message DeleteRoomRequest {

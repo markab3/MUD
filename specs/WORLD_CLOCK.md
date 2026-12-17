@@ -52,10 +52,9 @@ card reads the owner's "rooms and features have a night description" that way). 
   the key. The exporter writes the keys only when set; import, export, import is stable.
 - Admin API: ADMIN_API.md, "World clock fields". Website: WEB_BLAZOR.md, "Appendix: world clock fields on the room edit page".
 
-## 5. Light (not built)
+## 5. Light
 
-There is no light level in the code. `WorldClock.IsNight` and `Room.Outside` are what a light card can read to lower an outside room's effective
-light at night. Nothing else is provided.
+Built by card t_d61afc00: see specs/ROOM_LIGHT.md. `Room.EffectiveLight` reads `WorldClock.IsNight` and `Room.Outside`.
 
 ## 6. `time` command
 

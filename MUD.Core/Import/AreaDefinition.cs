@@ -29,6 +29,9 @@ namespace MUD.Core.Import
         // The room's night text; null when it has none. Same rules as Long.
         public string NightDescription { get; set; }
 
+        // Light level 0 to 255 (file key 'light'). 120 when absent.
+        public byte Light { get; set; } = MUD.Core.GameObjects.Room.DefaultLight;
+
         // Open to the sky (file key 'outside'). False when absent.
         public bool Outside { get; set; }
 

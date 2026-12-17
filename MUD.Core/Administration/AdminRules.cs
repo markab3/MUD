@@ -190,6 +190,16 @@ namespace MUD.Core.Administration
             public string NightDescription;
             public string SunsetMessage;
             public string SunriseMessage;
+            // The light level a request sent, checked; null when it did not send one.
+            public byte? Light;
+        }
+
+        /// <summary>Checks a sent light level: a whole number from 0 to 255. A null argument means the caller did not send it.</summary>
+        public static void CheckLight(Result result, int? light)
+        {
+            if (light == null) { return; }
+            if (light.Value < 0 || light.Value > 255) { result.Errors.Add(AdminPlayerValidator.Error("Light", "Light level must be a whole number from 0 to 255.")); return; }
+            result.Light = (byte)light.Value;
         }
 
         /// <summary>

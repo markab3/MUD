@@ -49,6 +49,8 @@ public sealed class RoomEditPresenter
     public string? Long { get; set; }
     public string? NightDescription { get; set; }
     public bool Outside { get; set; }
+    // Null when the field is empty: that blocks the save with a plain sentence (core judges the range).
+    public int? Light { get; set; } = 120;
     public string? SunsetMessage { get; set; }
     public string? SunriseMessage { get; set; }
     public string? Area { get; set; }
@@ -121,6 +123,12 @@ public sealed class RoomEditPresenter
         Reset();
         TrimExits();
         TrimFeatures();
+        if (Light == null)
+        {
+            Problems.Add(Messages.RoomLightInvalid);
+            ProblemFields.Add("Light");
+            return RoomEditOutcome.Problem;
+        }
         // JSON that does not parse blocks the save and names the entry; everything else is core's to judge.
         if (Catalogue != null)
         {
@@ -145,6 +153,7 @@ public sealed class RoomEditPresenter
                 // Always sent, so presence is set: the form shows these fields, so what it holds is what is saved.
                 NightDescription = (NightDescription ?? string.Empty).Trim(),
                 Outside = Outside,
+                Light = Light.Value,
                 SunsetMessage = (SunsetMessage ?? string.Empty).Trim(),
                 SunriseMessage = (SunriseMessage ?? string.Empty).Trim(),
             };
@@ -331,6 +340,7 @@ public sealed class RoomEditPresenter
         Short = d.Short; Long = d.Long;
         // A draft from before these fields existed has them null: the stored values stay.
         if (d.Outside != null) { Outside = d.Outside.Value; }
+        if (d.LightSet) { Light = d.Light; }
         if (d.NightDescription != null) { NightDescription = d.NightDescription; }
         if (d.SunsetMessage != null) { SunsetMessage = d.SunsetMessage; }
         if (d.SunriseMessage != null) { SunriseMessage = d.SunriseMessage; }
@@ -640,6 +650,7 @@ public sealed class RoomEditPresenter
         Long = room.LongDescription;
         NightDescription = room.NightDescription;
         Outside = room.Outside;
+        Light = room.Light;
         SunsetMessage = room.SunsetMessage;
         SunriseMessage = room.SunriseMessage;
         Area = room.Area;

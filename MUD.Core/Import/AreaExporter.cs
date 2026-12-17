@@ -155,6 +155,7 @@ namespace MUD.Core.Import
                 Short = Str(doc, "ShortDescription"),
                 Long = Str(doc, "LongDescription"),
                 NightDescription = NullIfEmpty(Str(doc, "NightDescription")),
+                Light = (byte)(Int(doc, "Light") ?? MUD.Core.GameObjects.Room.DefaultLight),
                 Outside = doc.GetValue("Outside", BsonNull.Value) == BsonBoolean.True,
                 SunsetMessage = NullIfEmpty(Str(doc, "SunsetMessage")),
                 SunriseMessage = NullIfEmpty(Str(doc, "SunriseMessage")),
@@ -372,6 +373,7 @@ namespace MUD.Core.Import
             sb.Append(body).Append("short: ").Append(Quote(room.Short)).Append('\n');
             WriteText(sb, body, "long", room.Long);
             if (room.NightDescription != null) { WriteText(sb, body, "nightDescription", room.NightDescription); }
+            if (room.Light != MUD.Core.GameObjects.Room.DefaultLight) { sb.Append(body).Append("light: ").Append(room.Light).Append('\n'); }
             if (room.Outside) { sb.Append(body).Append("outside: true\n"); }
             if (room.SunsetMessage != null) { WriteText(sb, body, "sunsetMessage", room.SunsetMessage); }
             if (room.SunriseMessage != null) { WriteText(sb, body, "sunriseMessage", room.SunriseMessage); }
