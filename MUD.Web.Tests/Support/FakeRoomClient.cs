@@ -21,7 +21,7 @@ public class FakeRoomClient : IRoomClient
 
     public FakeRoomClient AddRoom(string key, string area = "t", int? x = 0, int? y = 0, int? z = 0, params (string Dir, string To)[] exits)
     {
-        var room = new RoomDetail { Key = key, ShortDescription = "short " + key, LongDescription = "long " + key, Area = area };
+        var room = new RoomDetail { Key = key, ShortDescription = "short " + key, LongDescription = "long " + key, Area = area, Light = 120 };
         if (x.HasValue) { room.X = x.Value; }
         if (y.HasValue) { room.Y = y.Value; }
         if (z.HasValue) { room.Z = z.Value; }
@@ -79,6 +79,7 @@ public class FakeRoomClient : IRoomClient
             // What core does: each of these four changes only when the caller sent it.
             if (request.HasNightDescription) { current.NightDescription = request.NightDescription; }
             if (request.HasOutside) { current.Outside = request.Outside; }
+            if (request.HasLight) { current.Light = request.Light; }
             if (request.HasSunsetMessage) { current.SunsetMessage = request.SunsetMessage; }
             if (request.HasSunriseMessage) { current.SunriseMessage = request.SunriseMessage; }
             current.ClearX(); current.ClearY(); current.ClearZ();

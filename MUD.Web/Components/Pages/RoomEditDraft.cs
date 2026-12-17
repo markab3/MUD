@@ -11,6 +11,9 @@ public sealed class RoomEditDraft
     // Null in a draft saved before these fields existed: such a draft loads fine and leaves the stored values alone.
     public string? NightDescription { get; set; }
     public bool? Outside { get; set; }
+    // A draft saved before the light level existed has LightSet false and leaves the stored level alone; Light null is an emptied field.
+    public bool LightSet { get; set; }
+    public int? Light { get; set; }
     public string? SunsetMessage { get; set; }
     public string? SunriseMessage { get; set; }
     public int? X { get; set; }
@@ -27,7 +30,7 @@ public sealed class RoomEditDraft
 
     public static RoomEditDraft From(RoomEditPresenter p) => new()
     {
-        Short = p.Short, Long = p.Long, NightDescription = p.NightDescription ?? string.Empty, Outside = p.Outside,
+        Short = p.Short, Long = p.Long, NightDescription = p.NightDescription ?? string.Empty, Outside = p.Outside, LightSet = true, Light = p.Light,
         SunsetMessage = p.SunsetMessage ?? string.Empty, SunriseMessage = p.SunriseMessage ?? string.Empty, X = p.X, Y = p.Y, Z = p.Z,
         ConfirmDangling = p.ConfirmDangling,
         Exits = p.Exits.Select(e => new ExitInput { Dir = e.Dir, To = e.To }).ToList(),

@@ -47,6 +47,34 @@ namespace MUD.Core.GameObjects
         [BsonIgnoreIfDefault]
         public bool Outside { get; set; }
 
+        // How bright the room is, 0 (complete darkness) to 255. 120 is an average well-lit room. Definition field. Stored only when not 120.
+        [BsonDefaultValue(DefaultLight)]
+        [BsonIgnoreIfDefault]
+        public byte Light { get; set; } = DefaultLight;
+
+        public const byte DefaultLight = 120;
+
+        // Below this effective light the room is too dark to see the description; above TooBrightAbove it is too bright (card t_d61afc00).
+        public const int TooDarkBelow = 30;
+
+        public const int TooBrightAbove = 210;
+
+        // How much an Outside room's light drops at night. Chosen by the card; the owner gave no amount.
+        public const int NightLightDrop = 100;
+
+        public const string TooDarkMessage = "It is too dark here and you are unable to see anything.";
+
+        // Chosen by the card; the owner gave no text for the bright case.
+        public const string TooBrightMessage = "It is too bright here and you are unable to see anything.";
+
+        // The light level now: the stored level; an Outside room at night is lowered by NightLightDrop, not below 0. Indoor rooms ignore the clock.
+        // A null clock counts as day.
+        public byte EffectiveLight(WorldClock clock)
+        {
+            if (!Outside || clock == null || !clock.IsNight) { return Light; }
+            return (byte)System.Math.Max(0, Light - NightLightDrop);
+        }
+
         // The long description used at night (the world's night, see WorldClock). Null or empty means the long description is used. Definition field.
         [BsonIgnoreIfNull]
         public string NightDescription { get; set; }
@@ -254,6 +282,7 @@ namespace MUD.Core.GameObjects
             ShortDescription = source.ShortDescription;
             LongDescription = source.LongDescription;
             NightDescription = source.NightDescription;
+            Light = source.Light;
             Outside = source.Outside;
             SunsetMessage = source.SunsetMessage;
             SunriseMessage = source.SunriseMessage;
@@ -397,8 +426,9 @@ namespace MUD.Core.GameObjects
         // Pieces are separated by a single space so they read as one paragraph.
         private string GetLongDescriptionWithFeatures(Living examiner)
         {
+            WorldClock clock = examiner == null || examiner.World == null ? null : examiner.World.WorldClock;
             var parts = new List<string>();
-            string description = examiner == null || examiner.World == null ? LongDescription : examiner.World.WorldClock.ForTimeOfDay(LongDescription, NightDescription);
+            string description = clock == null ? LongDescription : clock.ForTimeOfDay(LongDescription, NightDescription);
             if (!string.IsNullOrEmpty(description)) { parts.Add(description); }
             if (Features != null)
             {
@@ -409,6 +439,11 @@ namespace MUD.Core.GameObjects
 
         public override string Examine(Living examiner)
         {
+            // The one place that decides what can be seen: too dark or too bright shows only the sentence (no exits, livings or items).
+            // Look, entering a room and admin teleport all come through here; immortals get no exception.
+            byte light = EffectiveLight(examiner == null || examiner.World == null ? null : examiner.World.WorldClock);
+            if (light < TooDarkBelow) { return TooDarkMessage; }
+            if (light > TooBrightAbove) { return TooBrightMessage; }
             string exitLine;
             List<Exit> visibleExits = AllExits.ToList();
             if (visibleExits.Count == 0)

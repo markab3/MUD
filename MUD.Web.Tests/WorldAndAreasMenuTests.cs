@@ -472,6 +472,22 @@ public class WorldRenameTests
     }
 
     [Fact]
+    public async Task RoomEdit_RendersTheLightLevelNumberFieldWithItsHint_ShowingTheStoredValue()
+    {
+        var core = new FakeCore().AddRoom("t.hall");
+        core.Room.Rooms["t.hall"].Light = 33;
+        await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
+        var html = await page.Html();
+        Assert.Contains("<label for=\"re-light\">Light level</label>", html);
+        Assert.Contains("id=\"re-light\" type=\"number\"", html);
+        Assert.Contains("min=\"0\" max=\"255\"", html);
+        Assert.Contains("value=\"33\"", html);
+        Assert.Contains("Dark below 30, average 120, too bright above 210.", html);
+        Assert.True(html.IndexOf("id=\"re-light\"", StringComparison.Ordinal) > html.IndexOf("id=\"re-basics-h\"", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("id=\"re-light\"", StringComparison.Ordinal) < html.IndexOf("id=\"re-exits-h\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task RoomEdit_RendersTheCheckboxUnchecked_ForAnIndoorRoom()
     {
         var core = new FakeCore().AddRoom("t.hall");

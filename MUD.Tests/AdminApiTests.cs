@@ -1516,6 +1516,69 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public void TheRoomRecordCarriesTheLight_120WhenNothingIsStored()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            f.Rooms.Cache["t.hall"].Light = 7;
+            string token = f.Login("cris");
+            Assert.Equal(7, f.Api.GetRoom(new GetRoomRequest { Token = token, Key = "t.hall" }).Room.Light);
+            Assert.Equal(120, f.Api.GetRoom(new GetRoomRequest { Token = token, Key = "t.start" }).Room.Light);
+        }
+
+        [Fact]
+        public void UpdatingARoomSetsTheLightStoredAndLive_WithOneAuditRow_AndALeftOutLightChangesNothing()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomEditRequest edit = WithFeatures(f, token);
+            edit.FeaturesPresent = false;
+            edit.Light = 255;
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateRoom(edit).Result);
+            Assert.Equal(255, f.Rooms.Cache["t.hall"].Light);
+            Assert.Equal(255, f.Rooms.Stored["t.hall"]["Light"].ToInt32());
+            Assert.Equal(new[] { "Light" }, f.Audit.Rows.Select(r => r.Field).ToArray());
+
+            RoomEditRequest none = WithFeatures(f, token);
+            none.FeaturesPresent = false;
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdateRoom(none).Result);
+            Assert.Equal(255, f.Rooms.Cache["t.hall"].Light);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(256)]
+        public void ALightOutside0To255IsRefusedWithAPlainSentence_AndNothingChanges(int light)
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomEditRequest edit = WithFeatures(f, token);
+            edit.FeaturesPresent = false;
+            edit.Light = light;
+            RoomEditReply reply = f.Api.UpdateRoom(edit);
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal("Light", reply.Errors.Single().Field);
+            Assert.Equal("Light level must be a whole number from 0 to 255.", reply.Errors.Single().Message);
+            Assert.Equal(120, f.Rooms.Cache["t.hall"].Light);
+        }
+
+        [Fact]
+        public void ANewRoomIsCreatedWithTheSentLight_OrWith120()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomEditRequest dim = Fixture.Edit(token, "t.cave", "a cave", "A cave.", "t");
+            dim.Light = 5;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateRoom(dim).Result);
+            Assert.Equal(5, f.Rooms.Stored["t.cave"]["Light"].ToInt32());
+            Assert.Equal(AdminResult.Ok, f.Api.CreateRoom(Fixture.Edit(token, "t.plain", "a plain", "A plain.", "t")).Result);
+            Assert.False(f.Rooms.Stored["t.plain"].Contains("Light"));
+        }
+
+        [Fact]
         public void AFeaturesNightDescriptionIsSavedStoredAndLive_AndOverTheLimitIsRefused()
         {
             var f = new Fixture();

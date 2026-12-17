@@ -54,6 +54,9 @@ else
                 <span class="mud-hint" id="re-night-hint">Shown instead of the long description at night. Leave empty to use the long description.</span></div>
             <div class="mud-check"><label><input id="re-outside" type="checkbox" checked="@p.Outside" aria-describedby="re-outside-hint" @onchange="e => Edit(() => p.Outside = (bool)(e.Value ?? false))" /> Outside</label>
                 <span class="mud-hint" id="re-outside-hint">Open to the sky: affected by day and night.</span></div>
+            <div class="mud-field"><label for="re-light">Light level</label>
+                <input id="re-light" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Light" aria-describedby="re-light-hint" @onchange="e => Edit(() => p.Light = ParseInt(e.Value))" />
+                <span class="mud-hint" id="re-light-hint">Dark below 30, average 120, too bright above 210.</span></div>
             <div class="mud-field"><label for="re-sunset">Sunset message (optional)</label>
                 <input id="re-sunset" value="@p.SunsetMessage" @onchange="e => Edit(() => p.SunsetMessage = e.Value?.ToString())" maxlength="4000" aria-describedby="re-sun-hint" /></div>
             <div class="mud-field"><label for="re-sunrise">Sunrise message (optional)</label>

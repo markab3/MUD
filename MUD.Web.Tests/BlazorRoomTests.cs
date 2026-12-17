@@ -147,6 +147,43 @@ public class RoomEditPresenterTests
     }
 
     [Fact]
+    public async Task Light_LoadsTheStoredLevel_Defaults120_AndIsSentOnSave()
+    {
+        var core = new FakeRoomClient().AddRoom("t.hall");
+        var (p, _) = Make("t.hall", core);
+        await p.LoadAsync();
+        Assert.Equal(120, p.Light);
+        p.Light = 255;
+        Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.RoomUpdates);
+        Assert.True(sent.HasLight); Assert.Equal(255, sent.Light);
+        Assert.Equal(255, core.Rooms["t.hall"].Light);
+    }
+
+    [Fact]
+    public async Task Light_AnEmptyFieldBlocksTheSaveWithAPlainSentence_AndSendsNothing()
+    {
+        var (p, core) = Make("t.hall");
+        await p.LoadAsync();
+        p.Light = null;
+        Assert.Equal(RoomEditOutcome.Problem, await p.SaveAsync());
+        Assert.Equal(Messages.RoomLightInvalid, Assert.Single(p.Problems));
+        Assert.Equal("Light level must be a whole number from 0 to 255.", Messages.RoomLightInvalid);
+        Assert.Empty(core.RoomUpdates);
+    }
+
+    [Fact]
+    public async Task Light_ADraftFromBeforeTheLightLevelLeavesTheStoredLevelAlone()
+    {
+        var core = new FakeRoomClient().AddRoom("t.hall");
+        core.Rooms["t.hall"].Light = 40;
+        var (p, _) = Make("t.hall", core);
+        await p.LoadAsync();
+        p.RememberStored(); Assert.True(p.OfferDraft(new RoomEditDraft { Short = "changed", Long = "long t.hall" })); p.RestoreDraft();
+        Assert.Equal(40, p.Light);
+    }
+
+    [Fact]
     public async Task ADraftFromBeforeTheNewFields_RestoresWithoutTouchingThem()
     {
         var core = new FakeRoomClient().AddRoom("t.hall");
@@ -278,7 +315,7 @@ public class RoomEditPresenterTests
         Assert.False(props.Single(x => x.Name == "GenMap").SetMethod?.IsPublic ?? false);
         Assert.False(props.Single(x => x.Name == "GenTerrain").SetMethod?.IsPublic ?? false);
         Assert.DoesNotContain(props, x => x.Name is "Rev" or "Password" or "Items");
-        Assert.Equal(new[] { "Area", "BehaviorEdits", "ConfirmDangling", "Exits", "Features", "Long", "NewArea", "NewLocalKey", "NightDescription", "Notice", "Outside", "Short", "SunriseMessage", "SunsetMessage", "X", "Y", "Z" },
+        Assert.Equal(new[] { "Area", "BehaviorEdits", "ConfirmDangling", "Exits", "Features", "Light", "Long", "NewArea", "NewLocalKey", "NightDescription", "Notice", "Outside", "Short", "SunriseMessage", "SunsetMessage", "X", "Y", "Z" },
             props.Where(x => x.SetMethod?.IsPublic == true).Select(x => x.Name).OrderBy(x => x).ToArray());
     }
 

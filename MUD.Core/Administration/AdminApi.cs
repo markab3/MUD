@@ -275,6 +275,7 @@ namespace MUD.Core.Administration
             AdminRoomValidator.Result checkedRoom = AdminRoomValidator.Validate(key, request.ShortDescription, request.LongDescription, request.Area, request.Exits, RoomExists);
             AdminRoomValidator.CheckNightAndSun(checkedRoom, request.HasNightDescription ? request.NightDescription : null,
                 request.HasSunsetMessage ? request.SunsetMessage : null, request.HasSunriseMessage ? request.SunriseMessage : null);
+            AdminRoomValidator.CheckLight(checkedRoom, request.HasLight ? request.Light : (int?)null);
             // Features are touched only when the caller says it sent them (features_present); an older caller leaves them alone.
             List<RoomFeature> newFeatures = null;
             if (request.FeaturesPresent)
@@ -303,6 +304,11 @@ namespace MUD.Core.Administration
             if (checkedRoom.NightDescription != null) { DiffOptionalText(rows, set, "NightDescription", live.NightDescription, checkedRoom.NightDescription); }
             if (checkedRoom.SunsetMessage != null) { DiffOptionalText(rows, set, "SunsetMessage", live.SunsetMessage, checkedRoom.SunsetMessage); }
             if (checkedRoom.SunriseMessage != null) { DiffOptionalText(rows, set, "SunriseMessage", live.SunriseMessage, checkedRoom.SunriseMessage); }
+            if (checkedRoom.Light.HasValue && checkedRoom.Light.Value != live.Light)
+            {
+                set["Light"] = (int)checkedRoom.Light.Value;
+                rows.Add(new AuditChange("Light", (int)live.Light, (int)checkedRoom.Light.Value));
+            }
             if (request.HasOutside && request.Outside != live.Outside)
             {
                 set["Outside"] = request.Outside;
@@ -354,6 +360,7 @@ namespace MUD.Core.Administration
                 if (checkedRoom.NightDescription != null) { live.NightDescription = checkedRoom.NightDescription.Length == 0 ? null : checkedRoom.NightDescription; }
                 if (checkedRoom.SunsetMessage != null) { live.SunsetMessage = checkedRoom.SunsetMessage.Length == 0 ? null : checkedRoom.SunsetMessage; }
                 if (checkedRoom.SunriseMessage != null) { live.SunriseMessage = checkedRoom.SunriseMessage.Length == 0 ? null : checkedRoom.SunriseMessage; }
+                if (checkedRoom.Light.HasValue) { live.Light = checkedRoom.Light.Value; }
                 if (request.HasOutside) { live.Outside = request.Outside; }
                 live.Area = checkedRoom.Area;
                 live.X = x;
@@ -400,6 +407,7 @@ namespace MUD.Core.Administration
             AdminRoomValidator.Result checkedRoom = AdminRoomValidator.Validate(key, request.ShortDescription, request.LongDescription, request.Area, request.Exits, RoomExists);
             AdminRoomValidator.CheckNightAndSun(checkedRoom, request.HasNightDescription ? request.NightDescription : null,
                 request.HasSunsetMessage ? request.SunsetMessage : null, request.HasSunriseMessage ? request.SunriseMessage : null);
+            AdminRoomValidator.CheckLight(checkedRoom, request.HasLight ? request.Light : (int?)null);
             var errors = checkedRoom.Errors.ToList();
             if (key.IndexOf('.') < 0)
             {
@@ -431,6 +439,7 @@ namespace MUD.Core.Administration
                 NightDescription = string.IsNullOrEmpty(checkedRoom.NightDescription) ? null : checkedRoom.NightDescription,
                 SunsetMessage = string.IsNullOrEmpty(checkedRoom.SunsetMessage) ? null : checkedRoom.SunsetMessage,
                 SunriseMessage = string.IsNullOrEmpty(checkedRoom.SunriseMessage) ? null : checkedRoom.SunriseMessage,
+                Light = checkedRoom.Light ?? Room.DefaultLight,
                 Outside = request.HasOutside && request.Outside,
                 Area = checkedRoom.Area,
                 X = x,
@@ -544,6 +553,7 @@ namespace MUD.Core.Administration
                 ShortDescription = old.ShortDescription,
                 LongDescription = old.LongDescription,
                 NightDescription = old.NightDescription,
+                Light = old.Light,
                 Outside = old.Outside,
                 SunsetMessage = old.SunsetMessage,
                 SunriseMessage = old.SunriseMessage,
@@ -1521,6 +1531,7 @@ namespace MUD.Core.Administration
                 LongDescription = room.LongDescription ?? string.Empty,
                 Area = room.Area ?? string.Empty,
                 NightDescription = room.NightDescription ?? string.Empty,
+                Light = room.Light,
                 Outside = room.Outside,
                 SunsetMessage = room.SunsetMessage ?? string.Empty,
                 SunriseMessage = room.SunriseMessage ?? string.Empty
@@ -1560,6 +1571,7 @@ namespace MUD.Core.Administration
                 LongDescription = Text(document, "LongDescription") ?? string.Empty,
                 Area = Text(document, "Area") ?? string.Empty,
                 NightDescription = Text(document, "NightDescription") ?? string.Empty,
+                Light = Number(document, "Light") ?? Room.DefaultLight,
                 Outside = document.GetValue("Outside", BsonNull.Value) == BsonBoolean.True,
                 SunsetMessage = Text(document, "SunsetMessage") ?? string.Empty,
                 SunriseMessage = Text(document, "SunriseMessage") ?? string.Empty
