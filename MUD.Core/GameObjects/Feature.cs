@@ -13,6 +13,9 @@ namespace MUD.Core.GameObjects
         /// Text this feature adds to the room description. Null or empty means it adds nothing.
         public virtual string RoomLine { get; set; }
 
+        /// The look text used at night (the world's night, see WorldClock). Null or empty means LongDescription is used.
+        public string NightDescription { get; set; }
+
         /// The library feature template this feature was generated from (specs/TERRAIN_GENERATORS.md 5.2). Null for authored features.
         [MongoDB.Bson.Serialization.Attributes.BsonIgnoreIfNull]
         public string TemplateId { get; set; }
@@ -31,7 +34,8 @@ namespace MUD.Core.GameObjects
         /// The look text as seen by the examiner. Base returns LongDescription; subclasses may vary it per examiner.
         public virtual string GetLongDescription(Living examiner)
         {
-            return LongDescription;
+            if (examiner == null || examiner.World == null) { return LongDescription; }
+            return examiner.World.WorldClock.ForTimeOfDay(LongDescription, NightDescription);
         }
 
         /// Examine with no particular examiner (examiner is null).

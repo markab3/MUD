@@ -8,6 +8,11 @@ public sealed class RoomEditDraft
 {
     public string? Short { get; set; }
     public string? Long { get; set; }
+    // Null in a draft saved before these fields existed: such a draft loads fine and leaves the stored values alone.
+    public string? NightDescription { get; set; }
+    public bool? Outside { get; set; }
+    public string? SunsetMessage { get; set; }
+    public string? SunriseMessage { get; set; }
     public int? X { get; set; }
     public int? Y { get; set; }
     public int? Z { get; set; }
@@ -22,12 +27,13 @@ public sealed class RoomEditDraft
 
     public static RoomEditDraft From(RoomEditPresenter p) => new()
     {
-        Short = p.Short, Long = p.Long, X = p.X, Y = p.Y, Z = p.Z,
+        Short = p.Short, Long = p.Long, NightDescription = p.NightDescription ?? string.Empty, Outside = p.Outside,
+        SunsetMessage = p.SunsetMessage ?? string.Empty, SunriseMessage = p.SunriseMessage ?? string.Empty, X = p.X, Y = p.Y, Z = p.Z,
         ConfirmDangling = p.ConfirmDangling,
         Exits = p.Exits.Select(e => new ExitInput { Dir = e.Dir, To = e.To }).ToList(),
         Features = p.Features.Select(f => new FeatureInput
         {
-            Short = f.Short, Long = f.Long, RoomLine = f.RoomLine, Handles = f.Handles, Adjectives = f.Adjectives, Plurals = f.Plurals,
+            Short = f.Short, Long = f.Long, NightDescription = f.NightDescription, RoomLine = f.RoomLine, Handles = f.Handles, Adjectives = f.Adjectives, Plurals = f.Plurals,
         }).ToList(),
         Behaviors = p.BehaviorEdits.Select(BehaviorDraftRow.From).ToList(),
     };

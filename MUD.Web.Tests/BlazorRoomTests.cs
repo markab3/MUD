@@ -89,6 +89,92 @@ public class RoomEditPresenterTests
     }
 
     [Fact]
+    public async Task Load_ShowsTheOutsideFlagTheNightTextsAndTheMessages()
+    {
+        var core = new FakeRoomClient().AddRoom("t.hall");
+        var stored = core.Rooms["t.hall"];
+        stored.Outside = true; stored.NightDescription = "dark hall"; stored.SunsetMessage = "dusk"; stored.SunriseMessage = "dawn";
+        var feature = new RoomFeature { Short = "a table", Long = "A table.", NightDescription = "dim table" };
+        stored.Features.Add(feature);
+        var (p, _) = Make("t.hall", core);
+        await p.LoadAsync();
+        Assert.True(p.Outside);
+        Assert.Equal("dark hall", p.NightDescription);
+        Assert.Equal("dusk", p.SunsetMessage);
+        Assert.Equal("dawn", p.SunriseMessage);
+        Assert.Equal("dim table", p.Features.Single().NightDescription);
+    }
+
+    [Fact]
+    public async Task Save_SendsTheOutsideFlagTheNightTextsAndTheMessages_AndTheFeatureNightText()
+    {
+        var core = new FakeRoomClient().AddRoom("t.hall");
+        core.Rooms["t.hall"].Features.Add(new RoomFeature { Short = "a table", Long = "A table." });
+        var (p, _) = Make("t.hall", core);
+        await p.LoadAsync();
+        p.Outside = true;
+        p.NightDescription = "  A dark hall.  ";
+        p.SunsetMessage = "Dusk.";
+        p.SunriseMessage = "Dawn.";
+        p.Features[0].NightDescription = "A dim table.";
+        Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.RoomUpdates);
+        Assert.True(sent.HasOutside); Assert.True(sent.Outside);
+        Assert.Equal("A dark hall.", sent.NightDescription);
+        Assert.Equal("Dusk.", sent.SunsetMessage);
+        Assert.Equal("Dawn.", sent.SunriseMessage);
+        Assert.Equal("A dim table.", sent.Features.Single().NightDescription);
+        Assert.Equal("A dark hall.", core.Rooms["t.hall"].NightDescription);
+        Assert.True(p.Outside);
+    }
+
+    [Fact]
+    public async Task Save_AnEmptiedNightTextIsSentEmpty_SoCoreClearsIt()
+    {
+        var core = new FakeRoomClient().AddRoom("t.hall");
+        core.Rooms["t.hall"].NightDescription = "dark hall";
+        core.Rooms["t.hall"].Outside = true;
+        var (p, _) = Make("t.hall", core);
+        await p.LoadAsync();
+        p.NightDescription = "";
+        p.Outside = false;
+        await p.SaveAsync();
+        var sent = Assert.Single(core.RoomUpdates);
+        Assert.True(sent.HasNightDescription); Assert.Equal("", sent.NightDescription);
+        Assert.True(sent.HasOutside); Assert.False(sent.Outside);
+        Assert.Equal("", core.Rooms["t.hall"].NightDescription);
+        Assert.False(core.Rooms["t.hall"].Outside);
+    }
+
+    [Fact]
+    public async Task ADraftFromBeforeTheNewFields_RestoresWithoutTouchingThem()
+    {
+        var core = new FakeRoomClient().AddRoom("t.hall");
+        core.Rooms["t.hall"].Outside = true;
+        core.Rooms["t.hall"].NightDescription = "dark hall";
+        var (p, _) = Make("t.hall", core);
+        await p.LoadAsync();
+        p.RememberStored();
+        Assert.True(p.OfferDraft(new RoomEditDraft { Short = "changed", Long = "long t.hall" }));
+        p.RestoreDraft();
+        Assert.Equal("changed", p.Short);
+        Assert.True(p.Outside);
+        Assert.Equal("dark hall", p.NightDescription);
+    }
+
+    [Fact]
+    public async Task TheDraftKeepsTheNewFields()
+    {
+        var (p, _) = Make("t.hall");
+        await p.LoadAsync();
+        p.RememberStored();
+        p.Outside = true; p.NightDescription = "dark"; p.SunsetMessage = "s"; p.SunriseMessage = "r";
+        var draft = p.Snapshot()!;
+        Assert.True(draft.Outside); Assert.Equal("dark", draft.NightDescription);
+        Assert.False(p.MatchesStored(draft));
+    }
+
+    [Fact]
     public async Task Save_BlankCoordinates_AreSentAsAbsent()
     {
         var (p, core) = Make("t.hall", new FakeRoomClient().AddRoom("t.hall", "t", 1, 1, 0));
@@ -192,7 +278,7 @@ public class RoomEditPresenterTests
         Assert.False(props.Single(x => x.Name == "GenMap").SetMethod?.IsPublic ?? false);
         Assert.False(props.Single(x => x.Name == "GenTerrain").SetMethod?.IsPublic ?? false);
         Assert.DoesNotContain(props, x => x.Name is "Rev" or "Password" or "Items");
-        Assert.Equal(new[] { "Area", "BehaviorEdits", "ConfirmDangling", "Exits", "Features", "Long", "NewArea", "NewLocalKey", "Notice", "Short", "X", "Y", "Z" },
+        Assert.Equal(new[] { "Area", "BehaviorEdits", "ConfirmDangling", "Exits", "Features", "Long", "NewArea", "NewLocalKey", "NightDescription", "Notice", "Outside", "Short", "SunriseMessage", "SunsetMessage", "X", "Y", "Z" },
             props.Where(x => x.SetMethod?.IsPublic == true).Select(x => x.Name).OrderBy(x => x).ToArray());
     }
 

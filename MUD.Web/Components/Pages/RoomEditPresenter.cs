@@ -47,6 +47,10 @@ public sealed class RoomEditPresenter
 
     public string? Short { get; set; }
     public string? Long { get; set; }
+    public string? NightDescription { get; set; }
+    public bool Outside { get; set; }
+    public string? SunsetMessage { get; set; }
+    public string? SunriseMessage { get; set; }
     public string? Area { get; set; }
     public int? X { get; set; }
     public int? Y { get; set; }
@@ -138,6 +142,11 @@ public sealed class RoomEditPresenter
                 LongDescription = Long ?? string.Empty,
                 Area = Area ?? string.Empty,
                 ConfirmDangling = ConfirmDangling,
+                // Always sent, so presence is set: the form shows these fields, so what it holds is what is saved.
+                NightDescription = (NightDescription ?? string.Empty).Trim(),
+                Outside = Outside,
+                SunsetMessage = (SunsetMessage ?? string.Empty).Trim(),
+                SunriseMessage = (SunriseMessage ?? string.Empty).Trim(),
             };
             if (X.HasValue) { request.X = X.Value; }
             if (Y.HasValue) { request.Y = Y.Value; }
@@ -320,6 +329,11 @@ public sealed class RoomEditPresenter
         DraftOffer = null;
         if (d == null) { return; }
         Short = d.Short; Long = d.Long;
+        // A draft from before these fields existed has them null: the stored values stay.
+        if (d.Outside != null) { Outside = d.Outside.Value; }
+        if (d.NightDescription != null) { NightDescription = d.NightDescription; }
+        if (d.SunsetMessage != null) { SunsetMessage = d.SunsetMessage; }
+        if (d.SunriseMessage != null) { SunriseMessage = d.SunriseMessage; }
         X = d.X; Y = d.Y; Z = d.Z;
         ConfirmDangling = d.ConfirmDangling;
         Exits = (d.Exits ?? new()).Where(e => e != null).Take(MaxFormExits).ToList();
@@ -561,6 +575,7 @@ public sealed class RoomEditPresenter
         {
             Short = (f.Short ?? string.Empty).Trim(),
             Long = (f.Long ?? string.Empty).Trim(),
+            NightDescription = (f.NightDescription ?? string.Empty).Trim(),
             RoomLine = (f.RoomLine ?? string.Empty).Trim(),
         };
         feature.Handles.AddRange(SplitWords(f.Handles));
@@ -623,6 +638,10 @@ public sealed class RoomEditPresenter
         GenTerrain = room.Gen?.Terrain;
         Short = room.ShortDescription;
         Long = room.LongDescription;
+        NightDescription = room.NightDescription;
+        Outside = room.Outside;
+        SunsetMessage = room.SunsetMessage;
+        SunriseMessage = room.SunriseMessage;
         Area = room.Area;
         X = room.HasX ? room.X : null;
         Y = room.HasY ? room.Y : null;
@@ -631,7 +650,7 @@ public sealed class RoomEditPresenter
         Exits = room.Exits.Select(e => new ExitInput { Dir = e.Name, To = e.To }).ToList();
         Features = room.Features.Select(f => new FeatureInput
         {
-            Short = f.Short, Long = f.Long, RoomLine = f.RoomLine,
+            Short = f.Short, Long = f.Long, NightDescription = f.NightDescription, RoomLine = f.RoomLine,
             Handles = string.Join(", ", f.Handles), Adjectives = string.Join(", ", f.Adjectives), Plurals = string.Join(", ", f.Plurals),
         }).ToList();
     }
@@ -702,6 +721,7 @@ public class FeatureInput
 {
     public string? Short { get; set; }
     public string? Long { get; set; }
+    public string? NightDescription { get; set; }
     public string? RoomLine { get; set; }
     public string? Handles { get; set; }
     public string? Adjectives { get; set; }

@@ -9,5 +9,7 @@ namespace MUD.Core.Events
         public const string ItemUsed = "item.used";
         public const string CommandEntered = "command.entered";
         public const string Heartbeat = "heartbeat";
+        // The sun crossed the horizon. No parties; payload "crossing" is "sunrise" or "sunset". Reaches observers only.
+        public const string SunCrossing = "world.sun";
     }
 }

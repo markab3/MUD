@@ -154,6 +154,10 @@ namespace MUD.Core.Import
                 FullKey = id,
                 Short = Str(doc, "ShortDescription"),
                 Long = Str(doc, "LongDescription"),
+                NightDescription = NullIfEmpty(Str(doc, "NightDescription")),
+                Outside = doc.GetValue("Outside", BsonNull.Value) == BsonBoolean.True,
+                SunsetMessage = NullIfEmpty(Str(doc, "SunsetMessage")),
+                SunriseMessage = NullIfEmpty(Str(doc, "SunriseMessage")),
                 Handles = StrList(doc, "Handles", ctx, errors),
                 Adjectives = StrList(doc, "Adjectives", ctx, errors),
                 Plurals = StrList(doc, "Plurals", ctx, errors),
@@ -183,6 +187,7 @@ namespace MUD.Core.Import
                 {
                     Short = Str(featureDoc, "ShortDescription"),
                     Long = Str(featureDoc, "LongDescription"),
+                    NightDescription = NullIfEmpty(Str(featureDoc, "NightDescription")),
                     RoomLine = NullIfEmpty(Str(featureDoc, "RoomLine")),
                     Handles = StrList(featureDoc, "Handles", fctx, errors),
                     Adjectives = StrList(featureDoc, "Adjectives", fctx, errors),
@@ -366,6 +371,10 @@ namespace MUD.Core.Import
             sb.Append("  - key: ").Append(Scalar(room.LocalKey)).Append('\n');
             sb.Append(body).Append("short: ").Append(Quote(room.Short)).Append('\n');
             WriteText(sb, body, "long", room.Long);
+            if (room.NightDescription != null) { WriteText(sb, body, "nightDescription", room.NightDescription); }
+            if (room.Outside) { sb.Append(body).Append("outside: true\n"); }
+            if (room.SunsetMessage != null) { WriteText(sb, body, "sunsetMessage", room.SunsetMessage); }
+            if (room.SunriseMessage != null) { WriteText(sb, body, "sunriseMessage", room.SunriseMessage); }
             WriteList(sb, body, "handles", room.Handles);
             WriteList(sb, body, "adjectives", room.Adjectives);
             WriteList(sb, body, "plurals", room.Plurals);
@@ -457,6 +466,7 @@ namespace MUD.Core.Import
             {
                 sb.Append(indent).Append("  - short: ").Append(Quote(feature.Short)).Append('\n');
                 WriteText(sb, item, "long", feature.Long);
+                if (feature.NightDescription != null) { WriteText(sb, item, "nightDescription", feature.NightDescription); }
                 if (feature.RoomLine != null) { WriteText(sb, item, "room_line", feature.RoomLine); }
                 WriteList(sb, item, "handles", feature.Handles);
                 WriteList(sb, item, "adjectives", feature.Adjectives);

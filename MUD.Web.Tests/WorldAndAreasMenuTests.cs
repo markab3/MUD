@@ -451,6 +451,51 @@ public class WorldRenameTests
     }
 
     [Fact]
+    public async Task RoomEdit_RendersTheOutsideCheckboxTheNightTextsAndTheMessagesInTheRoomSection()
+    {
+        var core = new FakeCore().AddRoom("t.hall");
+        var stored = core.Room.Rooms["t.hall"];
+        stored.Outside = true; stored.NightDescription = "A dark hall."; stored.SunsetMessage = "Dusk."; stored.SunriseMessage = "Dawn.";
+        stored.Features.Add(new RoomFeature { Short = "a table", Long = "A table.", NightDescription = "A dim table." });
+        await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
+        var html = await page.Html();
+        Assert.Contains("id=\"re-outside\" type=\"checkbox\" checked", html);
+        Assert.Contains("> Outside</label>", html);
+        Assert.Contains("Open to the sky: affected by day and night.", html);
+        Assert.Contains("A dark hall.</textarea>", html);
+        Assert.Contains("value=\"Dusk.\"", html);
+        Assert.Contains("value=\"Dawn.\"", html);
+        Assert.Contains("A dim table.</textarea>", html);
+        // With the Basics fields, before the Exits section.
+        Assert.True(html.IndexOf("id=\"re-outside\"", StringComparison.Ordinal) < html.IndexOf("id=\"re-exits-h\"", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("id=\"re-outside\"", StringComparison.Ordinal) > html.IndexOf("id=\"re-basics-h\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RoomEdit_RendersTheCheckboxUnchecked_ForAnIndoorRoom()
+    {
+        var core = new FakeCore().AddRoom("t.hall");
+        await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
+        var html = await page.Html();
+        Assert.Contains("id=\"re-outside\"", html);
+        Assert.DoesNotContain("id=\"re-outside\" type=\"checkbox\" checked", html);
+    }
+
+    [Fact]
+    public async Task RoomEdit_Saving_SendsTheValuesTheFormHolds()
+    {
+        var core = new FakeCore().AddRoom("t.hall");
+        await using var page = await Harness.Page<RoomEdit>.OpenAsync(core, new Dictionary<string, object?> { ["Key"] = "t.hall" });
+        var presenter = page.Presenter<RoomEditPresenter>();
+        presenter.Outside = true;
+        presenter.NightDescription = "A dark hall.";
+        await page.Invoke("SaveAsync");
+        var sent = Assert.Single(core.Room.RoomUpdates);
+        Assert.True(sent.Outside);
+        Assert.Equal("A dark hall.", sent.NightDescription);
+    }
+
+    [Fact]
     public async Task RoomEdit_SaysSeedMap_ForTheGeneratorsMapFile()
     {
         var core = new FakeCore().AddRoom("t.hall");
