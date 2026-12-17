@@ -26,6 +26,17 @@ namespace MUD.Core.Import
 
         public string Long { get; set; }
 
+        // The room's night text; null when it has none. Same rules as Long.
+        public string NightDescription { get; set; }
+
+        // Open to the sky (file key 'outside'). False when absent.
+        public bool Outside { get; set; }
+
+        // Own sunset and sunrise texts (file keys 'sunsetMessage', 'sunriseMessage'); null means the default.
+        public string SunsetMessage { get; set; }
+
+        public string SunriseMessage { get; set; }
+
         public List<string> Handles { get; set; } = new List<string>();
 
         public List<string> Adjectives { get; set; } = new List<string>();
@@ -78,6 +89,9 @@ namespace MUD.Core.Import
         public string Short { get; set; }
 
         public string Long { get; set; }
+
+        // The feature's night look text; null when it has none.
+        public string NightDescription { get; set; }
 
         // Text appended to the room description. Null when the feature adds nothing.
         public string RoomLine { get; set; }

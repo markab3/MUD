@@ -49,6 +49,16 @@ else
                 <input id="re-short" value="@p.Short" @onchange="e => Edit(() => p.Short = e.Value?.ToString())" maxlength="100" required /></div>
             <div class="mud-field"><label for="re-long">Long description</label>
                 <textarea id="re-long" value="@p.Long" @onchange="e => Edit(() => p.Long = e.Value?.ToString())" maxlength="4000" rows="8" required></textarea></div>
+            <div class="mud-field"><label for="re-night">Night description (optional)</label>
+                <textarea id="re-night" value="@p.NightDescription" @onchange="e => Edit(() => p.NightDescription = e.Value?.ToString())" maxlength="4000" rows="8" aria-describedby="re-night-hint"></textarea>
+                <span class="mud-hint" id="re-night-hint">Shown instead of the long description at night. Leave empty to use the long description.</span></div>
+            <div class="mud-check"><label><input id="re-outside" type="checkbox" checked="@p.Outside" aria-describedby="re-outside-hint" @onchange="e => Edit(() => p.Outside = (bool)(e.Value ?? false))" /> Outside</label>
+                <span class="mud-hint" id="re-outside-hint">Open to the sky: affected by day and night.</span></div>
+            <div class="mud-field"><label for="re-sunset">Sunset message (optional)</label>
+                <input id="re-sunset" value="@p.SunsetMessage" @onchange="e => Edit(() => p.SunsetMessage = e.Value?.ToString())" maxlength="4000" aria-describedby="re-sun-hint" /></div>
+            <div class="mud-field"><label for="re-sunrise">Sunrise message (optional)</label>
+                <input id="re-sunrise" value="@p.SunriseMessage" @onchange="e => Edit(() => p.SunriseMessage = e.Value?.ToString())" maxlength="4000" aria-describedby="re-sun-hint" />
+                <span class="mud-hint" id="re-sun-hint">Told to players in this room when the sun sets or rises. Leave empty for the default text. Only used when the room is Outside.</span></div>
             <div class="mud-field"><label for="re-area">Area</label>
                 <output id="re-area" class="mud-static">@p.AreaText(p.Area)</output>
                 <span class="mud-hint">(fixed by the room key; rooms cannot be renamed)</span></div>
@@ -98,6 +108,9 @@ else
                         <div class="mud-field"><label for="re-f@(index)-long">Look text (shown when a player looks at it)</label>
                             <textarea id="re-f@(index)-long" value="@f.Long" @onchange="e => Edit(() => f.Long = e.Value?.ToString())" maxlength="4000" rows="4" aria-describedby="re-f@(index)-long-hint"></textarea>
                             <span class="mud-hint" id="re-f@(index)-long-hint">This is the one text players see for "look" at this feature. The room line below is the separate sentence added to the room description.</span></div>
+                        <div class="mud-field"><label for="re-f@(index)-night">Night look text (optional)</label>
+                            <textarea id="re-f@(index)-night" value="@f.NightDescription" @onchange="e => Edit(() => f.NightDescription = e.Value?.ToString())" maxlength="4000" rows="4"></textarea>
+                            <span class="mud-hint">Shown instead of the look text at night. Leave empty to use the look text.</span></div>
                         <div class="mud-field"><label for="re-f@(index)-line">Room line (optional)</label>
                             <input id="re-f@(index)-line" value="@f.RoomLine" @onchange="e => Edit(() => f.RoomLine = e.Value?.ToString())" maxlength="4000" /></div>
                         <div class="mud-field"><label for="re-f@(index)-handles">Handles (comma or space separated)</label>

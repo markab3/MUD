@@ -919,6 +919,22 @@ absent skill in `Skill.All` order, its name and a full-width `.mud-btn.mud-btn-b
 references only `MUD.Data`. Tests: `PlayerSkillsTests`. Not verified here: the layout at 360px and the touch targets in a real browser (none in the run); a
 submitted Invalid page rendered through the real component (the string renderer cannot submit), which is guarded in the source and in the presenter.
 
+## Appendix M. World clock fields on the room edit page (card t_d74a4942)
+
+`RoomEdit.razor`, in the open *Basics* section (inside the form, so the pinned Save sends them; no Cancel), after the long description: a
+`Night description (optional)` textarea (`#re-night`, 4000, hint "Shown instead of the long description at night. Leave empty to use the long
+description."), the checkbox `#re-outside` labelled `Outside` with the hint `Open to the sky: affected by day and night.` (the shared `.mud-check`,
+44px line, hint linked by `aria-describedby`), and the text fields `Sunset message (optional)` (`#re-sunset`) and `Sunrise message (optional)`
+(`#re-sunrise`) with one hint saying the default text is used when empty and that they apply to Outside rooms. Each feature row has a
+`Night look text (optional)` textarea (`#re-f<i>-night`) after its look text. No new class or colour: `.mud-field`, `.mud-check` and `.mud-hint`
+already give full width, 44px targets and no horizontal scroll at 360px.
+
+`RoomEditPresenter` has `NightDescription`, `Outside`, `SunsetMessage`, `SunriseMessage` (and `FeatureInput.NightDescription`); the save sends all four
+every time (trimmed; empty clears) and core judges them. The draft (`RoomEditDraft`) keeps them as nullable: a draft saved before these fields
+existed restores without touching them. The public-setter list in `ThePresenter_HasNoSetterForTheKey_AndNoRevisionOrPasswordState` gained the four
+names. Tests: `RoomEditPresenterTests` (load, save, clear, drafts) and `RoomEdit_Renders*`/`RoomEdit_Saving*` in `WorldAndAreasMenuTests`. Not verified:
+the layout at 360px and the touch targets in a real browser (none in the run).
+
 ## Appendix I. Wound type damage type as built (card t_46fa41ca)
 
 `WoundTypeEdit` has a **Damage type** text field (`#wt-damagetype`, a `.mud-field` input in the open *Wound type* section, `maxlength` 30, required, no autocapitalize, with a hint) between the name and the duration; it is a plain string and not a select, because the owner said to keep the damage type a string for now. The presenter (`WoundTypeEditPresenter.DamageType`) loads it from `GetWoundType`, trims it and sends it as `damage_type`; core lowercases and validates it and its field message (`The damage type is required.`, `... at most 30 characters.`, `... may only use letters, digits and underscores.`) is listed above the form like the other field messages. `WoundTypeList` shows `Damage type` on each card (`-` when a stored type has none) and the live filter (`#wt-filter`, hint "(matches the id, the name and the damage type)") matches it too. No new control, colour or CSS: the field uses `.mud-field` and the shared input rule, so the 44px targets (`--mud-hit`) and the 360px rule (`.mud-field` is full width and a column) hold by the shared classes. Tests: `WoundTypeWebTests` (`DamageType_*`: list card and live filter, edit field and value, save trimmed, core's sentence shown, phone-rule source guards). Not verified here: the layout at 360px and the touch targets in a real browser (none in the run).

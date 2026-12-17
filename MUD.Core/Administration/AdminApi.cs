@@ -273,6 +273,8 @@ namespace MUD.Core.Administration
             if (live == null) { return RoomReply(AdminResult.NotFound); }
 
             AdminRoomValidator.Result checkedRoom = AdminRoomValidator.Validate(key, request.ShortDescription, request.LongDescription, request.Area, request.Exits, RoomExists);
+            AdminRoomValidator.CheckNightAndSun(checkedRoom, request.HasNightDescription ? request.NightDescription : null,
+                request.HasSunsetMessage ? request.SunsetMessage : null, request.HasSunriseMessage ? request.SunriseMessage : null);
             // Features are touched only when the caller says it sent them (features_present); an older caller leaves them alone.
             List<RoomFeature> newFeatures = null;
             if (request.FeaturesPresent)
@@ -297,6 +299,15 @@ namespace MUD.Core.Administration
             var rows = new List<AuditChange>();
             DiffText(rows, set, "ShortDescription", live.ShortDescription, checkedRoom.Short);
             DiffText(rows, set, "LongDescription", live.LongDescription, checkedRoom.Long);
+            // The sun and night fields change only when the request sent them.
+            if (checkedRoom.NightDescription != null) { DiffOptionalText(rows, set, "NightDescription", live.NightDescription, checkedRoom.NightDescription); }
+            if (checkedRoom.SunsetMessage != null) { DiffOptionalText(rows, set, "SunsetMessage", live.SunsetMessage, checkedRoom.SunsetMessage); }
+            if (checkedRoom.SunriseMessage != null) { DiffOptionalText(rows, set, "SunriseMessage", live.SunriseMessage, checkedRoom.SunriseMessage); }
+            if (request.HasOutside && request.Outside != live.Outside)
+            {
+                set["Outside"] = request.Outside;
+                rows.Add(new AuditChange("Outside", live.Outside, request.Outside));
+            }
             DiffText(rows, set, "Area", live.Area ?? string.Empty, checkedRoom.Area);
             DiffNumber(rows, set, "X", live.X, x);
             DiffNumber(rows, set, "Y", live.Y, y);
@@ -340,6 +351,10 @@ namespace MUD.Core.Administration
             {
                 live.ShortDescription = checkedRoom.Short;
                 live.LongDescription = checkedRoom.Long;
+                if (checkedRoom.NightDescription != null) { live.NightDescription = checkedRoom.NightDescription.Length == 0 ? null : checkedRoom.NightDescription; }
+                if (checkedRoom.SunsetMessage != null) { live.SunsetMessage = checkedRoom.SunsetMessage.Length == 0 ? null : checkedRoom.SunsetMessage; }
+                if (checkedRoom.SunriseMessage != null) { live.SunriseMessage = checkedRoom.SunriseMessage.Length == 0 ? null : checkedRoom.SunriseMessage; }
+                if (request.HasOutside) { live.Outside = request.Outside; }
                 live.Area = checkedRoom.Area;
                 live.X = x;
                 live.Y = y;
@@ -383,6 +398,8 @@ namespace MUD.Core.Administration
         {
             string key = (request.Key ?? string.Empty).Trim();
             AdminRoomValidator.Result checkedRoom = AdminRoomValidator.Validate(key, request.ShortDescription, request.LongDescription, request.Area, request.Exits, RoomExists);
+            AdminRoomValidator.CheckNightAndSun(checkedRoom, request.HasNightDescription ? request.NightDescription : null,
+                request.HasSunsetMessage ? request.SunsetMessage : null, request.HasSunriseMessage ? request.SunriseMessage : null);
             var errors = checkedRoom.Errors.ToList();
             if (key.IndexOf('.') < 0)
             {
@@ -411,6 +428,10 @@ namespace MUD.Core.Administration
                 Id = key,
                 ShortDescription = checkedRoom.Short,
                 LongDescription = checkedRoom.Long,
+                NightDescription = string.IsNullOrEmpty(checkedRoom.NightDescription) ? null : checkedRoom.NightDescription,
+                SunsetMessage = string.IsNullOrEmpty(checkedRoom.SunsetMessage) ? null : checkedRoom.SunsetMessage,
+                SunriseMessage = string.IsNullOrEmpty(checkedRoom.SunriseMessage) ? null : checkedRoom.SunriseMessage,
+                Outside = request.HasOutside && request.Outside,
                 Area = checkedRoom.Area,
                 X = x,
                 Y = y,
@@ -522,6 +543,10 @@ namespace MUD.Core.Administration
                 Id = newKey,
                 ShortDescription = old.ShortDescription,
                 LongDescription = old.LongDescription,
+                NightDescription = old.NightDescription,
+                Outside = old.Outside,
+                SunsetMessage = old.SunsetMessage,
+                SunriseMessage = old.SunriseMessage,
                 Plurals = old.Plurals,
                 Adjectives = old.Adjectives,
                 Handles = old.Handles,
@@ -1220,6 +1245,7 @@ namespace MUD.Core.Administration
             {
                 Short = feature.ShortDescription ?? string.Empty,
                 Long = feature.LongDescription ?? string.Empty,
+                NightDescription = feature.NightDescription ?? string.Empty,
                 RoomLine = feature.RoomLine ?? string.Empty
             };
             detail.Handles.AddRange((feature.Handles ?? new List<string>()).Where(w => w != null));
@@ -1236,6 +1262,7 @@ namespace MUD.Core.Administration
             {
                 { "Short", f.Short },
                 { "Long", f.Long },
+                { "NightDescription", f.NightDescription ?? string.Empty },
                 { "RoomLine", string.IsNullOrEmpty(f.RoomLine) ? (BsonValue)BsonNull.Value : f.RoomLine },
                 { "Handles", new BsonArray(f.Handles) },
                 { "Adjectives", new BsonArray(f.Adjectives) },
@@ -1259,6 +1286,7 @@ namespace MUD.Core.Administration
                 BsonDocument doc = existing != null ? existing.ToBsonDocument() : new Feature { Id = room.Id + "#" + feature.Short.ToLowerInvariant() }.ToBsonDocument();
                 doc["ShortDescription"] = feature.Short;
                 doc["LongDescription"] = feature.Long;
+                doc["NightDescription"] = string.IsNullOrEmpty(feature.NightDescription) ? (BsonValue)BsonNull.Value : feature.NightDescription;
                 doc["RoomLine"] = string.IsNullOrEmpty(feature.RoomLine) ? (BsonValue)BsonNull.Value : feature.RoomLine;
                 doc["Handles"] = new BsonArray(feature.Handles);
                 doc["Adjectives"] = new BsonArray(feature.Adjectives);
@@ -1279,6 +1307,7 @@ namespace MUD.Core.Administration
                 Feature live = MatchingFeature(room, feature.Short) ?? new Feature { Id = room.Id + "#" + feature.Short.ToLowerInvariant() };
                 live.ShortDescription = feature.Short;
                 live.LongDescription = feature.Long;
+                live.NightDescription = string.IsNullOrEmpty(feature.NightDescription) ? null : feature.NightDescription;
                 live.RoomLine = string.IsNullOrEmpty(feature.RoomLine) ? null : feature.RoomLine;
                 live.Handles = feature.Handles.ToList();
                 live.Adjectives = feature.Adjectives.ToList();
@@ -1490,7 +1519,11 @@ namespace MUD.Core.Administration
                 Key = room.Id ?? string.Empty,
                 ShortDescription = room.ShortDescription ?? string.Empty,
                 LongDescription = room.LongDescription ?? string.Empty,
-                Area = room.Area ?? string.Empty
+                Area = room.Area ?? string.Empty,
+                NightDescription = room.NightDescription ?? string.Empty,
+                Outside = room.Outside,
+                SunsetMessage = room.SunsetMessage ?? string.Empty,
+                SunriseMessage = room.SunriseMessage ?? string.Empty
             };
             if (room.X.HasValue) { detail.X = room.X.Value; }
             if (room.Y.HasValue) { detail.Y = room.Y.Value; }
@@ -1525,7 +1558,11 @@ namespace MUD.Core.Administration
                 Key = document["_id"].ToString(),
                 ShortDescription = Text(document, "ShortDescription") ?? string.Empty,
                 LongDescription = Text(document, "LongDescription") ?? string.Empty,
-                Area = Text(document, "Area") ?? string.Empty
+                Area = Text(document, "Area") ?? string.Empty,
+                NightDescription = Text(document, "NightDescription") ?? string.Empty,
+                Outside = document.GetValue("Outside", BsonNull.Value) == BsonBoolean.True,
+                SunsetMessage = Text(document, "SunsetMessage") ?? string.Empty,
+                SunriseMessage = Text(document, "SunriseMessage") ?? string.Empty
             };
             int? number = Number(document, "X");
             if (number.HasValue) { detail.X = number.Value; }
@@ -1555,6 +1592,7 @@ namespace MUD.Core.Administration
                     {
                         Short = Text(f, "ShortDescription") ?? string.Empty,
                         Long = Text(f, "LongDescription") ?? string.Empty,
+                        NightDescription = Text(f, "NightDescription") ?? string.Empty,
                         RoomLine = Text(f, "RoomLine") ?? string.Empty
                     };
                     feature.Handles.AddRange(Words(f, "Handles"));

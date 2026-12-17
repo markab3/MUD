@@ -691,6 +691,22 @@ Logic: `MUD.Core/Administration/AdminApi.Generation.cs` over `MUD.Core/Generatio
 - **`ListTerrainColors(TokenRequest) -> TerrainColorsReply`** (creator or admin, read-only, no audit): legend colours for the website map view. One `TerrainColor {map, terrain, color}` per map file under `<content>/maps/*.map.yaml` and terrain whose legend entry has a valid `color: "#RRGGBB"` (upper case in the reply; the first colour of a terrain wins). The map name is the file name without `.map.yaml`, i.e. what `RoomGen.map` records. Read from the legend only (`MapGenerator.ReadLegendColors`), so a map with other errors still gives its colours; files that are not YAML maps give nothing. Empty when no content directory is configured. The colour never reaches room data.
 - Not verified against a real MongoDB (none in the authoring sandbox); tests use in-memory fakes.
 
+### World clock fields (card t_d74a4942, specs/WORLD_CLOCK.md)
+
+Additive in `contracts/mud/admin.proto`; nothing existing changes.
+
+- `RoomDetail` gains `night_description` (13), `outside` (14), `sunset_message` (15), `sunrise_message` (16); empty text means unset.
+  `RoomFeature` gains `night_description` (10). `GetRoom`, `ListRooms` and every reply carry them.
+- `RoomEditRequest` gains `optional night_description` (15), `optional outside` (16), `optional sunset_message` (17), `optional sunrise_message`
+  (18). Each is applied only when the caller sent it (proto3 field presence): a caller that predates them leaves the stored value alone. An empty
+  text clears; `outside` false clears the flag. `UpdateRoom` writes one audit row per changed field (`NightDescription`, `Outside`, `SunsetMessage`,
+  `SunriseMessage`) and the live room changes at once. `CreateRoom` takes them too. The website always sends all four.
+- `RoomFeature.night_description` travels with the feature list (`features_present`); empty clears it. A matched feature keeps its other stored data.
+- Validation: the night description uses `RoomRules.CheckLong` when not empty (field `NightDescription`, a feature's `Features[i].NightDescription`
+  with `CheckFeatureLong`), the sun messages `CheckFeatureOptionalText` (fields `SunsetMessage`, `SunriseMessage`), all after the normal text
+  normalisation. The audit row for the Features list is the existing `Features` row.
+- Not verified against a real MongoDB; tests use in-memory fakes.
+
 ### `BehaviorEntry.source_file` (card t_30857e54)
 
 `string source_file = 16` on `BehaviorEntry`: the file that declares the behavior, relative to the repository root with `/` separators (`MUD.Core/Behaviors/Livings/BleedingBehavior.cs`). Optional and additive (a client built before it ignores it, an entry from an older module leaves it empty); empty for dormant entries; capped at 200 characters; core only forwards a module's value when it is a plain relative path. Captured at build time (see `specs/BEHAVIOR_CATALOGUE.md` "Source file"), never typed by hand.

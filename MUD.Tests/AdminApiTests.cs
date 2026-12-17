@@ -1407,6 +1407,136 @@ namespace MUD.Tests
             return request;
         }
 
+        // ---- the world clock fields: outside, night description, sunset and sunrise texts ----
+
+        [Fact]
+        public void TheRoomRecordCarriesTheOutsideFlagTheNightTextsAndTheMessages()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            Room hall = f.Rooms.Cache["t.hall"];
+            hall.Outside = true;
+            hall.NightDescription = "A dark hall.";
+            hall.SunsetMessage = "Dusk.";
+            hall.SunriseMessage = "Dawn.";
+            hall.Features.Add(new Feature { Id = "t.hall#a table", ShortDescription = "a table", LongDescription = "A table.", NightDescription = "A dim table." });
+            string token = f.Login("cris");
+            RoomDetail got = f.Api.GetRoom(new GetRoomRequest { Token = token, Key = "t.hall" }).Room;
+            Assert.True(got.Outside);
+            Assert.Equal("A dark hall.", got.NightDescription);
+            Assert.Equal("Dusk.", got.SunsetMessage);
+            Assert.Equal("Dawn.", got.SunriseMessage);
+            Assert.Equal("A dim table.", got.Features.Single().NightDescription);
+            Assert.False(f.Api.GetRoom(new GetRoomRequest { Token = token, Key = "t.start" }).Room.Outside);
+        }
+
+        [Fact]
+        public void UpdatingARoomSetsAndClearsTheFlagAndTheTexts_StoredAndLive_WithOneAuditRowEach()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomEditRequest edit = WithFeatures(f, token);
+            edit.FeaturesPresent = false;
+            edit.Outside = true;
+            edit.NightDescription = "A dark hall.";
+            edit.SunsetMessage = "Dusk.";
+            edit.SunriseMessage = "Dawn.";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateRoom(edit).Result);
+
+            Room live = f.Rooms.Cache["t.hall"];
+            Assert.True(live.Outside);
+            Assert.Equal("A dark hall.", live.NightDescription);
+            Assert.Equal("Dusk.", live.SunsetMessage);
+            Assert.Equal("Dawn.", live.SunriseMessage);
+            Assert.True(f.Rooms.Stored["t.hall"]["Outside"].AsBoolean);
+            Assert.Equal("A dark hall.", f.Rooms.Stored["t.hall"]["NightDescription"].AsString);
+            Assert.Equal(new[] { "NightDescription", "Outside", "SunriseMessage", "SunsetMessage" }, f.Audit.Rows.Select(r => r.Field).OrderBy(x => x).ToArray());
+
+            // Empty clears the three texts, false clears the flag.
+            RoomEditRequest clear = WithFeatures(f, token);
+            clear.FeaturesPresent = false;
+            clear.Outside = false;
+            clear.NightDescription = "";
+            clear.SunsetMessage = "";
+            clear.SunriseMessage = "";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateRoom(clear).Result);
+            Assert.False(live.Outside);
+            Assert.Null(live.NightDescription);
+            Assert.Null(live.SunsetMessage);
+            Assert.Null(live.SunriseMessage);
+            Assert.True(f.Rooms.Stored["t.hall"]["NightDescription"].IsBsonNull);
+        }
+
+        [Fact]
+        public void ACallerThatDoesNotSendTheNewFieldsLeavesThemAlone()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            Room hall = f.Rooms.Cache["t.hall"];
+            hall.Outside = true;
+            hall.NightDescription = "A dark hall.";
+            hall.SunsetMessage = "Dusk.";
+            string token = f.Login("cris");
+            RoomEditRequest edit = WithFeatures(f, token);
+            edit.ShortDescription = "a new short";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateRoom(edit).Result);
+            Assert.True(hall.Outside);
+            Assert.Equal("A dark hall.", hall.NightDescription);
+            Assert.Equal("Dusk.", hall.SunsetMessage);
+        }
+
+        [Fact]
+        public void ANightDescriptionOverTheLongLimitIsRefusedWithTheLongRuleAndNothingIsChanged()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomEditRequest edit = WithFeatures(f, token);
+            edit.NightDescription = new string('x', RoomRules.MaxLong + 1);
+            RoomEditReply reply = f.Api.UpdateRoom(edit);
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Contains(reply.Errors, e => e.Field == "NightDescription");
+            Assert.Null(f.Rooms.Cache["t.hall"].NightDescription);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void ANewRoomCanBeCreatedOutsideWithNightTexts()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomEditRequest create = Fixture.Edit(token, "t.glade", "a glade", "A glade.", "t");
+            create.Outside = true;
+            create.NightDescription = "A dark glade.";
+            Assert.Equal(AdminResult.Ok, f.Api.CreateRoom(create).Result);
+            Assert.True(f.Rooms.Stored["t.glade"]["Outside"].AsBoolean);
+            Assert.Equal("A dark glade.", f.Rooms.Stored["t.glade"]["NightDescription"].AsString);
+        }
+
+        [Fact]
+        public void AFeaturesNightDescriptionIsSavedStoredAndLive_AndOverTheLimitIsRefused()
+        {
+            var f = new Fixture();
+            f.AddPlayer("Cris", creator: true);
+            string token = f.Login("cris");
+            RoomFeature table = Feat("a table", "A table.", "", "table");
+            table.NightDescription = "A dim table.";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateRoom(WithFeatures(f, token, table)).Result);
+            Assert.Equal("A dim table.", f.Rooms.Cache["t.hall"].Features.Single().NightDescription);
+            Assert.Equal("A dim table.", f.Rooms.Stored["t.hall"]["Features"][0]["NightDescription"].AsString);
+
+            RoomFeature tooLong = Feat("a table", "A table.", "", "table");
+            tooLong.NightDescription = new string('x', RoomRules.MaxLong + 1);
+            RoomEditReply reply = f.Api.UpdateRoom(WithFeatures(f, token, tooLong));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Contains(reply.Errors, e => e.Field == "Features[0].NightDescription");
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateRoom(WithFeatures(f, token, Feat("a table", "A table.", "", "table"))).Result);
+            Assert.Null(f.Rooms.Cache["t.hall"].Features.Single().NightDescription);
+        }
+
         private static Feature LiveFeature(string shortText, string roomLine = null, params string[] handles)
         {
             return new Feature { Id = "t.hall#" + shortText.ToLowerInvariant(), ShortDescription = shortText, LongDescription = "long " + shortText, RoomLine = roomLine, Handles = handles.ToList() };

@@ -276,6 +276,28 @@ and omitting `room_line` clears it. Removing a feature from the file removes it
 from the room on the next import. The creator `export` command writes
 `room_line` only when set, and import -> export -> import is stable.
 
+### 4.6 Outside, night descriptions and sun messages (card t_d74a4942, specs/WORLD_CLOCK.md)
+
+Optional room keys, all omitted when unset (an empty text is the same as omitted):
+
+```
+- key: glade
+  short: "a glade"
+  long: "A sunny glade."
+  nightDescription: "A moonlit glade."     # shown instead of long at night
+  outside: true                            # open to the sky; default false
+  sunsetMessage: "Gold light fades."       # default: The sun slips below the horizon as the day ends.
+  sunriseMessage: "Birds greet the dawn."  # default: The sun rises to the east and begins a new day.
+  features:
+    - short: "a pond"
+      long: "A bright pond."
+      nightDescription: "A black pond."    # optional, shown instead of long at night
+```
+
+`outside` must be `true` or `false`. A night description follows the `long` rules (section 11, 4000 characters). They are definition fields
+(`NightDescription`, `Outside`, `SunsetMessage`, `SunriseMessage` on the room, `NightDescription` on a feature): an import writes the file's value, and
+a file that no longer sets one clears the stored value; a room that never had it is not given the key. The exporter writes them only when set.
+
 **Deprecated alias `detail` (accepted for one more release).** Old area files
 may still carry `detail:` on a feature. The parser accepts it as an alias of
 `long`: a non-empty `detail` WINS and becomes `long` (it is what players have

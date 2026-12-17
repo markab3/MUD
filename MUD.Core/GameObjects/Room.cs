@@ -42,6 +42,34 @@ namespace MUD.Core.GameObjects
         // Area prefix this room belongs to (e.g. "castle"). Definition field.
         public string Area { get; set; }
 
+        // True for a room open to the sky, as opposed to one inside a structure or a cave: day and night reach it. Definition field.
+        // Stored only when true.
+        [BsonIgnoreIfDefault]
+        public bool Outside { get; set; }
+
+        // The long description used at night (the world's night, see WorldClock). Null or empty means the long description is used. Definition field.
+        [BsonIgnoreIfNull]
+        public string NightDescription { get; set; }
+
+        // The message players in this room get when the sun sets or rises. Null or empty means the default text. Definition fields.
+        [BsonIgnoreIfNull]
+        public string SunsetMessage { get; set; }
+
+        [BsonIgnoreIfNull]
+        public string SunriseMessage { get; set; }
+
+        public const string DefaultSunsetMessage = "The sun slips below the horizon as the day ends.";
+
+        public const string DefaultSunriseMessage = "The sun rises to the east and begins a new day.";
+
+        // What players here are told when the sun crosses the horizon: this room's own text, or the default.
+        public string MessageFor(SunCrossing crossing)
+        {
+            string own = crossing == SunCrossing.Sunset ? SunsetMessage : SunriseMessage;
+            if (!string.IsNullOrEmpty(own)) { return own; }
+            return crossing == SunCrossing.Sunset ? DefaultSunsetMessage : DefaultSunriseMessage;
+        }
+
         // Per-area local grid coordinates. Null means "unplaced" (distinct from the origin).
         public int? X { get; set; }
 
@@ -225,6 +253,10 @@ namespace MUD.Core.GameObjects
         {
             ShortDescription = source.ShortDescription;
             LongDescription = source.LongDescription;
+            NightDescription = source.NightDescription;
+            Outside = source.Outside;
+            SunsetMessage = source.SunsetMessage;
+            SunriseMessage = source.SunriseMessage;
             Handles = source.Handles;
             Adjectives = source.Adjectives;
             Plurals = source.Plurals;
@@ -366,7 +398,8 @@ namespace MUD.Core.GameObjects
         private string GetLongDescriptionWithFeatures(Living examiner)
         {
             var parts = new List<string>();
-            if (!string.IsNullOrEmpty(LongDescription)) { parts.Add(LongDescription); }
+            string description = examiner == null || examiner.World == null ? LongDescription : examiner.World.WorldClock.ForTimeOfDay(LongDescription, NightDescription);
+            if (!string.IsNullOrEmpty(description)) { parts.Add(description); }
             if (Features != null)
             {
                 parts.AddRange(Features.Where(f => f != null).Select(f => f.GetRoomLine(examiner)).Where(l => !string.IsNullOrEmpty(l)));

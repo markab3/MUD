@@ -76,6 +76,11 @@ public class FakeRoomClient : IRoomClient
             current.ShortDescription = request.ShortDescription;
             current.LongDescription = request.LongDescription;
             current.Area = request.Area;
+            // What core does: each of these four changes only when the caller sent it.
+            if (request.HasNightDescription) { current.NightDescription = request.NightDescription; }
+            if (request.HasOutside) { current.Outside = request.Outside; }
+            if (request.HasSunsetMessage) { current.SunsetMessage = request.SunsetMessage; }
+            if (request.HasSunriseMessage) { current.SunriseMessage = request.SunriseMessage; }
             current.ClearX(); current.ClearY(); current.ClearZ();
             if (request.HasX) { current.X = request.X; }
             if (request.HasY) { current.Y = request.Y; }

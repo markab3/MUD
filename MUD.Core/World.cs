@@ -104,6 +104,11 @@ namespace MUD.Core
         /// <summary>The time source used by the loop, command timing and autosave. Replaceable for tests.</summary>
         public IClock Clock { get { return _clock ?? SystemClock.Instance; } }
 
+        /// <summary>The game time, derived from Clock (specs/WORLD_CLOCK.md).</summary>
+        public WorldClock WorldClock { get { return _worldClock ?? (_worldClock = new WorldClock(Clock)); } }
+
+        private WorldClock _worldClock;
+
         /// <summary>True once shutdown has begun (game thread); sessions closed from then on end with WorldStopping.</summary>
         public bool IsStopping { get { return _shuttingDown; } }
 
@@ -1027,6 +1032,22 @@ namespace MUD.Core
             return roomRepository.Get(roomId);
         }
 
+        // Tells every player in an outside room that the sun rose or set, and raises world.sun for observers. Nothing for null.
+        private void AnnounceSun(SunCrossing? crossing)
+        {
+            if (crossing == null) { return; }
+            foreach (Player player in Players.ToList())
+            {
+                Room room = player.CurrentLocation;
+                if (room != null && room.Outside) { player.ReceiveMessage(room.MessageFor(crossing.Value)); }
+            }
+            if (Events != null)
+            {
+                Events.EmitAfter(EventNames.SunCrossing, new EventParty[0],
+                    new Dictionary<string, object> { { "crossing", crossing.Value == SunCrossing.Sunset ? "sunset" : "sunrise" } });
+            }
+        }
+
         // Might want this on the living object or whatever is needing a periodic update like this - like for HP regen, etc. Doesn't need to be centralized necessarily.
         private void doHeartbeat(object state)
         {
@@ -1044,6 +1065,8 @@ namespace MUD.Core
                     Console.WriteLine(string.Format("Exception encountered during heartbeat for {0}: {1}", currentPlayer.PlayerName, ex));
                 }
             }
+
+            AnnounceSun(WorldClock.Poll());
 
             // Rooms, NPCs and anything else that carries a heartbeat entry (owner decision D56). Nothing else is visited.
             if (Events != null) { Events.DeliverIndexedHeartbeats(); }

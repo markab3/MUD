@@ -120,7 +120,7 @@ namespace MUD.Core.Import
         private RoomDefinition ParseRoom(YamlMappingNode node, int index, string prefix, int? defaultZ)
         {
             var ctx = string.Format("rooms[{0}]", index);
-            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class" }, ctx);
+            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "nightDescription", "sunsetMessage", "sunriseMessage" }, ctx);
 
             var room = new RoomDefinition();
             room.LocalKey = Scalar(node, "key", ctx, true);
@@ -145,6 +145,17 @@ namespace MUD.Core.Import
                 var problem = MUD.Data.RoomRules.CheckLong(room.Long);
                 if (problem != null) { _errors.Add(ctx + ": " + problem); }
             }
+            room.NightDescription = NullIfEmpty(Text(node, "nightDescription", ctx, false));
+            if (room.NightDescription != null)
+            {
+                var nightProblem = MUD.Data.RoomRules.CheckLong(room.NightDescription);
+                if (nightProblem != null) { _errors.Add(ctx + ": night " + nightProblem); }
+            }
+            room.SunsetMessage = NullIfEmpty(Text(node, "sunsetMessage", ctx, false));
+            room.SunriseMessage = NullIfEmpty(Text(node, "sunriseMessage", ctx, false));
+            var outside = Scalar(node, "outside", ctx, false);
+            if (outside == "true") { room.Outside = true; }
+            else if (outside != null && outside != "false") { _errors.Add(ctx + ": 'outside' must be true or false."); }
             room.Handles = StringList(node, "handles", ctx);
             room.Adjectives = StringList(node, "adjectives", ctx);
             room.Plurals = StringList(node, "plurals", ctx);
@@ -199,7 +210,7 @@ namespace MUD.Core.Import
             {
                 var featureMap = featureNode as YamlMappingNode;
                 if (featureMap == null) { _errors.Add(ctx + ": each feature must be a mapping."); continue; }
-                CheckKeys(featureMap, new[] { "short", "long", "room_line", "detail", "handles", "adjectives", "plurals" }, ctx + ".features");
+                CheckKeys(featureMap, new[] { "short", "long", "room_line", "detail", "handles", "adjectives", "plurals", "nightDescription" }, ctx + ".features");
                 var fctx = ctx + ".features";
                 // `detail` is a deprecated alias of `long` (one look text per feature): a non-empty detail wins, and long is then optional.
                 var detail = NullIfEmpty(Text(featureMap, "detail", fctx, false));
@@ -214,6 +225,7 @@ namespace MUD.Core.Import
                 {
                     Short = shortText,
                     Long = longText,
+                    NightDescription = NullIfEmpty(Text(featureMap, "nightDescription", fctx, false)),
                     RoomLine = NullIfEmpty(Text(featureMap, "room_line", fctx, false)),
                     Handles = StringList(featureMap, "handles", fctx),
                     Adjectives = StringList(featureMap, "adjectives", fctx),

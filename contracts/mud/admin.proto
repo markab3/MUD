@@ -277,6 +277,8 @@ message RoomFeature {
   // Read-only: UpdateRoom keeps the stored values for a matched feature and ignores what a client sends.
   string template_id = 8;
   int32 template_version = 9;
+  // The look text used at night. Empty means the long text is used at night too. Same rules as long.
+  string night_description = 10;
 }
 
 // Generator provenance of a room (RoomDetail.gen); absent for authored rooms.
@@ -300,6 +302,13 @@ message RoomDetail {
   repeated RoomBehavior behaviors = 11;
   // The room's core search component entries in stored order. Read-only: UpdateRoom ignores it and never touches them.
   repeated RoomSearchEntry searches = 12;
+  // The long description used at night. Empty means long_description is used at night too.
+  string night_description = 13;
+  // True for a room open to the sky: day and night reach it and its players get the sunrise and sunset messages.
+  bool outside = 14;
+  // The room's own sunset and sunrise texts. Empty means the default text.
+  string sunset_message = 15;
+  string sunrise_message = 16;
 }
 
 // One behavior entry of a room (BehaviorRef). config_json is the entry's config as compact JSON text; "{}" when there is none, never empty.
@@ -347,6 +356,12 @@ message RoomEditRequest {
   // against the behavior catalogue (an entry sent back as stored is kept without a check) and refuses the whole save on any invalid one.
   bool behaviors_set = 13;
   repeated RoomBehavior behaviors = 14;
+  // Each of these four is applied only when the caller sent it (field presence): a caller that predates them leaves the stored value
+  // alone. An empty text clears night_description, sunset_message or sunrise_message.
+  optional string night_description = 15;
+  optional bool outside = 16;
+  optional string sunset_message = 17;
+  optional string sunrise_message = 18;
 }
 
 message DeleteRoomRequest {

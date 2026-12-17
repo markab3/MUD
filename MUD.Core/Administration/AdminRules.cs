@@ -135,10 +135,12 @@ namespace MUD.Core.Administration
                 {
                     Short = RoomRules.NormalizeText(raw.Short ?? string.Empty),
                     Long = RoomRules.NormalizeText(raw.Long ?? string.Empty),
-                    RoomLine = RoomRules.NormalizeText(raw.RoomLine ?? string.Empty)
+                    RoomLine = RoomRules.NormalizeText(raw.RoomLine ?? string.Empty),
+                    NightDescription = RoomRules.NormalizeText(raw.NightDescription ?? string.Empty)
                 };
                 Report(result, prefix + "Short", RoomRules.CheckFeatureShort(feature.Short));
                 Report(result, prefix + "Long", RoomRules.CheckFeatureLong(feature.Long));
+                if (feature.NightDescription.Length > 0) { Report(result, prefix + "NightDescription", RoomRules.CheckFeatureLong(feature.NightDescription)); }
                 Report(result, prefix + "RoomLine", RoomRules.CheckFeatureOptionalText("Room line", feature.RoomLine));
                 Words(result, prefix + "Handles", "Handle", raw.Handles, feature.Handles);
                 Words(result, prefix + "Adjectives", "Adjective", raw.Adjectives, feature.Adjectives);
@@ -184,6 +186,36 @@ namespace MUD.Core.Administration
             public List<RoomExit> Exits = new List<RoomExit>();
             public List<FieldError> Errors = new List<FieldError>();
             public List<string> Dangling = new List<string>();
+            // Normalised night description and sunset/sunrise texts a request sent; null when it did not send that field, empty to clear it.
+            public string NightDescription;
+            public string SunsetMessage;
+            public string SunriseMessage;
+        }
+
+        /// <summary>
+        /// Checks the optional night description (the long description's rules, when not empty) and the two sun texts (the optional text
+        /// rule). A null argument means the caller did not send the field: it is left null in the result and not checked.
+        /// </summary>
+        public static void CheckNightAndSun(Result result, string night, string sunset, string sunrise)
+        {
+            if (night != null)
+            {
+                result.NightDescription = RoomRules.NormalizeText(night);
+                string problem = result.NightDescription.Length == 0 ? null : RoomRules.CheckLong(result.NightDescription);
+                if (problem != null) { result.Errors.Add(AdminPlayerValidator.Error("NightDescription", "Night " + problem)); }
+            }
+            if (sunset != null)
+            {
+                result.SunsetMessage = RoomRules.NormalizeText(sunset);
+                string problem = RoomRules.CheckFeatureOptionalText("Sunset message", result.SunsetMessage);
+                if (problem != null) { result.Errors.Add(AdminPlayerValidator.Error("SunsetMessage", problem)); }
+            }
+            if (sunrise != null)
+            {
+                result.SunriseMessage = RoomRules.NormalizeText(sunrise);
+                string problem = RoomRules.CheckFeatureOptionalText("Sunrise message", result.SunriseMessage);
+                if (problem != null) { result.Errors.Add(AdminPlayerValidator.Error("SunriseMessage", problem)); }
+            }
         }
 
         /// <summary>exists answers "is there a room with this key". Targets equal to the room's own key always count as existing.</summary>
