@@ -180,6 +180,8 @@ rounded down. The main hand attack of a dual wielder uses the normal (damage + s
 Migration of stored levels: `FightingStylesMigration` (start-up step, delete later): small and one-handed become `single-weapon` (the higher of the two,
 and of an already stored single-weapon level); `two-handed` and `polearm` keep their level; the old keys are dropped.
 
+**Skills in the attack roll (spec, not built).** specs/COMBAT.md "Resolution revision" (owner 2026-12-17/18) makes the attack skill value of this section enter the roll as value / 10, and the defensive skills (dodging, parrying, shields; section 3.1) the defence for the defender's stance (`dodge`, `parry`, `block`), shields scaled by a stored percent factor on the Shield. Until it is built, combat reads no skill (as stated above).
+
 ## 4. Mastery
 
 ### 4.1 The mastery key
