@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "handling", "damage", "uses", "maxUses", "capacity" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "uses", "maxUses", "capacity" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -248,12 +248,10 @@ namespace MUD.Core.Administration
                 }
                 if (entry.Prototype is Weapon)
                 {
-                    string handling = (record.Handling ?? string.Empty).Trim();
                     string damage = (record.Damage ?? string.Empty).Trim();
-                    Add(errors, "Handling", Weapon.Check(1, handling, null));
-                    Add(errors, "Damage", Weapon.Check(1, null, damage));
-                    if (errors.All(e => e.Field != "Hands")) { Add(errors, "Hands", Weapon.Check(record.Hands, null, null)); }
-                    entry.Handling = handling;
+                    Add(errors, "Damage", Weapon.Check(1, false, damage));
+                    if (errors.All(e => e.Field != "Hands")) { Add(errors, "Hands", Weapon.Check(record.Hands, record.Polearm, null)); }
+                    entry.Polearm = record.Polearm;
                     entry.Damage = damage;
                 }
             }
@@ -352,7 +350,7 @@ namespace MUD.Core.Administration
                 ComponentsJson = e.Components == null ? string.Empty : CompactJson(e.Components), Version = e.Version,
             };
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
-            record.Kind = e.Kind ?? string.Empty; record.Handling = e.Handling ?? string.Empty; record.Damage = e.Damage ?? string.Empty;
+            record.Kind = e.Kind ?? string.Empty; record.Polearm = e.Polearm; record.Damage = e.Damage ?? string.Empty;
             record.Uses = e.Uses; record.MaxUses = e.MaxUses; record.Capacity = e.Capacity;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Armor = e.Armor;

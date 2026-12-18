@@ -56,6 +56,7 @@ namespace MUD.Tests
         public BsonDocument FindSummary(string nameKey) { return null; }
         public List<BsonDocument> ListGuildCommandsAndBehaviors() { return new List<BsonDocument>(); }
         public List<BsonDocument> ListStoredItems() { return new List<BsonDocument>(); }
+        public List<BsonDocument> ListStoredSkills() { return new List<BsonDocument>(); }
         public int CountAdmins() { return 0; }
     }
 

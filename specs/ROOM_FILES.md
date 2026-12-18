@@ -358,6 +358,7 @@ For `search` the params correspond to `BasicSearchProperty`:
   properties"). All optional; an absent key means 0 / 0 / false / none. With `template` an absent key takes the template's value and a given
   key wins (as `short` / `long` do). `slots` on an item that is not wearable are dropped. A broken value is a validation error in the same
   style as the other keys. `export` writes a key only when it is not the default, and export then import is stable.
+  A weapon reward also takes `kind: weapon`, `polearm` (`true`/`false`, needs `hands: 2`) and `damage` (specs/ITEM_KINDS.md); `polearm` and `damage` are only for a weapon.
 - `template` takes the place of the inline fields. `short`, `long` and the item property keys may accompany it as overrides; `handles`, `adjectives` and `plurals`
   may not (a validation error), and an inline reward still needs `short` and `long`. `template` must look like a template id
   (area prefix grammar, a dot, a local key `^[a-z0-9_]+$`).

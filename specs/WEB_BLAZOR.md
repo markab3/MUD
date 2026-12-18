@@ -676,11 +676,11 @@ sent, so core stores none of it): Equipment always has `#it-weight`; `#it-hands`
 one of them gives One-handed; a Shield and a Torch are always one hand and show none); `#it-slots` for Armor, Clothing and Knapsack; `#it-capacity` (number
 input, min 1, step 1, required, full width, units of 0.1 oz, with the live hint `#it-capacity-calc` in pounds and ounces like the weight) for Pouch and Knapsack,
 sent as `capacity` and shown in Equipment right after the weight; the Armor section for Armor; the Weapon wounds
-section (with `#it-handling` and `#it-damage`, native selects of the stored skill keys with "Not set") for Weapon. There is no Wearable checkbox: Armor,
+section (with the `#it-polearm` checkbox "Polearm (needs two hands)" and `#it-damage`, a native select of the stored skill keys with "Not set") for Weapon. There is no Wearable checkbox: Armor,
 Clothing and Knapsack are worn; a Pouch is carried, not worn. **Changing the kind of a stored template** keeps the shared fields (descriptions, weight, behaviors) and, when the form still holds fields the
 new kind does not own, shows a plain sentence `p#it-kind-note` ("Saving this template as clothing keeps its weight and descriptions and drops the fields that kind
 does not own: armor value and covered body parts.") before saving; there is no confirmation dialog. Before sending, the presenter applies core's rules and shows
-`Kind: ...`, `Uses: ...`, `Maximum uses: ...`, `Handling: ...`, `Damage: ...`, `Hands: ...`, `Capacity: ...` (a container with no capacity or 0 is refused with "a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing."; the Equipment section opens to show it) next to the fields (a field the kind does not own is not judged);
+`Kind: ...`, `Uses: ...`, `Maximum uses: ...`, `Damage: ...`, `Hands: ...`, `Capacity: ...` (a container with no capacity or 0 is refused with "a pouch or knapsack needs a capacity above 0 (units of 0.1 oz); a capacity of 0 holds nothing."; the Equipment section opens to show it) next to the fields (a field the kind does not own is not judged);
 core's `FieldError`s for the same fields are shown the same way. The list shows the kind as plain text in the card's facts (`Kind`, no badge;
 `ItemTemplateListPresenter.KindText`). Asserted in `ItemTemplateKindTests`, `ItemTemplateEquipmentTests` and `ItemTemplatePageRenderTests`.
 
@@ -698,7 +698,7 @@ Not verified here: the layout at 360px and touch targets in a real browser.
 failure leaves the type selects with only the types already on bands). After Equipment: for the Armor kind, a collapsible
 `<details id="it-armor-section">` "Armor" (open when an armor value or a cover is set or a problem is listed) with `#it-armor` (number, min 0, step 1) and a
 `fieldset#it-covers` of eight `.mud-check` checkboxes `#it-covers-<part>` (spaces become `-`, so `#it-covers-left-arm`). Then, for the Weapon kind only,
-`<details id="it-wounds-section">` "Weapon wounds (N)" (open when it has bands or a problem is listed; it holds `#it-handling` and `#it-damage` above the rows): one `.mud-row-card` per band, fields stacked one per
+`<details id="it-wounds-section">` "Weapon wounds (N)" (open when it has bands or a problem is listed; it holds `#it-polearm` and `#it-damage` above the rows): one `.mud-row-card` per band, fields stacked one per
 line (`.mud-field`: `#it-wound-<n>-part` native select `any` plus the eight parts, `#it-wound-<n>-first` and `-last` number inputs 0..100, `#it-wound-<n>-wound`
 native select of the library), a full width danger button `#it-wound-<n>-remove` and, under the rows, a full width `#it-wound-add`. A row with a problem has
 `.mud-bh-bad` and `p.mud-error#it-wound-<n>-problem`. Before sending, the presenter applies the rules of core (armor whole number 0 or more; each cover one of

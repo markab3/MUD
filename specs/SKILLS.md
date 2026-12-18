@@ -15,7 +15,7 @@ Three separate systems.
    built now: no number was given and there is no list of masteries (section 8).
 2. **SKILLS**: much more general, covering things outside of commands or spells. A skill is just a NUMERICAL LEVEL from 0 on up, with no cap in
    the data (getting a skill over 1000 should be astonishingly rare). Bands in words: up to 300 beginner, 300 to 600 expert, 600 and above a
-   great master. FOR NOW ONLY these combat skills: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm (the defensive skills Dodging, Parrying and Shields were added 2026-12-13, section 3.1). Weapons will use
+   great master. FOR NOW ONLY these combat skills: Piercing, Slashing, Cleaving, Blunt, the fighting styles Unarmed, Single weapon, Dual wielding, Weapon and Shield, Two-handed, Polearm (replacing the size skills Small, One-Handed, Two-Handed, Polearm, 2026-12-17, section 3.7; the defensive skills Dodging, Parrying and Shields were added 2026-12-13, section 3.1). Weapons will use
    some combination of these when fighting, but that is NOT being built now (the attack roll, Fight and Blow are not touched).
 3. **KNOWLEDGE**: things a living KNOWS rather than things it has to practice. The PLAYER object has a list of knowledge items. Each item is
    stored with a GUID identifier and a combination of TAGS and AMOUNTS: for example 10 points of alchemy knowledge from a given source, the source
@@ -47,15 +47,18 @@ Stored keys are **(chosen)** lowercase, with hyphens between words.
 | `slashing` | Slashing |
 | `cleaving` | Cleaving |
 | `blunt` | Blunt |
-| `small` | Small |
-| `one-handed` | One-Handed |
-| `two-handed` | Two-Handed |
+| `unarmed` | Unarmed |
+| `single-weapon` | Single weapon |
+| `dual-wielding` | Dual wielding |
+| `weapon-and-shield` | Weapon and Shield |
+| `two-handed` | Two-handed |
 | `polearm` | Polearm |
 | `dodging` | Dodging |
 | `parrying` | Parrying |
 | `shields` | Shields |
 
-The first eight are the combat skills. The last three, Dodging, Parrying and Shields, are DEFENSIVE skills (owner request 2026-12-13): they
+The first ten are the combat skills: four damage skills and six fighting styles (owner decision 2026-12-17, section 3.7; they replaced the size skills
+Small, One-Handed, Two-Handed and Polearm). The last three, Dodging, Parrying and Shields, are DEFENSIVE skills (owner request 2026-12-13): they
 behave exactly like the others (3.2 to 3.5), but nothing uses them yet (the attack roll, Fight and Blow do not read them). "Defensive" is prose
 only: there is no category type or flag in the code. The list is closed: **(chosen)** a key not in this table is not a skill, and setting or adding to it is refused (nothing changes). The list grows
 only by editing this spec and the code. The display name is the owner's capitalisation from section 1.
@@ -68,7 +71,7 @@ living has no entries (like `guild`), so an NPC or player that never trained any
 
 ```
 { _id: "...", PlayerName: "Brand", ...,
-  skills: { "slashing": 120, "one-handed": 340, "polearm": 5 } }
+  skills: { "slashing": 120, "single-weapon": 340, "polearm": 5 } }
 ```
 
 ### 3.3 Number rules
@@ -118,7 +121,7 @@ the whole snapshot, `skills` included) keeps the edit.
 
 `skills` (`MUD.Core/Commands/Living/SkillsCommand.cs`, a default command, so any living can issue it) shows the issuer's skills. It takes no
 arguments; arguments are ignored, as `score` ignores them. The header names the living as `score` does (a player's name, with the dead mark; a
-living without one, an NPC, by its short description), then one line per skill, all eleven, in the order of 3.1, including those at 0:
+living without one, an NPC, by its short description), then one line per skill, all thirteen, in the order of 3.1, including those at 0:
 
 ```
 Skills for ann
@@ -126,9 +129,11 @@ Skills for ann
   Slashing: 120 (beginner)
   Cleaving: 0 (beginner)
   Blunt: 0 (beginner)
-  Small: 0 (beginner)
-  One-Handed: 340 (expert)
-  Two-Handed: 0 (beginner)
+  Unarmed: 0 (beginner)
+  Single weapon: 340 (expert)
+  Dual wielding: 0 (beginner)
+  Weapon and Shield: 0 (beginner)
+  Two-handed: 0 (beginner)
   Polearm: 950 (great master)
   Dodging: 0 (beginner)
   Parrying: 0 (beginner)
@@ -137,6 +142,43 @@ Skills for ann
 
 The band word is from 3.4, so **(chosen)** level 0 shows `beginner` (the spec puts 0 in the beginner band and gives no other word for it). The
 line layout (two spaces, `Name: level (band)`) is **(chosen)**. Nothing else is shown: no mastery, no knowledge. `score` is unchanged.
+
+### 3.7 Fighting styles and the attack skill value (owner decisions 2026-12-17; card t_174f45a7)
+
+Owner: the weapon size skills became fighting styles, the damage skills stay, and "average the damage type of the weapon with the style being used".
+The style depends on what is held. `MUD.Core.Fighting.HeldFightingStyle` (one per living, nothing stored) decides it at the moment of an attack from the
+living's held items. A held item that is not a weapon (a torch, a wand) is not a weapon for this purpose; a held `Shield` counts for the shield rule.
+
+| Held | Style |
+|---|---|
+| no weapon (nothing, or only non-weapons) | `unarmed` |
+| one weapon needing two hands (`hands` 2) and `polearm` | `polearm` |
+| one weapon needing two hands, not a polearm | `two-handed` |
+| one one-handed weapon and a held shield | `weapon-and-shield` |
+| two weapons | `dual-wielding` |
+| otherwise one weapon | `single-weapon` |
+
+Rule order is the owner's: unarmed, then polearm, two-handed, weapon and shield, dual wielding, single weapon. Two weapons means two held weapon entries
+(one in each hand: a two-handed weapon is one entry, so it never makes two). **(chosen)** A two-handed weapon cannot be held with a shield, so the
+shield rule only meets one-handed weapons. **(chosen)** More than two held weapons cannot happen (two hands); if it did, the style is still dual wielding.
+**(chosen)** Two weapons and a shield cannot be held either, so the table has no combined row.
+
+**Main hand and offhand (chosen reading).** The main hand weapon is the FIRST held weapon in the living's held-items order (the order the items were
+wielded in, which is what attacks used before this card); the offhand weapon is the SECOND held weapon, and exists only for a dual wielder.
+
+**Attack skill value** (`HeldFightingStyle.AttackSkillValue(weapon)`): (the living's level in the weapon's own damage skill + its level in the style skill) / 2,
+a whole number rounded down. The damage skill is the weapon's `damage` field (piercing, slashing, cleaving or blunt); a weapon with no `damage` set
+counts a damage level of 0 **(chosen)**. For an unarmed attack (no weapon given) the damage skill of the innate weapon is used: **(chosen)** there is no
+innate weapon yet, so it counts 0 and the value is the unarmed level / 2. Skills do NOT change the hit roll: Combat does not read this value (deferred in
+specs/COMBAT.md; the owner said skills in the roll come later). The method exists and is tested.
+
+**Offhand attacks (owner revision 2026-12-17).** "Offhand attacks should be made with dual wield skill counting twice instead of once." Reading **(chosen)**:
+for the OFFHAND attack of a dual wielder the style level enters the average twice: (damage skill of the offhand weapon + 2 x dual-wielding level) / 3,
+rounded down. The main hand attack of a dual wielder uses the normal (damage + style) / 2. Each is a separate attack in the combat round
+(specs/COMBAT.md "The tick").
+
+Migration of stored levels: `FightingStylesMigration` (start-up step, delete later): small and one-handed become `single-weapon` (the higher of the two,
+and of an already stored single-weapon level); `two-handed` and `polearm` keep their level; the old keys are dropped.
 
 ## 4. Mastery
 
@@ -254,7 +296,7 @@ Card 4 (knowledge), in `MUD.Core/Knowledge/`: `KnowledgeItem` (a guid and its ta
 - **Gaining**: no way for skill levels, mastery scores or knowledge to be gained in play.
 - **Display of mastery and knowledge**: mastery is shown only for learned commands, in `commands` (4.4); nothing else shows mastery or knowledge; `score` is unchanged. The concierge will ask the owner. (Skills are shown by `skills`, 3.5.)
 - **Granting**: how a living is given knowledge or training. The concierge will ask the owner.
-- **Weapons using skills**: weapons will use some combination of the combat skills when fighting; the attack roll, Fight and Blow are not touched.
+- **Weapons using skills**: the attack skill value exists (3.7) but the attack roll does not read it; the attack roll, Fight and Blow ignore skills.
 - **Books** carrying knowledge by guid.
 - Also not built, by the owner's list: a website page and admin API fields for mastery and knowledge (skill levels have them, 3.6). Not built for skills either: removing a skill from a player, the player list showing skills, a creator command to set them.
 

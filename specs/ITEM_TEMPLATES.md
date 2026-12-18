@@ -154,7 +154,7 @@ owner can change it) is **copy, not live link**: whatever refers to a template g
 
 ## Weapon templates
 
-Owner request 2026-12-12: basic weapon templates in the default area, one for each combination of a handling skill and a damage skill (the
+Owner request 2026-12-12: basic weapon templates in the default area, one for each combination of a weapon shape and a damage skill (the
 eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t_3bbed7c8); the owner can change any.
 
 - **Repo data.** `MUD.Core/ItemTemplates/weapon-templates.json` (embedded, stored shape, section `itemTemplates`). `WeaponTemplateSeeder`
@@ -163,18 +163,17 @@ eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t
 - **Seed once per id.** An existing template is never overwritten, and a template that was seeded once is never seeded again, so one the owner
   deletes stays deleted. The seeded ids are remembered in the document `weapon_templates` (field `seeded`, a list of ids) of the library meta
   collection (`terrain_meta`, next to the document `library`). A template that existed before the first run is left alone and counts as seeded.
-- **Skill pair.** Each template has `kind: weapon` and the real fields `handling` (`small`, `one-handed`, `two-handed`, `polearm`) and `damage`
-  (`piercing`, `slashing`, `cleaving`, `blunt`), stored skill keys (specs/ITEM_KINDS.md). Nothing reads them in combat yet. The old `components.weaponSkills` placeholder was removed by `ItemKindMigration` (which has run and was deleted, specs/ITEM_KINDS.md section 10).
-- **Hands.** Small and One-Handed 1; Two-Handed and Polearm 2 (the reading that a polearm is held in both hands). Not wearable.
+- **Damage and shape.** Each template has `kind: weapon` and the real field `damage` (`piercing`, `slashing`, `cleaving`, `blunt`), a stored skill key (specs/ITEM_KINDS.md). Revision 2026-12-17 (card t_174f45a7): the field `handling` is gone (its small and one-handed values both became hands 1, two-handed hands 2, polearm hands 2 with `polearm: true`). The four small weapons and the four one-handed weapons are now eight one-handed weapons; the style is not on the weapon (specs/SKILLS.md 3.7). The old `components.weaponSkills` placeholder was removed by `ItemKindMigration`.
+- **Hands.** The eight one-handed weapons 1; the four two-handed and the four polearms 2 (a polearm is held in both hands). Not wearable.
 - **Wounds.** Three bands each, part `any`, scratch / gash / nasty_slash (a hit below 30 is a miss, so bands start at 30). There is no bruise
   or puncture wound type, so blunt and piercing weapons wound as scratch, gash or slash with those messages.
 
-| id | handling / damage | hands | weight (0.1 oz) | bands: scratch / gash / nasty_slash |
+| id | shape / damage | hands | weight (0.1 oz) | bands: scratch / gash / nasty_slash |
 |---|---|---|---|---|
-| `default.stiletto` | small / piercing | 1 | 60 | 30-60 / 61-90 / 91-100 |
-| `default.hunting_knife` | small / slashing | 1 | 100 | 30-60 / 61-90 / 91-100 |
-| `default.cleaver` | small / cleaving | 1 | 240 | 30-60 / 61-90 / 91-100 |
-| `default.cosh` | small / blunt | 1 | 120 | 30-60 / 61-90 / 91-100 |
+| `default.stiletto` | one-handed / piercing | 1 | 60 | 30-60 / 61-90 / 91-100 |
+| `default.hunting_knife` | one-handed / slashing | 1 | 100 | 30-60 / 61-90 / 91-100 |
+| `default.cleaver` | one-handed / cleaving | 1 | 240 | 30-60 / 61-90 / 91-100 |
+| `default.cosh` | one-handed / blunt | 1 | 120 | 30-60 / 61-90 / 91-100 |
 | `default.rapier` | one-handed / piercing | 1 | 320 | 30-50 / 51-70 / 71-100 |
 | `default.sabre` | one-handed / slashing | 1 | 400 | 30-50 / 51-70 / 71-100 |
 | `default.bearded_axe` | one-handed / cleaving | 1 | 480 | 30-50 / 51-70 / 71-100 |
@@ -183,10 +182,10 @@ eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t
 | `default.greatsword` | two-handed / slashing | 2 | 800 | 30-45 / 46-60 / 61-100 |
 | `default.great_axe` | two-handed / cleaving | 2 | 1120 | 30-45 / 46-60 / 61-100 |
 | `default.maul` | two-handed / blunt | 2 | 1600 | 30-45 / 46-60 / 61-100 |
-| `default.spear` | polearm / piercing | 2 | 640 | 30-48 / 49-64 / 65-100 |
-| `default.glaive` | polearm / slashing | 2 | 960 | 30-48 / 49-64 / 65-100 |
-| `default.lochaber_axe` | polearm / cleaving | 2 | 1120 | 30-48 / 49-64 / 65-100 |
-| `default.polehammer` | polearm / blunt | 2 | 1200 | 30-48 / 49-64 / 65-100 |
+| `default.spear` | polearm (polearm true) / piercing | 2 | 640 | 30-48 / 49-64 / 65-100 |
+| `default.glaive` | polearm (polearm true) / slashing | 2 | 960 | 30-48 / 49-64 / 65-100 |
+| `default.lochaber_axe` | polearm (polearm true) / cleaving | 2 | 1120 | 30-48 / 49-64 / 65-100 |
+| `default.polehammer` | polearm (polearm true) / blunt | 2 | 1200 | 30-48 / 49-64 / 65-100 |
 
 Not verified: the live database (the Mongo repositories were not run; the tests use in-memory fakes). The owner sees the templates on the item
 templates page after the next deploy.

@@ -34,11 +34,11 @@ namespace MUD.Tests
         {
             var golden = new BsonDocument
             {
-                { "_id", "i.sabre" }, { "ShortDescription", "a sabre" }, { "behaviors", new BsonArray() }, { "weight", 400 }, { "hands", 1 },
-                { "woundBands", new BsonArray { Bands() } }, { "handling", "one-handed" }, { "damage", "slashing" }, { "_t", Discriminator("Weapon", "Holdable") },
+                { "_id", "i.sabre" }, { "ShortDescription", "a sabre" }, { "behaviors", new BsonArray() }, { "weight", 400 }, { "hands", 2 },
+                { "woundBands", new BsonArray { Bands() } }, { "polearm", true }, { "damage", "slashing" }, { "_t", Discriminator("Weapon", "Holdable") },
             };
             var item = Assert.IsType<Weapon>(BsonSerializer.Deserialize<InventoryItem>(golden));
-            Assert.Equal(("one-handed", "slashing", 1), (item.Handling, item.Damage, (int)item.Hands));
+            Assert.Equal((true, "slashing", 2), (item.Polearm, item.Damage, (int)item.Hands));
             BsonDocument back = item.ToBsonDocument();
             foreach (BsonElement e in golden.Where(e => e.Name != "_id" && e.Name != "_t")) { Assert.Equal(e.Value, back[e.Name]); }
         }
@@ -47,7 +47,7 @@ namespace MUD.Tests
         public void AWeaponStoresNeitherWearingNorArmor()
         {
             BsonDocument doc = new Weapon { Hands = 1, Properties = new ItemProperties { Wearable = true, Slots = { "head" }, Hands = 1 }, Armor = 4, Covers = { "head" } }.ToBsonDocument();
-            foreach (string name in new[] { "wearable", "slots", "armor", "covers", "handling", "damage" }) { Assert.False(doc.Contains(name), name); }
+            foreach (string name in new[] { "wearable", "slots", "armor", "covers", "polearm", "damage" }) { Assert.False(doc.Contains(name), name); }
         }
 
         [Fact]
@@ -155,8 +155,8 @@ namespace MUD.Tests
         [Fact]
         public void ToItemMakesTheClassOfEachKindWithItsFields()
         {
-            var weapon = Assert.IsType<Weapon>(new ItemTemplate { Id = "t.a", Short = "s", Long = "l", Kind = "weapon", Hands = 2, Handling = "polearm", Damage = "piercing", WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 30, To = 60, Wound = "gash" } } }.ToItem());
-            Assert.Equal(("polearm", "piercing", 2, 1), (weapon.Handling, weapon.Damage, (int)weapon.Hands, weapon.WoundBands.Count));
+            var weapon = Assert.IsType<Weapon>(new ItemTemplate { Id = "t.a", Short = "s", Long = "l", Kind = "weapon", Hands = 2, Polearm = true, Damage = "piercing", WoundBands = { new MUD.Core.Fighting.WoundBand { Part = "any", From = 30, To = 60, Wound = "gash" } } }.ToItem());
+            Assert.Equal((true, "piercing", 2, 1), (weapon.Polearm, weapon.Damage, (int)weapon.Hands, weapon.WoundBands.Count));
             var armor = Assert.IsType<Armor>(new ItemTemplate { Id = "t.b", Short = "s", Long = "l", Kind = "armor", Armor = 7, Covers = { "head" }, Slots = { "head armor" } }.ToItem());
             Assert.Equal((7, true, "head"), (armor.Armor, armor.Wearable, armor.Covers.Single()));
             var clothing = Assert.IsType<Clothing>(new ItemTemplate { Id = "t.c", Short = "s", Long = "l", Kind = "clothing", Armor = 7, Covers = { "head" }, Slots = { "torso" } }.ToItem());
@@ -175,8 +175,8 @@ namespace MUD.Tests
             var golden = new BsonDocument
             {
                 { "_id", "default.sabre" }, { "area", "default" }, { "short", "sabre" }, { "long", "A sabre." }, { "handles", new BsonArray { "sabre" } },
-                { "adjectives", new BsonArray() }, { "plurals", new BsonArray() }, { "behaviors", new BsonArray() }, { "weight", 400 }, { "hands", 1 },
-                { "woundBands", new BsonArray { Bands() } }, { "kind", "weapon" }, { "handling", "one-handed" }, { "damage", "slashing" },
+                { "adjectives", new BsonArray() }, { "plurals", new BsonArray() }, { "behaviors", new BsonArray() }, { "weight", 400 }, { "hands", 2 },
+                { "woundBands", new BsonArray { Bands() } }, { "kind", "weapon" }, { "polearm", true }, { "damage", "slashing" },
                 { "version", 1 }, { "updatedAt", new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc) }, { "updatedBy", "Cora" },
             };
             ItemTemplate template = BsonSerializer.Deserialize<ItemTemplate>(golden);
@@ -184,8 +184,8 @@ namespace MUD.Tests
             Assert.Equal(string.Join(",", golden.Names.Where(n => n != "updatedAt" && n != "updatedBy").OrderBy(n => n, StringComparer.Ordinal)), string.Join(",", back.Names.Where(n => n != "_t").OrderBy(n => n, StringComparer.Ordinal)));
             foreach (BsonElement e in golden.Where(e => e.Name != "updatedAt" && e.Name != "updatedBy")) { Assert.Equal(e.Value, back[e.Name]); }
 
-            BsonDocument clothing = new ItemTemplate { Id = "t.a", Area = "t", Kind = "clothing", Hands = 1, Wearable = true, Armor = 3, Covers = { "head" }, Handling = "small", Uses = 2 }.ToDefinitionDocument();
-            foreach (string name in new[] { "hands", "armor", "covers", "handling", "uses", "woundBands" }) { Assert.False(clothing.Contains(name), name); }
+            BsonDocument clothing = new ItemTemplate { Id = "t.a", Area = "t", Kind = "clothing", Hands = 1, Wearable = true, Armor = 3, Covers = { "head" }, Polearm = true, Uses = 2 }.ToDefinitionDocument();
+            foreach (string name in new[] { "hands", "armor", "covers", "polearm", "uses", "woundBands" }) { Assert.False(clothing.Contains(name), name); }
             Assert.True(clothing["wearable"].AsBoolean);
         }
 
@@ -207,15 +207,15 @@ namespace MUD.Tests
         }
 
         [Theory]
-        [InlineData(0, null, null, "a weapon is held: hands must be 1 (one-handed) or 2 (two-handed).")]
-        [InlineData(3, null, null, "a weapon is held: hands must be 1 (one-handed) or 2 (two-handed).")]
-        [InlineData(1, "sword", null, "handling must be empty or one of: small, one-handed, two-handed, polearm.")]
-        [InlineData(1, null, "fire", "damage must be empty or one of: piercing, slashing, cleaving, blunt.")]
-        [InlineData(2, "polearm", "blunt", null)]
-        [InlineData(1, "", "", null)]
-        public void AWeaponChecksItsHandsHandlingAndDamage(int hands, string handling, string damage, string sentence)
+        [InlineData(0, false, null, "a weapon is held: hands must be 1 (one-handed) or 2 (two-handed).")]
+        [InlineData(3, false, null, "a weapon is held: hands must be 1 (one-handed) or 2 (two-handed).")]
+        [InlineData(1, true, null, "a polearm needs two hands: hands must be 2.")]
+        [InlineData(1, false, "fire", "damage must be empty or one of: piercing, slashing, cleaving, blunt.")]
+        [InlineData(2, true, "blunt", null)]
+        [InlineData(1, false, "", null)]
+        public void AWeaponChecksItsHandsPolearmAndDamage(int hands, bool polearm, string damage, string sentence)
         {
-            Assert.Equal(sentence, Weapon.Check(hands, handling, damage));
+            Assert.Equal(sentence, Weapon.Check(hands, polearm, damage));
         }
 
         [Fact]

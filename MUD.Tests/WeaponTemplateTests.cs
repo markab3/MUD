@@ -36,7 +36,6 @@ namespace MUD.Tests
             public List<string> GetIdsByField(string f, string v) { throw new NotSupportedException(); }
         }
 
-        private static readonly string[] Handlings = { "small", "one-handed", "two-handed", "polearm" };
         private static readonly string[] Damages = { "piercing", "slashing", "cleaving", "blunt" };
 
         private static List<ItemTemplate> Shipped()
@@ -45,24 +44,24 @@ namespace MUD.Tests
                 .Select(e => BsonSerializer.Deserialize<ItemTemplate>(e.AsBsonDocument)).ToList();
         }
 
-        private static string Handling(ItemTemplate t) { Assert.Equal("weapon", t.Kind); Assert.Null(t.Components); return t.Handling; }
+        private static string Shape(ItemTemplate t) { Assert.Equal("weapon", t.Kind); Assert.Null(t.Components); return t.Polearm ? "polearm" : t.Hands == 2 ? "two-handed" : "one-handed"; }
         private static string Damage(ItemTemplate t) { return t.Damage; }
 
         [Fact]
-        public void TheSixteenPairs_ArePresentOnceEach()
+        public void TheSixteenTemplates_AreTwoOneHandedAndOneTwoHandedAndOnePolearmOfEachDamage()
         {
-            var pairs = Shipped().Select(t => Handling(t) + "/" + Damage(t)).ToList();
+            var pairs = Shipped().Select(t => Shape(t) + "/" + Damage(t)).ToList();
             Assert.Equal(16, pairs.Count);
-            foreach (string h in Handlings) { foreach (string d in Damages) { Assert.Single(pairs, h + "/" + d); } }
+            foreach (string d in Damages) { Assert.Equal(2, pairs.Count(p => p == "one-handed/" + d)); Assert.Single(pairs, "two-handed/" + d); Assert.Single(pairs, "polearm/" + d); }
         }
 
         [Fact]
-        public void EveryShippedTemplateMakesAWeaponWithItsTwoSkills()
+        public void EveryShippedTemplateMakesAWeaponWithItsPolearmFlagAndDamage()
         {
             foreach (ItemTemplate t in Shipped())
             {
                 var weapon = Assert.IsType<MUD.Core.GameObjects.Weapon>(t.ToItem());
-                Assert.Equal((t.Handling, t.Damage), (weapon.Handling, weapon.Damage));
+                Assert.Equal((t.Polearm, t.Damage), (weapon.Polearm, weapon.Damage));
                 Assert.Equal(3, weapon.WoundBands.Count);
             }
         }
@@ -80,7 +79,7 @@ namespace MUD.Tests
                 Assert.Null(t.Properties.Check());
                 Assert.False(t.Wearable);
                 Assert.Equal(t.Id, "default." + t.Short.Replace(' ', '_'));
-                Assert.Equal(Handling(t) == "small" || Handling(t) == "one-handed" ? 1 : 2, (int)t.Hands);
+                Assert.Equal(Shape(t) == "one-handed" ? 1 : 2, (int)t.Hands); Assert.Null(t.LegacyHandling);
                 Assert.InRange((int)t.Weight, 1, 1600);
                 Assert.Equal(3, t.WoundBands.Count);
                 Assert.All(t.WoundBands, b => { Assert.Equal("any", b.Part); Assert.Contains(b.Wound, wounds); Assert.Contains(b.Wound, new[] { "scratch", "gash", "nasty_slash" }); });

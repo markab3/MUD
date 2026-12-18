@@ -1079,7 +1079,7 @@ namespace MUD.Tests
         }
 
         [Theory]
-        [InlineData("nonsuch", "5", "There is no skill called 'nonsuch'. The skills are: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm, Dodging, Parrying, Shields.")]
+        [InlineData("nonsuch", "5", "There is no skill called 'nonsuch'. The skills are: Piercing, Slashing, Cleaving, Blunt, Unarmed, Single weapon, Dual wielding, Weapon and Shield, Two-handed, Polearm, Dodging, Parrying, Shields.")]
         [InlineData("blunt", "-1", "The level of Blunt must be a whole number, 0 or more.")]
         [InlineData("blunt", "abc", "The level of Blunt must be a whole number, 0 or more.")]
         [InlineData("blunt", "", "The level of Blunt must be a whole number, 0 or more.")]
@@ -1111,11 +1111,11 @@ namespace MUD.Tests
             f.AddPlayer("Cris", admin: true);
             AdminApiPerson pat = f.AddPlayer("Pat");
             string token = f.Login("cris");
-            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(SkillEdit(token, "pat", "parrying", "0", "small", "12")).Result);
+            Assert.Equal(AdminResult.Ok, f.Api.UpdatePlayer(SkillEdit(token, "pat", "parrying", "0", "unarmed", "12")).Result);
 
             Assert.True(pat.Save(true));
 
-            Assert.Equal(new BsonDocument { { "small", 12 }, { "parrying", 0 } }.ToDictionary(e => e.Name, e => e.Value.AsInt32), f.Players.Stored[pat.Id]["skills"].AsBsonDocument.ToDictionary(e => e.Name, e => e.Value.AsInt32));
+            Assert.Equal(new BsonDocument { { "unarmed", 12 }, { "parrying", 0 } }.ToDictionary(e => e.Name, e => e.Value.AsInt32), f.Players.Stored[pat.Id]["skills"].AsBsonDocument.ToDictionary(e => e.Name, e => e.Value.AsInt32));
         }
 
         [Fact]

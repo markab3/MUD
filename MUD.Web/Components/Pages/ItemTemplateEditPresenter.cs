@@ -181,7 +181,6 @@ public sealed class ItemTemplateEditPresenter
 
     // ---- kind (specs/ITEM_KINDS.md): the kind word, the uses of food and wand, and the two skills of a weapon, as form text. Core is the judge; the page
     // applies the same rules first and sends only what the chosen kind owns.
-    public static readonly IReadOnlyList<(string Value, string Label)> Handlings = new[] { ("small", "Small"), ("one-handed", "One-Handed"), ("two-handed", "Two-Handed"), ("polearm", "Polearm") };
     public static readonly IReadOnlyList<(string Value, string Label)> Damages = new[] { ("piercing", "Piercing"), ("slashing", "Slashing"), ("cleaving", "Cleaving"), ("blunt", "Blunt") };
 
     private string _kind = string.Empty;
@@ -199,8 +198,8 @@ public sealed class ItemTemplateEditPresenter
     // Uses a new item starts with, and the most it can have, as typed (empty = 0).
     public string? Uses { get; set; }
     public string? MaxUses { get; set; }
-    // The weapon's two skill keys (empty = not set).
-    public string? Handling { get; set; }
+    // The weapon's polearm flag (a polearm needs two hands) and damage skill key (empty = not set).
+    public bool Polearm { get; set; }
     public string? Damage { get; set; }
     // The capacity of a pouch or knapsack in weight units (0.1 oz), as typed (empty = 0).
     public string? Capacity { get; set; }
@@ -215,7 +214,7 @@ public sealed class ItemTemplateEditPresenter
 
     // True while a problem about the kind's own fields is listed.
     public bool KindProblemsShown => Problems.Any(m => m.StartsWith("Kind", StringComparison.Ordinal) || m.StartsWith("Uses", StringComparison.Ordinal) || m.StartsWith("Maximum uses", StringComparison.Ordinal)
-        || m.StartsWith("Handling", StringComparison.Ordinal) || m.StartsWith("Damage", StringComparison.Ordinal));
+        || m.StartsWith("Polearm", StringComparison.Ordinal) || m.StartsWith("Damage", StringComparison.Ordinal));
 
     // A plain sentence shown before saving when the kind of a stored template is changed and the form still holds fields the new kind does not own; null otherwise.
     public string? KindChangeNote
@@ -228,7 +227,7 @@ public sealed class ItemTemplateEditPresenter
             if (!Choice.OwnsSlots && SlotList.Count > 0) { dropped.Add("slots"); }
             if (!Choice.OwnsArmor && (ArmorValue > 0 || Covers.Count > 0)) { dropped.Add("armor value and covered body parts"); }
             if (!Choice.OwnsWeapon && WoundBands.Count > 0) { dropped.Add("wound bands"); }
-            if (!Choice.OwnsWeapon && (!string.IsNullOrEmpty(Handling) || !string.IsNullOrEmpty(Damage))) { dropped.Add("handling and damage"); }
+            if (!Choice.OwnsWeapon && (Polearm || !string.IsNullOrEmpty(Damage))) { dropped.Add("polearm and damage"); }
             if (!Choice.OwnsUses && (UsesValue > 0 || MaxUsesValue > 0)) { dropped.Add("uses"); }
             if (!Choice.OwnsCapacity && CapacityValue > 0) { dropped.Add("capacity"); }
             if (dropped.Count == 0) { return null; }
@@ -264,7 +263,7 @@ public sealed class ItemTemplateEditPresenter
         }
         if (Choice.OwnsWeapon)
         {
-            if (!string.IsNullOrEmpty(Handling) && Handlings.All(h => h.Value != Handling)) { problems.Add("Handling: choose one of " + string.Join(", ", Handlings.Select(h => h.Value)) + "."); }
+            if (Polearm && Hands != MaxHands) { problems.Add("Polearm: a polearm needs two hands."); }
             if (!string.IsNullOrEmpty(Damage) && Damages.All(d => d.Value != Damage)) { problems.Add("Damage: choose one of " + string.Join(", ", Damages.Select(d => d.Value)) + "."); }
         }
         return problems;
@@ -462,7 +461,7 @@ public sealed class ItemTemplateEditPresenter
         WoundBands = item.WoundBands.Select(b => new WoundBandRow { Part = b.BodyPart, First = b.FirstRoll.ToString(System.Globalization.CultureInfo.InvariantCulture), Last = b.LastRoll.ToString(System.Globalization.CultureInfo.InvariantCulture), Wound = b.WoundType }).ToList();
         Kind = item.Kind ?? string.Empty;
         _storedKind = Kind;
-        Handling = item.Handling;
+        Polearm = item.Polearm;
         Damage = item.Damage;
         Capacity = item.Capacity == 0 ? string.Empty : item.Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -504,7 +503,7 @@ public sealed class ItemTemplateEditPresenter
         if (Choice.OwnsArmor) { record.Armor = ArmorValue; record.Covers.AddRange(Covers); }
         if (Choice.OwnsWeapon)
         {
-            record.Handling = Handling ?? string.Empty; record.Damage = Damage ?? string.Empty;
+            record.Polearm = Polearm; record.Damage = Damage ?? string.Empty;
             record.WoundBands.AddRange(WoundBands.Select(b => new WoundBandRecord { BodyPart = b.Part, FirstRoll = b.FirstRoll!.Value, LastRoll = b.LastRoll!.Value, WoundType = b.Wound }));
         }
         if (Choice.OwnsCapacity) { record.Capacity = CapacityValue; }

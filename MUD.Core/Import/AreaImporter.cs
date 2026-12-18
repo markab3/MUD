@@ -362,7 +362,7 @@ namespace MUD.Core.Import
                     reward.Components = template.ComponentsForItem();
                     reward.Behaviors = template.BehaviorsForItem();
                     reward.Kind = template.Kind;
-                    reward.Handling = template.Handling;
+                    reward.Polearm = template.Kind == MUD.Core.GameObjects.Weapon.KindName ? template.Polearm : (bool?)null;
                     reward.Damage = template.Damage;
                     reward.Uses = template.Uses;
                     reward.MaxUses = template.MaxUses;
@@ -549,7 +549,7 @@ namespace MUD.Core.Import
             var usable = item as IUsable;
             if (usable != null) { usable.Uses = def.Reward.Uses; usable.MaxUses = def.Reward.MaxUses; }
             var weapon = item as Weapon;
-            if (weapon != null) { weapon.Handling = def.Reward.Handling; weapon.Damage = def.Reward.Damage; }
+            if (weapon != null) { weapon.Polearm = def.Reward.Polearm.GetValueOrDefault(); weapon.Damage = def.Reward.Damage; }
             var container = item as IContainer;
             if (container != null) { container.Capacity = def.Reward.Capacity; }
             item.Id = def.Id + ".reward";

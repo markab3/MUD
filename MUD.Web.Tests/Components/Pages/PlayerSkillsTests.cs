@@ -52,7 +52,7 @@ public class PlayerSkillsTests
 
         Assert.Equal(new[] { "slashing:0", "dodging:350" }, p.Skills.Select(s => s.Key + ":" + s.Level).ToArray());
         Assert.DoesNotContain(p.AbsentSkills, s => s == Skill.Slashing);
-        Assert.Equal(9, p.AbsentSkills.Count());
+        Assert.Equal(11, p.AbsentSkills.Count());
         Assert.Empty(core.PlayerUpdates);
     }
 
@@ -75,13 +75,13 @@ public class PlayerSkillsTests
     }
 
     [Fact]
-    public async Task APlayerWithNoSkillsSendsNoSkills_AndAllElevenAreAbsent()
+    public async Task APlayerWithNoSkillsSendsNoSkills_AndAllThirteenAreAbsent()
     {
         var core = Core();
         var p = Make(core);
         await p.LoadAsync();
 
-        Assert.Equal(11, p.AbsentSkills.Count());
+        Assert.Equal(13, p.AbsentSkills.Count());
         await p.SaveAsync();
 
         Assert.Empty(Assert.Single(core.PlayerUpdates).Skills);
@@ -253,12 +253,12 @@ public class PlayerSkillsTests
     }
 
     [Fact]
-    public async Task APlayerWithNoSkillsShowsElevenAddButtonsAndNoNumberBox_AndTheSectionIsClosed()
+    public async Task APlayerWithNoSkillsShowsThirteenAddButtonsAndNoNumberBox_AndTheSectionIsClosed()
     {
         var html = await Render(Core());
         var section = Section(html);
 
-        Assert.Equal(11, Regex.Matches(section, @"id=""pe-skill-[a-z-]+-add""").Count);
+        Assert.Equal(13, Regex.Matches(section, @"id=""pe-skill-[a-z-]+-add""").Count);
         Assert.DoesNotContain("type=\"number\"", section);
         Assert.DoesNotContain("open", Regex.Match(html, @"<details[^>]*id=""pe-skills""[^>]*>").Value);
     }

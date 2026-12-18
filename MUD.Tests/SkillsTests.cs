@@ -12,10 +12,10 @@ namespace MUD.Tests
     public class SkillsTests
     {
         [Fact]
-        public void TheElevenSkillsAreTheClosedList()
+        public void TheThirteenSkillsAreTheClosedList()
         {
-            Assert.Equal(new[] { "piercing", "slashing", "cleaving", "blunt", "small", "one-handed", "two-handed", "polearm", "dodging", "parrying", "shields" }, Skill.All.Select(s => s.Key).ToArray());
-            Assert.Equal(new[] { "Piercing", "Slashing", "Cleaving", "Blunt", "Small", "One-Handed", "Two-Handed", "Polearm", "Dodging", "Parrying", "Shields" }, Skill.All.Select(s => s.Name).ToArray());
+            Assert.Equal(new[] { "piercing", "slashing", "cleaving", "blunt", "unarmed", "single-weapon", "dual-wielding", "weapon-and-shield", "two-handed", "polearm", "dodging", "parrying", "shields" }, Skill.All.Select(s => s.Key).ToArray());
+            Assert.Equal(new[] { "Piercing", "Slashing", "Cleaving", "Blunt", "Unarmed", "Single weapon", "Dual wielding", "Weapon and Shield", "Two-handed", "Polearm", "Dodging", "Parrying", "Shields" }, Skill.All.Select(s => s.Name).ToArray());
         }
 
         [Theory]
@@ -33,9 +33,9 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void TheDefensiveSkillsComeAfterTheEightInOrder()
+        public void TheDefensiveSkillsComeAfterTheDamageSkillsAndTheSixStylesInOrder()
         {
-            Assert.Equal(new[] { Skill.Dodging, Skill.Parrying, Skill.Shields }, Skill.All.Skip(8).ToArray());
+            Assert.Equal(new[] { Skill.Dodging, Skill.Parrying, Skill.Shields }, Skill.All.Skip(10).ToArray());
         }
 
         [Theory]
@@ -69,12 +69,12 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void ALivingStoredWithOnlyTheOldEightLoadsAndTheNewThreeReadZero()
+        public void AnOldStoredSizeSkillIsIgnoredAtLoad_AndTheRestLoad()
         {
             var old = new BsonDocument { { "_id", "n1" }, { "skills", new BsonDocument { { "piercing", 10 }, { "slashing", 20 }, { "cleaving", 30 }, { "blunt", 40 }, { "small", 50 }, { "one-handed", 60 }, { "two-handed", 70 }, { "polearm", 80 } } } };
             var npc = BsonSerializer.Deserialize<NPC>(old);
             Assert.Equal(80, npc.Skills.Get(Skill.Polearm));
-            Assert.Equal(8, npc.Skills.ToStored().Count);
+            Assert.Equal(6, npc.Skills.ToStored().Count);
             Assert.Equal(0, npc.Skills.Get(Skill.Dodging));
             Assert.Equal(0, npc.Skills.Get(Skill.Parrying));
             Assert.Equal(0, npc.Skills.Get(Skill.Shields));
@@ -115,8 +115,8 @@ namespace MUD.Tests
         [Fact]
         public void FindMatchesKeyOrDisplayNameIgnoringCase_AndNullForUnknown()
         {
-            Assert.Same(Skill.OneHanded, Skill.Find("one-handed"));
-            Assert.Same(Skill.OneHanded, Skill.Find(" One-Handed "));
+            Assert.Same(Skill.SingleWeapon, Skill.Find("single-weapon"));
+            Assert.Same(Skill.SingleWeapon, Skill.Find(" Single Weapon "));
             Assert.Same(Skill.Polearm, Skill.Find("POLEARM"));
             Assert.Null(Skill.Find("archery"));
             Assert.Null(Skill.Find(""));
@@ -126,7 +126,7 @@ namespace MUD.Tests
         [Fact]
         public void UnknownSkillRefusalIsASentenceListingTheValidOnes()
         {
-            Assert.Equal("There is no skill called 'archery'. The skills are: Piercing, Slashing, Cleaving, Blunt, Small, One-Handed, Two-Handed, Polearm, Dodging, Parrying, Shields.", Skill.Refusal("archery"));
+            Assert.Equal("There is no skill called 'archery'. The skills are: Piercing, Slashing, Cleaving, Blunt, Unarmed, Single weapon, Dual wielding, Weapon and Shield, Two-handed, Polearm, Dodging, Parrying, Shields.", Skill.Refusal("archery"));
         }
 
         [Fact]
@@ -157,9 +157,9 @@ namespace MUD.Tests
         public void SettingZeroStoresZero()
         {
             var levels = new SkillLevels();
-            levels.Set(Skill.Small, 0);
+            levels.Set(Skill.Unarmed, 0);
             Assert.False(levels.IsEmpty);
-            Assert.Equal(0, levels.ToStored()["small"]);
+            Assert.Equal(0, levels.ToStored()["unarmed"]);
         }
 
         [Fact]
@@ -225,12 +225,12 @@ namespace MUD.Tests
         [Fact]
         public void LivingDocument_ReadsAndWritesTheGoldenShape()
         {
-            var skills = new BsonDocument { { "slashing", 120 }, { "one-handed", 340 }, { "polearm", 5 } };
+            var skills = new BsonDocument { { "slashing", 120 }, { "single-weapon", 340 }, { "polearm", 5 } };
             var golden = new BsonDocument { { "_id", "n1" }, { "skills", skills } };
 
             var npc = BsonSerializer.Deserialize<NPC>(golden);
             Assert.Equal(120, npc.Skills.Get(Skill.Slashing));
-            Assert.Equal(340, npc.Skills.Get(Skill.OneHanded));
+            Assert.Equal(340, npc.Skills.Get(Skill.SingleWeapon));
             Assert.Equal(5, npc.Skills.Get(Skill.Polearm));
             Assert.Equal(0, npc.Skills.Get(Skill.Blunt));
 
@@ -249,7 +249,7 @@ namespace MUD.Tests
             Assert.True(without.Skills.IsEmpty);
             var stored = BsonSerializer.Deserialize<Player>(new BsonDocument { { "_id", "p1" }, { "PlayerName", "Ann" }, { "skills", BsonNull.Value } });
             Assert.True(stored.Skills.IsEmpty);
-            Assert.Equal(0, stored.Skills.Get(Skill.Small));
+            Assert.Equal(0, stored.Skills.Get(Skill.Unarmed));
         }
 
         [Fact]
@@ -257,10 +257,10 @@ namespace MUD.Tests
         {
             var player = new Player(null, null, null) { Id = "p1", PlayerName = "Ann" };
             player.Skills.Set(Skill.TwoHanded, 650);
-            player.Skills.Set(Skill.Small, 0);
+            player.Skills.Set(Skill.Unarmed, 0);
             var back = BsonSerializer.Deserialize<Player>(player.ToBsonDocument());
             Assert.Equal(650, back.Skills.Get(Skill.TwoHanded));
-            Assert.Equal(0, back.Skills.Get(Skill.Small));
+            Assert.Equal(0, back.Skills.Get(Skill.Unarmed));
             Assert.Equal(2, back.Skills.ToStored().Count);
             Assert.Equal(0, back.Skills.Get(Skill.Piercing));
         }

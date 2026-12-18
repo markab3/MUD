@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.Linq;
 using MUD.Core.GameObjects;
+using MUD.Core.Skills;
 using MUD.Core.Wounds;
 
 namespace MUD.Core.Fighting
@@ -40,15 +42,31 @@ namespace MUD.Core.Fighting
         /// One attack of one side against the other (specs/WOUNDS.md section 6). Works out what happens and changes nothing: the caller
         /// applies the returned blow once both sides have resolved.
         /// </summary>
+        public List<Blow> ResolveRound(Living attacker, IDice dice)
+        {
+            HeldFightingStyle held = new HeldFightingStyle(attacker);
+            if (held.Style != Skill.DualWielding) { return new List<Blow> { Resolve(attacker, dice) }; }
+            // Main hand is the first held weapon, offhand the second, in the order of the living's held items.
+            return new List<Blow> { Resolve(attacker, dice, held.MainHand, true), Resolve(attacker, dice, held.OffHand, true) };
+        }
+
         public Blow Resolve(Living attacker, IDice dice)
+        {
+            // The first weapon the attacker holds: the first held item that is a Weapon.
+            return Resolve(attacker, dice, attacker.HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item).FirstOrDefault(i => i.Kind == Weapon.KindName), false);
+        }
+
+        /// <summary>One attack with the given weapon (null = none). When named, each text says which weapon struck (a dual wielder attacks with two).</summary>
+        public Blow Resolve(Living attacker, IDice dice, InventoryItem weapon, bool named)
         {
             Living defender = OtherSide(attacker);
             string you = attacker.SentenceDisplayName, target = defender.DisplayName;
 
+            string with = named && weapon != null ? " with " + weapon.ShortDescription : string.Empty;
             int roll = dice.Next(100);
             if (roll < MissBelow)
             {
-                return new Blow(attacker, defender, null, "You miss " + target + ".", you + " misses you.", you + " misses " + target + ".");
+                return new Blow(attacker, defender, null, "You miss " + target + with + ".", you + " misses you" + with + ".", you + " misses " + target + with + ".");
             }
 
             BodyPart part = BodyPart.Pick(dice);
@@ -58,26 +76,24 @@ namespace MUD.Core.Fighting
             {
                 string armor = covering.OrderByDescending(i => i.Armor).First().ShortDescription;
                 return new Blow(attacker, defender, null,
-                    "Your blow at " + target + "'s " + part.Name + " is deflected by " + armor + ".",
-                    you + "'s blow at your " + part.Name + " is deflected by " + armor + ".",
-                    you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + ".");
+                    "Your blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".",
+                    you + "'s blow at your " + part.Name + " is deflected by " + armor + with + ".",
+                    you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".");
             }
 
-            // The first weapon the attacker holds: the first held item that is a Weapon.
-            InventoryItem weapon = attacker.HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item).FirstOrDefault(i => i.Kind == Weapon.KindName);
             WoundBand band = weapon == null ? null : weapon.WoundBands.FirstOrDefault(b => b.Matches(part, adjusted));
             WoundType wound = band == null || attacker.World.WoundTypes == null ? null : attacker.World.WoundTypes.Get(band.Wound);
             if (wound == null)
             {
                 return new Blow(attacker, defender, null,
-                    "You hit " + target + "'s " + part.Name + ", but wound nothing.",
-                    you + " hits your " + part.Name + ", but wounds nothing.",
-                    you + " hits " + target + "'s " + part.Name + ", but wounds nothing.");
+                    "You hit " + target + "'s " + part.Name + with + ", but wound nothing.",
+                    you + " hits your " + part.Name + with + ", but wounds nothing.",
+                    you + " hits " + target + "'s " + part.Name + with + ", but wounds nothing.");
             }
             return new Blow(attacker, defender, wound,
-                "You inflict a " + wound.Name + " on " + target + "'s " + part.Name + ".",
-                you + " inflicts a " + wound.Name + " on your " + part.Name + ".",
-                you + " inflicts a " + wound.Name + " on " + target + "'s " + part.Name + ".");
+                "You inflict a " + wound.Name + " on " + target + "'s " + part.Name + with + ".",
+                you + " inflicts a " + wound.Name + " on your " + part.Name + with + ".",
+                you + " inflicts a " + wound.Name + " on " + target + "'s " + part.Name + with + ".");
         }
 
         public bool IsBetween(Living one, Living other)

@@ -102,11 +102,18 @@ namespace MUD.Core.ItemTemplates
 
         public bool ShouldSerializeCapacity() { return Prototype is IContainer && Capacity != 0; }
 
-        // A weapon's two skills (stored skill keys); only for a weapon template and not stored when empty.
-        [BsonElement("handling", Order = 20)]
-        public string Handling { get; set; }
+        // A weapon's polearm flag; only for a weapon template and not stored when false.
+        [BsonElement("polearm", Order = 20)]
+        public bool Polearm { get; set; }
 
-        public bool ShouldSerializeHandling() { return Prototype is Weapon && !string.IsNullOrEmpty(Handling); }
+        public bool ShouldSerializePolearm() { return Prototype is Weapon && Polearm; }
+
+        // TRANSITIONAL: the field "handling" of a template stored before the fighting styles. FightingStylesMigration still reads it, and it is never written.
+        [BsonElement("handling", Order = 25)]
+        [BsonIgnoreIfNull]
+        public string LegacyHandling { get; set; }
+
+        // A weapon's damage skill (a stored skill key); only for a weapon template and not stored when empty.
 
         [BsonElement("damage", Order = 21)]
         public string Damage { get; set; }
@@ -126,7 +133,7 @@ namespace MUD.Core.ItemTemplates
             var usable = item as IUsable;
             if (usable != null) { usable.Uses = Uses; usable.MaxUses = MaxUses; }
             var weapon = item as Weapon;
-            if (weapon != null) { weapon.Handling = Handling; weapon.Damage = Damage; }
+            if (weapon != null) { weapon.Polearm = Polearm; weapon.Damage = Damage; }
             // A container is made empty: a template has no contents.
             var container = item as IContainer;
             if (container != null) { container.Capacity = Capacity; }

@@ -123,6 +123,7 @@ namespace MUD.Tests
         public BsonDocument FindSummary(string nameKey) { return Stored.Values.Where(d => d["NameKey"].AsString == nameKey).Select(Strip).FirstOrDefault(); }
 
         public List<BsonDocument> ListGuildCommandsAndBehaviors() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
+        public List<BsonDocument> ListStoredSkills() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
         public List<BsonDocument> ListStoredItems() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
 
         public int CountAdmins()
