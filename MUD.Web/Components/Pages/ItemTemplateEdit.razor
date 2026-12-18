@@ -150,11 +150,7 @@ else
         <details class="mud-section mud-collapse" id="it-wounds-section" open="@(p.WoundBands.Count > 0 || p.WoundBandProblemsShown || p.KindProblemsShown)">
             <summary><h2>Weapon wounds (@p.WoundBands.Count)</h2></summary>
             <div class="mud-section-body">
-                <div class="mud-field"><label for="it-handling">Handling</label>
-                    <select id="it-handling" @onchange="e => p.Handling = e.Value?.ToString()">
-                        <option value="" selected="@string.IsNullOrEmpty(p.Handling)">Not set</option>
-                        @foreach (var h in ItemTemplateEditPresenter.Handlings) { <option value="@h.Value" selected="@(p.Handling == h.Value)">@h.Label</option> }
-                    </select></div>
+                <div class="mud-check"><label for="it-polearm"><input id="it-polearm" type="checkbox" checked="@p.Polearm" @onchange="e => p.Polearm = (bool)(e.Value ?? false)" /> Polearm (needs two hands)</label></div>
                 <div class="mud-field"><label for="it-damage">Damage</label>
                     <select id="it-damage" @onchange="e => p.Damage = e.Value?.ToString()">
                         <option value="" selected="@string.IsNullOrEmpty(p.Damage)">Not set</option>

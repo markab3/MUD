@@ -63,12 +63,11 @@ namespace MUD.Core.Fighting
                 fight.BeatsTogether = 0;
 
                 // Both sides attack in the same round: both are worked out first, then both are applied.
-                Blow first = fight.Resolve(fight.Attacker, Dice);
-                Blow second = fight.Resolve(fight.Defender, Dice);
-                first.Apply();
-                second.Apply();
-                first.Defender.CheckDeath();
-                second.Defender.CheckDeath();
+                // A dual wielder attacks with each held weapon (main hand first, then offhand); anyone else attacks once.
+                List<Blow> blows = fight.ResolveRound(fight.Attacker, Dice);
+                blows.AddRange(fight.ResolveRound(fight.Defender, Dice));
+                foreach (Blow blow in blows) { blow.Apply(); }
+                foreach (Blow blow in blows) { blow.Defender.CheckDeath(); }
             }
         }
     }

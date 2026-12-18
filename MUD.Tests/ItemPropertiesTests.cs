@@ -394,16 +394,16 @@ rooms:
         public void AnInlineRewardKindAndWeaponSkillsAreImported_AndExportedAndImportedAgainUnchanged()
         {
             var store = new FakeStore();
-            var yaml = Yaml("            short: a sabre\n            long: Sharp.\n            kind: weapon\n            handling: one-handed\n            damage: slashing\n            hands: 1\n");
+            var yaml = Yaml("            short: a sabre\n            long: Sharp.\n            kind: weapon\n            polearm: true\n            damage: slashing\n            hands: 2\n");
             var result = new AreaImporter(store).Import(yaml);
             Assert.True(result.Success, string.Join("; ", result.Errors));
             BsonDocument reward = Reward(store);
-            Assert.Equal(("one-handed", "slashing", "Weapon"), (reward["handling"].AsString, reward["damage"].AsString, reward["_t"].ToString()));
+            Assert.Equal((true, "slashing", "Weapon"), (reward["polearm"].AsBoolean, reward["damage"].AsString, reward["_t"].ToString()));
 
             var exported = new AreaExporter(store).ExportArea("t");
             Assert.True(exported.Success, string.Join("; ", exported.Errors));
             Assert.Contains("kind: weapon", exported.Yaml);
-            Assert.Contains("handling: one-handed", exported.Yaml);
+            Assert.Contains("polearm: true", exported.Yaml);
             Assert.Contains("damage: slashing", exported.Yaml);
             var again = new FakeStore();
             Assert.True(new AreaImporter(again).Import(exported.Yaml).Success);
@@ -414,8 +414,8 @@ rooms:
         [Theory]
         [InlineData("kind: potion", "kind must be empty")]
         [InlineData("kind: weapon\n            hands: 0", "a weapon is held")]
-        [InlineData("kind: weapon\n            hands: 1\n            handling: sword", "handling must be empty or one of")]
-        [InlineData("kind: armor\n            damage: blunt", "handling and damage are only for a weapon")]
+        [InlineData("kind: weapon\n            hands: 1\n            polearm: true", "a polearm needs two hands")]
+        [InlineData("kind: armor\n            damage: blunt", "polearm and damage are only for a weapon")]
         public void BadKindKeysAreValidationErrors(string keys, string expected)
         {
             var store = new FakeStore();
@@ -429,11 +429,11 @@ rooms:
         public void AWeaponTemplateRewardCopiesTheKindAndTheSkills_AndKindKeysCannotAccompanyATemplate()
         {
             var lib = new FakeItemTemplateRepository();
-            lib.Items["lib.sabre"] = new ItemTemplate { Id = "lib.sabre", Area = "lib", Short = "a sabre", Long = "Sharp.", Kind = "weapon", Hands = 1, Handling = "one-handed", Damage = "slashing" };
+            lib.Items["lib.sabre"] = new ItemTemplate { Id = "lib.sabre", Area = "lib", Short = "a sabre", Long = "Sharp.", Kind = "weapon", Hands = 2, Polearm = true, Damage = "slashing" };
             var store = new FakeStore();
             var result = new AreaImporter(store, null, lib).Import(Yaml("            template: lib.sabre\n"));
             Assert.True(result.Success, string.Join("; ", result.Errors));
-            Assert.Equal(("Weapon", "one-handed", "slashing"), (Reward(store)["_t"].ToString(), Reward(store)["handling"].AsString, Reward(store)["damage"].AsString));
+            Assert.Equal(("Weapon", true, "slashing"), (Reward(store)["_t"].ToString(), Reward(store)["polearm"].AsBoolean, Reward(store)["damage"].AsString));
             Assert.False(new AreaImporter(new FakeStore(), null, lib).Import(Yaml("            template: lib.sabre\n            kind: armor\n")).Success);
         }
         [Fact]

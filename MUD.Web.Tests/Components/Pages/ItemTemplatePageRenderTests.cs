@@ -325,24 +325,22 @@ public class ItemTemplatePageRenderTests
         Assert.Equal(slots, html.Contains("id=\"it-slots\""));
         Assert.Equal(uses, html.Contains("id=\"it-uses\"") && html.Contains("id=\"it-maxuses\""));
         Assert.Equal(armor, html.Contains("id=\"it-armor-section\"") && html.Contains("id=\"it-armor\""));
-        Assert.Equal(weapon, html.Contains("id=\"it-wounds-section\"") && html.Contains("id=\"it-handling\"") && html.Contains("id=\"it-damage\"") && html.Contains("id=\"it-wound-add\""));
+        Assert.Equal(weapon, html.Contains("id=\"it-wounds-section\"") && html.Contains("id=\"it-polearm\"") && html.Contains("id=\"it-damage\"") && html.Contains("id=\"it-wound-add\""));
         Assert.Matches("<option value=\"" + kind + "\" selected", html);
     }
 
     [Fact]
-    public async Task EditPage_AWeapon_HasTheHandsSelectOfOneAndTwo_AndTheHandlingAndDamageSelectsOfTheStoredSkills()
+    public async Task EditPage_AWeapon_HasTheHandsSelectOfOneAndTwo_AndThePolearmCheckboxAndTheDamageSelect()
     {
         var core = WithWoundLibrary(Seeded());
         var sword = core.ItemTemplate.ItemTemplates["a.sword"];
-        sword.Kind = "weapon"; sword.Hands = 2; sword.Handling = "polearm"; sword.Damage = "piercing";
+        sword.Kind = "weapon"; sword.Hands = 2; sword.Polearm = true; sword.Damage = "piercing";
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         var html = await page.Html();
         Assert.Contains("<select id=\"it-hands\"", html);
         Assert.DoesNotContain("Cannot be wielded", html);
         Assert.Matches("<option value=\"2\" selected", html);
-        Assert.Contains("<select id=\"it-handling\"", html);
-        foreach (var key in new[] { "small", "one-handed", "two-handed", "polearm" }) { Assert.Contains("<option value=\"" + key + "\"", html); }
-        Assert.Matches("<option value=\"polearm\" selected", html);
+        Assert.Matches("<input id=\"it-polearm\" type=\"checkbox\" checked", html);
         Assert.Contains("<select id=\"it-damage\"", html);
         foreach (var key in new[] { "piercing", "slashing", "cleaving", "blunt" }) { Assert.Contains("<option value=\"" + key + "\"", html); }
         Assert.Matches("<option value=\"piercing\" selected", html);
@@ -368,17 +366,17 @@ public class ItemTemplatePageRenderTests
     {
         var core = WithWoundLibrary(Seeded());
         var sword = core.ItemTemplate.ItemTemplates["a.sword"];
-        sword.Kind = "weapon"; sword.Hands = 1; sword.Handling = "one-handed";
+        sword.Kind = "weapon"; sword.Hands = 2; sword.Polearm = true;
         await using var page = await Page<ItemTemplateEdit>.OpenAsync(core, Query("a.sword"));
         Assert.DoesNotContain("id=\"it-kind-note\"", await page.Html());
         page.Presenter.Kind = "shield";
         await page.Invoke("StateHasChanged");
         var html = await page.Html();
-        Assert.Contains("<p class=\"mud-hint\" id=\"it-kind-note\" role=\"status\">Saving this template as shield keeps its weight and descriptions and drops the fields that kind does not own: handling and damage.</p>", html);
+        Assert.Contains("<p class=\"mud-hint\" id=\"it-kind-note\" role=\"status\">Saving this template as shield keeps its weight and descriptions and drops the fields that kind does not own: polearm and damage.</p>", html);
         Assert.DoesNotContain("mud-confirm", html);
         await page.Invoke("SaveAsync");
         var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
-        Assert.Equal(("shield", 1, string.Empty), (sent.Kind, sent.Hands, sent.Handling));
+        Assert.Equal(("shield", 1, string.Empty), (sent.Kind, sent.Hands, sent.Polearm ? "polearm" : string.Empty));
     }
 
     [Fact]
@@ -826,7 +824,7 @@ public class ItemTemplatePageRenderTests
         Assert.Matches(@"\.mud-field textarea, \.mud-field select \{ width: 100%;", css);
         Assert.Contains(".mud-field input { width: 100%; }", css);
         Assert.Matches(@"\.mud-fieldset \{[^}]*min-width: 0;", css);
-        Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // handling, damage + part, first, last, wound type of the one band
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // damage + part, first, last, wound type of the one band
 
         core.AddItemTemplate("a.plate", "a steel breastplate");
         var plate = core.ItemTemplate.ItemTemplates["a.plate"];

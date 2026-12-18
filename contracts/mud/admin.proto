@@ -987,15 +987,19 @@ message ItemTemplateRecord {
   int32 armor = 18;
   repeated string covers = 19;
   repeated WoundBandRecord wound_bands = 20;
-  // Item kinds (specs/ITEM_KINDS.md): handling and damage are a weapon's two skill keys (handling: small, one-handed, two-handed, polearm;
-  // damage: piercing, slashing, cleaving, blunt), empty = not set, not stored for any other kind. kind is one of food, wand, weapon, shield, torch, armor,
-  // clothing, pouch, knapsack, or empty (a plain item). Added after the first release: a client that does not send them leaves a plain item.
-  string handling = 21;
+  // Item kinds (specs/ITEM_KINDS.md): damage is a weapon's damage skill key (piercing, slashing, cleaving, blunt), empty = not set, not stored
+  // for any other kind. kind is one of food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, or empty (a plain item). Added after
+  // the first release: a client that does not send them leaves a plain item. Field 21 was "handling" (small, one-handed, two-handed, polearm);
+  // it became hands plus polearm (25) and is removed (specs/ITEM_KINDS.md).
+  reserved 21;
+  reserved "handling";
   string damage = 22;
   string kind = 23;
   // The capacity of a pouch or knapsack, in weight units (0.1 oz); above 0 for those two kinds, 0 and not stored for any other (specs/ITEM_KINDS.md
   // section 8). Added after the first release: a client that does not send it leaves 0.
   int32 capacity = 24;
+  // A weapon is a polearm (needs hands 2); false and not stored for any other kind. Added after the first release: a client that does not send it leaves false.
+  bool polearm = 25;
 }
 
 // One wound band of a weapon: a blow on body_part (a body part name, or "any") with an adjusted roll from first_roll to last_roll

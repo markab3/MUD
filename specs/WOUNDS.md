@@ -257,7 +257,7 @@ Fights themselves (the `Fight` concept, `attack`, `yield`, the counter and the s
 in specs/COMBAT.md and do not change.
 
 1. **A round.** Every `Combat.HeartbeatsPerRound` heartbeats (3), each fight whose two are in the same room has a round (the existing
-   counter). In a round **both fighters attack in the same round**: each runs the roll procedure of section 6 against the other. The
+   counter). In a round **both fighters attack in the same round**: each runs the roll procedure of section 6 against the other (a dual wielder runs it twice, once per held weapon: specs/COMBAT.md, specs/SKILLS.md 3.7). The
    wounds either one inflicts are **applied only after both have resolved**, so a fighter who is dealt a deadly wound still attacks
    in that round, and **both can die in the same round**. The order of the two attacks does not matter to the result.
 2. **No weapon.** A fighter with no weapon (holding no item with wound bands) **inflicts no wound**: its attack can miss, be deflected

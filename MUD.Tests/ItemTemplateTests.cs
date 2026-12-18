@@ -310,31 +310,31 @@ namespace MUD.Tests
         // ---------------------------------------------------------------- item kinds (specs/ITEM_KINDS.md)
 
         [Fact]
-        public void AWeaponTemplateStoresKindHandlingAndDamage_AndGetReturnsThem()
+        public void AWeaponTemplateStoresKindPolearmAndDamage_AndGetReturnsThem()
         {
             var f = new Fixture();
             string token = f.Creator();
             var record = Record();
-            record.Kind = "weapon"; record.Hands = 2; record.Handling = " polearm "; record.Damage = "piercing"; record.Uses = 5; record.Wearable = true; record.Armor = 4;
+            record.Kind = "weapon"; record.Hands = 2; record.Polearm = true; record.Damage = "piercing"; record.Uses = 5; record.Wearable = true; record.Armor = 4;
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
 
             ItemTemplate stored = f.Items.Items["t.sword"];
-            Assert.Equal(("weapon", "polearm", "piercing", 2), (stored.Kind, stored.Handling, stored.Damage, (int)stored.Hands));
+            Assert.Equal(("weapon", true, "piercing", 2), (stored.Kind, stored.Polearm, stored.Damage, (int)stored.Hands));
             Assert.Equal((0, false, 0), (stored.Uses, stored.Wearable, stored.Armor));   // not owned by a weapon: not stored
             ItemTemplateRecord got = f.Api.GetItemTemplate(new ItemTemplateIdRequest { Token = token, Id = "t.sword" }).Template;
-            Assert.Equal(("weapon", "polearm", "piercing"), (got.Kind, got.Handling, got.Damage));
+            Assert.Equal(("weapon", true, "piercing"), (got.Kind, got.Polearm, got.Damage));
         }
 
         [Theory]
-        [InlineData(0, "", "", "Hands")]
-        [InlineData(3, "", "", "Hands")]
-        [InlineData(1, "sword", "", "Handling")]
-        [InlineData(1, "", "fire", "Damage")]
-        public void ABadWeaponIsRefusedNamingTheField(int hands, string handling, string damage, string field)
+        [InlineData(0, false, "", "Hands")]
+        [InlineData(3, false, "", "Hands")]
+        [InlineData(1, true, "", "Hands")]
+        [InlineData(1, false, "fire", "Damage")]
+        public void ABadWeaponIsRefusedNamingTheField(int hands, bool polearm, string damage, string field)
         {
             var f = new Fixture();
             var record = Record();
-            record.Kind = "weapon"; record.Hands = hands; record.Handling = handling; record.Damage = damage;
+            record.Kind = "weapon"; record.Hands = hands; record.Polearm = polearm; record.Damage = damage;
             ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
             Assert.Equal(AdminResult.Invalid, reply.Result);
             Assert.Equal(field, Assert.Single(reply.Errors).Field);
@@ -350,12 +350,12 @@ namespace MUD.Tests
         {
             var f = new Fixture();
             var record = Record();
-            record.Kind = kind; record.Hands = 2; record.Wearable = false; record.Armor = 6; record.Covers.Add("head"); record.Handling = "small";
+            record.Kind = kind; record.Hands = 2; record.Wearable = false; record.Armor = 6; record.Covers.Add("head"); record.Polearm = true;
             Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator(), record)).Result);
             ItemTemplate stored = f.Items.Items["t.sword"];
             Assert.Equal(kind, stored.Kind);
             BsonDocument doc = stored.ToDefinitionDocument();
-            Assert.False(doc.Contains("handling"));
+            Assert.False(doc.Contains("polearm"));
             Assert.Equal(kind == "armor", doc.Contains("armor") && doc.Contains("covers"));
             Assert.Equal(kind == "armor" || kind == "clothing", doc.Contains("wearable"));
             Assert.Equal(kind == "shield" || kind == "torch", doc.Contains("hands"));

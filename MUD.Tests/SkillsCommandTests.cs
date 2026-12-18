@@ -43,7 +43,7 @@ namespace MUD.Tests
             Run(ann, "skills");
             Assert.Equal(
                 "Skills for ann\r\n  Piercing: 0 (beginner)\r\n  Slashing: 0 (beginner)\r\n  Cleaving: 0 (beginner)\r\n  Blunt: 0 (beginner)\r\n"
-                + "  Small: 0 (beginner)\r\n  One-Handed: 0 (beginner)\r\n  Two-Handed: 0 (beginner)\r\n  Polearm: 0 (beginner)\r\n  Dodging: 0 (beginner)\r\n  Parrying: 0 (beginner)\r\n  Shields: 0 (beginner)",
+                + "  Unarmed: 0 (beginner)\r\n  Single weapon: 0 (beginner)\r\n  Dual wielding: 0 (beginner)\r\n  Weapon and Shield: 0 (beginner)\r\n  Two-handed: 0 (beginner)\r\n  Polearm: 0 (beginner)\r\n  Dodging: 0 (beginner)\r\n  Parrying: 0 (beginner)\r\n  Shields: 0 (beginner)",
                 Assert.Single(ann.Messages));
         }
 
@@ -52,20 +52,20 @@ namespace MUD.Tests
         {
             var ann = new SkillsPlayer(null);
             ann.Skills.Set(Skill.Slashing, 120);
-            ann.Skills.Set(Skill.OneHanded, 340);
+            ann.Skills.Set(Skill.SingleWeapon, 340);
             ann.Skills.Set(Skill.Polearm, 950);
             ann.Skills.Set(Skill.Dodging, 301);
             ann.Skills.Set(Skill.Parrying, 600);
             ann.Skills.Set(Skill.Shields, 299);
             Run(ann, "skills");
             string[] lines = Lines(Assert.Single(ann.Messages));
-            Assert.Equal(12, lines.Length);
-            Assert.Equal("  Dodging: 301 (expert)", lines[9]);
-            Assert.Equal("  Parrying: 600 (great master)", lines[10]);
-            Assert.Equal("  Shields: 299 (beginner)", lines[11]);
+            Assert.Equal(14, lines.Length);
+            Assert.Equal("  Dodging: 301 (expert)", lines[11]);
+            Assert.Equal("  Parrying: 600 (great master)", lines[12]);
+            Assert.Equal("  Shields: 299 (beginner)", lines[13]);
             Assert.Equal("  Slashing: 120 (beginner)", lines[2]);
-            Assert.Equal("  One-Handed: 340 (expert)", lines[6]);
-            Assert.Equal("  Polearm: 950 (great master)", lines[8]);
+            Assert.Equal("  Single weapon: 340 (expert)", lines[6]);
+            Assert.Equal("  Polearm: 950 (great master)", lines[10]);
         }
 
         [Theory]
@@ -107,7 +107,7 @@ namespace MUD.Tests
             Assert.IsType<SkillsCommand>(command);
             command.DoCommand(npc, command.ParseCommand(npc, "skills"));
             string[] lines = Lines(Assert.Single(npc.Messages));
-            Assert.Equal(12, lines.Length);
+            Assert.Equal(14, lines.Length);
             Assert.Equal("Skills for a guard", lines[0]);
             Assert.Equal("  Cleaving: 610 (great master)", lines[3]);
         }

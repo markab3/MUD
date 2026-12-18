@@ -297,16 +297,19 @@ namespace MUD.Core.Import
             {
                 // The item kind and a weapon's two skills (specs/ITEM_KINDS.md). A kind of the list is made by InventoryItem.Create; none = plain.
                 reward.Kind = Scalar(rewardMap, "kind", rctx, false);
-                reward.Handling = Scalar(rewardMap, "handling", rctx, false);
+                var polearmText = Scalar(rewardMap, "polearm", rctx, false);
+                if (polearmText == "true") { reward.Polearm = true; }
+                else if (polearmText == "false") { reward.Polearm = false; }
+                else if (polearmText != null) { _errors.Add(rctx + ": 'polearm' must be true or false."); }
                 reward.Damage = Scalar(rewardMap, "damage", rctx, false);
                 var kindProblem = MUD.Core.ItemTemplates.ItemTemplateRules.CheckKind(reward.Kind);
                 if (kindProblem != null) { _errors.Add(rctx + ": " + kindProblem); }
                 else if (reward.Kind == MUD.Core.GameObjects.Weapon.KindName)
                 {
-                    var weaponProblem = MUD.Core.GameObjects.Weapon.Check(reward.Hands.GetValueOrDefault(), reward.Handling, reward.Damage);
+                    var weaponProblem = MUD.Core.GameObjects.Weapon.Check(reward.Hands.GetValueOrDefault(), reward.Polearm.GetValueOrDefault(), reward.Damage);
                     if (weaponProblem != null) { _errors.Add(rctx + ": " + weaponProblem); }
                 }
-                else if (reward.Handling != null || reward.Damage != null) { _errors.Add(rctx + ": handling and damage are only for a weapon."); }
+                else if (reward.Polearm != null || reward.Damage != null) { _errors.Add(rctx + ": polearm and damage are only for a weapon."); }
                 var problem = reward.PropertiesOver(null).Check();
                 if (problem != null) { _errors.Add(rctx + ": " + problem); }
             }
@@ -451,12 +454,12 @@ namespace MUD.Core.Import
                 if (rewardMap != null)
                 {
                     var rctx = sctx + ".reward";
-                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots", "kind", "handling", "damage" }, rctx);
+                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots", "kind", "polearm", "damage" }, rctx);
                     if (Get(rewardMap, "template") != null)
                     {
                         // A reference to an item template (specs/ROOM_FILES.md): the importer copies the template's fields. Only short and
                         // long may accompany it, as overrides.
-                        foreach (var inline in new[] { "handles", "adjectives", "plurals", "kind", "handling", "damage" })
+                        foreach (var inline in new[] { "handles", "adjectives", "plurals", "kind", "polearm", "damage" })
                         {
                             if (Get(rewardMap, inline) != null) { _errors.Add(rctx + ": '" + inline + "' cannot be given with 'template' (only 'short' and 'long' override the template; the kind comes from the template)."); }
                         }

@@ -50,7 +50,7 @@ choose because the owner gave none; the owner may change it. Everything else is 
 
 ```
 InventoryItem            plain item: weight and the common fields only; implements nothing
-+-- Weapon               IHoldable                  + woundBands, handling, damage
++-- Weapon               IHoldable                  + woundBands, polearm, damage
 +-- Shield               IHoldable                  hands always 1; no other fields
 +-- Wand                 IHoldable, IUsable         + uses, maxUses
 +-- Torch                IHoldable                  hands always 1; no other fields   (new; replaces Holdable)
@@ -75,7 +75,7 @@ There is no `Holdable` class and no class between `InventoryItem` and the ten. E
 | `InventoryItem` | none (plain item) | | | | | none |
 | `Food` | `food` | | | | yes | `uses`, `maxUses` |
 | `Wand` | `wand` | yes | | | yes | `hands`, `uses`, `maxUses` |
-| `Weapon` | `weapon` | yes | | | | `hands` (1 or 2), `woundBands`, `handling`, `damage` |
+| `Weapon` | `weapon` | yes | | | | `hands` (1 or 2), `woundBands`, `polearm`, `damage` |
 | `Shield` | `shield` | yes | | | | `hands` (always 1) |
 | `Torch` | `torch` | yes | | | | `hands` (always 1) |
 | `Armor` | `armor` | | yes | | | `wearable` (always true), `slots`, `armor`, `covers` |
@@ -89,8 +89,8 @@ The list of kind words, in the order of the dropdown (section 8): none (plain it
 Common to every class (stay on `InventoryItem`): short, long, handles, adjectives, plurals, components, behaviors, `weight` (the item's OWN weight),
 `templateId`, `templateVersion`.
 
-- **Weapon.** As before: `hands` 1 or 2; `woundBands` (specs/WOUNDS.md 7.3); `handling` one of `small`, `one-handed`, `two-handed`, `polearm`; `damage`
-  one of `piercing`, `slashing`, `cleaving`, `blunt` (specs/SKILLS.md 3.1). Nothing reads `handling` and `damage` in combat yet.
+- **Weapon.** `hands` 1 or 2; `woundBands` (specs/WOUNDS.md 7.3); `polearm` (a boolean, default false, not stored when false; a polearm needs `hands` 2, so a polearm differs from a two-handed weapon, which is `hands` 2 and `polearm` false); `damage`
+  one of `piercing`, `slashing`, `cleaving`, `blunt` (specs/SKILLS.md 3.1). The old field `handling` (small, one-handed, two-handed, polearm) is gone (card t_174f45a7; FightingStylesMigration moved it: polearm to `polearm` true and hands 2, two-handed to hands 2, one-handed and small to hands 1). The fighting style is not stored on the weapon: it comes from what the living holds (specs/SKILLS.md 3.7).
 - **Shield.** Held in one hand. It has no numbers: the owner has not said what a shield does, and none are invented.
 - **Wand.** Held and usable (verbs `zap`, `use`), unchanged (specs/ITEM_TEMPLATES.md "Usable items"). No wound bands.
 - **Torch** (new). Held in one hand. **It has no other fields and does nothing**: no light, no fuel, no lit state (the owner described none).
@@ -131,7 +131,7 @@ stored shape of an existing class does not change (except the discriminator list
 | `uses`, `maxUses` | `Food`, `Wand` | 2 each | already so today (`IUsable`) |
 | `armor`, `covers` | `InventoryItem` (flat, as today) | 1 | read only when `OwnsArmor`; unchanged |
 | `woundBands` | `InventoryItem` (flat, as today) | 1 | read only when `OwnsWoundBands`; unchanged |
-| `handling`, `damage` | `Weapon` | 1 | as today |
+| `polearm`, `damage` | `Weapon` | 1 | as today |
 
 Each copy of `hands`, `wearable` and `slots` is **one property whose value is read from and written to the item's existing `ItemProperties` bundle**
 (`InventoryItem.Properties` stays: it is what templates and the importer use as the flat value type). So the duplication is one short property per class
@@ -207,7 +207,7 @@ Flat fields stay flat. Contents are an **embedded array of items inside the cont
   contents: [ { ..., _t: [..., "InventoryItem","Pouch"] } ],
   _t: ["Entity","GameObject","InventoryItem","Knapsack"] }
 { shortDescription: "torch", weight: 100, hands: 1, _t: ["Entity","GameObject","InventoryItem","Torch"] }
-{ shortDescription: "a sabre", weight: 400, hands: 1, handling: "one-handed", damage: "slashing",
+{ shortDescription: "a sabre", weight: 400, hands: 1, damage: "slashing",
   woundBands: [ { part: "any", from: 30, to: 50, wound: "scratch" } ], _t: ["Entity","GameObject","InventoryItem","Weapon"] }
 { shortDescription: "a breastplate", wearable: true, slots: ["torso armor"], armor: 20, covers: ["torso"], _t: [..., "InventoryItem","Armor"] }
 { shortDescription: "a robe", wearable: true, slots: ["torso"], _t: [..., "InventoryItem","Clothing"] }
@@ -350,7 +350,7 @@ not "accessing" (the owner asked for it).
 ## 8. The template field `kind` and the website
 
 `ItemTemplate.kind`: `food`, `wand`, `weapon`, `shield`, `torch`, `armor`, `clothing`, `pouch`, `knapsack`, or absent for a plain template. **`holdable` is
-removed.** `uses`/`maxUses` are read for `food` and `wand`; `handling`/`damage` for `weapon`; **`capacity` for `pouch` and `knapsack`**. A template stores
+removed.** `uses`/`maxUses` are read for `food` and `wand`; `polearm`/`damage` for `weapon`; **`capacity` for `pouch` and `knapsack`**. A template stores
 only the fields its kind owns (the "not owned" rule). `ToItem()`, `clone` and a search reward copied from a template make an item of the kind: a
 container is made **empty** (a template has no contents). `slots` is read for `armor`, `clothing` and `knapsack`; `hands` for `weapon` and `wand`;
 `torch` and `shield` fix hands at 1.
@@ -359,7 +359,7 @@ Rules (`ItemTemplateRules`), fixed sentences:
 
 - kind: `kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.` (was: ..., holdable, ...)
 - capacity (new, **chosen**): `capacity cannot be negative.` and `a pouch or knapsack needs a capacity above 0 (units of 0.1 oz).`
-- the other rules are unchanged (uses, weapon hands/handling/damage).
+- the other rules are unchanged (uses, weapon hands/polearm/damage).
 
 A capacity on a template of another kind is **not an error**: it is cleared, as any field a kind does not own. **Reading of "the template needs a capacity
 for a container kind"** (the card does not say more): a template of a container kind must carry a capacity above 0; capacity 0 as a stored item value
@@ -452,7 +452,7 @@ The start-up order after: `ThievesGuildHideMigration`, `UsableItemMigration`, an
 - **Creators mixing interfaces** into a new class. Decided against (decision 3): creators pick one concrete class.
 - **Volume** (a limit by size as well as weight). Not asked; capacity is weight only.
 - The **shield's numbers** and the stance command (owner's next step).
-- **`handling` and `damage`** are stored but not read in combat (specs/SKILLS.md section 8).
+- **`polearm` and `damage`** are stored. The fighting style comes from what is held (specs/SKILLS.md 3.7); `damage` is read only by the attack skill value, which combat does not read yet.
 - A **container on the floor** and **liquids**, **keys**, a **lantern that gives light**: not mentioned by the owner, not built.
 
 ## 12. Decisions of this revision (card 1 of 3), for the PR
@@ -561,6 +561,7 @@ refuses, until card 3. The driver's maximum nesting depth was not found. A live 
 - **Revision 2026-12-14:** the `Holdable` base class with Weapon, Shield, Wand under it; `IUsable` replaced the abstract `UsableItem`; wound bands on Weapon only;
   the template field `usable` became `kind`; the admin record `kind` = 23, `handling` = 21, `damage` = 22; the area file got inline reward keys `kind`,
   `handling`, `damage`; Armor and Clothing always wearable, Shield always hands 1; a template keeps `handling`, `damage` and `uses` only for the kind that
+- **Revision 2026-12-17 (card t_174f45a7):** the weapon field `handling` is removed; a weapon states `hands` (1 or 2) and `polearm` (boolean). The admin record `handling` = 21 is reserved and `polearm` = 25 is new; the area file reward key `handling` became `polearm: true|false`. `FightingStylesMigration` moved stored data (specs/SKILLS.md 3.7).
   owns them; the old `ItemKindMigration` rules (wound bands to Weapon, armor/covers to Armor, other wearable to Clothing, a plain held item to Holdable).
   **Superseded by this revision where they differ:** the base class `Holdable`, the kind word `holdable`, the flags `OwnsHands` and `OwnsWearing`, the
   migration (done, to be deleted), the old section "Deferred: equipment commands do not ask the kind".

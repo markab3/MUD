@@ -210,8 +210,10 @@ namespace MUD.Core.Import
         // The capacity of a pouch or knapsack copied from an item template; no file key sets it (specs/ITEM_KINDS.md section 8).
         public int Capacity { get; set; }
 
-        // A Weapon template's two skills, copied from the template; null for any other kind.
-        public string Handling { get; set; }
+        // A Weapon template's polearm flag, copied from the template; null for any other kind or when the file does not say.
+        public bool? Polearm { get; set; }
+
+        // A Weapon template's damage skill, copied from the template; null for any other kind.
 
         public string Damage { get; set; }
 

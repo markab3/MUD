@@ -23,7 +23,7 @@ public class ItemTemplateKindTests
     private static void FillEverything(ItemTemplateEditPresenter p)
     {
         p.Weight = "40"; p.Hands = 2; p.Slots = "torso armor"; p.Armor = "7"; p.SetCovers("torso", true);
-        p.Handling = "polearm"; p.Damage = "piercing"; p.Uses = "2"; p.MaxUses = "4"; p.Capacity = "800";
+        p.Polearm = true; p.Damage = "piercing"; p.Uses = "2"; p.MaxUses = "4"; p.Capacity = "800";
         p.AddWoundBand(); p.WoundBands[0].Part = "any"; p.WoundBands[0].First = "0"; p.WoundBands[0].Last = "100"; p.WoundBands[0].Wound = "gash";
     }
 
@@ -64,11 +64,11 @@ public class ItemTemplateKindTests
         Assert.Equal((kind, 40), (sent.Kind, sent.Weight));
         Assert.Equal(hands, sent.Hands);
         Assert.Equal(weapon ? 1 : 0, sent.WoundBands.Count);
-        Assert.Equal(weapon, sent.Handling == "polearm" && sent.Damage == "piercing");
+        Assert.Equal(weapon, sent.Polearm && sent.Damage == "piercing");
         Assert.Equal(slots, sent.Wearable && sent.Slots.Count == 1);
         Assert.Equal(armor, sent.Armor == 7 && sent.Covers.Count == 1);
         Assert.Equal(uses, sent.Uses == 2 && sent.MaxUses == 4);
-        if (!weapon) { Assert.Equal((string.Empty, string.Empty), (sent.Handling, sent.Damage)); }
+        if (!weapon) { Assert.Equal((false, string.Empty), (sent.Polearm, sent.Damage)); }
         if (!slots) { Assert.False(sent.Wearable); Assert.Empty(sent.Slots); }
         if (!armor) { Assert.Equal(0, sent.Armor); Assert.Empty(sent.Covers); }
         if (!uses) { Assert.Equal((0, 0), (sent.Uses, sent.MaxUses)); }
@@ -114,18 +114,18 @@ public class ItemTemplateKindTests
     }
 
     [Theory]
-    [InlineData("sharp", "slashing", "Handling: choose one of small, one-handed, two-handed, polearm.")]
-    [InlineData("polearm", "stabbing", "Damage: choose one of piercing, slashing, cleaving, blunt.")]
-    public async Task Save_ASkillThatIsNotAStoredKey_IsReported_AndAnEmptyOneIsAllowed(string handling, string damage, string message)
+    [InlineData(true, 1, "slashing", "Polearm: a polearm needs two hands.")]
+    [InlineData(false, 1, "stabbing", "Damage: choose one of piercing, slashing, cleaving, blunt.")]
+    public async Task Save_APolearmWithOneHandOrADamageThatIsNotAStoredKey_IsReported_AndAnEmptyOneIsAllowed(bool polearm, int hands, string damage, string message)
     {
         var core = Core();
         var p = await NewForm(core);
-        p.Kind = "weapon"; p.Handling = handling; p.Damage = damage;
+        p.Kind = "weapon"; p.Hands = hands; p.Polearm = polearm; p.Damage = damage;
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
         Assert.Equal(message, Assert.Single(p.Problems));
         Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
 
-        p.Handling = string.Empty; p.Damage = null;
+        p.Polearm = false; p.Damage = null;
         Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
     }
 
@@ -150,13 +150,13 @@ public class ItemTemplateKindTests
         var bread = core.ItemTemplate.ItemTemplates["t.bread"];
         bread.Kind = "food"; bread.Uses = 2; bread.MaxUses = 4;
         var sword = core.ItemTemplate.ItemTemplates["t.sword"];
-        sword.Kind = "weapon"; sword.Hands = 2; sword.Handling = "two-handed"; sword.Damage = "slashing";
+        sword.Kind = "weapon"; sword.Hands = 2; sword.Polearm = true; sword.Damage = "slashing";
         var food = Make(core, "t.bread");
         await food.LoadAsync();
         Assert.Equal(("food", "2", "4"), (food.Kind, food.Uses, food.MaxUses));
         var weapon = Make(core, "t.sword");
         await weapon.LoadAsync();
-        Assert.Equal(("weapon", 2, "two-handed", "slashing"), (weapon.Kind, weapon.Hands, weapon.Handling, weapon.Damage));
+        Assert.Equal(("weapon", 2, true, "slashing"), (weapon.Kind, weapon.Hands, weapon.Polearm, weapon.Damage));
 
         var rock = Make(core, "t.rock");
         await rock.LoadAsync();
@@ -270,7 +270,7 @@ public class ItemTemplateKindTests
     public void ARecordFromAnOldCore_ParsesAsAPlainItem()
     {
         var old = ItemTemplateRecord.Parser.ParseFrom(new byte[] { 0x0A, 0x01, (byte)'x' });
-        Assert.Equal((string.Empty, string.Empty, string.Empty, 0, 0), (old.Kind, old.Handling, old.Damage, old.Uses, old.MaxUses));
+        Assert.Equal((string.Empty, string.Empty, string.Empty, 0, 0), (old.Kind, old.Polearm ? "polearm" : string.Empty, old.Damage, old.Uses, old.MaxUses));
     }
 
     [Fact]
