@@ -88,6 +88,7 @@ and `feet` are one part each (no left/right split): the owner listed them so. Th
 - Because the vitals are derived, a hit never writes a vital. **Built (Open point 1 settled by card 2):** `Health`, `Stamina` and `Alacrity`
   are read-only properties of `Living` and are not stored. A stored document that still carries them loads (extra elements are ignored) and
   they are dropped when it is next written. Nothing can set a current vital; only wounds change it.
+- **Spent alacrity (specs/SPELLS.md 3.2).** Casting spends alacrity, so the derived Alacrity is also lowered by `Living.AlacritySpent` (stored, comes back 10 per heartbeat), never below 0. Health and Stamina are unchanged.
 - Wounds are not listed by `score` or `look` (decision 9). `score` and `status` show the derived vitals, since they read the vitals.
 
 ## 5. The wound clock

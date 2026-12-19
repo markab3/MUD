@@ -65,6 +65,9 @@ namespace MUD.Core
         /// <summary>The wound types (specs/WOUNDS.md): the library the vitals and the wound clock read.</summary>
         public MUD.Core.Wounds.WoundLibrary WoundTypes { get; set; }
 
+        /// <summary>The code-defined spells (specs/SPELLS.md): read once at start, never changed while the game runs.</summary>
+        public MUD.Core.Spells.SpellLibrary Spells { get; set; }
+
         /// <summary>The NPCs that carry wounds, so the wound clock reaches them without a heartbeat entry (runtime only).</summary>
         public MUD.Core.Wounds.WoundedNpcs WoundedNpcs { get; } = new MUD.Core.Wounds.WoundedNpcs();
 
@@ -134,6 +137,8 @@ namespace MUD.Core
 
             // Read on first use, so building a world touches no database.
             WoundTypes = new MUD.Core.Wounds.WoundLibrary(_serviceProvider.GetService<IWoundTypeRepository>());
+
+            Spells = new MUD.Core.Spells.SpellLibrary();
 
             Players = new List<Player>();
 

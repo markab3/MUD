@@ -88,6 +88,20 @@ public class NpcTemplateEditTests
     }
 
     [Fact]
+    public async Task TheKnownSpells_AreSentOnePerLine_AndNoneMeansNone()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.KnownSpells = "fire-arrow\n  nebulosity \n\n";
+        Assert.Equal(NpcTemplateEditOutcome.Ok, await p.SaveAsync());
+        Assert.Equal(new[] { "fire-arrow", "nebulosity" }, core.NpcTemplate.NpcTemplateSaves.Single().KnownSpells);
+
+        var q = await NewForm(Core());
+        await q.SaveAsync();
+        Assert.Empty(q.Problems);
+    }
+
+    [Fact]
     public async Task ARemovedWeaponIsNotSent_AndNoneAtAllMeansTheDefault()
     {
         var core = Core();

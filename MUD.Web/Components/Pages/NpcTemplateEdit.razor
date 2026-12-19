@@ -94,6 +94,15 @@ else
             </div>
         </details>
 
+        <details class="mud-section mud-collapse" id="npc-spells-section" open="@(!string.IsNullOrWhiteSpace(p.KnownSpells) || p.Problems.Any(m => m.StartsWith("KnownSpells", StringComparison.Ordinal)))">
+            <summary><h2>Known spells</h2></summary>
+            <div class="mud-section-body">
+                <div class="mud-field"><label for="npc-spells">Spells this NPC knows</label>
+                    <textarea id="npc-spells" value="@p.KnownSpells" @oninput="e => p.KnownSpells = e.Value?.ToString()" rows="4" aria-describedby="npc-spells-hint"></textarea>
+                    <span class="mud-hint" id="npc-spells-hint">(One spell key per line, for example fire-arrow. The NPC casts them with the cast command.)</span></div>
+            </div>
+        </details>
+
         <details class="mud-section mud-collapse" id="npc-innate-section" open="@(p.InnateWeapons.Count > 0 || p.InnateWeaponProblemsShown)">
             <summary><h2>Innate weapons (@p.InnateWeapons.Count)</h2></summary>
             <div class="mud-section-body">

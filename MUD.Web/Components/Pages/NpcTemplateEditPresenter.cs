@@ -64,6 +64,9 @@ public sealed class NpcTemplateEditPresenter
     public string? Constitution { get; set; }
     public string? Charisma { get; set; }
 
+    // The spells the NPC knows: one spell key per line, as the player editor lists known commands. Core checks the form of each key.
+    public string? KnownSpells { get; set; }
+
     public static readonly IReadOnlyList<(string Value, string Label)> Damages = ItemTemplateEditPresenter.Damages;
     public static readonly IReadOnlyList<string> BodyPartNames = ItemTemplateEditPresenter.BodyPartNames;
 
@@ -151,6 +154,7 @@ public sealed class NpcTemplateEditPresenter
         Wisdom = Text(record.HasWisdom ? record.Wisdom : null);
         Constitution = Text(record.HasConstitution ? record.Constitution : null);
         Charisma = Text(record.HasCharisma ? record.Charisma : null);
+        KnownSpells = string.Join('\n', record.KnownSpells);
         InnateWeapons = record.InnateWeapons.Select(w => new InnateWeaponRow
         {
             Name = w.Name, Damage = w.Damage,
@@ -238,6 +242,7 @@ public sealed class NpcTemplateEditPresenter
         if (wisdom.HasValue) { record.Wisdom = wisdom.Value; }
         if (constitution.HasValue) { record.Constitution = constitution.Value; }
         if (charisma.HasValue) { record.Charisma = charisma.Value; }
+        record.KnownSpells.AddRange((KnownSpells ?? string.Empty).Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0));
         foreach (var weapon in InnateWeapons)
         {
             var innate = new InnateWeaponRecord { Name = weapon.Name.Trim(), Damage = weapon.Damage };

@@ -400,6 +400,7 @@ namespace MUD.Core.Import
             if (npc.Wisdom.HasValue) { sb.Append(body).Append("wisdom: ").Append(Num(npc.Wisdom.Value)).Append('\n'); }
             if (npc.Constitution.HasValue) { sb.Append(body).Append("constitution: ").Append(Num(npc.Constitution.Value)).Append('\n'); }
             if (npc.Charisma.HasValue) { sb.Append(body).Append("charisma: ").Append(Num(npc.Charisma.Value)).Append('\n'); }
+            if (npc.KnownSpells != null && npc.KnownSpells.Count > 0) { WriteList(sb, body, "knownSpells", npc.KnownSpells); }
             if (npc.InnateWeapons == null || npc.InnateWeapons.Count == 0) { return; }
             sb.Append(body).Append("innateWeapons:\n");
             foreach (var weapon in npc.InnateWeapons)
