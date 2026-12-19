@@ -29,6 +29,9 @@ namespace MUD.Core.NpcTemplates
         // The keys of the spells the NPC knows (specs/SPELLS.md). Null (not stored) = none. An empty list is never stored: the admin API cannot tell it from not set.
         [BsonElement("knownSpells", Order = 18)] [BsonIgnoreIfNull] public List<string> KnownSpells { get; set; }
 
+        // The stance the NPC starts in: "parry" or "block" (specs/COMBAT.md R2). Null (not stored) = not set: dodge. "dodge" is never stored, as a living omits it.
+        [BsonElement("stance", Order = 19)] [BsonIgnoreIfNull] public string Stance { get; set; }
+
         // A new NPC (new id) holding a copy of what the template defines (specs/NPC_TEMPLATES.md "Spawning"). A stat that is not set gets
         // the Living default; the current vitals start at their maxima. No inventory, behaviors or components. The NPC is not placed
         // anywhere and not stored. Used by the clone command.
@@ -56,6 +59,7 @@ namespace MUD.Core.NpcTemplates
             };
             if (InnateWeapons != null && InnateWeapons.Count > 0) { npc.InnateWeapons = InnateWeapons.Select(w => w.Copy()).ToList(); }
             if (KnownSpells != null && KnownSpells.Count > 0) { npc.KnownSpells = KnownSpells.ToArray(); }
+            if (Stance != null) { npc.Stance = MUD.Core.Fighting.Stance.Find(Stance) ?? MUD.Core.Fighting.Stance.Dodge; }
             return npc;
         }
     }

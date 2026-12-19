@@ -76,6 +76,18 @@ namespace MUD.Tests
             Assert.Contains("You clone a brass lamp (t.lamp, version 4).", p.Messages);
         }
 
+        [Theory]
+        [InlineData("parry", "parry")]
+        [InlineData("block", "block")]
+        [InlineData(null, "dodge")]
+        public void TheClonedNpcStartsInTheStanceOfTheTemplate(string templateStance, string expected)
+        {
+            var p = Person(creator: true);
+            var rat = Rat(); rat.Stance = templateStance;
+            Run(Command(npc: rat), p, "clone npc t.rat");
+            Assert.Equal(expected, TheNpc(p).Stance.Name);
+        }
+
         [Fact]
         public void WhenBothLibrariesHaveTheId_BareCloneDoesNothingAndSaysSo()
         {

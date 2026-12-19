@@ -1072,6 +1072,8 @@ message NpcTemplateRecord {
   repeated InnateWeaponRecord innate_weapons = 19;
   // The keys of the spells the NPC knows (specs/SPELLS.md); empty = none. Added after the other fields (additive).
   repeated string known_spells = 20;
+  // The stance the NPC starts in: "dodge", "parry" or "block" (specs/COMBAT.md R2); empty = not set, dodge. Dodge is not stored. Added after the other fields (additive).
+  string stance = 21;
 }
 
 // An innate weapon of an NPC: name (the word in combat messages, "bite"), damage (piercing, slashing, cleaving or blunt) and wound bands (as a weapon's).
