@@ -121,7 +121,7 @@ applies to both.
    (section 7.3). Worn items that do not cover it add nothing.
 5. **Adjusted roll** = roll minus total armor. It may be negative.
 6. **Deflected.** If the adjusted roll is below 30, the armor deflected the blow. Nothing else happens.
-7. **Weapon.** The weapon is the attacker's first weapon (section 7.3, Open point 5). With no weapon, no wound is inflicted (section 9.2).
+7. **Weapon.** The weapon is the attacker's first held weapon (section 7.3, Open point 5). With none held, the attacker attacks once with EACH of its innate weapons (specs/COMBAT.md "Innate weapons"; a fist and a foot unless an NPC template gives its own), each running steps 1-8 on its own and using its own wound bands; a held weapon replaces them (section 9.2).
 8. **Wound.** Look in the weapon's bands for the body part hit (section 7.3) for the band that contains the adjusted roll (band edges
    are inclusive). If there is one, the wound type named by that band is **inflicted** on the defender: a wound of that type with its
    full duration is added to the defender's wounds. If the weapon has no band for that body part, or none contains the adjusted roll,
@@ -262,9 +262,11 @@ in specs/COMBAT.md and do not change.
    counter). In a round **both fighters attack in the same round**: each runs the roll procedure of section 6 against the other (a dual wielder runs it twice, once per held weapon: specs/COMBAT.md, specs/SKILLS.md 3.7). The
    wounds either one inflicts are **applied only after both have resolved**, so a fighter who is dealt a deadly wound still attacks
    in that round, and **both can die in the same round**. The order of the two attacks does not matter to the result.
-2. **No weapon.** A fighter with no weapon (holding no item with wound bands) **inflicts no wound**: its attack can miss, be deflected
-   or reach step 7, where it ends with nothing. There is no unarmed damage and no unarmed wound. (Whether an unarmed attacker even rolls
-   is of no consequence.)
+2. **No weapon held (revised 2026-12-18, card t_81fa50ab).** A fighter that holds no weapon attacks with its **innate weapons**, one attack
+   each (specs/COMBAT.md "Innate weapons"). An innate weapon has wound bands like a weapon (7.3) and its own damage skill; the default pair is
+   a `fist` (band: 30-100 `bruise`) and a `foot` (30-70 `bruise`, 71-100 `contusion`), both blunt and never `crushed_ribs` or `pulverized`; an NPC
+   template may list its own (a wolf's bite and claws). Earlier: no weapon inflicted no wound. Only a living whose innate list is empty still
+   inflicts nothing (the attack reaches step 7 and ends with "wound nothing").
 3. **No matching band.** A weapon with no band for the adjusted roll on the body part hit inflicts no wound.
 4. A round replaces the existing "continues fighting" lines; the messages for a miss, a deflection and an inflicted wound are for card 3
    (the inflicted ones come from the wound type, 7.1; Open point 6).

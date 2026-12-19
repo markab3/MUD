@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
 @inject IAreaClient AreaClient
 @inject INpcTemplateClient NpcTemplateClient
+@inject NoticeService Notices
 <PageTitle>NPC templates - Planar Realms</PageTitle>
 <h1>NPC templates</h1>
 @if (_presenter == null)
@@ -11,7 +12,7 @@
 else
 {
     var p = _presenter;
-    <p class="mud-hint" id="npc-notice">@NpcTemplateListPresenter.Notice</p>
+    @if (p.Notice != null) { <p role="status" class="mud-ok" id="npc-notice">@p.Notice</p> }
     @if (p.AreaFiltering) { <AreaScopeLine Scope="@AreaScope.Resolve(p.Areas, p.AreaFilter)" /> }
     @if (p.Error != null) { <p role="alert" class="mud-error">@p.Error</p> }
     else
@@ -42,9 +43,15 @@ else
                                     <dt>Id</dt><dd>@i.Id</dd>
                                     <dt>Version</dt><dd>@i.Version</dd>
                                 </dl>
+                                <div class="mud-actions">
+                                    <a class="mud-btn" href="@WebRoutes.NpcTemplateEdit(i.Id)">Edit</a>
+                                </div>
                             </li>
                         }
                     </ul>
+                    <div class="mud-actions">
+                        <a class="mud-btn" href="@WebRoutes.NpcTemplateEdit(null, g.AreaId)">New NPC template in @g.AreaId</a>
+                    </div>
                 </div>
             </details>
         }
@@ -63,6 +70,7 @@ else
         var token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
         var presenter = new NpcTemplateListPresenter(AreaClient, NpcTemplateClient, token) { AreaFilter = string.IsNullOrWhiteSpace(Area) ? null : Area.Trim() };
         await presenter.LoadAsync();
+        presenter.Notice = Notices.Take();
         _presenter = presenter;
     }
 }

@@ -457,6 +457,116 @@ namespace MUD.Tests
             Assert.Equal(2, f.Npcs.Items["t.guard"].Version);
         }
 
+        // ---------------------------------------------------------------- innate weapons
+
+        private static InnateWeaponRecord Bite(string name = "bite", string damage = "piercing")
+        {
+            var weapon = new InnateWeaponRecord { Name = name, Damage = damage };
+            weapon.WoundBands.Add(new WoundBandRecord { BodyPart = "any", FirstRoll = 30, LastRoll = 100, WoundType = "puncture" });
+            return weapon;
+        }
+
+        [Fact]
+        public void InnateWeapons_AreStored_AndReadBackThroughGetAndList()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var wolf = Record("t.wolf", shortText: "a wolf");
+            wolf.InnateWeapons.Add(Bite());
+            wolf.InnateWeapons.Add(Bite("claw", "slashing"));
+            NpcTemplateEditReply created = f.Api.CreateNpcTemplate(Save(token, wolf));
+            Assert.Equal(AdminResult.Ok, created.Result);
+            Assert.Equal(new[] { "bite", "claw" }, f.Npcs.Items["t.wolf"].InnateWeapons.Select(w => w.Name));
+            Assert.Equal(("any", 30, 100, "puncture"), (f.Npcs.Items["t.wolf"].InnateWeapons[0].WoundBands[0].Part, f.Npcs.Items["t.wolf"].InnateWeapons[0].WoundBands[0].From, f.Npcs.Items["t.wolf"].InnateWeapons[0].WoundBands[0].To, f.Npcs.Items["t.wolf"].InnateWeapons[0].WoundBands[0].Wound));
+
+            NpcTemplateRecord got = f.Api.GetNpcTemplate(new NpcTemplateIdRequest { Token = token, Id = "t.wolf" }).Template;
+            Assert.Equal(new[] { "bite", "claw" }, got.InnateWeapons.Select(w => w.Name));
+            Assert.Equal(new[] { "piercing", "slashing" }, got.InnateWeapons.Select(w => w.Damage));
+            Assert.Equal("puncture", got.InnateWeapons[0].WoundBands[0].WoundType);
+            Assert.Equal(2, f.Api.ListNpcTemplates(new ListNpcTemplatesRequest { Token = token }).Templates.Single().InnateWeapons.Count);
+        }
+
+        [Fact]
+        public void ATemplateWithNoInnateWeapons_StoresNone_AndTheDefaultApplies()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            f.Api.CreateNpcTemplate(Save(token, Record()));
+            Assert.Null(f.Npcs.Items["t.guard"].InnateWeapons);
+            Assert.Empty(f.Api.GetNpcTemplate(new NpcTemplateIdRequest { Token = token, Id = "t.guard" }).Template.InnateWeapons);
+        }
+
+        [Fact]
+        public void Update_ChangingTheInnateWeapons_IsAChange_AuditedAndBumpsTheVersion_AndClearingThemIsAChangeToo()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            f.Api.CreateNpcTemplate(Save(token, Record()));
+            f.Audit.Rows.Clear();
+
+            var withBite = Record();
+            withBite.InnateWeapons.Add(Bite());
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, withBite)).Result);
+            Assert.Equal(new[] { "innateWeapons", "version" }, f.Audit.Rows.Select(r => r.Field).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(2, f.Npcs.Items["t.guard"].Version);
+
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdateNpcTemplate(Save(token, withBite)).Result);
+            var renamed = Record();
+            renamed.InnateWeapons.Add(Bite("chomp"));
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, renamed)).Result);
+            Assert.Equal(3, f.Npcs.Items["t.guard"].Version);
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, Record())).Result);
+            Assert.Null(f.Npcs.Items["t.guard"].InnateWeapons);
+            Assert.Equal(4, f.Npcs.Items["t.guard"].Version);
+        }
+
+        [Theory]
+        [InlineData("", "piercing", "needs a name")]
+        [InlineData("bite", "", "damage must be one of")]
+        [InlineData("bite", "sonic", "damage must be one of")]
+        public void AnInvalidInnateWeapon_IsInvalid_AndNothingIsWritten(string name, string damage, string expected)
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record();
+            record.InnateWeapons.Add(Bite(name, damage));
+            NpcTemplateEditReply reply = f.Api.CreateNpcTemplate(Save(token, record));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Contains(reply.Errors, e => e.Field == "InnateWeapons" && e.Message.Contains(expected));
+            Assert.Empty(f.Npcs.Items);
+            Assert.Empty(f.Audit.Rows);
+        }
+
+        [Fact]
+        public void AnInvalidWoundBandOfAnInnateWeapon_IsInvalid_WithTheWeaponNumbered()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var record = Record();
+            record.InnateWeapons.Add(Bite());
+            var bad = Bite("claw", "slashing");
+            bad.WoundBands[0].FirstRoll = 90; bad.WoundBands[0].LastRoll = 10;
+            record.InnateWeapons.Add(bad);
+            NpcTemplateEditReply reply = f.Api.CreateNpcTemplate(Save(token, record));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Contains(reply.Errors, e => e.Field == "InnateWeapons" && e.Message.StartsWith("Innate weapon 2: "));
+            Assert.Empty(f.Npcs.Items);
+        }
+
+        [Fact]
+        public void TheInnateWeaponsOfATemplate_ReachTheNpcThatCloneMakes()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var wolf = Record("t.wolf", shortText: "a wolf");
+            wolf.InnateWeapons.Add(Bite());
+            f.Api.CreateNpcTemplate(Save(token, wolf));
+            var world = (MUD.Core.World)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MUD.Core.World));
+            NPC npc = f.Npcs.Items["t.wolf"].ToNpc(world);
+            Assert.Equal(new[] { "bite" }, npc.InnateWeapons.Select(w => w.Name));
+        }
+
         [Fact]
         public void Update_NothingChanged_IsNoChange_NoVersionBumpAndNoAudit()
         {

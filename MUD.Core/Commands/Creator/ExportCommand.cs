@@ -10,9 +10,9 @@ namespace MUD.Core.Commands
     {
         private readonly AreaExportService _service;
 
-        public ExportCommand(IRoomRepository roomRepository, WorldSettings settings, IAreaRepository areas)
+        public ExportCommand(IRoomRepository roomRepository, WorldSettings settings, IAreaRepository areas, INpcTemplateRepository npcTemplates)
         {
-            _service = new AreaExportService(new RoomRepositoryImportStore(roomRepository), settings.ContentDirectory, areas);
+            _service = new AreaExportService(new RoomRepositoryImportStore(roomRepository), settings.ContentDirectory, areas, npcTemplates);
         }
 
         public string[] CommandKeywords { get => new string[] { "export" }; }

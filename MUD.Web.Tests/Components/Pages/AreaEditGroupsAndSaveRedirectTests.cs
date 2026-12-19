@@ -76,14 +76,15 @@ public class AreaEditGroupsTests
     }
 
     [Fact]
-    public async Task TheNpcGroup_IsTheStubNotice_WithItsEntriesAndTheListButton()
+    public async Task TheNpcGroup_HasItsEntriesLinkedToTheEditor_TheListButtonAndANewButton()
     {
         await using var page = await Open(Core());
         var npcs = Group(await page.Html(), "npcs");
-        Assert.Contains(NpcTemplateListPresenter.Notice, npcs);
         Assert.Contains("a guard (a.guard)", npcs);
         Assert.Contains("href=\"/creator/npcs?area=a\">All NPC templates</a>", npcs);
-        Assert.DoesNotContain("ar-npcs-new", npcs);   // nothing to create yet
+        Assert.Contains("href=\"/creator/npcs/edit?id=a.guard\"", npcs);
+        Assert.Contains("href=\"/creator/npcs/edit?area=a\"", npcs);
+        Assert.Contains("New NPC template</a>", npcs);
     }
 
     [Fact]

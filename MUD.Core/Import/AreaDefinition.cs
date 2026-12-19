@@ -14,6 +14,9 @@ namespace MUD.Core.Import
         public string Description { get; set; }
 
         public List<RoomDefinition> Rooms { get; set; } = new List<RoomDefinition>();
+
+        // The NPC templates of the file's 'npcs' list (specs/ROOM_FILES.md). Each is the stored entity itself: its id is the prefix, a dot and the file's key.
+        public List<MUD.Core.NpcTemplates.NpcTemplate> Npcs { get; set; } = new List<MUD.Core.NpcTemplates.NpcTemplate>();
     }
 
     public class RoomDefinition

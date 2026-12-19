@@ -247,6 +247,13 @@ namespace MUD.Core.GameObjects
         public List<HeldItem> HeldItems { get { return _heldItems ?? (_heldItems = new List<HeldItem>()); } set { _heldItems = value; } }
         private List<HeldItem> _heldItems;
 
+        // The weapons that are part of this living (specs/COMBAT.md "Innate weapons"): fists and feet unless set otherwise (InnateWeapon.CreateDefaults, the one
+        // place the default lives; a future race will replace it, an NPC template replaces it now). Not items: never in the inventory, held, worn, weighed, listed
+        // or matched. Not stored with the living: players always have the default, and an NPC gets its list from its template when it is made.
+        [BsonIgnore]
+        public List<MUD.Core.Fighting.InnateWeapon> InnateWeapons { get { return _innateWeapons ?? (_innateWeapons = MUD.Core.Fighting.InnateWeapon.CreateDefaults()); } set { _innateWeapons = value; } }
+        private List<MUD.Core.Fighting.InnateWeapon> _innateWeapons;
+
         // The hand an item goes to first when none is named. Stored; a document without it loads as Right. Nothing changes it yet.
         [BsonRepresentation(BsonType.String)]
         [BsonDefaultValue(Hand.Right)]

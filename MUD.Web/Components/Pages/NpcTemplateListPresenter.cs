@@ -6,14 +6,13 @@ namespace MUD.Web.Components.Pages;
 // One collapsible group of the NPC template list: an area with its templates.
 public sealed record NpcTemplateGroup(string AreaId, string Name, string Description, IReadOnlyList<NpcTemplateRecord> Items);
 
-// The NPC template list logic (/creator/npcs). A read-only placeholder: templates grouped by area, nothing to create, edit or delete yet
-// (specs/NPC_TEMPLATES.md). Free of HttpContext and IActionResult (WEB_BLAZOR.md 4.1). Everything goes through INpcTemplateClient and IAreaClient.
+// The NPC template list logic (/creator/npcs): templates grouped by area, with a link to create or edit one (NpcTemplateEdit; there is no delete here).
+// Free of HttpContext and IActionResult (WEB_BLAZOR.md 4.1). Everything goes through INpcTemplateClient and IAreaClient.
 public sealed class NpcTemplateListPresenter
 {
     public const string UnavailableError = "The game is not reachable right now. Please try again later.";
     public const string ForbiddenError = "You are not allowed to do that.";
     public const string FailedError = "The NPC template request could not be completed. Please try again later.";
-    public const string Notice = "NPC templates are not available yet. This page is a placeholder.";
     public const string Empty = "There are no NPC templates yet.";
 
     private readonly IAreaClient _areaClient;
@@ -29,6 +28,8 @@ public sealed class NpcTemplateListPresenter
     }
 
     public string? Error { get; private set; }
+    // The notice left by the edit page after a save.
+    public string? Notice { get; set; }
     public int Total => AreaFiltering ? _items.Count(i => i.Area == AreaFilter) : _items.Count;
     public IReadOnlyList<AreaRecord> Areas => _areas;
 

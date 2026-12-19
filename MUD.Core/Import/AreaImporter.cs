@@ -41,6 +41,9 @@ namespace MUD.Core.Import
 
         public List<RoomImportPlan> Plan { get; set; } = new List<RoomImportPlan>();
 
+        // What the importer does with the file's NPC templates (key = the template id). Same actions as a room; the summary counts rooms only.
+        public List<RoomImportPlan> NpcPlan { get; set; } = new List<RoomImportPlan>();
+
         // Rooms stored under this area whose key is no longer in the file. Never deleted.
         public List<string> Orphans { get; set; } = new List<string>();
 
@@ -117,11 +120,44 @@ namespace MUD.Core.Import
         // touches a record that exists (specs/ROOM_FILES.md section 4). Without it the importer writes rooms only.
         // templates: when given, a search reward 'template: <area>.<local>' is resolved against it at import time (specs/ROOM_FILES.md). Without
         // it such a reward is a validation error, never silently dropped.
-        public AreaImporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository templates = null)
+        // npcs: when given, the file's 'npcs' list is written to the NPC template library. Without it a file that has NPC templates is a validation error,
+        // never silently dropped.
+        public AreaImporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository templates = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcs = null)
         {
             _store = store;
             _areas = areas;
             _templates = templates;
+            _npcs = npcs;
+        }
+
+        private readonly MUD.Core.Repositories.Interfaces.INpcTemplateRepository _npcs;
+
+        // The fields of an NPC template the file owns: everything of the stored definition except the version (the importer sets it).
+        private static BsonDocument NpcDefinition(MUD.Core.NpcTemplates.NpcTemplate npc)
+        {
+            var document = npc.ToDefinitionDocument();
+            document.Remove("version");
+            document.Remove("_id");
+            return document;
+        }
+
+        // Plans the file's NPC templates against the library: a missing id is inserted, a stored one whose definition differs is replaced (its version
+        // goes up by one, like an edit), one that is equal is unchanged. Read-only. The writes are returned for the apply phase.
+        private List<Tuple<MUD.Core.NpcTemplates.NpcTemplate, bool>> PlanNpcs(AreaDefinition area, ImportResult result)
+        {
+            var writes = new List<Tuple<MUD.Core.NpcTemplates.NpcTemplate, bool>>();
+            foreach (var npc in area.Npcs)
+            {
+                MUD.Core.NpcTemplates.NpcTemplate stored;
+                try { stored = _npcs.Get(npc.Id); }
+                catch (Exception ex) when (!(ex is OutOfMemoryException)) { result.Errors.Add(string.Format("NPC template '{0}' could not be read ({1}).", npc.Id, ex.GetType().Name)); continue; }
+                var plan = new RoomImportPlan { Key = npc.Id };
+                if (stored == null) { plan.Action = ImportAction.Insert; npc.Version = 1; writes.Add(Tuple.Create(npc, true)); }
+                else if (!NpcDefinition(stored).Equals(NpcDefinition(npc))) { plan.Action = ImportAction.Update; npc.Version = stored.Version + 1; writes.Add(Tuple.Create(npc, false)); }
+                else { plan.Action = ImportAction.Unchanged; }
+                result.NpcPlan.Add(plan);
+            }
+            return writes;
         }
 
         private readonly MUD.Core.Repositories.Interfaces.IItemTemplateRepository _templates;
@@ -194,11 +230,26 @@ namespace MUD.Core.Import
 
             var fileKeys = new HashSet<string>(area.Rooms.Select(r => r.FullKey));
             result.Orphans = _store.FindIdsByArea(area.Prefix).Where(id => !fileKeys.Contains(id)).OrderBy(id => id).ToList();
+            var npcWrites = _npcs == null ? new List<Tuple<MUD.Core.NpcTemplates.NpcTemplate, bool>>() : PlanNpcs(area, result);
+            if (!result.Success) { return result; }
 
             // Phase 3: apply.
             if (!dryRun)
             {
                 EnsureAreaRecord(area, result);
+                foreach (var write in npcWrites)
+                {
+                    try
+                    {
+                        // Insert and Replace say false when the record appeared or went in between; the next import settles it.
+                        if (write.Item2) { _npcs.Insert(write.Item1, "import"); } else { _npcs.Replace(write.Item1, "import"); }
+                    }
+                    catch (Exception ex) when (!(ex is OutOfMemoryException))
+                    {
+                        result.Errors.Add(string.Format("Write failed for NPC template '{0}' ({1}). Re-run the import to finish.", write.Item1.Id, ex.GetType().Name));
+                        break;
+                    }
+                }
                 foreach (var write in writes)
                 {
                     try
@@ -288,6 +339,12 @@ namespace MUD.Core.Import
             }
 
             ResolveRewardTemplates(area, errors);
+
+            if (area.Npcs.Count > 0 && _npcs == null) { errors.Add("The file has NPC templates but the NPC template library is not available."); }
+            foreach (var group in area.Npcs.GroupBy(n => n.Id))
+            {
+                if (group.Count() > 1) { errors.Add(string.Format("Duplicate NPC template key '{0}' ({1} times).", group.Key, group.Count())); }
+            }
 
             // Expand 'reverse' exits (in memory, before the dangling check).
             foreach (var room in area.Rooms)

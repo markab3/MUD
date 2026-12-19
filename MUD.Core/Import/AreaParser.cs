@@ -43,7 +43,7 @@ namespace MUD.Core.Import
                 return Fail(string.Format("YAML syntax error at line {0}: {1}", ex.Start.Line, ex.Message));
             }
 
-            CheckKeys(root, new[] { "area", "rooms" }, "top level");
+            CheckKeys(root, new[] { "area", "rooms", "npcs" }, "top level");
             var areaNode = Get(root, "area") as YamlMappingNode;
             var roomsNode = Get(root, "rooms") as YamlSequenceNode;
             if (areaNode == null) { _errors.Add("'area' block is required and must be a mapping."); }
@@ -64,7 +64,101 @@ namespace MUD.Core.Import
                 if (room != null) { area.Rooms.Add(room); }
             }
 
+            index = 0;
+            foreach (var node in Sequence(root, "npcs", "top level"))
+            {
+                index++;
+                var npcMap = node as YamlMappingNode;
+                if (npcMap == null) { _errors.Add(string.Format("npcs[{0}] must be a mapping.", index)); continue; }
+                var npc = ParseNpc(npcMap, index, area.Prefix);
+                if (npc != null) { area.Npcs.Add(npc); }
+            }
+
             return new AreaParseResult { Area = _errors.Count == 0 ? area : null, Errors = _errors, Warnings = _warnings };
+        }
+
+        // One entry of the 'npcs' list: an NPC template (specs/NPC_TEMPLATES.md) with the key, the descriptions and words, the stats that are set, and the innate weapons.
+        private MUD.Core.NpcTemplates.NpcTemplate ParseNpc(YamlMappingNode node, int index, string prefix)
+        {
+            var ctx = string.Format("npcs[{0}]", index);
+            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience", "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons" }, ctx);
+
+            var npc = new MUD.Core.NpcTemplates.NpcTemplate { Area = prefix ?? string.Empty };
+            var key = Scalar(node, "key", ctx, true);
+            if (key != null)
+            {
+                ctx = string.Format("npc '{0}'", key);
+                if (!LocalKeyPattern.IsMatch(key)) { _errors.Add(string.Format("{0}: key must match ^[a-z0-9_]+$.", ctx)); }
+                npc.Id = prefix == null ? key : prefix + "." + key;
+            }
+            var shortText = Text(node, "short", ctx, true);
+            var longText = Text(node, "long", ctx, true);
+            if (shortText != null) { AddIfProblem(ctx, MUD.Data.RoomRules.CheckShort(shortText)); npc.Short = shortText; }
+            if (longText != null) { AddIfProblem(ctx, MUD.Data.RoomRules.CheckLong(longText)); npc.Long = longText; }
+            npc.Handles = StringList(node, "handles", ctx);
+            npc.Adjectives = StringList(node, "adjectives", ctx);
+            npc.Plurals = StringList(node, "plurals", ctx);
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckWords("handles", npc.Handles));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckWords("adjectives", npc.Adjectives));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckWords("plurals", npc.Plurals));
+
+            npc.MaxHealth = Int(node, "maxHealth", ctx);
+            npc.MaxStamina = Int(node, "maxStamina", ctx);
+            npc.MaxAlacrity = Int(node, "maxAlacrity", ctx);
+            npc.Strength = Int(node, "strength", ctx);
+            npc.Dexterity = Int(node, "dexterity", ctx);
+            npc.Intelligence = Int(node, "intelligence", ctx);
+            npc.Wisdom = Int(node, "wisdom", ctx);
+            npc.Constitution = Int(node, "constitution", ctx);
+            npc.Charisma = Int(node, "charisma", ctx);
+            var experience = Scalar(node, "experience", ctx, false);
+            if (experience != null)
+            {
+                if (long.TryParse(experience, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsedExperience)) { npc.Experience = parsedExperience; }
+                else { _errors.Add(string.Format("{0}: 'experience' must be an integer.", ctx)); }
+            }
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckVital("maxHealth", npc.MaxHealth));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckVital("maxStamina", npc.MaxStamina));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckVital("maxAlacrity", npc.MaxAlacrity));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckExperience(npc.Experience));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckAbility("strength", npc.Strength));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckAbility("dexterity", npc.Dexterity));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckAbility("intelligence", npc.Intelligence));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckAbility("wisdom", npc.Wisdom));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckAbility("constitution", npc.Constitution));
+            AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckAbility("charisma", npc.Charisma));
+
+            var weapons = new List<MUD.Core.Fighting.InnateWeapon>();
+            var wctx = ctx + ".innateWeapons";
+            foreach (var weaponNode in Sequence(node, "innateWeapons", ctx))
+            {
+                var weaponMap = weaponNode as YamlMappingNode;
+                if (weaponMap == null) { _errors.Add(wctx + ": each innate weapon must be a mapping."); continue; }
+                CheckKeys(weaponMap, new[] { "name", "damage", "woundBands" }, wctx);
+                var weapon = new MUD.Core.Fighting.InnateWeapon { Name = Scalar(weaponMap, "name", wctx, true) ?? string.Empty, Damage = Scalar(weaponMap, "damage", wctx, true) ?? string.Empty };
+                foreach (var bandNode in Sequence(weaponMap, "woundBands", wctx))
+                {
+                    var bandMap = bandNode as YamlMappingNode;
+                    if (bandMap == null) { _errors.Add(wctx + ": each wound band must be a mapping."); continue; }
+                    CheckKeys(bandMap, new[] { "part", "from", "to", "wound" }, wctx + ".woundBands");
+                    weapon.WoundBands.Add(new MUD.Core.Fighting.WoundBand
+                    {
+                        Part = Scalar(bandMap, "part", wctx + ".woundBands", false) ?? MUD.Core.Fighting.WoundBand.AnyPart,
+                        From = Int(bandMap, "from", wctx + ".woundBands") ?? -1,
+                        To = Int(bandMap, "to", wctx + ".woundBands") ?? -1,
+                        Wound = Scalar(bandMap, "wound", wctx + ".woundBands", true) ?? string.Empty,
+                    });
+                }
+                AddIfProblem(wctx, weapon.Check());
+                weapons.Add(weapon);
+            }
+            if (weapons.Count > 0) { npc.InnateWeapons = weapons; }
+            return npc;
+        }
+
+        private void AddIfProblem(string ctx, string problem)
+        {
+            if (problem != null) { _errors.Add(ctx + ": " + problem); }
         }
 
         private AreaParseResult Fail(string message)
