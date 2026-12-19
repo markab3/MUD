@@ -222,7 +222,7 @@ A mastery with no stored entry is not started and reads 0. Omitted when empty.
   says whether a key is at 1000. Nothing enforces a limit or a prerequisite: the limit is deferred (section 8).
 - A key that breaks 4.1 is refused by set and add (they return false, nothing changes). A stored key that breaks 4.1 is ignored at load.
 - Add bounds the added amount to the range before summing, so no amount can overflow.
-- Nothing raises a score in play.
+- A finished spell cast raises the mastery of the spell's key by 5 (specs/SPELLS.md 3.2); nothing else raises a score in play. Spells are the first use of a mastery key; the spell key is the mastery key.
 
 ### 4.4 Display: learned commands in `commands`
 

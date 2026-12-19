@@ -28,7 +28,9 @@ namespace MUD.Core.Wounds
             {
                 npc.AgeWounds();
                 npc.AgeSkillModifiers();
-                if (npc.Wounds.Count == 0 && npc.SkillModifiers.Count == 0) { _npcs.Remove(npc); }
+                npc.AgeAlacrity();
+                npc.AgeCasting();
+                if (npc.Wounds.Count == 0 && npc.SkillModifiers.Count == 0 && npc.AlacritySpent == 0 && npc.Casting == null) { _npcs.Remove(npc); }
             }
         }
     }

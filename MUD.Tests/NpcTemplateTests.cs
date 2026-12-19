@@ -486,6 +486,43 @@ namespace MUD.Tests
             Assert.Equal(2, f.Api.ListNpcTemplates(new ListNpcTemplatesRequest { Token = token }).Templates.Single().InnateWeapons.Count);
         }
 
+        // ---------------------------------------------------------------- known spells (specs/SPELLS.md)
+
+        [Fact]
+        public void KnownSpells_AreStoredTrimmedAndLowerCased_ReadBack_AndAChangeIsAudited()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var mage = Record("t.mage", shortText: "a mage");
+            mage.KnownSpells.AddRange(new[] { " Fire-Arrow ", "", "fire-arrow", "nebulosity" });
+            Assert.Equal(AdminResult.Ok, f.Api.CreateNpcTemplate(Save(token, mage)).Result);
+            Assert.Equal(new[] { "fire-arrow", "nebulosity" }, f.Npcs.Items["t.mage"].KnownSpells);
+            Assert.Equal(new[] { "fire-arrow", "nebulosity" }, f.Api.GetNpcTemplate(new NpcTemplateIdRequest { Token = token, Id = "t.mage" }).Template.KnownSpells);
+
+            f.Audit.Rows.Clear();
+            var fewer = Record("t.mage", shortText: "a mage");
+            fewer.KnownSpells.Add("nebulosity");
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, fewer)).Result);
+            Assert.Equal(new[] { "knownSpells", "version" }, f.Audit.Rows.Select(r => r.Field).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdateNpcTemplate(Save(token, fewer)).Result);
+
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, Record("t.mage", shortText: "a mage"))).Result);
+            Assert.Null(f.Npcs.Items["t.mage"].KnownSpells); // none is not set
+        }
+
+        [Fact]
+        public void KnownSpells_ASpellKeyOfTheWrongFormIsRefused_OnTheFieldKnownSpells()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var mage = Record("t.mage", shortText: "a mage");
+            mage.KnownSpells.Add("Fire Arrow");
+            NpcTemplateEditReply reply = f.Api.CreateNpcTemplate(Save(token, mage));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal(new[] { "KnownSpells" }, reply.Errors.Select(e => e.Field));
+            Assert.False(f.Npcs.Items.ContainsKey("t.mage"));
+        }
+
         [Fact]
         public void ATemplateWithNoInnateWeapons_StoresNone_AndTheDefaultApplies()
         {

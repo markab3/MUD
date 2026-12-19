@@ -81,7 +81,7 @@ namespace MUD.Core.Import
         private MUD.Core.NpcTemplates.NpcTemplate ParseNpc(YamlMappingNode node, int index, string prefix)
         {
             var ctx = string.Format("npcs[{0}]", index);
-            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience", "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons" }, ctx);
+            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience", "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons", "knownSpells" }, ctx);
 
             var npc = new MUD.Core.NpcTemplates.NpcTemplate { Area = prefix ?? string.Empty };
             var key = Scalar(node, "key", ctx, true);
@@ -153,6 +153,10 @@ namespace MUD.Core.Import
                 weapons.Add(weapon);
             }
             if (weapons.Count > 0) { npc.InnateWeapons = weapons; }
+
+            var spells = StringList(node, "knownSpells", ctx);
+            foreach (var spellKey in spells) { AddIfProblem(ctx, MUD.Core.NpcTemplates.NpcTemplateRules.CheckSpellKey(spellKey)); }
+            if (spells.Count > 0) { npc.KnownSpells = spells; }
             return npc;
         }
 

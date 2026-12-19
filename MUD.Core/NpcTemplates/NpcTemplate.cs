@@ -26,6 +26,9 @@ namespace MUD.Core.NpcTemplates
         // An empty list is never stored: the admin API cannot tell it from not set, so both read as null.
         [BsonElement("innateWeapons", Order = 17)] [BsonIgnoreIfNull] public List<MUD.Core.Fighting.InnateWeapon> InnateWeapons { get; set; }
 
+        // The keys of the spells the NPC knows (specs/SPELLS.md). Null (not stored) = none. An empty list is never stored: the admin API cannot tell it from not set.
+        [BsonElement("knownSpells", Order = 18)] [BsonIgnoreIfNull] public List<string> KnownSpells { get; set; }
+
         // A new NPC (new id) holding a copy of what the template defines (specs/NPC_TEMPLATES.md "Spawning"). A stat that is not set gets
         // the Living default; the current vitals start at their maxima. No inventory, behaviors or components. The NPC is not placed
         // anywhere and not stored. Used by the clone command.
@@ -52,6 +55,7 @@ namespace MUD.Core.NpcTemplates
                 TemplateVersion = Version,
             };
             if (InnateWeapons != null && InnateWeapons.Count > 0) { npc.InnateWeapons = InnateWeapons.Select(w => w.Copy()).ToList(); }
+            if (KnownSpells != null && KnownSpells.Count > 0) { npc.KnownSpells = KnownSpells.ToArray(); }
             return npc;
         }
     }

@@ -28,6 +28,13 @@ namespace MUD.Core.NpcTemplates
             return value.HasValue && (value.Value < 0 || value.Value > MaxAbility) ? label + " must be between 0 and " + MaxAbility + "." : null;
         }
 
+        // A spell key of a template is only checked for its form (the mastery key form, specs/SKILLS.md 4.1), not against the spell library: the library is
+        // code and the website does not have it, as a wound type id on a weapon is not checked either.
+        public static string CheckSpellKey(string key)
+        {
+            return MUD.Core.Mastery.MasteryKey.IsValid(key) ? null : "Spell key '" + key + "' must be 1 to " + MUD.Core.Mastery.MasteryKey.MaxLength + " lowercase letters, digits and single hyphens.";
+        }
+
         public static string CheckExperience(long? value)
         {
             return value.HasValue && value.Value < 0 ? "Experience must be 0 or more." : null;

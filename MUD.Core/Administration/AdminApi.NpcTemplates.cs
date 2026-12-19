@@ -102,7 +102,7 @@ namespace MUD.Core.Administration
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
                 foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience",
-                    "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons" })
+                    "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons", "knownSpells" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -168,6 +168,17 @@ namespace MUD.Core.Administration
             Add(errors, "Wisdom", NpcTemplateRules.CheckAbility("Wisdom", entry.Wisdom));
             Add(errors, "Constitution", NpcTemplateRules.CheckAbility("Constitution", entry.Constitution));
             Add(errors, "Charisma", NpcTemplateRules.CheckAbility("Charisma", entry.Charisma));
+
+            // Spell keys: trimmed and lower-cased, blanks and repeats dropped (order kept); an empty list is not set. Only the form of a key is checked.
+            var spellKeys = new List<string>();
+            foreach (string typed in record.KnownSpells)
+            {
+                string key = (typed ?? string.Empty).Trim().ToLowerInvariant();
+                if (key.Length == 0 || spellKeys.Contains(key)) { continue; }
+                spellKeys.Add(key);
+                Add(errors, "KnownSpells", NpcTemplateRules.CheckSpellKey(key));
+            }
+            if (spellKeys.Count > 0) { entry.KnownSpells = spellKeys; }
 
             // An empty list is not set: the default fists and feet apply.
             if (record.InnateWeapons != null && record.InnateWeapons.Count > 0)
@@ -260,6 +271,7 @@ namespace MUD.Core.Administration
             if (e.Wisdom.HasValue) { record.Wisdom = e.Wisdom.Value; }
             if (e.Constitution.HasValue) { record.Constitution = e.Constitution.Value; }
             if (e.Charisma.HasValue) { record.Charisma = e.Charisma.Value; }
+            record.KnownSpells.AddRange(e.KnownSpells ?? new List<string>());
             foreach (MUD.Core.Fighting.InnateWeapon weapon in e.InnateWeapons ?? new List<MUD.Core.Fighting.InnateWeapon>())
             {
                 var innate = new InnateWeaponRecord { Name = weapon.Name ?? string.Empty, Damage = weapon.Damage ?? string.Empty };

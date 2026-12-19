@@ -6,6 +6,7 @@ using MUD.Core.Repositories;
 namespace MUD.Core.Commands
 {
     // Teaches an online player a command of the category Learned: the word goes on the end of the player's KnownCommands and the player is saved.
+    // The same command teaches a spell: a word that is not a learned command but is the key of a registered spell goes on the end of KnownSpells.
     public class TeachCommand : ICommand
     {
         private const string Usage = "Syntax: teach <player name> <command word>";
@@ -18,7 +19,7 @@ namespace MUD.Core.Commands
         public string HelpText
         {
             get => "Teach an online player a learned command.\r\n \r\n" + Usage + "\r\n \r\n" +
-                "The word is added to the commands the player knows and the player is saved. Only commands of the category Learned can be taught.\r\n" +
+                "The word is added to the commands the player knows and the player is saved. Only commands of the category Learned can be taught. A spell is taught by its key (for example fire-arrow) and goes on the list of spells the player knows.\r\n" +
                 "The player must be online (names match exactly, ignoring case). The website's player page edits the list of an offline player.";
         }
 
@@ -56,6 +57,20 @@ namespace MUD.Core.Commands
             if (target == null)
             {
                 commandIssuer.ReceiveMessage(string.Format("{0} is not online. Only online players can be taught.", typedName));
+                return;
+            }
+
+            // A word that is a learned command teaches the command (it wins if a word were both); otherwise a word that is the key of a registered spell teaches the spell.
+            if (!_world.AllCommands.LearnedKeywords().Contains(word) && _world.Spells?.Get(word) != null)
+            {
+                if (!target.LearnSpell(word))
+                {
+                    commandIssuer.ReceiveMessage(string.Format("{0} already knows the {1} spell.", target.PlayerName, word));
+                    return;
+                }
+                target.Save(true);
+                target.ReceiveMessage(string.Format("You have learned the {0} spell.", _world.Spells.Get(word).DisplayName));
+                commandIssuer.ReceiveMessage(string.Format("{0} has learned the {1} spell.", target.PlayerName, word));
                 return;
             }
 

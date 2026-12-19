@@ -88,7 +88,7 @@ namespace MUD.Core.Commands
                         break;
                 }
             }
-            if (changed) { (commandIssuer as Player)?.Save(true); }
+            if (changed) { commandIssuer.InterruptCasting("you took hold of something"); (commandIssuer as Player)?.Save(true); }
         }
     }
 }

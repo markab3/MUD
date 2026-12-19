@@ -423,6 +423,7 @@ An optional top-level list of the area's NPC templates (specs/NPC_TEMPLATES.md; 
 | `maxHealth`, `maxStamina`, `maxAlacrity` | optional, 0-1000 |
 | `experience` | optional, 0 or more |
 | `strength`, `dexterity`, `intelligence`, `wisdom`, `constitution`, `charisma` | optional, 0-255 |
+| `knownSpells` | optional list of spell keys (`^[a-z0-9]+(-[a-z0-9]+)*$`, specs/SPELLS.md 5.1); written by the exporter only when the template has some |
 | `innateWeapons` | optional list of `{ name, damage, woundBands }`; `damage` piercing, slashing, cleaving or blunt; `woundBands` a list of `{ part, from, to, wound }` (`part` a body part or `any`, default `any`; `from` and `to` 0-100; the wound type id is not checked). When present it replaces the default fist and foot. |
 
 A stat that is not given is not set (the default of `Living` applies). The same rules as the admin API (`NpcTemplateRules`, `InnateWeapon.Check`); any broken rule is a validation error and nothing is written (all or nothing, 6.1).

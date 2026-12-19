@@ -61,6 +61,7 @@ namespace MUD.Core.Commands
                 commandIssuer.Inventory.Add(item);
             }
             (commandIssuer as Player)?.Save(true);
+            commandIssuer.InterruptCasting("you picked something up");
             string itemList = found.Select(i => i.ShortDescription).GetListText();
             commandIssuer.ReceiveMessage(string.Format("You get {0} from {1}.", itemList, target.ShortDescription));
             commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} gets {1} from {2}.", commandIssuer.DisplayName, itemList, target.ShortDescription), new Living[] { commandIssuer });
@@ -108,6 +109,7 @@ namespace MUD.Core.Commands
 
                     if (movedObjects.Count > 0)
                     {
+                        commandIssuer.InterruptCasting("you picked something up");
                         // Write-through. Player first, then room: a crash between the two duplicates the item rather than losing it.
                         (commandIssuer as Player)?.Save(true);
                         commandIssuer.CurrentLocation.SaveState();
