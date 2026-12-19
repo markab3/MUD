@@ -89,6 +89,31 @@
       "_id": "internal_injury", "name": "internal injury", "damageType": "blunt", "health": -35, "fatigue": -50, "alacrity": -10, "duration": 15,
       "messages": { "inflictedActor": "", "inflictedTarget": "", "inflictedRoom": "", "healed": "" },
       "version": 1
+    },
+    {
+      "_id": "singe", "name": "singe", "damageType": "fire", "health": -15, "fatigue": 0, "alacrity": 0, "duration": 10,
+      "messages": { "inflictedActor": "You singe {target}.", "inflictedTarget": "You are singed.", "inflictedRoom": "{target} is singed.", "healed": "Your singe fades." },
+      "version": 1
+    },
+    {
+      "_id": "burn", "name": "burn", "damageType": "fire", "health": -100, "fatigue": -40, "alacrity": 0, "duration": 40,
+      "messages": { "inflictedActor": "You burn {target}.", "inflictedTarget": "You are burned!", "inflictedRoom": "{target} is burned.", "healed": "Your burn heals." },
+      "version": 1
+    },
+    {
+      "_id": "deep_burn", "name": "deep burn", "damageType": "fire", "health": -350, "fatigue": 0, "alacrity": 0, "duration": 20, "perHeartbeat": "scorching",
+      "messages": { "inflictedActor": "You burn {target} deeply.", "inflictedTarget": "You are burned deeply!", "inflictedRoom": "{target} is burned deeply.", "healed": "Your deep burn closes." },
+      "version": 1
+    },
+    {
+      "_id": "immolation", "name": "immolation", "damageType": "fire", "health": -850, "fatigue": 0, "alacrity": 0, "duration": 25, "perHeartbeat": "scorching",
+      "messages": { "inflictedActor": "You set {target} ablaze.", "inflictedTarget": "You are set ablaze!", "inflictedRoom": "{target} is set ablaze.", "healed": "Your flames die and the burns close." },
+      "version": 1
+    },
+    {
+      "_id": "scorching", "name": "scorching", "damageType": "fire", "health": -30, "fatigue": -40, "alacrity": 0, "duration": 15,
+      "messages": { "inflictedActor": "", "inflictedTarget": "", "inflictedRoom": "", "healed": "" },
+      "version": 1
     }
   ]
 }

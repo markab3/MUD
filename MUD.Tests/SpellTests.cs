@@ -202,7 +202,7 @@ namespace MUD.Tests
         public void TwoSpellsWithTheSameKeyAreRefusedByTheLibrary()
         {
             Assert.Throws<ArgumentException>(() => new SpellLibrary(new Spell[] { new TestGlow(), new TestGlow() }));
-            Assert.Empty(new SpellLibrary().All); // none registered in code in this card
+            Assert.Equal(new[] { "fire-arrow", "nebulosity" }, new SpellLibrary().All.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal)); // the code-defined spells
         }
 
         // ---------------------------------------------------------------- the refusals
