@@ -432,6 +432,20 @@ version, numbers, name or texts: website edits stay). A stored type with no `dam
 It is idempotent (a record that has a damage type is not touched). **It is a one-time step: a later card deletes the class and its line in `World`** once
 every live record has a damage type. A type created on the website must have a damage type (required), so no new record lacks one.
 
+## 11d. Burn wounds, damage type fire (card t_609d18b6)
+
+Owner (2026-12-17): Fire Arrow "if it hits, apply a burn wound"; the card asked for the same four tiers as the other damage types. A fifth damage type `fire` is added the way section 11c added the first four: in `wound-types.json`, inserted by `WoundTypeSeeder` for any id with no record (existing records are never touched, so the live database gets the new ones at the next start); every new type carries `damageType`, so `WoundDamageTypeBackfill` has nothing to do for them. The ids are those COMBAT.md proposed for the burn. **Every number is chosen, owner may change**; they copy the piercing tiers.
+
+| id | name | damage type | tier | health | fatigue | alacrity | duration | each heartbeat applies | peak health loss |
+|---|---|---|---|---|---|---|---|---|---|
+| `singe` | singe | fire | very small | -15 | 0 | 0 | 10 | nothing | 15 |
+| `burn` | burn | fire | small | -100 | -40 | 0 | 40 | nothing | 100 |
+| `deep_burn` | deep burn | fire | serious | -350 | 0 | 0 | 20 | `scorching` | 350 + 15 x 30 = **800** |
+| `immolation` | immolation | fire | catastrophic | -850 | 0 | 0 | 25 | `scorching` | 850 + 15 x 30 = **1300** |
+| `scorching` | scorching | fire | secondary (not a tier) | -30 | -40 | 0 | 15 | nothing | |
+
+`scorching` is chosen: the serious and catastrophic wounds need a per-heartbeat wound to reach the 700..1000 and over-1000 peaks of 11c (the same arithmetic), `blood_loss` is bleeding and would be wrong for a burn, so a fire secondary with the numbers of `blood_loss` is added; like `blood_loss` it has no texts and is never inflicted by a weapon band or spell. Texts follow the existing style (`You burn {target}.` / `You are burned!` / `{target} is burned.` / `Your burn heals.`). The shipped file now holds 23 types. Fire Arrow (specs/SPELLS.md 9.1) is the only thing that inflicts them; `condition`, `score` and weapon templates are unchanged.
+
 ## 12. Open points
 
 Unclear in the owner's words; nothing here is decided and the build cards should not guess silently.

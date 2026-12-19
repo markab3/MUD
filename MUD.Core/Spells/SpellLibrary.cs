@@ -22,10 +22,10 @@ namespace MUD.Core.Spells
             }
         }
 
-        // The one place a code-defined spell is registered: add `new TheSpell()` to this list. None yet.
+        // The one place a code-defined spell is registered: add `new TheSpell()` to this list.
         private static Spell[] CodeDefined()
         {
-            return new Spell[0];
+            return new Spell[] { new FireArrow(), new Nebulosity() };
         }
 
         public IEnumerable<Spell> All { get { return _byKey.Values; } }

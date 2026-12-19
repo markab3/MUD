@@ -72,8 +72,8 @@ namespace MUD.Core.Fighting
             return Resolve(attacker, dice, " with " + weapon.Name.GetArticle() + " " + weapon.Name, weapon.WoundBands);
         }
 
-        // The attack itself: the weapon is only its text (" with ..." or empty) and its wound bands (null = none).
-        private Blow Resolve(Living attacker, IDice dice, string with, List<WoundBand> bands)
+        // The attack itself: the weapon is only its text (" with ..." or empty) and its wound bands (null = none). Public so a spell (specs/SPELLS.md) can attack with its own bands.
+        public Blow Resolve(Living attacker, IDice dice, string with, List<WoundBand> bands)
         {
             Living defender = OtherSide(attacker);
             string you = attacker.SentenceDisplayName, target = defender.DisplayName;

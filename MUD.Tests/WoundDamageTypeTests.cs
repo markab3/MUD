@@ -26,10 +26,11 @@ namespace MUD.Tests
             { "slashing", new[] { "scratch", "gash", "nasty_slash", "savage_slash" } },
             { "cleaving", new[] { "chip", "chop", "deep_chop", "cleave" } },
             { "blunt", new[] { "bruise", "contusion", "crushed_ribs", "pulverized" } },
+            { "fire", new[] { "singe", "burn", "deep_burn", "immolation" } },
         };
 
         // Applied by another wound every heartbeat; never by a weapon, so not one of the four tiers.
-        private static readonly string[] Secondaries = { "blood_loss", "internal_injury" };
+        private static readonly string[] Secondaries = { "blood_loss", "internal_injury", "scorching" };
 
         private class Person : Living
         {
@@ -101,7 +102,7 @@ namespace MUD.Tests
         {
             var all = Shipped().ToDictionary(t => t.Id);
             var store = SeededStore();
-            Assert.Equal(new[] { "blunt", "cleaving", "piercing", "slashing" }, Tiers.Keys.OrderBy(k => k, StringComparer.Ordinal));
+            Assert.Equal(new[] { "blunt", "cleaving", "fire", "piercing", "slashing" }, Tiers.Keys.OrderBy(k => k, StringComparer.Ordinal));
             foreach (var pair in Tiers)
             {
                 Assert.Equal(4, pair.Value.Length);
@@ -125,6 +126,7 @@ namespace MUD.Tests
             Assert.Equal(tiered.Concat(Secondaries).OrderBy(i => i, StringComparer.Ordinal), all.Keys.OrderBy(i => i, StringComparer.Ordinal));
             Assert.Equal("bleeding", all["blood_loss"].DamageType);
             Assert.Equal("blunt", all["internal_injury"].DamageType);
+            Assert.Equal("fire", all["scorching"].DamageType);
         }
 
         [Fact]
@@ -153,7 +155,7 @@ namespace MUD.Tests
             var expected = new Dictionary<string, int>
             {
                 { "nasty_slash", 300 + 15 * 30 }, { "deep_stab", 350 + 15 * 30 }, { "deep_chop", 400 + 15 * 30 }, { "crushed_ribs", 300 + 15 * 35 },
-                { "savage_slash", 800 + 15 * 30 }, { "impalement", 850 + 15 * 30 }, { "cleave", 900 + 15 * 30 }, { "pulverized", 800 + 15 * 35 },
+                { "deep_burn", 350 + 15 * 30 }, { "immolation", 850 + 15 * 30 }, { "savage_slash", 800 + 15 * 30 }, { "impalement", 850 + 15 * 30 }, { "cleave", 900 + 15 * 30 }, { "pulverized", 800 + 15 * 35 },
             };
             foreach (var pair in expected) { Assert.Equal(pair.Value, PeakHealthLoss(store, pair.Key)); }
             Assert.Equal(750, PeakHealthLoss(store, "nasty_slash"));
@@ -217,10 +219,10 @@ namespace MUD.Tests
             var store = new FakeWoundTypeRepository();
             foreach (string id in new[] { "scratch", "gash", "nasty_slash", "blood_loss" }) { store.Insert(new WoundType { Id = id, Name = id, Duration = 1 }, "old"); }
 
-            Assert.Equal(14, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), null));
+            Assert.Equal(19, WoundTypeSeeder.Run(store, WoundTypeSeeder.ReadEmbedded(), null));
             Assert.Equal(4, WoundDamageTypeBackfill.Run(store, WoundTypeSeeder.ReadEmbedded(), null));
 
-            Assert.Equal(18, store.List().Count);
+            Assert.Equal(23, store.List().Count);
             Assert.All(store.List(), t => Assert.NotEqual(string.Empty, t.DamageType));
             Assert.Equal("bleeding", store.Get("blood_loss").DamageType);
         }

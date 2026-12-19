@@ -244,8 +244,8 @@ namespace MUD.Tests
 
             int inserted = WoundTypeSeeder.Run(f.Types, WoundTypeSeeder.ReadEmbedded(), null);
 
-            // the 15 types this fixture lacks are inserted (18 shipped, 3 present); scratch, blood_loss and nasty_slash exist and are left alone
-            Assert.Equal(15, inserted);
+            // the 20 types this fixture lacks are inserted (23 shipped, 3 present); scratch, blood_loss and nasty_slash exist and are left alone
+            Assert.Equal(20, inserted);
             Assert.Equal(-15, f.Types.Items["scratch"].Health);
             Assert.Equal(2, f.Types.Items["scratch"].Version);
         }

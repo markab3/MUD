@@ -1,6 +1,6 @@
 # Spells
 
-**Status: the framework is built (card t_967a5834); no spell exists yet** (the first two come with a later card). Spells are defined in code, not in the
+**Status: the framework is built (card t_967a5834); the first two spells, Fire Arrow and Nebulosity, are built (card t_609d18b6, section 9).** Spells are defined in code, not in the
 database, and there is no website editor for them. Spell SKILLS are not built (owner unsure: left out). Combat interplay is only the effect API
 (section 3.5); stances are not built.
 
@@ -27,7 +27,7 @@ did not say. Read specs/SKILLS.md (mastery, section 4), specs/WOUNDS.md (derived
 A mastery outside 0..1000 is read as the nearest edge **(chosen)**. At mastery 0 the cost is the base (within the range); at 1000 it is half the base (within the range).
 
 `SpellLibrary` (`MUD.Core/Spells/SpellLibrary.cs`) is the registry, like `WoundLibrary`: the world builds it once at start (`World.Spells`) and only reads it.
-Code-defined spells are registered in ONE place, the private list `SpellLibrary.CodeDefined()` (empty in this card). Two spells with one key make the
+Code-defined spells are registered in ONE place, the private list `SpellLibrary.CodeDefined()` (Fire Arrow and Nebulosity, section 9). Two spells with one key make the
 constructor throw `ArgumentException` **(owner: keys are unique)**; the constructor also takes a list, which the tests use for their test doubles.
 
 ## 2. Target rules
@@ -131,7 +131,7 @@ It is not holdable, wearable or usable.
 
 ## 7. What is not built
 
-- Any actual spell (a later card). The library is empty in production.
+- Any spell other than Fire Arrow and Nebulosity. No book or teacher for them: nobody knows them until taught (section 9).
 - Spell skills, stances, a combat roll for spells, spell failure chances, spell range, cooldowns.
 - A website editor for spells, books as item templates, `KnownSpells` on the player editor and admin API, teaching in a room by an NPC.
 - Real alacrity effects at 0 (STUNNED, specs/LIVING_STATS.md): nothing yet stops an action when Alacrity is 0 other than `cast` itself.
@@ -141,4 +141,21 @@ It is not holdable, wearable or usable.
 `MUD.Tests/SpellTests.cs`: the cost curve and the clamp at both ends, rounding, duplicate keys; each refusal; steps with caster and room messages and the effect after the last; spent alacrity and its return;
 longest name; interruption by moving, by `get` and by `wield`, with nothing refunded and no component taken; consumed and kept components; `teach` (a spell and a command); a book (once, not used up, not a container);
 `spells`; an NPC casting through the same command on the wound clock; mastery gain; the stored shape of `knownSpells`, `alacritySpent` and a book; an NPC template with `knownSpells` (document, `ToNpc`, YAML parse).
-`MUD.Tests/NpcTemplateTests.cs` (admin API) and `MUD.Web.Tests/.../NpcTemplateEditTests.cs` (the editor). The only spells in the tests are test doubles.
+`MUD.Tests/NpcTemplateTests.cs` (admin API) and `MUD.Web.Tests/.../NpcTemplateEditTests.cs` (the editor). The spells in these tests are test doubles; the two real ones are tested in `FireSpellTests.cs` (section 9).
+
+## 9. The first two spells (card t_609d18b6)
+
+Owner (2026-12-17): "Fire Arrow - shoots an arrow of fire at a target. Syntax: cast fire arrow at wolf. If it hits, apply a burn wound." "Nebulosity - makes the caster difficult to see and therefore hit. Apply a temporary bonus to your dodging skill level." Both are registered in `SpellLibrary.CodeDefined()`. **Nobody knows them by default and there is no book or teacher**; teach one with the creator command `teach <player> fire-arrow` (the key, section 5), or `tweak`, or the NPC template's `knownSpells` (editor or YAML). Everything below not marked **(owner)** is **(chosen)**.
+
+### 9.1 Fire Arrow (`MUD.Core/Spells/FireArrow.cs`, key `fire-arrow`)
+- Target rule `Living` **(owner: a target)**; no components. Alacrity base 150, range 75..150. Steps: now `You hold out a hand and flame gathers in your palm.` / `{caster} holds out a hand and flame gathers in it.`; one heartbeat later `The flame stretches into an arrow aimed at {target}.` / `The flame in {caster}'s hand stretches into an arrow.`
+- **Effect: one attack resolved by the existing `Fight`** (`new Fight(caster, target).Resolve(caster, dice, " with a fire arrow", bands)`; the attack that was private in `Fight` is made public, the roll is not copied): the dice are `World.Combat.Dice`; a roll below 30 misses (`You miss wolf with a fire arrow.`); a random body part; each worn armor item covering it lowers the roll and an adjusted roll below 30 is deflected; the adjusted roll picks the wound from the **spell's own bands** (any part): 30-49 `singe`, 50-74 `burn`, 75-92 `deep_burn`, 93-100 `immolation` (the four burn tiers, specs/WOUNDS.md 11d). The texts are the blow texts of Fight (`You inflict a burn on wolf's arm with a fire arrow.`). **(owner: "if it hits, apply a burn wound")**
+- **The target's defence is NOT factored in**: the owner said defence is to factor in for attacks, but stances are not built, so nothing defensive applies (no dodging, parrying or shield, and the caster's own skill is not in the roll either; spell skills are not built). Armor works because `Fight` already does it. Fire is therefore a bare roll today; flagged for the owner.
+- The spell does not start a fight and does not check that the target is still in the room when the effect runs (the framework resolves the target when `cast` starts; section 3.5). If the target has left, the attack is still resolved against it. Flagged, not fixed.
+
+### 9.2 Nebulosity (`MUD.Core/Spells/Nebulosity.cs`, key `nebulosity`)
+- Target rule `None` **(owner: the caster)**; anything typed after the name is ignored (section 2). No components. Alacrity base 100, range 50..100. Steps: now `You murmur a word and a pale mist begins to rise about you.` / `{caster} murmurs a word and a pale mist begins to rise.`; one heartbeat later `The mist thickens until you are hard to see.` / `The mist thickens until {caster} is hard to see.`
+- **Effect:** `caster.AddSkillModifier("Nebulosity", Skill.Dodging, 100, 60)` (specs/SKILLS.md 3.8): **+100 to the dodging level for 60 heartbeats** (about two minutes), the amounts being `Nebulosity.DodgingBonus` and `DurationBeats`. **(owner: a temporary bonus to dodging)**; the amount and duration are chosen. A second cast adds a second modifier (modifiers stack, 3.8), so the bonus stacks. No message when it ends. Nothing reads the dodging level in combat yet (stances are not built), so for now it shows in `skills` only.
+
+### 9.3 Tests
+`MUD.Tests/FireSpellTests.cs` (fixed dice, fake clock, through the `cast` command): the registry; nobody knows them by default; Fire Arrow's refusals, cost, steps, miss, a wound at each tier edge, armor lowering and deflecting, an NPC caster; Nebulosity raising the effective dodging (the stored level unchanged), expiring after 60 heartbeats, an NPC caster; the seeder adding the burn wounds and leaving existing records alone.
