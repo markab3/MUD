@@ -52,8 +52,8 @@ namespace MUD.Core.Fighting
         public int AttackSkillValue(Weapon weapon)
         {
             Skill damage = weapon == null ? null : Skill.Find(weapon.Damage);
-            long damageLevel = damage == null ? 0 : _living.Skills.Get(damage);
-            long styleLevel = _living.Skills.Get(Style);
+            long damageLevel = damage == null ? 0 : _living.EffectiveSkill(damage);
+            long styleLevel = _living.EffectiveSkill(Style);
             if (weapon != null && ReferenceEquals(weapon, OffHand)) { return (int)((damageLevel + 2 * styleLevel) / 3); }
             return (int)((damageLevel + styleLevel) / 2);
         }

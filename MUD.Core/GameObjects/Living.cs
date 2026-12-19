@@ -87,6 +87,38 @@ namespace MUD.Core.GameObjects
         public Dictionary<string, int> StoredSkills { get { return Skills.ToStored(); } set { _skills = SkillLevels.FromStored(value); } }
         public bool ShouldSerializeStoredSkills() { return !Skills.IsEmpty; }
 
+        // ---- Timed skill modifiers (specs/SKILLS.md 3.8) ----
+        // Stored with the living like the wounds ("modifiers"); none stored reads as empty.
+        [BsonElement("modifiers")]
+        public List<SkillModifier> SkillModifiers { get { return _skillModifiers ?? (_skillModifiers = new List<SkillModifier>()); } set { _skillModifiers = value; } }
+        private List<SkillModifier> _skillModifiers;
+        public bool ShouldSerializeSkillModifiers() { return SkillModifiers.Count > 0; }
+
+        /// <summary>The one entry point to add a timed modifier: the signed amount applies to the skill for the given heartbeats. Each add is its own entry, so adds stack.</summary>
+        public void AddSkillModifier(string source, Skill skill, int amount, int beats)
+        {
+            SkillModifiers.Add(new SkillModifier { Source = source, Skill = skill.Key, Amount = amount, Remaining = beats });
+            if (this is NPC && _world != null && _world.WoundedNpcs != null) { _world.WoundedNpcs.Track((NPC)this); }
+        }
+
+        /// <summary>The one read of a skill level for effects and display: the stored level plus the active modifiers for it, never below 0. The stored level is not changed.</summary>
+        public int EffectiveSkill(Skill skill)
+        {
+            long level = Skills.Get(skill);
+            foreach (SkillModifier modifier in SkillModifiers) { if (modifier.Skill == skill.Key) { level += modifier.Amount; } }
+            return level < 0 ? 0 : level > int.MaxValue ? int.MaxValue : (int)level;
+        }
+
+        /// <summary>One heartbeat of the modifiers, on the wound clock: each has one fewer beat left and at zero it is removed.</summary>
+        public void AgeSkillModifiers()
+        {
+            foreach (SkillModifier modifier in SkillModifiers.ToList())
+            {
+                modifier.Remaining--;
+                if (modifier.Remaining <= 0) { SkillModifiers.Remove(modifier); }
+            }
+        }
+
         // ---- Mastery (specs/SKILLS.md section 4) ----
         // Mastery scores, 0 to 1000 per mastery key. Stored as the document "mastery" (key to score), omitted when none was given;
         // a stored document without it, or with null, loads empty and every mastery reads 0.
@@ -376,6 +408,7 @@ namespace MUD.Core.GameObjects
         public virtual void DoHeartbeat()
         {
             AgeWounds();
+            AgeSkillModifiers();
             // Delivers this living's own heartbeat entries through the dispatcher: each is resolved by (Module, Type), and
             // an entry nothing is registered for is dormant, skipped and counted (D10, D60). The world calls this for
             // every player; other entities with an entry are reached through the heartbeat index (D56). Without a bound
