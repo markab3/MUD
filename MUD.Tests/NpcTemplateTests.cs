@@ -604,6 +604,90 @@ namespace MUD.Tests
             Assert.Equal(new[] { "bite" }, npc.InnateWeapons.Select(w => w.Name));
         }
 
+        // ---------------------------------------------------------------- starting stance (specs/COMBAT.md R2)
+
+        [Fact]
+        public void TheStartingStance_IsStoredLowerCase_DodgeAndEmptyAreNotStored_AndAChangeIsAudited()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var knight = Record("t.knight", shortText: "a knight");
+            knight.Stance = " Block ";
+            Assert.Equal(AdminResult.Ok, f.Api.CreateNpcTemplate(Save(token, knight)).Result);
+            Assert.Equal("block", f.Npcs.Items["t.knight"].Stance);
+            Assert.Equal("block", f.Npcs.Items["t.knight"].ToDefinitionDocument()["stance"].AsString);
+            Assert.Equal("block", f.Api.GetNpcTemplate(new NpcTemplateIdRequest { Token = token, Id = "t.knight" }).Template.Stance);
+
+            f.Audit.Rows.Clear();
+            var parry = Record("t.knight", shortText: "a knight");
+            parry.Stance = "parry";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, parry)).Result);
+            Assert.Equal(new[] { "stance", "version" }, f.Audit.Rows.Select(r => r.Field).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdateNpcTemplate(Save(token, parry)).Result);
+
+            var dodge = Record("t.knight", shortText: "a knight");
+            dodge.Stance = "dodge";
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateNpcTemplate(Save(token, dodge)).Result);
+            Assert.Null(f.Npcs.Items["t.knight"].Stance);
+            Assert.False(f.Npcs.Items["t.knight"].ToDefinitionDocument().Contains("stance"));
+            Assert.Equal(string.Empty, f.Api.GetNpcTemplate(new NpcTemplateIdRequest { Token = token, Id = "t.knight" }).Template.Stance);
+            Assert.Equal(AdminResult.NoChange, f.Api.UpdateNpcTemplate(Save(token, Record("t.knight", shortText: "a knight"))).Result);
+        }
+
+        [Fact]
+        public void TheStartingStance_ThatIsNotDodgeParryOrBlock_IsRefused_OnTheFieldStance()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            var knight = Record("t.knight", shortText: "a knight");
+            knight.Stance = "charge";
+            NpcTemplateEditReply reply = f.Api.CreateNpcTemplate(Save(token, knight));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            Assert.Equal(new[] { "Stance" }, reply.Errors.Select(e => e.Field));
+            Assert.Equal("Stance must be dodge, parry or block.", reply.Errors.Single().Message);
+            Assert.False(f.Npcs.Items.ContainsKey("t.knight"));
+        }
+
+        [Fact]
+        public void TheNpcThatToNpcMakes_StartsInTheStanceOfTheTemplate_AndDodgeWhenUnset()
+        {
+            var world = (MUD.Core.World)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MUD.Core.World));
+            var template = new NpcTemplate { Id = "t.knight", Area = "t", Short = "a knight", Long = "A knight.", Stance = "block" };
+            NPC knight = template.ToNpc(world);
+            Assert.Same(MUD.Core.Fighting.Stance.Block, knight.Stance);
+            Assert.Equal("block", knight.ToBsonDocument()["stance"].AsString); // the stored stance the stance command sets
+            template.Stance = "parry";
+            Assert.Same(MUD.Core.Fighting.Stance.Parry, template.ToNpc(world).Stance);
+            template.Stance = null;
+            NPC plain = template.ToNpc(world);
+            Assert.Same(MUD.Core.Fighting.Stance.Dodge, plain.Stance);
+            Assert.False(plain.ToBsonDocument().Contains("stance"));
+        }
+
+        [Fact]
+        public void TheStartingStance_IsReadFromTheAreaFile_AndTheExportWritesItOnlyWhenSet()
+        {
+            string head = "area:\n  schema_version: 1\n  prefix: t\n  name: T\nrooms:\n  - key: hall\n    short: a hall\n    long: A hall.\nnpcs:\n";
+            string yaml = head + "  - key: knight\n    short: a knight\n    long: A knight.\n    stance: Block\n  - key: dodger\n    short: a dodger\n    long: A dodger.\n    stance: dodge\n  - key: plain\n    short: a plain\n    long: A plain.\n";
+            MUD.Core.Import.AreaParseResult parsed = MUD.Core.Import.AreaParser.Parse(yaml);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(new string[] { "block", null, null }, parsed.Area.Npcs.Select(n => n.Stance).ToArray());
+            Assert.Contains(MUD.Core.Import.AreaParser.Parse(yaml.Replace("stance: Block", "stance: charge")).Errors, e => e.Contains("Stance must be dodge, parry or block."));
+
+            var store = new FakeStore();
+            var npcs = new FakeNpcTemplateRepository();
+            Assert.True(new MUD.Core.Import.AreaImporter(store, null, null, npcs).Import(yaml).Success);
+            Assert.Equal("block", npcs.Items["t.knight"].Stance);
+            string exported = new MUD.Core.Import.AreaExporter(store, null, npcs).ExportArea("t").Yaml;
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(exported, "stance: "));
+            Assert.Contains("    stance: block\n", exported);
+            var again = new FakeNpcTemplateRepository();
+            Assert.True(new MUD.Core.Import.AreaImporter(new FakeStore(), null, null, again).Import(exported).Success);
+            Assert.Equal("block", again.Items["t.knight"].Stance);
+            Assert.Null(again.Items["t.dodger"].Stance);
+            Assert.Equal(exported, new MUD.Core.Import.AreaExporter(store, null, again).ExportArea("t").Yaml);
+        }
+
         [Fact]
         public void Update_NothingChanged_IsNoChange_NoVersionBumpAndNoAudit()
         {

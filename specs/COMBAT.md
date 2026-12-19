@@ -113,7 +113,7 @@ For each attack (one per fighter per round; two for a dual wielder, R9):
 
 - A new command **`stance`** (a default command; file path chosen: `MUD.Core/Commands/Living/StanceCommand.cs`; any living issues it, NPCs the same way). Words: `dodge`, `parry`, `block`. The defence skill is **dodging**, **parrying** or **shields** (specs/SKILLS.md 3.1). The stance word for the shields skill is `block`.
 - **Block needs a held `Shield`; parry needs a held `Weapon`.** Held means in the living's held items (the `IHoldable` list); an innate weapon (R6) does not count as a held Weapon. A torch, a wand or any item that is not class `Shield` / `Weapon` does not count. If the condition fails, the defence at that attack **falls back to dodge**. It is checked **at each attack**, against what the defender holds at that moment, so wielding or lowering an item in a fight changes the defence at once. The stored stance is not changed by a fallback.
-- **Default stance dodge.** Stored on the living (R8 says where).
+- **Default stance dodge.** Stored on the living (R8 says where). An NPC template may carry a **starting stance** (`NpcTemplate.Stance`, `dodge`, `parry` or `block`, not set = dodge; specs/NPC_TEMPLATES.md): `ToNpc` sets the NPC's stored stance from it, so `clone npc` and every NPC made from a template starts in it. The fallback to dodge above is unchanged.
 - With a dual wielder defending, parry works with either held weapon (the skill is parrying, not tied to a weapon). A living holding two Shields uses the first held Shield (chosen; hands allow two).
 - **The command's sentences (all chosen, the owner gave none):**
 

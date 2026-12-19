@@ -102,6 +102,31 @@ public class NpcTemplateEditTests
     }
 
     [Fact]
+    public async Task TheStartingStance_IsDodgeByDefault_AndTheChosenWordIsSent()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        Assert.Equal("dodge", p.Stance);
+        p.Stance = "parry";
+        Assert.Equal(NpcTemplateEditOutcome.Ok, await p.SaveAsync());
+        Assert.Equal("parry", core.NpcTemplate.NpcTemplateSaves.Single().Stance);
+        Assert.Equal(new[] { "dodge", "parry", "block" }, NpcTemplateEditPresenter.Stances);
+    }
+
+    [Fact]
+    public async Task TheStartingStance_OfAStoredTemplate_IsShown_AndANotSetOneShowsDodge()
+    {
+        var core = Core().AddNpcTemplate("a.guard", "a guard", "a");
+        var q = Make(core, "a.guard");
+        await q.LoadAsync();
+        Assert.Equal("dodge", q.Stance);
+        core.NpcTemplate.NpcTemplates["a.guard"].Stance = "block";
+        var r = Make(core, "a.guard");
+        await r.LoadAsync();
+        Assert.Equal("block", r.Stance);
+    }
+
+    [Fact]
     public async Task ARemovedWeaponIsNotSent_AndNoneAtAllMeansTheDefault()
     {
         var core = Core();
@@ -266,6 +291,18 @@ public class NpcTemplateEditTests
         }
         Assert.Contains("<select id=\"npc-innate-0-damage\"", html);
         Assert.Contains("Remove band 1", html);
+    }
+
+    [Fact]
+    public async Task ThePage_HasOneNativeStartingStanceSelect_WithThePlainLabel_InsideTheForm_DodgeWhenNotSet()
+    {
+        await using var page = await Open(Core());
+        var html = await page.Html();
+        Assert.Single(Regex.Matches(html, "<select id=\"npc-stance\""));
+        Assert.Contains("<label for=\"npc-stance\">Starting stance</label>", html);
+        Assert.Matches("<option value=\"dodge\" selected>dodge</option>\\s*<option value=\"parry\"[^>]*>parry</option>\\s*<option value=\"block\"[^>]*>block</option>", html);
+        var form = html.Substring(html.IndexOf("<form id=\"npc-form\"", StringComparison.Ordinal));
+        Assert.True(form.IndexOf("id=\"npc-stance\"", StringComparison.Ordinal) < form.IndexOf("</form>", StringComparison.Ordinal));
     }
 
     [Fact]

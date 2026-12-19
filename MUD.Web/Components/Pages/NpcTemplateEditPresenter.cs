@@ -64,6 +64,10 @@ public sealed class NpcTemplateEditPresenter
     public string? Constitution { get; set; }
     public string? Charisma { get; set; }
 
+    // The stance the NPC starts in: dodge (also when not set), parry or block.
+    public static readonly IReadOnlyList<string> Stances = new[] { "dodge", "parry", "block" };
+    public string Stance { get; set; } = "dodge";
+
     // The spells the NPC knows: one spell key per line, as the player editor lists known commands. Core checks the form of each key.
     public string? KnownSpells { get; set; }
 
@@ -155,6 +159,7 @@ public sealed class NpcTemplateEditPresenter
         Constitution = Text(record.HasConstitution ? record.Constitution : null);
         Charisma = Text(record.HasCharisma ? record.Charisma : null);
         KnownSpells = string.Join('\n', record.KnownSpells);
+        Stance = Stances.Contains(record.Stance) ? record.Stance : "dodge";
         InnateWeapons = record.InnateWeapons.Select(w => new InnateWeaponRow
         {
             Name = w.Name, Damage = w.Damage,
@@ -242,6 +247,7 @@ public sealed class NpcTemplateEditPresenter
         if (wisdom.HasValue) { record.Wisdom = wisdom.Value; }
         if (constitution.HasValue) { record.Constitution = constitution.Value; }
         if (charisma.HasValue) { record.Charisma = charisma.Value; }
+        record.Stance = Stance;
         record.KnownSpells.AddRange((KnownSpells ?? string.Empty).Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0));
         foreach (var weapon in InnateWeapons)
         {

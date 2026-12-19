@@ -91,6 +91,10 @@ else
                     <input id="npc-constitution" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Constitution" @oninput="e => p.Constitution = e.Value?.ToString()" /></div>
                 <div class="mud-field"><label for="npc-charisma">Charisma</label>
                     <input id="npc-charisma" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Charisma" @oninput="e => p.Charisma = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-stance">Starting stance</label>
+                    <select id="npc-stance" @onchange="e => p.Stance = e.Value?.ToString() ?? NpcTemplateEditPresenter.Stances[0]">
+                        @foreach (var s in NpcTemplateEditPresenter.Stances) { <option value="@s" selected="@(p.Stance == s)">@s</option> }
+                    </select></div>
             </div>
         </details>
 

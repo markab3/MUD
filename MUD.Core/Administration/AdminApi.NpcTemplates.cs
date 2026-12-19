@@ -102,7 +102,7 @@ namespace MUD.Core.Administration
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
                 foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience",
-                    "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons", "knownSpells" })
+                    "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons", "knownSpells", "stance" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -179,6 +179,15 @@ namespace MUD.Core.Administration
                 Add(errors, "KnownSpells", NpcTemplateRules.CheckSpellKey(key));
             }
             if (spellKeys.Count > 0) { entry.KnownSpells = spellKeys; }
+
+            // The starting stance: empty = not set; dodge is the default and is not stored; parry and block are stored lower-case.
+            string stanceWord = (record.Stance ?? string.Empty).Trim();
+            if (stanceWord.Length > 0)
+            {
+                Add(errors, "Stance", NpcTemplateRules.CheckStance(stanceWord));
+                MUD.Core.Fighting.Stance stance = MUD.Core.Fighting.Stance.Find(stanceWord);
+                if (stance != null && stance != MUD.Core.Fighting.Stance.Dodge) { entry.Stance = stance.Name; }
+            }
 
             // An empty list is not set: the default fists and feet apply.
             if (record.InnateWeapons != null && record.InnateWeapons.Count > 0)
@@ -273,6 +282,7 @@ namespace MUD.Core.Administration
             if (e.Constitution.HasValue) { record.Constitution = e.Constitution.Value; }
             if (e.Charisma.HasValue) { record.Charisma = e.Charisma.Value; }
             record.KnownSpells.AddRange(e.KnownSpells ?? new List<string>());
+            record.Stance = e.Stance ?? string.Empty;
             foreach (MUD.Core.Fighting.InnateWeapon weapon in e.InnateWeapons ?? new List<MUD.Core.Fighting.InnateWeapon>())
             {
                 var innate = new InnateWeaponRecord { Name = weapon.Name ?? string.Empty, Damage = weapon.Damage ?? string.Empty, MissLine = weapon.MissLine, Penetration = weapon.Penetration };

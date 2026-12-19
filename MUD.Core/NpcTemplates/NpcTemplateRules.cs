@@ -35,6 +35,12 @@ namespace MUD.Core.NpcTemplates
             return MUD.Core.Mastery.MasteryKey.IsValid(key) ? null : "Spell key '" + key + "' must be 1 to " + MUD.Core.Mastery.MasteryKey.MaxLength + " lowercase letters, digits and single hyphens.";
         }
 
+        // A stance word is dodge, parry or block (any case), checked by the stance list. Returns a fixed sentence or null.
+        public static string CheckStance(string word)
+        {
+            return MUD.Core.Fighting.Stance.Find(word) == null ? "Stance must be dodge, parry or block." : null;
+        }
+
         public static string CheckExperience(long? value)
         {
             return value.HasValue && value.Value < 0 ? "Experience must be 0 or more." : null;
