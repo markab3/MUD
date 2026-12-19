@@ -359,6 +359,15 @@ namespace MUD.Core.GameObjects
         public List<MUD.Core.Fighting.InnateWeapon> InnateWeapons { get { return _innateWeapons ?? (_innateWeapons = MUD.Core.Fighting.InnateWeapon.CreateDefaults()); } set { _innateWeapons = value; } }
         private List<MUD.Core.Fighting.InnateWeapon> _innateWeapons;
 
+        // The defensive stance (specs/COMBAT.md R2): dodge, parry or block. Stored as "stance", omitted when dodge; an unknown stored word reads dodge.
+        [BsonIgnore]
+        public MUD.Core.Fighting.Stance Stance { get { return MUD.Core.Fighting.Stance.Find(StoredStance) ?? MUD.Core.Fighting.Stance.Dodge; } set { StoredStance = value.Name; } }
+
+        [BsonElement("stance")]
+        public string StoredStance { get; set; }
+
+        public bool ShouldSerializeStoredStance() { return Stance != MUD.Core.Fighting.Stance.Dodge; }
+
         // The hand an item goes to first when none is named. Stored; a document without it loads as Right. Nothing changes it yet.
         [BsonRepresentation(BsonType.String)]
         [BsonDefaultValue(Hand.Right)]

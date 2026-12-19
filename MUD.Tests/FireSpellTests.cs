@@ -125,14 +125,14 @@ namespace MUD.Tests
         }
 
         [Theory]
-        [InlineData(30, "singe")]
-        [InlineData(49, "singe")]
-        [InlineData(50, "burn")]
+        [InlineData(20, "singe")]
+        [InlineData(44, "singe")]
+        [InlineData(45, "burn")]
         [InlineData(74, "burn")]
         [InlineData(75, "deep_burn")]
-        [InlineData(92, "deep_burn")]
-        [InlineData(93, "immolation")]
-        [InlineData(100, "immolation")]
+        [InlineData(94, "deep_burn")]
+        [InlineData(95, "immolation")]
+        [InlineData(99, "immolation")]
         public void FireArrow_ABurnWoundIsAppliedAtEachTier_ByTheRoll(int roll, string wound)
         {
             var s = NewScene();
@@ -147,10 +147,10 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void FireArrow_ARollBelowThirty_Misses_AndWoundsNothing()
+        public void FireArrow_ARollBelowTwenty_Misses_AndWoundsNothing()
         {
             var s = NewScene();
-            s.World.Combat.Dice = new FixedDice(29);
+            s.World.Combat.Dice = new FixedDice(19);
             Say(s.Ann, "cast fire arrow at wolf");
             Beats(s.Ann, 1);
             Assert.Equal("You miss wolf with a fire arrow.", s.Ann.Messages.Last());
@@ -159,21 +159,34 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void FireArrow_CoveringArmorLowersTheRoll_AndCanDeflectIt()
+        public void FireArrow_TheTargetsDodgeLowersTheNetRoll()
+        {
+            var s = NewScene();
+            s.Wolf.Skills.Set(Skill.Dodging, 300);       // defence 30: a roll of 40 is a net 10, below the miss line 20
+            s.World.Combat.Dice = new FixedDice(40);
+            Say(s.Ann, "cast fire arrow at wolf");
+            Beats(s.Ann, 1);
+            Assert.Equal("You miss wolf with a fire arrow.", s.Ann.Messages.Last());
+        }
+
+        [Fact]
+        public void FireArrow_ArmorSavesApplyToABurn_AndTheArrowsPenetrationOf60ReachesThroughThinArmor()
         {
             var s = NewScene();
             s.Wolf.WornItems.Add(new Armor { ShortDescription = "a hide coat", Armor = 40, Covers = BodyPart.All.Select(p => p.Name).ToList() });
-            s.World.Combat.Dice = new FixedDice(60, 0); // 60 - 40 = 20: below 30, deflected
+            s.World.Combat.Dice = new FixedDice(60, 0, 0);   // 40 - 60 = 0: the coat asks no dice, so the third value is never read
+            Say(s.Ann, "cast fire arrow at wolf");
+            Beats(s.Ann, 1);
+            Assert.Equal(new[] { "burn" }, s.Wolf.Wounds.Select(w => w.Type));
+
+            s.Wolf.WornItems[0].Armor = 90;                  // 90 - 60 = a 30 percent save
+            s.Wolf.Wounds.Clear();
+            s.World.Combat.Dice = new FixedDice(60, 0, 29);
+            s.Ann.AlacritySpent = 0;
             Say(s.Ann, "cast fire arrow at wolf");
             Beats(s.Ann, 1);
             Assert.Contains("is deflected by a hide coat with a fire arrow.", s.Ann.Messages.Last());
             Assert.Empty(s.Wolf.Wounds);
-
-            s.World.Combat.Dice = new FixedDice(90, 0); // 90 - 40 = 50: a burn, not the immolation of the bare roll
-            s.Ann.AlacritySpent = 0;
-            Say(s.Ann, "cast fire arrow at wolf");
-            Beats(s.Ann, 1);
-            Assert.Equal(new[] { "burn" }, s.Wolf.Wounds.Select(w => w.Type));
         }
 
         [Fact]

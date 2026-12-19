@@ -426,6 +426,65 @@ rooms:
         }
 
         [Fact]
+        public void MissLinePenetrationAndScalingAreImported_ExportedOnlyWhenNotTheDefault_AndImportedAgainUnchanged()
+        {
+            var store = new FakeStore();
+            var yaml = Yaml("            short: a sabre\n            long: Sharp.\n            kind: weapon\n            hands: 1\n            missLine: 25\n            penetration: 10\n");
+            Assert.True(new AreaImporter(store).Import(yaml).Success);
+            Assert.Equal((25, 10), (Reward(store)["missLine"].AsInt32, Reward(store)["penetration"].AsInt32));
+            var exported = new AreaExporter(store).ExportArea("t");
+            Assert.Contains("missLine: 25", exported.Yaml);
+            Assert.Contains("penetration: 10", exported.Yaml);
+            Assert.DoesNotContain("scaling", exported.Yaml);
+            var again = new FakeStore();
+            Assert.True(new AreaImporter(again).Import(exported.Yaml).Success);
+            Assert.Equal(Reward(store), Reward(again));
+
+            var shield = new FakeStore();
+            Assert.True(new AreaImporter(shield).Import(Yaml("            short: a shield\n            long: Round.\n            kind: shield\n            scaling: 120\n")).Success);
+            Assert.Equal(120, Reward(shield)["scaling"].AsInt32);
+            var shieldYaml = new AreaExporter(shield).ExportArea("t").Yaml;
+            Assert.Contains("scaling: 120", shieldYaml);
+
+            var plain = new FakeStore();
+            Assert.True(new AreaImporter(plain).Import(Yaml("            short: a sabre\n            long: Sharp.\n            kind: weapon\n            hands: 1\n")).Success);
+            var plainYaml = new AreaExporter(plain).ExportArea("t").Yaml;
+            Assert.DoesNotContain("missLine", plainYaml);
+            Assert.DoesNotContain("penetration", plainYaml);
+        }
+
+        [Theory]
+        [InlineData("kind: armor\n            missLine: 5", "missLine and penetration are only for a weapon")]
+        [InlineData("penetration: 5", "missLine and penetration are only for a weapon")]
+        [InlineData("kind: weapon\n            hands: 1\n            scaling: 5", "scaling is only for a shield")]
+        [InlineData("kind: weapon\n            hands: 1\n            missLine: 101", "miss line must be from 0 to 100")]
+        [InlineData("kind: shield\n            scaling: -1", "scaling cannot be negative")]
+        public void BadCombatKeysAreValidationErrors(string keys, string expected)
+        {
+            var store = new FakeStore();
+            var result = new AreaImporter(store).Import(Yaml("            short: a rock\n            long: A rock.\n            " + keys + "\n"));
+            Assert.False(result.Success);
+            Assert.Contains(result.Errors, e => e.Contains(expected));
+            Assert.Empty(store.Docs);
+        }
+
+        [Fact]
+        public void ATemplateRewardTakesTheTemplatesMissLine_AndAGivenKeyWins_AndAKeyForAnotherKindIsAnError()
+        {
+            var lib = new FakeItemTemplateRepository();
+            lib.Items["lib.sabre"] = new ItemTemplate { Id = "lib.sabre", Area = "lib", Short = "a sabre", Long = "Sharp.", Kind = "weapon", Hands = 1, MissLine = 25, Penetration = 10 };
+            var store = new FakeStore();
+            Assert.True(new AreaImporter(store, null, lib).Import(Yaml("            template: lib.sabre\n")).Success);
+            Assert.Equal((25, 10), (Reward(store)["missLine"].AsInt32, Reward(store)["penetration"].AsInt32));
+            var over = new FakeStore();
+            Assert.True(new AreaImporter(over, null, lib).Import(Yaml("            template: lib.sabre\n            missLine: 40\n")).Success);
+            Assert.Equal((40, 10), (Reward(over)["missLine"].AsInt32, Reward(over)["penetration"].AsInt32));
+            var wrong = new AreaImporter(new FakeStore(), null, lib).Import(Yaml("            template: lib.sabre\n            scaling: 90\n"));
+            Assert.False(wrong.Success);
+            Assert.Contains(wrong.Errors, e => e.Contains("scaling is only for a shield"));
+        }
+
+        [Fact]
         public void AWeaponTemplateRewardCopiesTheKindAndTheSkills_AndKindKeysCannotAccompanyATemplate()
         {
             var lib = new FakeItemTemplateRepository();

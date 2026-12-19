@@ -83,10 +83,28 @@ namespace MUD.Tests
             Assert.Equal(new[] { "fist", "foot" }, ann.InnateWeapons.Select(w => w.Name));
             Assert.All(ann.InnateWeapons, w => Assert.Equal("blunt", w.Damage));
             Assert.All(ann.InnateWeapons, w => Assert.Null(w.Check()));
-            // The fist only bruises; the foot bruises and batters; neither has a serious or a catastrophic wound.
-            Assert.Equal(new[] { "bruise" }, ann.InnateWeapons[0].WoundBands.Select(b => b.Wound).Distinct());
-            Assert.Equal(new[] { "bruise", "contusion" }, ann.InnateWeapons[1].WoundBands.Select(b => b.Wound).Distinct());
+            // The values of specs/COMBAT.md R6: fist miss line 25 (bruise 25-84, contusion 85-100), foot miss line 30 (bruise 30-69, contusion 70-100), penetration 0;
+            // neither has a serious or a catastrophic wound.
+            Assert.Equal(new[] { 25, 30 }, ann.InnateWeapons.Select(w => w.MissLine));
+            Assert.All(ann.InnateWeapons, w => Assert.Equal(0, w.Penetration));
+            Assert.Equal(new[] { "25-84 bruise", "85-100 contusion" }, ann.InnateWeapons[0].WoundBands.Select(b => b.From + "-" + b.To + " " + b.Wound));
+            Assert.Equal(new[] { "30-69 bruise", "70-100 contusion" }, ann.InnateWeapons[1].WoundBands.Select(b => b.From + "-" + b.To + " " + b.Wound));
             Assert.All(ann.InnateWeapons.SelectMany(w => w.WoundBands), b => Assert.Equal("blunt", _world.WoundTypes.Get(b.Wound).DamageType));
+        }
+
+        [Fact]
+        public void AnInnateWeaponHasAMissLineAndPenetration_CopiedWithIt_CheckedAndReadAs30And0WhenNotStored()
+        {
+            var bite = new InnateWeapon { Name = "bite", Damage = "piercing", MissLine = 40, Penetration = 35 };
+            InnateWeapon copy = bite.Copy();
+            Assert.Equal((40, 35), (copy.MissLine, copy.Penetration));
+            Assert.Null(bite.Check());
+            bite.MissLine = 101;
+            Assert.Equal("an innate weapon's miss line must be from 0 to 100.", bite.Check());
+            bite.MissLine = 30; bite.Penetration = -1;
+            Assert.Equal("an innate weapon's penetration cannot be negative.", bite.Check());
+            var stored = BsonSerializer.Deserialize<InnateWeapon>(new BsonDocument { { "name", "claw" }, { "damage", "slashing" } });
+            Assert.Equal((30, 0), (stored.MissLine, stored.Penetration));
         }
 
         [Fact]
@@ -142,7 +160,7 @@ namespace MUD.Tests
             Round(ann, "bob", 50, Torso, 90, Torso, 0, 0);
             Assert.Equal(new[] { "You inflict a bruise on bob's torso with a fist.", "You inflict a contusion on bob's torso with a foot.", "Bob misses you with a fist.", "Bob misses you with a foot." }, ann.Messages);
             Assert.Equal(new[] { "bruise", "contusion" }, bob.Wounds.Select(w => w.Type));
-            Assert.Equal(new[] { 100, 20, 100, 20, 100, 100 }, ((FixedDice)_world.Combat.Dice).Asked);
+            Assert.Equal(new[] { 99, 20, 99, 20, 99, 99 }, ((FixedDice)_world.Combat.Dice).Asked);
         }
 
         [Fact]
@@ -178,7 +196,7 @@ namespace MUD.Tests
             // Ann one attack (the sword); bob two (fist and foot). Five dice values would be asked: ann 2, bob 2 + 2 parts when they hit; bob misses.
             Round(ann, "bob", 50, Torso, 0, 0);
             Assert.Equal(new[] { "You inflict a gash on bob's torso.", "Bob misses you with a fist.", "Bob misses you with a foot." }, ann.Messages);
-            Assert.Equal(new[] { 100, 20, 100, 100 }, ((FixedDice)_world.Combat.Dice).Asked);
+            Assert.Equal(new[] { 99, 20, 99, 99 }, ((FixedDice)_world.Combat.Dice).Asked);
         }
 
         [Fact]

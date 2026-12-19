@@ -10,13 +10,16 @@ namespace MUD.Core.Spells
     {
         public const string KeyName = "fire-arrow";
 
-        // The burn tiers by the adjusted roll, on any body part (chosen; the miss line is Fight.MissBelow, so these start there).
+        // The burn of specs/COMBAT.md R6: miss line 20, penetration 60 (fire reaches through armor), the burn tiers by the net roll on any body part.
+        private const int MissLine = 20;
+        private const int Penetration = 60;
+
         private static readonly List<WoundBand> Bands = new List<WoundBand>
         {
-            new WoundBand { From = 30, To = 49, Wound = "singe" },
-            new WoundBand { From = 50, To = 74, Wound = "burn" },
-            new WoundBand { From = 75, To = 92, Wound = "deep_burn" },
-            new WoundBand { From = 93, To = 100, Wound = "immolation" },
+            new WoundBand { From = 20, To = 44, Wound = "singe" },
+            new WoundBand { From = 45, To = 74, Wound = "burn" },
+            new WoundBand { From = 75, To = 94, Wound = "deep_burn" },
+            new WoundBand { From = 95, To = 100, Wound = "immolation" },
         };
 
         private static readonly SpellStep[] AllSteps =
@@ -36,7 +39,7 @@ namespace MUD.Core.Spells
         public override void Effect(Living caster, GameObject target)
         {
             var victim = (Living)target;
-            new Fight(caster, victim).Resolve(caster, caster.World.Combat.Dice, " with a fire arrow", Bands).Apply();
+            new Fight(caster, victim).Resolve(caster, caster.World.Combat.Dice, " with a fire arrow", Bands, MissLine, Penetration, 0).Apply();
         }
     }
 }

@@ -186,6 +186,7 @@ namespace MUD.Core.Administration
                 entry.InnateWeapons = record.InnateWeapons.Select(w => new MUD.Core.Fighting.InnateWeapon
                 {
                     Name = RoomRules.NormalizeText(w.Name ?? string.Empty), Damage = (w.Damage ?? string.Empty).Trim(),
+                    MissLine = w.HasMissLine ? w.MissLine : MUD.Core.GameObjects.ItemProperties.DefaultMissLine, Penetration = w.Penetration,
                     WoundBands = (w.WoundBands ?? new Google.Protobuf.Collections.RepeatedField<WoundBandRecord>())
                         .Select(b => new MUD.Core.Fighting.WoundBand { Part = (b.BodyPart ?? string.Empty).Trim(), From = b.FirstRoll, To = b.LastRoll, Wound = (b.WoundType ?? string.Empty).Trim() }).ToList(),
                 }).ToList();
@@ -274,7 +275,7 @@ namespace MUD.Core.Administration
             record.KnownSpells.AddRange(e.KnownSpells ?? new List<string>());
             foreach (MUD.Core.Fighting.InnateWeapon weapon in e.InnateWeapons ?? new List<MUD.Core.Fighting.InnateWeapon>())
             {
-                var innate = new InnateWeaponRecord { Name = weapon.Name ?? string.Empty, Damage = weapon.Damage ?? string.Empty };
+                var innate = new InnateWeaponRecord { Name = weapon.Name ?? string.Empty, Damage = weapon.Damage ?? string.Empty, MissLine = weapon.MissLine, Penetration = weapon.Penetration };
                 foreach (MUD.Core.Fighting.WoundBand band in weapon.WoundBands ?? new List<MUD.Core.Fighting.WoundBand>())
                 {
                     innate.WoundBands.Add(new WoundBandRecord { BodyPart = band.Part ?? string.Empty, FirstRoll = band.From, LastRoll = band.To, WoundType = band.Wound ?? string.Empty });

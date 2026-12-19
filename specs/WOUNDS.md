@@ -12,7 +12,7 @@ it. Anything unclear is in **Open points**; nothing there is decided.
 The existing documents stay valid and are pointed here: specs/COMBAT.md (fights, `attack`, `yield`, the tick), specs/LIVING_STATS.md
 (Health, Stamina, Alacrity, equipment), specs/ITEM_TEMPLATES.md (item properties, slots).
 
-> **Revision pending (2026-12-17/18, not built).** specs/COMBAT.md section "Resolution revision" replaces the roll procedure of this file once built: a roll 0..99 plus the attacker's skill / 10 minus the defender's stance defence, a miss line per weapon instead of the global 30, armor as a percent chance to save (reduced by weapon penetration) instead of a number subtracted from the roll, and the stance command. Decisions 6 to 8 below, section 6, section 9 item 2 and section 11 items 1 and 2 are superseded by it when it is built; until then the text of this file describes the built game. The wound library, body parts and weights, death and everything else here are unchanged.
+> **Revision built (card t_3630b108).** specs/COMBAT.md section "Resolution revision" replaces the roll procedure of this file: a roll 0..99 plus the attacker's skill / 10 minus the defender's stance defence, a miss line per weapon instead of the global 30, armor as a percent chance to save (reduced by weapon penetration) instead of a number subtracted from the roll, and the stance command. Decisions 6 to 8 below, section 6, section 9 item 2 and section 11 items 1 and 2 are superseded by it; the text of those sections describes the first slice. The wound library, body parts and weights, death and everything else here are unchanged.
 
 ## 1. Owner decisions
 

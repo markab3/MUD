@@ -63,6 +63,8 @@ namespace MUD.Core.GameObjects
             if (!(this is IWearable)) { copy.Wearable = false; copy.Slots = new List<string>(); }
             if (!OwnsArmor) { copy.Armor = 0; copy.Covers = new List<string>(); }
             if (!OwnsWoundBands) { copy.WoundBands = new List<MUD.Core.Fighting.WoundBand>(); }
+            if (!(this is Weapon)) { copy.MissLine = ItemProperties.DefaultMissLine; copy.Penetration = 0; }
+            if (!(this is Shield)) { copy.Scaling = ItemProperties.DefaultScaling; }
             return copy;
         }
 
@@ -122,6 +124,23 @@ namespace MUD.Core.GameObjects
         public List<MUD.Core.Fighting.WoundBand> WoundBands { get { return _properties.WoundBands; } set { _properties.WoundBands = value; } }
 
         public bool ShouldSerializeWoundBands() { return OwnsWoundBands && WoundBands.Count > 0; }
+
+        // A weapon's miss line and penetration, and a shield's scaling percent (specs/COMBAT.md R5, R3): stored flat, only by the kind that owns them and
+        // only when not the default, so a stored item without them loads with the defaults 30, 0 and 100.
+        [BsonElement("missLine")]
+        public int MissLine { get { return _properties.MissLine; } set { _properties.MissLine = value; } }
+
+        public bool ShouldSerializeMissLine() { return this is Weapon && MissLine != ItemProperties.DefaultMissLine; }
+
+        [BsonElement("penetration")]
+        public int Penetration { get { return _properties.Penetration; } set { _properties.Penetration = value; } }
+
+        public bool ShouldSerializePenetration() { return this is Weapon && Penetration != 0; }
+
+        [BsonElement("scaling")]
+        public int Scaling { get { return _properties.Scaling; } set { _properties.Scaling = value; } }
+
+        public bool ShouldSerializeScaling() { return this is Shield && Scaling != ItemProperties.DefaultScaling; }
 
         // The item template this item was copied from at import time (specs/ITEM_TEMPLATES.md "References"). Null when not copied from
         // a template. Gameplay never reads these; they let a creator see which copies are stale.

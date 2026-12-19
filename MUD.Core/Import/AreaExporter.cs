@@ -289,6 +289,9 @@ namespace MUD.Core.Import
             if (doc.TryGetValue("hands", out var h) && h.IsNumeric) { stored.Hands = h.ToInt32(); }
             if (doc.TryGetValue("wearable", out var wr) && wr.IsBoolean) { stored.Wearable = wr.AsBoolean; }
             if (doc.TryGetValue("slots", out var sl) && sl.IsBsonArray) { stored.Slots = sl.AsBsonArray.Where(v => v.IsString).Select(v => v.AsString).ToList(); }
+            if (doc.TryGetValue("missLine", out var ml) && ml.IsNumeric) { stored.MissLine = ml.ToInt32(); }
+            if (doc.TryGetValue("penetration", out var pn) && pn.IsNumeric) { stored.Penetration = pn.ToInt32(); }
+            if (doc.TryGetValue("scaling", out var sc) && sc.IsNumeric) { stored.Scaling = sc.ToInt32(); }
             item.SetProperties(stored);
             // The kind is the last entry of the class discriminator when it is one of the kinds (the array form the driver writes).
             var discriminator = doc.GetValue("_t", BsonNull.Value);
@@ -565,6 +568,9 @@ namespace MUD.Core.Import
             if (!string.IsNullOrEmpty(item.Kind)) { sb.Append(indent).Append("kind: ").Append(item.Kind).Append('\n'); }
             if (item.Polearm == true) { sb.Append(indent).Append("polearm: true\n"); }
             if (!string.IsNullOrEmpty(item.Damage)) { sb.Append(indent).Append("damage: ").Append(item.Damage).Append('\n'); }
+            if (item.MissLine.HasValue && item.MissLine.Value != MUD.Core.GameObjects.ItemProperties.DefaultMissLine) { sb.Append(indent).Append("missLine: ").Append(Num(item.MissLine.Value)).Append('\n'); }
+            if (item.Penetration.GetValueOrDefault() != 0) { sb.Append(indent).Append("penetration: ").Append(Num(item.Penetration.Value)).Append('\n'); }
+            if (item.Scaling.HasValue && item.Scaling.Value != MUD.Core.GameObjects.ItemProperties.DefaultScaling) { sb.Append(indent).Append("scaling: ").Append(Num(item.Scaling.Value)).Append('\n'); }
             // Item properties: a key is written only when it is not the default.
             if (item.Weight.GetValueOrDefault() != 0) { sb.Append(indent).Append("weight: ").Append(Num(item.Weight.Value)).Append('\n'); }
             if (item.Hands.GetValueOrDefault() != 0) { sb.Append(indent).Append("hands: ").Append(Num(item.Hands.Value)).Append('\n'); }

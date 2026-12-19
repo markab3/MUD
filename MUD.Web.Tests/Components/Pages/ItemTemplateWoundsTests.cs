@@ -197,6 +197,77 @@ public class ItemTemplateWoundsTests
     }
 
     [Fact]
+    public async Task Save_AWeapon_SendsTheMissLineAndPenetration_AndEmptyMeansTheDefaults()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "weapon"; p.Hands = 1; p.MissLine = " 25 "; p.Penetration = "10";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal((25, 10, false), (sent.MissLine, sent.Penetration, sent.HasScaling));
+
+        p.MissLine = string.Empty; p.Penetration = string.Empty;
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        Assert.Equal((30, 0), (core.ItemTemplate.ItemTemplateSaves[^1].MissLine, core.ItemTemplate.ItemTemplateSaves[^1].Penetration));
+    }
+
+    [Theory]
+    [InlineData("101", "0", "Miss line: must be a whole number from 0 to 100.")]
+    [InlineData("abc", "0", "Miss line: must be a whole number from 0 to 100.")]
+    [InlineData("30", "-1", "Penetration: must be a whole number, 0 or more.")]
+    public async Task Save_ABadMissLineOrPenetration_IsAProblemAndNothingIsSent(string missLine, string penetration, string problem)
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "weapon"; p.Hands = 1; p.MissLine = missLine; p.Penetration = penetration;
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Contains(problem, p.Problems);
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+    }
+
+    [Fact]
+    public async Task Save_AShield_SendsTheScalingPercent_AndOtherKindsSendNone()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "shield"; p.Scaling = "120"; p.MissLine = "5";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal((120, false, 0), (sent.Scaling, sent.HasMissLine, sent.Penetration));
+
+        p.Kind = "torch";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        Assert.False(core.ItemTemplate.ItemTemplateSaves[^1].HasScaling);
+    }
+
+    [Fact]
+    public async Task Save_ABadScaling_IsAProblem()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "shield"; p.Scaling = "-5";
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Contains("Scaling: must be a whole number, 0 or more.", p.Problems);
+    }
+
+    [Fact]
+    public async Task EditPresenter_FillsTheStoredMissLinePenetrationAndScaling()
+    {
+        var core = Core().AddItemTemplate("t.sword", "a sword");
+        var stored = core.ItemTemplate.ItemTemplates["t.sword"];
+        stored.Kind = "weapon"; stored.Hands = 1; stored.MissLine = 40; stored.Penetration = 35;
+        var p = Make(core, "t.sword");
+        await p.LoadAsync();
+        Assert.Equal(("40", "35"), (p.MissLine, p.Penetration));
+
+        var shield = Core().AddItemTemplate("t.shield", "a shield");
+        shield.ItemTemplate.ItemTemplates["t.shield"].Kind = "shield"; shield.ItemTemplate.ItemTemplates["t.shield"].Scaling = 80;
+        var q = Make(shield, "t.shield");
+        await q.LoadAsync();
+        Assert.Equal("80", q.Scaling);
+    }
+
+    [Fact]
     public async Task Load_WhenTheLibraryCannotBeRead_TheTemplateStillLoads_WithNoWoundTypes()
     {
         var core = Core();

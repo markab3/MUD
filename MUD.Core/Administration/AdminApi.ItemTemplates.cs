@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "uses", "maxUses", "capacity" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "missLine", "penetration", "scaling", "uses", "maxUses", "capacity" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -253,6 +253,17 @@ namespace MUD.Core.Administration
                     if (errors.All(e => e.Field != "Hands")) { Add(errors, "Hands", Weapon.Check(record.Hands, record.Polearm, null)); }
                     entry.Polearm = record.Polearm;
                     entry.Damage = damage;
+                    int missLine = record.HasMissLine ? record.MissLine : ItemProperties.DefaultMissLine;
+                    Add(errors, "MissLine", ItemTemplateRules.CheckProperties(new ItemProperties { MissLine = missLine }));
+                    Add(errors, "Penetration", ItemTemplateRules.CheckProperties(new ItemProperties { Penetration = record.Penetration }));
+                    entry.MissLine = missLine;
+                    entry.Penetration = record.Penetration;
+                }
+                if (entry.Prototype is Shield)
+                {
+                    int scaling = record.HasScaling ? record.Scaling : ItemProperties.DefaultScaling;
+                    Add(errors, "Scaling", ItemTemplateRules.CheckProperties(new ItemProperties { Scaling = scaling }));
+                    entry.Scaling = scaling;
                 }
             }
 
@@ -352,6 +363,7 @@ namespace MUD.Core.Administration
             record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
             record.Kind = e.Kind ?? string.Empty; record.Polearm = e.Polearm; record.Damage = e.Damage ?? string.Empty;
             record.Uses = e.Uses; record.MaxUses = e.MaxUses; record.Capacity = e.Capacity;
+            record.MissLine = e.MissLine; record.Penetration = e.Penetration; record.Scaling = e.Scaling;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Armor = e.Armor;
             record.Covers.AddRange(e.Covers ?? new List<string>());

@@ -129,9 +129,9 @@ else
             <details class="mud-section mud-collapse" id="it-armor-section" open="@(p.ArmorSet || p.ArmorProblemsShown)">
                 <summary><h2>Armor</h2></summary>
                 <div class="mud-section-body">
-                    <div class="mud-field"><label for="it-armor">Armor value</label>
+                    <div class="mud-field"><label for="it-armor">Armor (percent chance to save)</label>
                         <input id="it-armor" type="number" inputmode="numeric" min="0" step="1" value="@p.Armor" @oninput="e => p.Armor = e.Value?.ToString()" aria-describedby="it-armor-hint" />
-                        <span class="mud-hint" id="it-armor-hint">(whole number, 0 or more; added to the armor of everything else worn on the same body part)</span></div>
+                        <span class="mud-hint" id="it-armor-hint">(whole number, 0 or more; the weapon's penetration is subtracted, and the chance never exceeds 95)</span></div>
                     <fieldset class="mud-fieldset" id="it-covers">
                         <legend>Covers</legend>
                         @foreach (var part in ItemTemplateEditPresenter.BodyPartNames)
@@ -141,6 +141,18 @@ else
                             <div class="mud-check"><label for="@cid"><input id="@cid" type="checkbox" checked="@p.Covers.Contains(name)" @onchange="e => p.SetCovers(name, (bool)(e.Value ?? false))" /> @name</label></div>
                         }
                     </fieldset>
+                </div>
+            </details>
+        }
+
+        @if (p.Choice?.OwnsShield == true)
+        {
+            <details class="mud-section mud-collapse" id="it-shield-section" open="@(p.ScalingValue != ItemTemplateEditPresenter.DefaultScaling || p.KindProblemsShown)">
+                <summary><h2>Shield</h2></summary>
+                <div class="mud-section-body">
+                    <div class="mud-field"><label for="it-scaling">Scaling (percent)</label>
+                        <input id="it-scaling" type="number" inputmode="numeric" min="0" step="1" value="@p.Scaling" @oninput="e => p.Scaling = e.Value?.ToString()" aria-describedby="it-scaling-hint" />
+                        <span class="mud-hint" id="it-scaling-hint">(whole number, 0 or more; 100 = no change; 80 small wooden, 120 tower)</span></div>
                 </div>
             </details>
         }
@@ -156,7 +168,13 @@ else
                         <option value="" selected="@string.IsNullOrEmpty(p.Damage)">Not set</option>
                         @foreach (var d in ItemTemplateEditPresenter.Damages) { <option value="@d.Value" selected="@(p.Damage == d.Value)">@d.Label</option> }
                     </select></div>
-                <p class="mud-hint">When this item is used to hit, the first band that matches the body part and the adjusted roll decides the wound.</p>
+                <div class="mud-field"><label for="it-miss-line">Miss line</label>
+                    <input id="it-miss-line" type="number" inputmode="numeric" min="0" max="100" step="1" value="@p.MissLine" @oninput="e => p.MissLine = e.Value?.ToString()" aria-describedby="it-miss-line-hint" />
+                    <span class="mud-hint" id="it-miss-line-hint">(0 to 100; net roll below this misses)</span></div>
+                <div class="mud-field"><label for="it-penetration">Penetration</label>
+                    <input id="it-penetration" type="number" inputmode="numeric" min="0" step="1" value="@p.Penetration" @oninput="e => p.Penetration = e.Value?.ToString()" aria-describedby="it-penetration-hint" />
+                    <span class="mud-hint" id="it-penetration-hint">(0 or more; subtracted from the armor save chance)</span></div>
+                <p class="mud-hint">When this item is used to hit, the first band that matches the body part and the net roll decides the wound.</p>
                 @if (p.WoundBands.Count == 0) { <p class="mud-empty" id="it-wounds-empty">No wound bands.</p> }
                 @for (var n = 0; n < p.WoundBands.Count; n++)
                 {

@@ -6,10 +6,11 @@
       "handles": ["stiletto", "dagger"], "adjectives": ["slim", "narrow"], "plurals": ["stilettos", "daggers"],
       "kind": "weapon", "damage": "piercing",
       "weight": 60, "hands": 1,
+      "missLine": 40, "penetration": 35,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
-        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
-        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 55, "to": 69, "wound": "puncture" },
+        { "part": "any", "from": 70, "to": 89, "wound": "deep_stab" },
+        { "part": "any", "from": 90, "to": 100, "wound": "impalement" }
       ],
       "version": 1
     },
@@ -19,10 +20,12 @@
       "handles": ["knife"], "adjectives": ["hunting", "broad", "curved"], "plurals": ["knives"],
       "kind": "weapon", "damage": "slashing",
       "weight": 100, "hands": 1,
+      "missLine": 25, "penetration": 10,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
-        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
-        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 25, "to": 54, "wound": "scratch" },
+        { "part": "any", "from": 55, "to": 84, "wound": "gash" },
+        { "part": "any", "from": 85, "to": 97, "wound": "nasty_slash" },
+        { "part": "any", "from": 98, "to": 100, "wound": "savage_slash" }
       ],
       "version": 1
     },
@@ -32,10 +35,12 @@
       "handles": ["cleaver"], "adjectives": ["heavy", "broad"], "plurals": ["cleavers"],
       "kind": "weapon", "damage": "cleaving",
       "weight": 240, "hands": 1,
+      "missLine": 35, "penetration": 25,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
-        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
-        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 35, "to": 49, "wound": "chip" },
+        { "part": "any", "from": 50, "to": 74, "wound": "chop" },
+        { "part": "any", "from": 75, "to": 92, "wound": "deep_chop" },
+        { "part": "any", "from": 93, "to": 100, "wound": "cleave" }
       ],
       "version": 1
     },
@@ -45,10 +50,11 @@
       "handles": ["cosh", "club"], "adjectives": ["short", "leather", "weighted"], "plurals": ["coshes", "clubs"],
       "kind": "weapon", "damage": "blunt",
       "weight": 120, "hands": 1,
+      "missLine": 15, "penetration": 15,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 60, "wound": "scratch" },
-        { "part": "any", "from": 61, "to": 90, "wound": "gash" },
-        { "part": "any", "from": 91, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 15, "to": 59, "wound": "bruise" },
+        { "part": "any", "from": 60, "to": 89, "wound": "contusion" },
+        { "part": "any", "from": 90, "to": 100, "wound": "crushed_ribs" }
       ],
       "version": 1
     },
@@ -58,10 +64,11 @@
       "handles": ["rapier", "sword"], "adjectives": ["long", "slender", "swept-hilted"], "plurals": ["rapiers", "swords"],
       "kind": "weapon", "damage": "piercing",
       "weight": 320, "hands": 1,
+      "missLine": 40, "penetration": 35,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
-        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
-        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 55, "to": 69, "wound": "puncture" },
+        { "part": "any", "from": 70, "to": 89, "wound": "deep_stab" },
+        { "part": "any", "from": 90, "to": 100, "wound": "impalement" }
       ],
       "version": 1
     },
@@ -71,10 +78,12 @@
       "handles": ["sabre", "saber", "sword"], "adjectives": ["curved", "single-edged", "brass-guarded"], "plurals": ["sabres", "sabers", "swords"],
       "kind": "weapon", "damage": "slashing",
       "weight": 400, "hands": 1,
+      "missLine": 25, "penetration": 10,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
-        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
-        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 25, "to": 54, "wound": "scratch" },
+        { "part": "any", "from": 55, "to": 84, "wound": "gash" },
+        { "part": "any", "from": 85, "to": 97, "wound": "nasty_slash" },
+        { "part": "any", "from": 98, "to": 100, "wound": "savage_slash" }
       ],
       "version": 1
     },
@@ -84,10 +93,12 @@
       "handles": ["axe", "hatchet"], "adjectives": ["bearded", "iron", "single-handed"], "plurals": ["axes", "hatchets"],
       "kind": "weapon", "damage": "cleaving",
       "weight": 480, "hands": 1,
+      "missLine": 35, "penetration": 25,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
-        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
-        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 35, "to": 49, "wound": "chip" },
+        { "part": "any", "from": 50, "to": 74, "wound": "chop" },
+        { "part": "any", "from": 75, "to": 92, "wound": "deep_chop" },
+        { "part": "any", "from": 93, "to": 100, "wound": "cleave" }
       ],
       "version": 1
     },
@@ -97,10 +108,11 @@
       "handles": ["mace"], "adjectives": ["flanged", "iron", "steel"], "plurals": ["maces"],
       "kind": "weapon", "damage": "blunt",
       "weight": 560, "hands": 1,
+      "missLine": 15, "penetration": 15,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 50, "wound": "scratch" },
-        { "part": "any", "from": 51, "to": 70, "wound": "gash" },
-        { "part": "any", "from": 71, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 15, "to": 59, "wound": "bruise" },
+        { "part": "any", "from": 60, "to": 89, "wound": "contusion" },
+        { "part": "any", "from": 90, "to": 100, "wound": "crushed_ribs" }
       ],
       "version": 1
     },
@@ -110,10 +122,11 @@
       "handles": ["estoc", "sword"], "adjectives": ["long", "stiff", "two-handed"], "plurals": ["estocs", "swords"],
       "kind": "weapon", "damage": "piercing",
       "weight": 560, "hands": 2,
+      "missLine": 40, "penetration": 35,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
-        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
-        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 55, "to": 69, "wound": "puncture" },
+        { "part": "any", "from": 70, "to": 89, "wound": "deep_stab" },
+        { "part": "any", "from": 90, "to": 100, "wound": "impalement" }
       ],
       "version": 1
     },
@@ -123,10 +136,12 @@
       "handles": ["greatsword", "sword"], "adjectives": ["great", "long", "double-edged", "two-handed"], "plurals": ["greatswords", "swords"],
       "kind": "weapon", "damage": "slashing",
       "weight": 800, "hands": 2,
+      "missLine": 25, "penetration": 10,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
-        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
-        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 25, "to": 54, "wound": "scratch" },
+        { "part": "any", "from": 55, "to": 84, "wound": "gash" },
+        { "part": "any", "from": 85, "to": 97, "wound": "nasty_slash" },
+        { "part": "any", "from": 98, "to": 100, "wound": "savage_slash" }
       ],
       "version": 1
     },
@@ -136,10 +151,12 @@
       "handles": ["axe"], "adjectives": ["great", "broad", "two-handed", "crescent-bladed"], "plurals": ["axes"],
       "kind": "weapon", "damage": "cleaving",
       "weight": 1120, "hands": 2,
+      "missLine": 35, "penetration": 25,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
-        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
-        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 35, "to": 49, "wound": "chip" },
+        { "part": "any", "from": 50, "to": 74, "wound": "chop" },
+        { "part": "any", "from": 75, "to": 92, "wound": "deep_chop" },
+        { "part": "any", "from": 93, "to": 100, "wound": "cleave" }
       ],
       "version": 1
     },
@@ -149,10 +166,11 @@
       "handles": ["maul", "hammer"], "adjectives": ["massive", "iron", "two-handed"], "plurals": ["mauls", "hammers"],
       "kind": "weapon", "damage": "blunt",
       "weight": 1600, "hands": 2,
+      "missLine": 15, "penetration": 15,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 45, "wound": "scratch" },
-        { "part": "any", "from": 46, "to": 60, "wound": "gash" },
-        { "part": "any", "from": 61, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 15, "to": 59, "wound": "bruise" },
+        { "part": "any", "from": 60, "to": 89, "wound": "contusion" },
+        { "part": "any", "from": 90, "to": 100, "wound": "crushed_ribs" }
       ],
       "version": 1
     },
@@ -162,10 +180,11 @@
       "handles": ["spear"], "adjectives": ["long", "ash", "leaf-bladed"], "plurals": ["spears"],
       "kind": "weapon", "polearm": true, "damage": "piercing",
       "weight": 640, "hands": 2,
+      "missLine": 40, "penetration": 35,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
-        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
-        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 55, "to": 69, "wound": "puncture" },
+        { "part": "any", "from": 70, "to": 89, "wound": "deep_stab" },
+        { "part": "any", "from": 90, "to": 100, "wound": "impalement" }
       ],
       "version": 1
     },
@@ -175,10 +194,12 @@
       "handles": ["glaive", "polearm"], "adjectives": ["single-edged", "long", "curved"], "plurals": ["glaives", "polearms"],
       "kind": "weapon", "polearm": true, "damage": "slashing",
       "weight": 960, "hands": 2,
+      "missLine": 25, "penetration": 10,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
-        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
-        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 25, "to": 54, "wound": "scratch" },
+        { "part": "any", "from": 55, "to": 84, "wound": "gash" },
+        { "part": "any", "from": 85, "to": 97, "wound": "nasty_slash" },
+        { "part": "any", "from": 98, "to": 100, "wound": "savage_slash" }
       ],
       "version": 1
     },
@@ -188,10 +209,12 @@
       "handles": ["axe", "polearm"], "adjectives": ["lochaber", "broad", "hooked"], "plurals": ["axes", "polearms"],
       "kind": "weapon", "polearm": true, "damage": "cleaving",
       "weight": 1120, "hands": 2,
+      "missLine": 35, "penetration": 25,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
-        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
-        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 35, "to": 49, "wound": "chip" },
+        { "part": "any", "from": 50, "to": 74, "wound": "chop" },
+        { "part": "any", "from": 75, "to": 92, "wound": "deep_chop" },
+        { "part": "any", "from": 93, "to": 100, "wound": "cleave" }
       ],
       "version": 1
     },
@@ -201,10 +224,11 @@
       "handles": ["polehammer", "hammer", "polearm"], "adjectives": ["steel", "long", "top-heavy"], "plurals": ["polehammers", "hammers", "polearms"],
       "kind": "weapon", "polearm": true, "damage": "blunt",
       "weight": 1200, "hands": 2,
+      "missLine": 15, "penetration": 15,
       "woundBands": [
-        { "part": "any", "from": 30, "to": 48, "wound": "scratch" },
-        { "part": "any", "from": 49, "to": 64, "wound": "gash" },
-        { "part": "any", "from": 65, "to": 100, "wound": "nasty_slash" }
+        { "part": "any", "from": 15, "to": 59, "wound": "bruise" },
+        { "part": "any", "from": 60, "to": 89, "wound": "contusion" },
+        { "part": "any", "from": 90, "to": 100, "wound": "crushed_ribs" }
       ],
       "version": 1
     }

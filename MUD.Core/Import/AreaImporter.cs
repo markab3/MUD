@@ -424,6 +424,8 @@ namespace MUD.Core.Import
                     reward.Uses = template.Uses;
                     reward.MaxUses = template.MaxUses;
                     reward.Capacity = template.Capacity;
+                    if (template.Kind != MUD.Core.GameObjects.Weapon.KindName && (reward.MissLine != null || reward.Penetration != null)) { errors.Add(string.Format("{0}: missLine and penetration are only for a weapon, and template '{1}' is not one.", where, reward.TemplateRef)); continue; }
+                    if (template.Kind != MUD.Core.GameObjects.Shield.KindName && reward.Scaling != null) { errors.Add(string.Format("{0}: scaling is only for a shield, and template '{1}' is not one.", where, reward.TemplateRef)); continue; }
                     // The template's item properties, with the keys the file gave on top.
                     var properties = reward.PropertiesOver(template.Properties);
                     var propertiesProblem = properties.Check();

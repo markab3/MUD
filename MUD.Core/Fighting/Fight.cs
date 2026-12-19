@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MUD.Core.Formatting;
@@ -12,8 +13,8 @@ namespace MUD.Core.Fighting
     /// </summary>
     public class Fight
     {
-        /// <summary>A roll below this is a miss, and an adjusted roll below it is deflected.</summary>
-        public const int MissBelow = 30;
+        /// <summary>The highest chance an armor item can have to save (specs/COMBAT.md R4).</summary>
+        public const int HighestSaveChance = 95;
 
         public Living Attacker { get; }
 
@@ -63,40 +64,36 @@ namespace MUD.Core.Fighting
         /// <summary>One attack with the given weapon (null = none). When named, each text says which weapon struck (a dual wielder attacks with two).</summary>
         public Blow Resolve(Living attacker, IDice dice, InventoryItem weapon, bool named)
         {
-            return Resolve(attacker, dice, named && weapon != null ? " with " + weapon.ShortDescription : string.Empty, weapon == null ? null : weapon.WoundBands);
+            var held = weapon as Weapon;
+            int offence = new HeldFightingStyle(attacker).AttackSkillValue(held) / 10;
+            return Resolve(attacker, dice, named && weapon != null ? " with " + weapon.ShortDescription : string.Empty, weapon == null ? null : weapon.WoundBands,
+                weapon == null ? ItemProperties.DefaultMissLine : weapon.MissLine, weapon == null ? 0 : weapon.Penetration, offence);
         }
 
         /// <summary>One attack with an innate weapon of the attacker. The texts always name it: " with a fist", " with a bite".</summary>
         public Blow Resolve(Living attacker, IDice dice, InnateWeapon weapon)
         {
-            return Resolve(attacker, dice, " with " + weapon.Name.GetArticle() + " " + weapon.Name, weapon.WoundBands);
+            int offence = new HeldFightingStyle(attacker).InnateAttackSkillValue(weapon) / 10;
+            return Resolve(attacker, dice, " with " + weapon.Name.GetArticle() + " " + weapon.Name, weapon.WoundBands, weapon.MissLine, weapon.Penetration, offence);
         }
 
-        // The attack itself: the weapon is only its text (" with ..." or empty) and its wound bands (null = none). Public so a spell (specs/SPELLS.md) can attack with its own bands.
-        public Blow Resolve(Living attacker, IDice dice, string with, List<WoundBand> bands)
+        // The attack itself (specs/COMBAT.md R10): the weapon is only its text (" with ..." or empty), its wound bands (null = none), its miss line and its
+        // penetration; offence is the attacker's attack skill value divided by 10. Public so a spell (specs/SPELLS.md) can attack with its own bands.
+        // Dice: the roll Next(99), then the body part, then one draw per armor item that can save, in worn order, stopping at the first save.
+        public Blow Resolve(Living attacker, IDice dice, string with, List<WoundBand> bands, int missLine, int penetration, int offence)
         {
             Living defender = OtherSide(attacker);
             string you = attacker.SentenceDisplayName, target = defender.DisplayName;
 
-            int roll = dice.Next(100);
-            if (roll < MissBelow)
+            int net = dice.Next(99) + offence - defender.Stance.Defence(defender);
+            if (net < missLine)
             {
                 return new Blow(attacker, defender, null, "You miss " + target + with + ".", you + " misses you" + with + ".", you + " misses " + target + with + ".");
             }
 
             BodyPart part = BodyPart.Pick(dice);
-            var covering = defender.WornItems.Where(i => i.Kind == Armor.KindName && i.Covers.Contains(part.Name)).ToList();
-            int adjusted = roll - covering.Sum(i => i.Armor);
-            if (adjusted < MissBelow)
-            {
-                string armor = covering.OrderByDescending(i => i.Armor).First().ShortDescription;
-                return new Blow(attacker, defender, null,
-                    "Your blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".",
-                    you + "'s blow at your " + part.Name + " is deflected by " + armor + with + ".",
-                    you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".");
-            }
-
-            WoundBand band = bands == null ? null : bands.FirstOrDefault(b => b.Matches(part, adjusted));
+            int banded = net > WoundBand.HighestRoll ? WoundBand.HighestRoll : net;
+            WoundBand band = bands == null ? null : bands.FirstOrDefault(b => b.Matches(part, banded));
             WoundType wound = band == null || attacker.World.WoundTypes == null ? null : attacker.World.WoundTypes.Get(band.Wound);
             if (wound == null)
             {
@@ -104,6 +101,21 @@ namespace MUD.Core.Fighting
                     "You hit " + target + "'s " + part.Name + with + ", but wound nothing.",
                     you + " hits your " + part.Name + with + ", but wounds nothing.",
                     you + " hits " + target + "'s " + part.Name + with + ", but wounds nothing.");
+            }
+
+            // Armor is a save, never a step down: each worn Armor item covering the part rolls once, its armor value minus the penetration as the percent chance
+            // (floor 0, ceiling 95); an item with a chance of 0 asks no dice; the first save stops the blow.
+            foreach (InventoryItem item in defender.WornItems.Where(i => i.Kind == Armor.KindName && i.Covers.Contains(part.Name)))
+            {
+                int chance = Math.Min(Math.Max(item.Armor - penetration, 0), HighestSaveChance);
+                if (chance > 0 && dice.Next(99) < chance)
+                {
+                    string armor = item.ShortDescription;
+                    return new Blow(attacker, defender, null,
+                        "Your blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".",
+                        you + "'s blow at your " + part.Name + " is deflected by " + armor + with + ".",
+                        you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".");
+                }
             }
             return new Blow(attacker, defender, wound,
                 "You inflict a " + wound.Name + " on " + target + "'s " + part.Name + with + ".",

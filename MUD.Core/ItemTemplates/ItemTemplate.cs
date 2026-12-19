@@ -70,6 +70,22 @@ namespace MUD.Core.ItemTemplates
 
         public bool ShouldSerializeWoundBands() { return Prototype.OwnsWoundBands && WoundBands.Count > 0; }
 
+        // A weapon's miss line and penetration and a shield's scaling percent, as on an InventoryItem.
+        [BsonElement("missLine", Order = 26)]
+        public int MissLine { get { return _properties.MissLine; } set { _properties.MissLine = value; } }
+
+        public bool ShouldSerializeMissLine() { return Prototype is Weapon && MissLine != ItemProperties.DefaultMissLine; }
+
+        [BsonElement("penetration", Order = 27)]
+        public int Penetration { get { return _properties.Penetration; } set { _properties.Penetration = value; } }
+
+        public bool ShouldSerializePenetration() { return Prototype is Weapon && Penetration != 0; }
+
+        [BsonElement("scaling", Order = 28)]
+        public int Scaling { get { return _properties.Scaling; } set { _properties.Scaling = value; } }
+
+        public bool ShouldSerializeScaling() { return Prototype is Shield && Scaling != ItemProperties.DefaultScaling; }
+
         public bool ShouldSerializeHands() { return Prototype is IHoldable && Hands != 0; }
 
         public bool ShouldSerializeWearable() { return Prototype is IWearable && Wearable; }
