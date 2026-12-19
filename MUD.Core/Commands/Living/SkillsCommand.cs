@@ -21,7 +21,7 @@ namespace MUD.Core.Commands
 
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
-            var lines = Skill.All.Select(skill => "  " + skill.Name + ": " + commandIssuer.Skills.Get(skill) + " (" + commandIssuer.Skills.Band(skill) + ")");
+            var lines = Skill.All.Select(skill => "  " + skill.Name + ": " + commandIssuer.EffectiveSkill(skill) + " (" + SkillBand.ForLevel(commandIssuer.EffectiveSkill(skill)) + ")");
             commandIssuer.ReceiveMessage("Skills for " + Name(commandIssuer) + "\r\n" + string.Join("\r\n", lines));
         }
 

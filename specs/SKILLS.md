@@ -181,6 +181,18 @@ and of an already stored single-weapon level); `two-handed` and `polearm` keep t
 
 **Skills in the attack roll (spec, not built).** specs/COMBAT.md "Resolution revision" (owner 2026-12-17/18) makes the attack skill value of this section enter the roll as value / 10, and the defensive skills (dodging, parrying, shields; section 3.1) the defence for the defender's stance (`dodge`, `parry`, `block`), shields scaled by a stored percent factor on the Shield. Until it is built, combat reads no skill (as stated above).
 
+### 3.8 Timed skill modifiers (owner need 2026-12-17; card t_def16dc7)
+
+Owner: the Nebulosity spell "applies a temporary bonus to your dodging skill level". Nothing casts it yet; this is the mechanism.
+
+- A living holds a list of modifiers (`Living.SkillModifiers`, type `MUD.Core.Skills.SkillModifier`): `source` (a name), `skill` (the skill key), `amount` (a signed whole number) and `remaining` (heartbeats left).
+- **Add**: `Living.AddSkillModifier(source, skill, amount, beats)` is the one entry point. Every add is its own entry, so modifiers stack, from the same source too.
+- **Read**: `Living.EffectiveSkill(skill)` is the one read: the stored level plus the sum of the amounts of the modifiers for that skill, never below 0 (and clamped to the int32 limit). The stored level (`Living.Skills`) is never changed by a modifier. `SkillsCommand` (3.5) and `HeldFightingStyle.AttackSkillValue` (3.7) read `EffectiveSkill`; nothing else reads a level for an effect. `Skills.Get` stays for storage and the website editor.
+- **Clock**: the wound clock. `Living.AgeSkillModifiers` runs right after `AgeWounds` in `Living.DoHeartbeat` (players), and `World.WoundedNpcs.Heartbeat` calls it for NPCs; `AddSkillModifier` puts an NPC in that set, and the set drops an NPC when it has no wounds and no modifiers. There is no second timer. Each heartbeat `remaining` goes down by one; at 0 or less the modifier is removed, so a modifier added with N beats is in force until N heartbeats have passed (N of 0 or less is removed at the first). No message is sent when one expires.
+- **Persistence (chosen, following wounds)**: stored with the living as the list `modifiers` of `{ source, skill, amount, remaining }`, omitted when empty, exactly as `wounds` are, so they survive logout and restart as wounds do. A stored modifier whose skill key is not a skill adds nothing (it is not matched by any skill).
+- **Website**: the admin player editor and API read and write only the stored level (`Living.Skills`), never the effective level, and do not show or edit modifiers (checked: `AdminApi` uses `Skills.Has/Get/Set` only).
+- Not built: anything that casts a modifier (Nebulosity), a command or website view listing modifiers, a message on expiry, removal of a modifier before it runs out.
+
 ## 4. Mastery
 
 ### 4.1 The mastery key

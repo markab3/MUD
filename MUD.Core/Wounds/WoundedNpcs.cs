@@ -3,7 +3,7 @@ using MUD.Core.GameObjects;
 
 namespace MUD.Core.Wounds
 {
-    // The NPCs that carry wounds. Players age their wounds in their own heartbeat; an NPC is not visited by the world's heartbeat, so the
+    // The NPCs that carry wounds or timed skill modifiers (the modifiers use the same clock). Players age their wounds in their own heartbeat; an NPC is not visited by the world's heartbeat, so the
     // world calls Heartbeat here, which ages the wounds of exactly these NPCs and drops an NPC from the set when its last wound has gone
     // (the same idea as Combat.Heartbeat, which also drives NPCs without an NPC heartbeat entry). Runtime only. Game thread only.
     public sealed class WoundedNpcs
@@ -27,7 +27,8 @@ namespace MUD.Core.Wounds
             foreach (NPC npc in _npcs.ToArray())
             {
                 npc.AgeWounds();
-                if (npc.Wounds.Count == 0) { _npcs.Remove(npc); }
+                npc.AgeSkillModifiers();
+                if (npc.Wounds.Count == 0 && npc.SkillModifiers.Count == 0) { _npcs.Remove(npc); }
             }
         }
     }
