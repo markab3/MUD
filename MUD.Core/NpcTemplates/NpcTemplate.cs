@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using MongoDB.Bson.Serialization.Attributes;
 using MUD.Core.GameObjects;
 using MUD.Data;
@@ -20,6 +21,10 @@ namespace MUD.Core.NpcTemplates
         [BsonElement("wisdom", Order = 14)] [BsonIgnoreIfNull] public int? Wisdom { get; set; }
         [BsonElement("constitution", Order = 15)] [BsonIgnoreIfNull] public int? Constitution { get; set; }
         [BsonElement("charisma", Order = 16)] [BsonIgnoreIfNull] public int? Charisma { get; set; }
+
+        // The NPC's own innate weapons (a wolf: a bite and claws). They replace the default fists and feet. Null (not stored) = not set: the default applies.
+        // An empty list is never stored: the admin API cannot tell it from not set, so both read as null.
+        [BsonElement("innateWeapons", Order = 17)] [BsonIgnoreIfNull] public List<MUD.Core.Fighting.InnateWeapon> InnateWeapons { get; set; }
 
         // A new NPC (new id) holding a copy of what the template defines (specs/NPC_TEMPLATES.md "Spawning"). A stat that is not set gets
         // the Living default; the current vitals start at their maxima. No inventory, behaviors or components. The NPC is not placed
@@ -46,6 +51,7 @@ namespace MUD.Core.NpcTemplates
                 TemplateId = Id,
                 TemplateVersion = Version,
             };
+            if (InnateWeapons != null && InnateWeapons.Count > 0) { npc.InnateWeapons = InnateWeapons.Select(w => w.Copy()).ToList(); }
             return npc;
         }
     }

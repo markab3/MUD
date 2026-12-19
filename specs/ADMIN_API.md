@@ -433,7 +433,9 @@ an in-memory fake in tests) in `MUD.Core/Repositories/NpcTemplateRepository.cs`,
 
 - **Roles.** All five calls: creator or admin; writes run on the game thread via `Mutate`.
 - **Contract.** `NpcTemplateRecord { id, area, short, long, handles, adjectives, plurals, optional max_health, max_stamina, max_alacrity, optional int64 experience,
-  optional strength, dexterity, intelligence, wisdom, constitution, charisma, version }`. `ListNpcTemplates(ListNpcTemplatesRequest { token, area }) ->
+  optional strength, dexterity, intelligence, wisdom, constitution, charisma, version, repeated InnateWeaponRecord innate_weapons = 19 }` (additive; `InnateWeaponRecord { name,
+  damage, repeated WoundBandRecord wound_bands }`, the band record of item templates; empty = not set, the default fist and foot apply; an update that changes the list is audited
+  as the field `innateWeapons` and raises the version; the fields' errors are on `InnateWeapons`, "Innate weapon N: ..."). `ListNpcTemplates(ListNpcTemplatesRequest { token, area }) ->
   ListNpcTemplatesReply` (ordered by id; empty `area` = all), `GetNpcTemplate(NpcTemplateIdRequest) -> GetNpcTemplateReply { found, template }`,
   `CreateNpcTemplate` / `UpdateNpcTemplate(SaveNpcTemplateRequest) -> NpcTemplateEditReply`, `DeleteNpcTemplate(NpcTemplateIdRequest) -> NpcTemplateEditReply`.
   `version` is ignored on input. A stat that is not set stays unset (proto3 `optional`, presence); 0 is a value.

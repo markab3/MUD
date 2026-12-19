@@ -871,18 +871,18 @@ public class AreaScopedPagesTests
     }
 
     [Fact]
-    public async Task Npcs_WithAnAreaParameter_ShowOnlyThatAreasGroup_KeepThePlaceholderNotice_AndTheCount()
+    public async Task Npcs_WithAnAreaParameter_ShowOnlyThatAreasGroup_AndTheCount()
     {
         await using var page = await Harness.Page<NpcTemplateList>.OpenAsync(Core(), new Dictionary<string, object?> { ["Area"] = "b" });
         var html = await page.Html();
-        Assert.Contains(NpcTemplateListPresenter.Notice, html);
         Assert.Contains("data-area=\"b\"", html);
         Assert.DoesNotContain("data-area=\"a\"", html);
         Assert.Contains("a cook", html);
         Assert.DoesNotContain("a guard", html);
         Assert.Contains("1 NPC template<", html);
         Assert.Contains("Area: <strong>Beta</strong>", html);
-        Assert.DoesNotContain("New NPC", html);   // still a stub: no create or edit
+        Assert.Contains("New NPC template in b</a>", html);
+        Assert.Contains("href=\"/creator/npcs/edit?id=b.cook\"", html);
     }
 
     [Fact]

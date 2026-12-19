@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using MUD.Core.Formatting;
 using MUD.Core.GameObjects;
 using MUD.Core.Skills;
 using MUD.Core.Wounds;
@@ -45,6 +46,9 @@ namespace MUD.Core.Fighting
         public List<Blow> ResolveRound(Living attacker, IDice dice)
         {
             HeldFightingStyle held = new HeldFightingStyle(attacker);
+            // No weapon held: one attack for each innate weapon (a held weapon replaces them, the hands are full). A living whose innate list is
+            // empty makes the one weaponless attack, as before innate weapons existed.
+            if (held.MainHand == null && attacker.InnateWeapons.Count > 0) { return attacker.InnateWeapons.Select(w => Resolve(attacker, dice, w)).ToList(); }
             if (held.Style != Skill.DualWielding) { return new List<Blow> { Resolve(attacker, dice) }; }
             // Main hand is the first held weapon, offhand the second, in the order of the living's held items.
             return new List<Blow> { Resolve(attacker, dice, held.MainHand, true), Resolve(attacker, dice, held.OffHand, true) };
@@ -59,10 +63,21 @@ namespace MUD.Core.Fighting
         /// <summary>One attack with the given weapon (null = none). When named, each text says which weapon struck (a dual wielder attacks with two).</summary>
         public Blow Resolve(Living attacker, IDice dice, InventoryItem weapon, bool named)
         {
+            return Resolve(attacker, dice, named && weapon != null ? " with " + weapon.ShortDescription : string.Empty, weapon == null ? null : weapon.WoundBands);
+        }
+
+        /// <summary>One attack with an innate weapon of the attacker. The texts always name it: " with a fist", " with a bite".</summary>
+        public Blow Resolve(Living attacker, IDice dice, InnateWeapon weapon)
+        {
+            return Resolve(attacker, dice, " with " + weapon.Name.GetArticle() + " " + weapon.Name, weapon.WoundBands);
+        }
+
+        // The attack itself: the weapon is only its text (" with ..." or empty) and its wound bands (null = none).
+        private Blow Resolve(Living attacker, IDice dice, string with, List<WoundBand> bands)
+        {
             Living defender = OtherSide(attacker);
             string you = attacker.SentenceDisplayName, target = defender.DisplayName;
 
-            string with = named && weapon != null ? " with " + weapon.ShortDescription : string.Empty;
             int roll = dice.Next(100);
             if (roll < MissBelow)
             {
@@ -81,7 +96,7 @@ namespace MUD.Core.Fighting
                     you + "'s blow at " + target + "'s " + part.Name + " is deflected by " + armor + with + ".");
             }
 
-            WoundBand band = weapon == null ? null : weapon.WoundBands.FirstOrDefault(b => b.Matches(part, adjusted));
+            WoundBand band = bands == null ? null : bands.FirstOrDefault(b => b.Matches(part, adjusted));
             WoundType wound = band == null || attacker.World.WoundTypes == null ? null : attacker.World.WoundTypes.Get(band.Wound);
             if (wound == null)
             {

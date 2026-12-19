@@ -1017,7 +1017,7 @@ namespace MUD.Core
             if (string.IsNullOrWhiteSpace(_settings.ContentDirectory) || !_settings.ImportOnStartup) { return; }
 
             var store = new MUD.Core.Import.RoomRepositoryImportStore(_serviceProvider.GetService<IRoomRepository>());
-            var service = new MUD.Core.Import.AreaFileService(new MUD.Core.Import.AreaImporter(store, _serviceProvider.GetService<IAreaRepository>(), _serviceProvider.GetService<IItemTemplateRepository>()), _settings.ContentDirectory);
+            var service = new MUD.Core.Import.AreaFileService(new MUD.Core.Import.AreaImporter(store, _serviceProvider.GetService<IAreaRepository>(), _serviceProvider.GetService<IItemTemplateRepository>(), _serviceProvider.GetService<INpcTemplateRepository>()), _settings.ContentDirectory);
             foreach (var line in service.ImportAll())
             {
                 Console.WriteLine(line);

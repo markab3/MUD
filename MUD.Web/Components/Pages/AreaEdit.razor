@@ -58,7 +58,6 @@ else
                     }
                     else
                     {
-                        @if (g.Stub != null) { <p class="mud-hint" id="ar-@g.Id-stub">@g.Stub</p> }
                         @if (g.Count == 0) { <p class="mud-empty">None yet.</p> }
                         <ul class="mud-linklist">
                             @foreach (var e in g.Entries)

@@ -21,8 +21,6 @@ public sealed class AreaContentGroup
     public string ListHref { get; set; } = string.Empty;
     public string? NewLabel { get; set; }
     public string? NewHref { get; set; }
-    // The NPC group: no editor exists yet (specs/NPC_TEMPLATES.md), so it says so.
-    public string? Stub { get; set; }
     public string CountText => Available ? Count.ToString() : "?";
 }
 
@@ -61,7 +59,7 @@ public sealed class AreaContentsPresenter
         Items.ListLabel = "All item templates"; Items.ListHref = WebRoutes.ItemTemplatesFor(area);
         Items.NewLabel = "New item template"; Items.NewHref = WebRoutes.ItemTemplateEdit(null, area);
         Npcs.ListLabel = "All NPC templates"; Npcs.ListHref = WebRoutes.NpcTemplatesFor(area);
-        Npcs.Stub = NpcTemplateListPresenter.Notice;
+        Npcs.NewLabel = "New NPC template"; Npcs.NewHref = WebRoutes.NpcTemplateEdit(null, area);
         Terrain.ListLabel = "All terrain types"; Terrain.ListHref = WebRoutes.TerrainTypesFor(area);
         Terrain.NewLabel = "New terrain type"; Terrain.NewHref = WebRoutes.TerrainNewTypeFor(area);
         SeedMaps.ListLabel = "All seed maps"; SeedMaps.ListHref = WebRoutes.SeedMapsFor(area);
@@ -74,7 +72,7 @@ public sealed class AreaContentsPresenter
                 .Select(i => new AreaContentEntry(string.IsNullOrWhiteSpace(i.Short) ? i.Id : i.Short + " (" + i.Id + ")", WebRoutes.ItemTemplateEdit(i.Id))).ToList());
         await Fill(Npcs, async () =>
             (await _npcTemplateClient.ListNpcTemplatesAsync(_token, area, cancellation)).Where(i => i.Area == area).OrderBy(i => i.Id, StringComparer.Ordinal)
-                .Select(i => new AreaContentEntry(string.IsNullOrWhiteSpace(i.Short) ? i.Id : i.Short + " (" + i.Id + ")", WebRoutes.NpcTemplatesFor(area))).ToList());
+                .Select(i => new AreaContentEntry(string.IsNullOrWhiteSpace(i.Short) ? i.Id : i.Short + " (" + i.Id + ")", WebRoutes.NpcTemplateEdit(i.Id))).ToList());
         await Fill(Terrain, async () =>
             (await _terrainLibraryClient.ListTerrainTypesAsync(_token, area, cancellation)).Where(t => t.Area == area).OrderBy(t => t.Id, StringComparer.Ordinal)
                 .Select(t => new AreaContentEntry(string.IsNullOrWhiteSpace(t.Name) ? t.Id : t.Name + " (" + t.Id + ")", WebRoutes.TerrainFor(area, t.Id))).ToList());

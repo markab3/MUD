@@ -99,8 +99,12 @@ public static class WebRoutes
     public const string ItemTemplates = Prefix + "/creator/items";
     public const string ItemTemplateEditPage = ItemTemplates + "/edit";
 
-    // NPC templates: a read-only placeholder list for now; there is no edit route yet.
     public const string NpcTemplates = Prefix + "/creator/npcs";
+    public const string NpcTemplateEditPage = NpcTemplates + "/edit";
+
+    // The NPC template edit page: no id = a new template; otherwise the template with that id. With no id and an area, a new template opens with that area chosen.
+    public static string NpcTemplateEdit(string? id = null, string? area = null) =>
+        NpcTemplateEditPage + (!string.IsNullOrEmpty(id) ? "?id=" + Uri.EscapeDataString(id) : !string.IsNullOrEmpty(area) ? "?area=" + Uri.EscapeDataString(area) : string.Empty);
 
     // The edit page: no id = a new template; otherwise the template with that id (query string only).
     // With no id and an area, a new template opens with that area chosen.

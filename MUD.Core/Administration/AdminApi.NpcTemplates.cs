@@ -102,7 +102,7 @@ namespace MUD.Core.Administration
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
                 foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "maxHealth", "maxStamina", "maxAlacrity", "experience",
-                    "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma" })
+                    "strength", "dexterity", "intelligence", "wisdom", "constitution", "charisma", "innateWeapons" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -168,6 +168,22 @@ namespace MUD.Core.Administration
             Add(errors, "Wisdom", NpcTemplateRules.CheckAbility("Wisdom", entry.Wisdom));
             Add(errors, "Constitution", NpcTemplateRules.CheckAbility("Constitution", entry.Constitution));
             Add(errors, "Charisma", NpcTemplateRules.CheckAbility("Charisma", entry.Charisma));
+
+            // An empty list is not set: the default fists and feet apply.
+            if (record.InnateWeapons != null && record.InnateWeapons.Count > 0)
+            {
+                entry.InnateWeapons = record.InnateWeapons.Select(w => new MUD.Core.Fighting.InnateWeapon
+                {
+                    Name = RoomRules.NormalizeText(w.Name ?? string.Empty), Damage = (w.Damage ?? string.Empty).Trim(),
+                    WoundBands = (w.WoundBands ?? new Google.Protobuf.Collections.RepeatedField<WoundBandRecord>())
+                        .Select(b => new MUD.Core.Fighting.WoundBand { Part = (b.BodyPart ?? string.Empty).Trim(), From = b.FirstRoll, To = b.LastRoll, Wound = (b.WoundType ?? string.Empty).Trim() }).ToList(),
+                }).ToList();
+                for (int i = 0; i < entry.InnateWeapons.Count; i++)
+                {
+                    string problem = entry.InnateWeapons[i].Check();
+                    if (problem != null) { errors.Add(AdminPlayerValidator.Error("InnateWeapons", "Innate weapon " + (i + 1) + ": " + problem)); }
+                }
+            }
             return entry;
         }
 
@@ -244,6 +260,15 @@ namespace MUD.Core.Administration
             if (e.Wisdom.HasValue) { record.Wisdom = e.Wisdom.Value; }
             if (e.Constitution.HasValue) { record.Constitution = e.Constitution.Value; }
             if (e.Charisma.HasValue) { record.Charisma = e.Charisma.Value; }
+            foreach (MUD.Core.Fighting.InnateWeapon weapon in e.InnateWeapons ?? new List<MUD.Core.Fighting.InnateWeapon>())
+            {
+                var innate = new InnateWeaponRecord { Name = weapon.Name ?? string.Empty, Damage = weapon.Damage ?? string.Empty };
+                foreach (MUD.Core.Fighting.WoundBand band in weapon.WoundBands ?? new List<MUD.Core.Fighting.WoundBand>())
+                {
+                    innate.WoundBands.Add(new WoundBandRecord { BodyPart = band.Part ?? string.Empty, FirstRoll = band.From, LastRoll = band.To, WoundType = band.Wound ?? string.Empty });
+                }
+                record.InnateWeapons.Add(innate);
+            }
             return record;
         }
     }

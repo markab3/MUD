@@ -34,7 +34,7 @@ namespace MUD.Core.Administration
             {
                 var store = new LiveRoomImportStore(_rooms);
                 if (store.FindIdsByArea(prefix).Count == 0) { return reply; }
-                result = new AreaExporter(store, _areas).ExportArea(prefix);
+                result = new AreaExporter(store, _areas, _npcTemplates).ExportArea(prefix);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

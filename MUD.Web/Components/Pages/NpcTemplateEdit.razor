@@ -1,0 +1,200 @@
+@page "/creator/npcs/edit"
+@attribute [Authorize(Policy = WebPolicies.CreatorOrAdmin)]
+@inject IAreaClient AreaClient
+@inject INpcTemplateClient NpcTemplateClient
+@inject IWoundTypeClient WoundTypeClient
+@inject NavigationManager Navigation
+@inject NoticeService Notices
+<PageTitle>NPC template - Planar Realms</PageTitle>
+@if (_presenter == null)
+{
+    <h1>NPC template</h1>
+    <p class="mud-loading" aria-busy="true">Loading...</p>
+}
+else if (_presenter.IsMissing)
+{
+    <h1>NPC template</h1>
+    <p role="alert" class="mud-error">@_presenter.Error</p>
+    <p><a class="mud-btn mud-btn-block" href="@WebRoutes.NpcTemplates">Back to the NPC templates</a></p>
+}
+else
+{
+    var p = _presenter;
+    <h1>@(p.IsNew ? "New NPC template" : "Edit NPC template")</h1>
+    @if (p.Notice != null) { <p role="status" class="mud-ok">@p.Notice</p> }
+    @if (p.Error != null) { <p role="alert" class="mud-error">@p.Error</p> }
+    @if (p.Problems.Count > 0)
+    {
+        <ul role="alert" class="mud-error">
+            @foreach (var m in p.Problems) { <li>@m</li> }
+        </ul>
+    }
+    <form id="npc-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        @if (p.IsNew)
+        {
+            <div class="mud-field"><label for="npc-area">Area</label>
+                <select id="npc-area" @onchange="e => p.NewArea = e.Value?.ToString()" required>
+                    <option value="" selected="@string.IsNullOrEmpty(p.NewArea)">Choose an area...</option>
+                    @foreach (var a in p.Areas) { <option value="@a.Id" selected="@(a.Id == p.NewArea)">@AreaLabel(a)</option> }
+                </select></div>
+            <div class="mud-field"><label for="npc-local">Template key</label>
+                <span class="mud-keyrow">
+                    <span class="mud-keyprefix" id="npc-prefix" aria-hidden="true">@p.KeyPrefix</span>
+                    <input id="npc-local" value="@p.NewLocal" @onchange="e => p.NewLocal = e.Value?.ToString()" maxlength="64" required autocomplete="off" autocapitalize="none" aria-describedby="npc-prefix" />
+                </span>
+                <span class="mud-hint">(lowercase letters, digits and '_'; fixed once created)</span></div>
+        }
+        else
+        {
+            <div class="mud-field"><label for="npc-id">Id</label>
+                <input id="npc-id" value="@p.OriginalId" readonly="readonly" />
+                <span class="mud-hint">(fixed: the id is the area prefix and the key)</span></div>
+            <p>Area: <strong>@p.StoredArea</strong>. Version: @p.Version. @p.VersionHint</p>
+        }
+        @if (p.IsNew) { <p>@p.VersionHint</p> }
+        <div class="mud-field"><label for="npc-short">Short description</label>
+            <input id="npc-short" value="@p.Short" @oninput="e => p.Short = e.Value?.ToString()" maxlength="100" required />
+            <span class="mud-hint">(one line, like "a grey wolf")</span></div>
+        <div class="mud-field"><label for="npc-long">Long description</label>
+            <textarea id="npc-long" value="@p.Long" @oninput="e => p.Long = e.Value?.ToString()" maxlength="4000" rows="4" required></textarea></div>
+        <div class="mud-field"><label for="npc-handles">Handles</label>
+            <input id="npc-handles" value="@p.Handles" @oninput="e => p.Handles = e.Value?.ToString()" autocomplete="off" autocapitalize="none" />
+            <span class="mud-hint">(the words a player types to name it; comma or space separated)</span></div>
+        <div class="mud-field"><label for="npc-adjectives">Adjectives</label>
+            <input id="npc-adjectives" value="@p.Adjectives" @oninput="e => p.Adjectives = e.Value?.ToString()" autocomplete="off" autocapitalize="none" />
+            <span class="mud-hint">(comma or space separated)</span></div>
+        <div class="mud-field"><label for="npc-plurals">Plurals</label>
+            <input id="npc-plurals" value="@p.Plurals" @oninput="e => p.Plurals = e.Value?.ToString()" autocomplete="off" autocapitalize="none" />
+            <span class="mud-hint">(plural forms of the handles; comma or space separated)</span></div>
+
+        <details class="mud-section mud-collapse" id="npc-stats-section" open="@(p.Problems.Any(m => !m.StartsWith("Innate", StringComparison.Ordinal) && !m.StartsWith("Short", StringComparison.Ordinal) && !m.StartsWith("Long", StringComparison.Ordinal) && !m.StartsWith("Id", StringComparison.Ordinal)))">
+            <summary><h2>Stats</h2></summary>
+            <div class="mud-section-body">
+                <p class="mud-hint">A stat left empty is not set: the usual default applies (vitals 1000, experience 0, ability scores 10).</p>
+                <div class="mud-field"><label for="npc-maxhealth">Max health</label>
+                    <input id="npc-maxhealth" type="number" inputmode="numeric" min="0" max="1000" step="1" value="@p.MaxHealth" @oninput="e => p.MaxHealth = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-maxstamina">Max stamina</label>
+                    <input id="npc-maxstamina" type="number" inputmode="numeric" min="0" max="1000" step="1" value="@p.MaxStamina" @oninput="e => p.MaxStamina = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-maxalacrity">Max alacrity</label>
+                    <input id="npc-maxalacrity" type="number" inputmode="numeric" min="0" max="1000" step="1" value="@p.MaxAlacrity" @oninput="e => p.MaxAlacrity = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-experience">Experience</label>
+                    <input id="npc-experience" type="number" inputmode="numeric" min="0" step="1" value="@p.Experience" @oninput="e => p.Experience = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-strength">Strength</label>
+                    <input id="npc-strength" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Strength" @oninput="e => p.Strength = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-dexterity">Dexterity</label>
+                    <input id="npc-dexterity" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Dexterity" @oninput="e => p.Dexterity = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-intelligence">Intelligence</label>
+                    <input id="npc-intelligence" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Intelligence" @oninput="e => p.Intelligence = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-wisdom">Wisdom</label>
+                    <input id="npc-wisdom" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Wisdom" @oninput="e => p.Wisdom = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-constitution">Constitution</label>
+                    <input id="npc-constitution" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Constitution" @oninput="e => p.Constitution = e.Value?.ToString()" /></div>
+                <div class="mud-field"><label for="npc-charisma">Charisma</label>
+                    <input id="npc-charisma" type="number" inputmode="numeric" min="0" max="255" step="1" value="@p.Charisma" @oninput="e => p.Charisma = e.Value?.ToString()" /></div>
+            </div>
+        </details>
+
+        <details class="mud-section mud-collapse" id="npc-innate-section" open="@(p.InnateWeapons.Count > 0 || p.InnateWeaponProblemsShown)">
+            <summary><h2>Innate weapons (@p.InnateWeapons.Count)</h2></summary>
+            <div class="mud-section-body">
+                <p class="mud-hint">The weapons this NPC fights with when it holds none: one attack each, every round. With none listed it has the default fists and feet. A held weapon replaces them.</p>
+                @if (p.InnateWeapons.Count == 0) { <p class="mud-empty" id="npc-innate-empty">No innate weapons: the default fists and feet.</p> }
+                @for (var n = 0; n < p.InnateWeapons.Count; n++)
+                {
+                    var wi = n;
+                    var weapon = p.InnateWeapons[wi];
+                    var wid = "npc-innate-" + wi;
+                    <div class="mud-row-card@(weapon.Problem != null ? " mud-bh-bad" : string.Empty)" data-row="@wi">
+                        @if (weapon.Problem != null) { <p role="alert" class="mud-error" id="@(wid + "-problem")">@weapon.Problem</p> }
+                        <div class="mud-field"><label for="@(wid + "-name")">Name</label>
+                            <input id="@(wid + "-name")" value="@weapon.Name" @oninput="e => weapon.Name = e.Value?.ToString() ?? string.Empty" maxlength="30" autocomplete="off" autocapitalize="none" />
+                            <span class="mud-hint">(the word in combat messages, like "bite")</span></div>
+                        <div class="mud-field"><label for="@(wid + "-damage")">Damage</label>
+                            <select id="@(wid + "-damage")" @onchange="e => weapon.Damage = e.Value?.ToString() ?? string.Empty">
+                                @foreach (var d in NpcTemplateEditPresenter.Damages) { <option value="@d.Value" selected="@(weapon.Damage == d.Value)">@d.Label</option> }
+                            </select></div>
+                        @if (weapon.WoundBands.Count == 0) { <p class="mud-empty" id="@(wid + "-wounds-empty")">No wound bands: this weapon wounds nothing.</p> }
+                        @for (var m = 0; m < weapon.WoundBands.Count; m++)
+                        {
+                            var bi = m;
+                            var band = weapon.WoundBands[bi];
+                            var rid = wid + "-wound-" + bi;
+                            <div class="mud-row-card mud-wound-row@(band.Problem != null ? " mud-bh-bad" : string.Empty)" data-row="@bi">
+                                @if (band.Problem != null) { <p role="alert" class="mud-error" id="@(rid + "-problem")">@band.Problem</p> }
+                                <div class="mud-field"><label for="@(rid + "-part")">Body part</label>
+                                    <select id="@(rid + "-part")" @onchange="e => band.Part = e.Value?.ToString() ?? string.Empty">
+                                        <option value="@NpcTemplateEditPresenter.AnyPart" selected="@(band.Part == NpcTemplateEditPresenter.AnyPart)">any</option>
+                                        @foreach (var part in NpcTemplateEditPresenter.BodyPartNames) { <option value="@part" selected="@(band.Part == part)">@part</option> }
+                                    </select></div>
+                                <div class="mud-field"><label for="@(rid + "-first")">First roll</label>
+                                    <input id="@(rid + "-first")" type="number" inputmode="numeric" min="0" max="100" step="1" value="@band.First" @oninput="e => band.First = e.Value?.ToString()" /></div>
+                                <div class="mud-field"><label for="@(rid + "-last")">Last roll</label>
+                                    <input id="@(rid + "-last")" type="number" inputmode="numeric" min="0" max="100" step="1" value="@band.Last" @oninput="e => band.Last = e.Value?.ToString()" /></div>
+                                <div class="mud-field"><label for="@(rid + "-wound")">Wound type</label>
+                                    <select id="@(rid + "-wound")" @onchange="e => band.Wound = e.Value?.ToString() ?? string.Empty">
+                                        @if (!string.IsNullOrEmpty(band.Wound) && p.WoundTypes.All(t => t.Id != band.Wound)) { <option value="@band.Wound" selected="selected">@band.Wound (not in the library)</option> }
+                                        @foreach (var t in p.WoundTypes) { <option value="@t.Id" selected="@(band.Wound == t.Id)">@(string.IsNullOrWhiteSpace(t.Name) ? t.Id : t.Name)</option> }
+                                    </select></div>
+                                <div class="mud-actions"><button type="button" class="mud-btn mud-btn-danger mud-btn-block" id="@(rid + "-remove")" @onclick="() => weapon.WoundBands.RemoveAt(bi)">Remove band @(bi + 1)</button></div>
+                            </div>
+                        }
+                        <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="@(wid + "-wound-add")" @onclick="() => p.AddWoundBand(weapon)">Add wound band</button></div>
+                        <div class="mud-actions"><button type="button" class="mud-btn mud-btn-danger mud-btn-block" id="@(wid + "-remove")" @onclick="() => p.RemoveInnateWeapon(wi)">Remove weapon @(wi + 1)</button></div>
+                    </div>
+                }
+                <div class="mud-actions"><button type="button" class="mud-btn mud-btn-block" id="npc-innate-add" @onclick="() => p.AddInnateWeapon()">Add innate weapon</button></div>
+            </div>
+        </details>
+    </form>
+
+    <div class="mud-bottom-actions">
+        <a class="mud-btn mud-btn-block" id="npc-back" href="@WebRoutes.NpcTemplates">Back to the NPC templates</a>
+    </div>
+    <PinnedSave FormId="npc-form" Id="npc-save" Busy="_busy" />
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public string? Id { get; set; }
+    // A new template opened from an area group starts with that area chosen.
+    [SupplyParameterFromQuery(Name = "area")] public string? AreaQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private NpcTemplateEditPresenter? _presenter;
+    private string? _loadedFor;
+    private string _token = string.Empty;
+    private bool _busy;
+
+    private static string AreaLabel(Contracts.AreaRecord a) => string.IsNullOrWhiteSpace(a.Name) ? a.Id : a.Id + " - " + a.Name;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var signature = Id + "|" + AreaQuery;
+        if (_loadedFor == signature) { return; }
+        _loadedFor = signature;
+        _token = (await AuthState).User.FindFirstValue(SessionAuthentication.TokenClaim) ?? string.Empty;
+        var presenter = new NpcTemplateEditPresenter(AreaClient, NpcTemplateClient, WoundTypeClient, _token, Id);
+        await presenter.LoadAsync();
+        if (presenter.IsNew && presenter.Areas.Any(a => a.Id == AreaQuery)) { presenter.NewArea = AreaQuery; }
+        _presenter = presenter;
+    }
+
+    // One write at a time: a double tap cannot send two.
+    private async Task SaveAsync()
+    {
+        var p = _presenter;
+        if (_busy || p == null) { return; }
+        _busy = true;
+        try
+        {
+            var area = p.Area;
+            var outcome = await p.SaveAsync();
+            if (outcome == NpcTemplateEditOutcome.Ok)
+            {
+                // Saving (create or edit) returns to the parent list: that area's NPC templates, with the notice.
+                Notices.Set(p.Notice ?? "Saved.");
+                Navigation.NavigateTo(string.IsNullOrEmpty(area) ? WebRoutes.NpcTemplates : WebRoutes.NpcTemplatesFor(area));
+            }
+        }
+        finally { _busy = false; }
+    }
+}

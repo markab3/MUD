@@ -17,14 +17,14 @@ namespace MUD.Tests
         private class CombatPerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public CombatPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; }
+            public CombatPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living." + name; Race = "human"; InnateWeapons = new List<MUD.Core.Fighting.InnateWeapon>(); }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
         private class CombatMob : NPC
         {
             public readonly List<string> Messages = new List<string>();
-            public CombatMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc." + name; Race = "rat"; }
+            public CombatMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc." + name; Race = "rat"; InnateWeapons = new List<MUD.Core.Fighting.InnateWeapon>(); }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 

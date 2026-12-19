@@ -20,6 +20,7 @@ Collection `npc_template` (entity `MUD.Core/NpcTemplates/NpcTemplate.cs`, reposi
 | `maxHealth`, `maxStamina`, `maxAlacrity` | optional integer, 0-1000 (Living default 1000) |
 | `experience` | optional long, 0 or more (Living default 0) |
 | `strength`, `dexterity`, `intelligence`, `wisdom`, `constitution`, `charisma` | optional integer, 0-255 (Living default 10) |
+| `innateWeapons` | optional list of `{ name, damage, woundBands }` (`MUD.Core.Fighting.InnateWeapon`, specs/COMBAT.md "Innate weapons"): the NPC's own weapons, one attack each per round while it holds no weapon. When set it REPLACES the default fist and foot; an empty list is not stored (it reads as not set). A weapon needs a name, a `damage` of piercing, slashing, cleaving or blunt, and bands as a weapon's (`WoundBand.Check`); `INVALID` on field `InnateWeapons`, "Innate weapon N: ..." (the wound type id is not checked, as for item templates). `ToNpc` copies the list to the NPC; `clone npc` therefore carries it. |
 
 A stat that is not set is not stored and is not on the wire (`optional` in the proto). Not set means "the default of `Living` applies when
 something later uses the template"; the defaults are `NpcTemplateRules.Default*`. 0 is a value, not "not set". The bounds equal those of
@@ -78,5 +79,4 @@ None of the following exists, and none is to be added without the owner's decisi
 
 ## Admin API and website
 
-Backend: `specs/ADMIN_API.md` "NPC templates". Page: `specs/WEB.md` "NPC templates page (`/creator/npcs`)". The page is a placeholder:
-heading, a notice that NPC templates are not available yet, and a read-only list by area.
+Backend: `specs/ADMIN_API.md` "NPC templates". Pages: `specs/WEB.md` "NPC templates page (`/creator/npcs`)" (the list, with links to create and edit) and "NPC template edit page (`/creator/npcs/edit`)" (all the fields above and the collapsible Innate weapons section). Area files: `npcs:` list, `specs/ROOM_FILES.md` 4.7 (import and export).

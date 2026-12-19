@@ -17,7 +17,7 @@ namespace MUD.Tests
         private class StylePerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public StylePerson(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; }
+            public StylePerson(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; InnateWeapons = new List<MUD.Core.Fighting.InnateWeapon>(); }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 

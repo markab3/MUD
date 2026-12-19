@@ -36,11 +36,15 @@ namespace MUD.Core.Import
 
         // areas (optional): the area record gives the file header its name and description. Without it, or without a record for the
         // prefix, the name is the prefix and there is no description.
-        public AreaExporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null)
+        // npcs (optional): the NPC templates of the area are written as the file's 'npcs' list. Without it none are written.
+        public AreaExporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcs = null)
         {
             _store = store;
             _areas = areas;
+            _npcs = npcs;
         }
+
+        private readonly MUD.Core.Repositories.Interfaces.INpcTemplateRepository _npcs;
 
         // Every room whose Area is the given prefix, as one area file.
         public AreaExportResult ExportArea(string prefix)
@@ -71,6 +75,11 @@ namespace MUD.Core.Import
                 var room = BuildRoom(doc, prefix, result.Errors);
                 if (room != null) { area.Rooms.Add(room); }
                 if (HasGen(doc)) { result.GeneratedRoomCount++; }
+            }
+            if (_npcs != null)
+            {
+                try { area.Npcs.AddRange(_npcs.List(prefix)); }
+                catch (Exception ex) when (!(ex is OutOfMemoryException)) { result.Errors.Add(string.Format("The NPC templates of area '{0}' could not be read ({1}).", prefix, ex.GetType().Name)); }
             }
             return Finish(area, result);
         }
@@ -107,7 +116,7 @@ namespace MUD.Core.Import
             var yaml = Serialize(area);
 
             // The same checks a real import makes (duplicates, dangling exits, ownership), without writing.
-            var check = new AreaImporter(_store).Import(yaml, dryRun: true);
+            var check = new AreaImporter(_store, null, null, _npcs).Import(yaml, dryRun: true);
             foreach (var error in check.Errors) { result.Errors.Add("Export would not import: " + error); }
 
             if (result.Success)
@@ -363,7 +372,47 @@ namespace MUD.Core.Import
             sb.Append('\n');
             sb.Append("rooms:\n");
             foreach (var room in area.Rooms) { WriteRoom(sb, room, area.Prefix); }
+            if (area.Npcs.Count > 0)
+            {
+                sb.Append('\n').Append("npcs:\n");
+                foreach (var npc in area.Npcs) { WriteNpc(sb, npc, area.Prefix); }
+            }
             return sb.ToString();
+        }
+
+        // One NPC template of the 'npcs' list: only the stats that are set are written, and the innate weapons only when the template has its own.
+        private static void WriteNpc(StringBuilder sb, MUD.Core.NpcTemplates.NpcTemplate npc, string prefix)
+        {
+            const string body = "    ";
+            sb.Append("  - key: ").Append(Scalar(npc.Id.Substring(prefix.Length + 1))).Append('\n');
+            sb.Append(body).Append("short: ").Append(Quote(npc.Short)).Append('\n');
+            WriteText(sb, body, "long", npc.Long);
+            WriteList(sb, body, "handles", npc.Handles);
+            WriteList(sb, body, "adjectives", npc.Adjectives);
+            WriteList(sb, body, "plurals", npc.Plurals);
+            if (npc.MaxHealth.HasValue) { sb.Append(body).Append("maxHealth: ").Append(Num(npc.MaxHealth.Value)).Append('\n'); }
+            if (npc.MaxStamina.HasValue) { sb.Append(body).Append("maxStamina: ").Append(Num(npc.MaxStamina.Value)).Append('\n'); }
+            if (npc.MaxAlacrity.HasValue) { sb.Append(body).Append("maxAlacrity: ").Append(Num(npc.MaxAlacrity.Value)).Append('\n'); }
+            if (npc.Experience.HasValue) { sb.Append(body).Append("experience: ").Append(npc.Experience.Value.ToString(CultureInfo.InvariantCulture)).Append('\n'); }
+            if (npc.Strength.HasValue) { sb.Append(body).Append("strength: ").Append(Num(npc.Strength.Value)).Append('\n'); }
+            if (npc.Dexterity.HasValue) { sb.Append(body).Append("dexterity: ").Append(Num(npc.Dexterity.Value)).Append('\n'); }
+            if (npc.Intelligence.HasValue) { sb.Append(body).Append("intelligence: ").Append(Num(npc.Intelligence.Value)).Append('\n'); }
+            if (npc.Wisdom.HasValue) { sb.Append(body).Append("wisdom: ").Append(Num(npc.Wisdom.Value)).Append('\n'); }
+            if (npc.Constitution.HasValue) { sb.Append(body).Append("constitution: ").Append(Num(npc.Constitution.Value)).Append('\n'); }
+            if (npc.Charisma.HasValue) { sb.Append(body).Append("charisma: ").Append(Num(npc.Charisma.Value)).Append('\n'); }
+            if (npc.InnateWeapons == null || npc.InnateWeapons.Count == 0) { return; }
+            sb.Append(body).Append("innateWeapons:\n");
+            foreach (var weapon in npc.InnateWeapons)
+            {
+                sb.Append(body).Append("  - name: ").Append(Quote(weapon.Name)).Append('\n');
+                sb.Append(body).Append("    damage: ").Append(Scalar(weapon.Damage)).Append('\n');
+                if (weapon.WoundBands.Count == 0) { sb.Append(body).Append("    woundBands: []\n"); continue; }
+                sb.Append(body).Append("    woundBands:\n");
+                foreach (var band in weapon.WoundBands)
+                {
+                    sb.Append(body).Append("      - { part: ").Append(Quote(band.Part)).Append(", from: ").Append(Num(band.From)).Append(", to: ").Append(Num(band.To)).Append(", wound: ").Append(Quote(band.Wound)).Append(" }\n");
+                }
+            }
         }
 
         private static void WriteRoom(StringBuilder sb, RoomDefinition room, string prefix)

@@ -1062,6 +1062,15 @@ message NpcTemplateRecord {
   optional int32 constitution = 16;
   optional int32 charisma = 17;
   int32 version = 18;
+  // The NPC's own innate weapons (specs/COMBAT.md "Innate weapons"); empty = not set, the default fists and feet apply.
+  repeated InnateWeaponRecord innate_weapons = 19;
+}
+
+// An innate weapon of an NPC: name (the word in combat messages, "bite"), damage (piercing, slashing, cleaving or blunt) and wound bands (as a weapon's).
+message InnateWeaponRecord {
+  string name = 1;
+  string damage = 2;
+  repeated WoundBandRecord wound_bands = 3;
 }
 
 // area empty = every area.

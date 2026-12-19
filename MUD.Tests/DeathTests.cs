@@ -20,14 +20,14 @@ namespace MUD.Tests
         private class DeathPerson : Living
         {
             public readonly List<string> Messages = new List<string>();
-            public DeathPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; }
+            public DeathPerson(World world, string name) : base(world) { ShortDescription = name; Id = "living.id" + name; Race = "human"; InnateWeapons = new List<MUD.Core.Fighting.InnateWeapon>(); }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 
         private class DeathMob : NPC
         {
             public readonly List<string> Messages = new List<string>();
-            public DeathMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc.id" + name; Race = "rat"; }
+            public DeathMob(World world, string name) : base(world) { ShortDescription = name; Id = "npc.id" + name; Race = "rat"; InnateWeapons = new List<MUD.Core.Fighting.InnateWeapon>(); }
             public override void ReceiveMessage(string message) { Messages.Add(message); }
         }
 

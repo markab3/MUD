@@ -110,7 +110,7 @@ see section 14):
 
 - One file per area, UTF-8, extension `.yaml`. Suggested location:
   `MUD.PlanarRealms/Areas/<prefix>.yaml` (location is not normative).
-- Top level has exactly two keys: `area` and `rooms`. Unknown top-level or
+- Top level has the keys `area` and `rooms`, and optionally `npcs` (4.7). Unknown top-level or
   unknown room-level keys are a validation error (typos must not silently
   drop content). Keys beginning with `x-` are ignored (free-form metadata).
 - `schema_version: 1` is REQUIRED in the `area` block.
@@ -410,6 +410,26 @@ Discovery is per player (the `search.found` component of 4.5), not room state. T
 (`Room.OpenTemporaryExit`): it is not in `Exits`, is never exported, stored or imported, and a restart starts closed. The way back from the
 destination is an ordinary permanent exit written in the file (see `default.secret_vault` in `MUD.Main/Content/default.yaml`). The `heartbeat` entry closes the exit (at most one
 heartbeat late); without it the exit would stay open.
+
+### 4.7 NPC templates (`npcs:`; card t_81fa50ab)
+
+An optional top-level list of the area's NPC templates (specs/NPC_TEMPLATES.md; collection `npc_template`). Each entry is a mapping; unknown keys are an error. The id is the area `prefix`, a dot and `key` (`^[a-z0-9_]+$`), so a template always belongs to the file's area.
+
+| key | meaning |
+|---|---|
+| `key` | required, the local part of the id |
+| `short`, `long` | required, the room text rules (`long` may be a `|` block, written like a room's) |
+| `handles`, `adjectives`, `plurals` | word lists, as for a room |
+| `maxHealth`, `maxStamina`, `maxAlacrity` | optional, 0-1000 |
+| `experience` | optional, 0 or more |
+| `strength`, `dexterity`, `intelligence`, `wisdom`, `constitution`, `charisma` | optional, 0-255 |
+| `innateWeapons` | optional list of `{ name, damage, woundBands }`; `damage` piercing, slashing, cleaving or blunt; `woundBands` a list of `{ part, from, to, wound }` (`part` a body part or `any`, default `any`; `from` and `to` 0-100; the wound type id is not checked). When present it replaces the default fist and foot. |
+
+A stat that is not given is not set (the default of `Living` applies). The same rules as the admin API (`NpcTemplateRules`, `InnateWeapon.Check`); any broken rule is a validation error and nothing is written (all or nothing, 6.1).
+
+Import: with the NPC template library available (`import` and the startup import have it), a key not in the library is inserted at version 1, a stored template whose definition differs from the file's is replaced and its version goes up by one (the file wins for the template; an edit made on the website to a template that is in a file is overwritten by the next import: chosen, the file is the authored source as for rooms), one that is equal is left alone (no version bump, so importing twice changes nothing). The write is stamped `updatedBy: import`. Templates stored for the area that are not in the file are kept (never deleted, as rooms). A file with `npcs` and no library is a validation error. A dry run writes nothing. The summary line counts rooms only; the plan lists the templates (`ImportResult.NpcPlan`). Duplicate keys in one file are an error.
+
+Export (`export area`, the website's download): when the library is available, the area's templates are written after the rooms as `npcs:`, sorted by id, only the stats that are set, and `innateWeapons` only when the template has its own. The export is checked with a dry-run import as for rooms, and importing it into an empty library gives the same definitions (tested). `export room` writes no `npcs`.
 
 ## 5. Definition versus state
 

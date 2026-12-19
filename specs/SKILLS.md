@@ -168,8 +168,7 @@ wielded in, which is what attacks used before this card); the offhand weapon is 
 
 **Attack skill value** (`HeldFightingStyle.AttackSkillValue(weapon)`): (the living's level in the weapon's own damage skill + its level in the style skill) / 2,
 a whole number rounded down. The damage skill is the weapon's `damage` field (piercing, slashing, cleaving or blunt); a weapon with no `damage` set
-counts a damage level of 0 **(chosen)**. For an unarmed attack (no weapon given) the damage skill of the innate weapon is used: **(chosen)** there is no
-innate weapon yet, so it counts 0 and the value is the unarmed level / 2. Skills do NOT change the hit roll: Combat does not read this value (deferred in
+counts a damage level of 0 **(chosen)**. For an unarmed attack (no weapon given) the damage skill of the innate weapon is used: innate weapons exist now (specs/COMBAT.md "Innate weapons", card t_81fa50ab; the default fist and foot are `blunt`), but `AttackSkillValue` still takes a held `Weapon` and an unarmed call still counts a damage level of 0 **(chosen: not changed here; combat does not read the value, so a later card that makes the roll use skills passes the innate weapon's `damage`)**; the value is the unarmed level / 2. Skills do NOT change the hit roll: Combat does not read this value (deferred in
 specs/COMBAT.md; the owner said skills in the roll come later). The method exists and is tested.
 
 **Offhand attacks (owner revision 2026-12-17).** "Offhand attacks should be made with dual wield skill counting twice instead of once." Reading **(chosen)**:

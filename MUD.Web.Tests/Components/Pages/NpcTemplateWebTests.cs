@@ -252,14 +252,16 @@ public class NpcTemplatePageTests
     // ---- routes, menu, policy
 
     [Fact]
-    public void TheRoute_IsFixed_AndThereIsNoNpcEditRoute()
+    public void TheRoutes_AreFixed_TheListAndTheEditPage()
     {
         Assert.Equal("/creator/npcs", WebRoutes.NpcTemplates);
         Assert.Equal("/creator/npcs", typeof(NpcTemplateList).GetCustomAttribute<RouteAttribute>()!.Template);
-        var routes = typeof(NpcTemplateList).Assembly.GetTypes().Where(t => typeof(ComponentBase).IsAssignableFrom(t))
-            .SelectMany(t => t.GetCustomAttributes<RouteAttribute>()).Select(r => r.Template);
-        Assert.DoesNotContain(routes, r => r.StartsWith("/creator/npcs/", StringComparison.Ordinal));
-        Assert.Single(routes, r => r == "/creator/npcs");
+        Assert.Equal("/creator/npcs/edit", WebRoutes.NpcTemplateEditPage);
+        Assert.Equal("/creator/npcs/edit", typeof(NpcTemplateEdit).GetCustomAttribute<RouteAttribute>()!.Template);
+        Assert.Equal(WebPolicies.CreatorOrAdmin, typeof(NpcTemplateEdit).GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+        Assert.Equal("/creator/npcs/edit", WebRoutes.NpcTemplateEdit());
+        Assert.Equal("/creator/npcs/edit?id=a.wolf", WebRoutes.NpcTemplateEdit("a.wolf"));
+        Assert.Equal("/creator/npcs/edit?area=a", WebRoutes.NpcTemplateEdit(null, "a"));
     }
 
     [Fact]
@@ -301,11 +303,11 @@ public class NpcTemplatePageTests
     // ---- the stub page
 
     [Fact]
-    public async Task Page_ShowsTheHeading_TheNotice_TheCount_AndOneCollapsedDetailsPerArea()
+    public async Task Page_ShowsTheHeading_TheCount_AndOneCollapsedDetailsPerArea()
     {
         var html = await Render(Seeded());
         Assert.Contains("<h1>NPC templates</h1>", html);
-        Assert.Contains("NPC templates are not available yet. This page is a placeholder.", html);
+        Assert.DoesNotContain("placeholder", html);
         Assert.Contains("2 NPC templates", html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(html, "<details").Count);
         Assert.Contains("data-area=\"a\"", html);
@@ -321,16 +323,15 @@ public class NpcTemplatePageTests
     }
 
     [Fact]
-    public async Task Page_HasNoCreateEditOrDeleteControls()
+    public async Task Page_LinksEachTemplateToItsEditor_AndEachAreaToANewOne_WithNoDelete()
     {
         var html = await Render(Seeded());
+        Assert.Contains("href=\"/creator/npcs/edit?id=a.guard\"", html);
+        Assert.Contains("href=\"/creator/npcs/edit?id=b.wasp\"", html);
+        Assert.Contains("href=\"/creator/npcs/edit?area=a\">New NPC template in a</a>", html);
+        Assert.Contains("href=\"/creator/npcs/edit?area=empty\">New NPC template in empty</a>", html);
         Assert.DoesNotContain("<button", html);
-        Assert.DoesNotContain("<form", html);
-        Assert.DoesNotContain("<input", html);
-        Assert.DoesNotContain("/edit", html);
         Assert.DoesNotContain("Delete", html);
-        Assert.DoesNotContain("Edit", html);
-        Assert.DoesNotContain("New ", html);
     }
 
     [Fact]
@@ -339,7 +340,6 @@ public class NpcTemplatePageTests
         var html = await Render(new FakeCore().AddArea("a", "Ay land"));
         Assert.Contains("0 NPC templates", html);
         Assert.Contains(NpcTemplateListPresenter.Empty, html);
-        Assert.Contains("NPC templates are not available yet.", html);
         var none = await Render(new FakeCore());
         Assert.Contains(NpcTemplateListPresenter.Empty, none);
         Assert.DoesNotContain("<details", none);
@@ -352,11 +352,10 @@ public class NpcTemplatePageTests
     }
 
     [Fact]
-    public async Task Page_WhenCoreIsUnavailable_ShowsTheErrorAndTheNotice_NoCount()
+    public async Task Page_WhenCoreIsUnavailable_ShowsTheError_NoCount()
     {
         var html = await Render(new FakeCore { Unavailable = true });
         Assert.Contains(NpcTemplateListPresenter.UnavailableError, html);
-        Assert.Contains("NPC templates are not available yet.", html);
         Assert.DoesNotContain("npc-count", html);
         Assert.DoesNotContain("<details", html);
         var refused = await Render(new FakeCore { NpcTemplate = { RefuseNpcTemplateCalls = true } });
