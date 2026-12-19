@@ -201,6 +201,25 @@ public sealed class ItemTemplateEditPresenter
     // The weapon's polearm flag (a polearm needs two hands) and damage skill key (empty = not set).
     public bool Polearm { get; set; }
     public string? Damage { get; set; }
+    // The weapon's miss line (0..100, empty = 30) and penetration (0 or more, empty = 0), and the shield's scaling percent (0 or more, empty = 100), as typed
+    // (specs/COMBAT.md R5, R3). Core is the judge; the page applies the same rules before sending.
+    public const int DefaultMissLine = 30;
+    public const int MaxMissLine = 100;
+    public const int DefaultScaling = 100;
+    public string? MissLine { get; set; } = DefaultMissLine.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string? Penetration { get; set; } = "0";
+    public string? Scaling { get; set; } = DefaultScaling.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static bool IsWhole(string? text, int fallback, out int value)
+    {
+        var typed = (text ?? string.Empty).Trim();
+        value = fallback;
+        return typed.Length == 0 || int.TryParse(typed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out value);
+    }
+
+    public int MissLineValue => IsWhole(MissLine, DefaultMissLine, out var n) ? n : DefaultMissLine;
+    public int PenetrationValue => IsWhole(Penetration, 0, out var n) ? n : 0;
+    public int ScalingValue => IsWhole(Scaling, DefaultScaling, out var n) ? n : DefaultScaling;
     // The capacity of a pouch or knapsack in weight units (0.1 oz), as typed (empty = 0).
     public string? Capacity { get; set; }
 
@@ -214,7 +233,8 @@ public sealed class ItemTemplateEditPresenter
 
     // True while a problem about the kind's own fields is listed.
     public bool KindProblemsShown => Problems.Any(m => m.StartsWith("Kind", StringComparison.Ordinal) || m.StartsWith("Uses", StringComparison.Ordinal) || m.StartsWith("Maximum uses", StringComparison.Ordinal)
-        || m.StartsWith("Polearm", StringComparison.Ordinal) || m.StartsWith("Damage", StringComparison.Ordinal));
+        || m.StartsWith("Polearm", StringComparison.Ordinal) || m.StartsWith("Damage", StringComparison.Ordinal)
+        || m.StartsWith("Miss line", StringComparison.Ordinal) || m.StartsWith("Penetration", StringComparison.Ordinal) || m.StartsWith("Scaling", StringComparison.Ordinal));
 
     // A plain sentence shown before saving when the kind of a stored template is changed and the form still holds fields the new kind does not own; null otherwise.
     public string? KindChangeNote
@@ -228,6 +248,8 @@ public sealed class ItemTemplateEditPresenter
             if (!Choice.OwnsArmor && (ArmorValue > 0 || Covers.Count > 0)) { dropped.Add("armor value and covered body parts"); }
             if (!Choice.OwnsWeapon && WoundBands.Count > 0) { dropped.Add("wound bands"); }
             if (!Choice.OwnsWeapon && (Polearm || !string.IsNullOrEmpty(Damage))) { dropped.Add("polearm and damage"); }
+            if (!Choice.OwnsWeapon && (MissLineValue != DefaultMissLine || PenetrationValue != 0)) { dropped.Add("miss line and penetration"); }
+            if (!Choice.OwnsShield && ScalingValue != DefaultScaling) { dropped.Add("scaling"); }
             if (!Choice.OwnsUses && (UsesValue > 0 || MaxUsesValue > 0)) { dropped.Add("uses"); }
             if (!Choice.OwnsCapacity && CapacityValue > 0) { dropped.Add("capacity"); }
             if (dropped.Count == 0) { return null; }
@@ -265,7 +287,10 @@ public sealed class ItemTemplateEditPresenter
         {
             if (Polearm && Hands != MaxHands) { problems.Add("Polearm: a polearm needs two hands."); }
             if (!string.IsNullOrEmpty(Damage) && Damages.All(d => d.Value != Damage)) { problems.Add("Damage: choose one of " + string.Join(", ", Damages.Select(d => d.Value)) + "."); }
+            if (!IsWhole(MissLine, DefaultMissLine, out var missLine) || missLine > MaxMissLine) { problems.Add("Miss line: must be a whole number from 0 to " + MaxMissLine + "."); }
+            if (!IsWhole(Penetration, 0, out _)) { problems.Add("Penetration: must be a whole number, 0 or more."); }
         }
+        if (Choice.OwnsShield && !IsWhole(Scaling, DefaultScaling, out _)) { problems.Add("Scaling: must be a whole number, 0 or more."); }
         return problems;
     }
     // The (module, type) pairs core or a module provides, for the catalogue link under each behavior. Null when the catalogue could not be read.
@@ -463,6 +488,9 @@ public sealed class ItemTemplateEditPresenter
         _storedKind = Kind;
         Polearm = item.Polearm;
         Damage = item.Damage;
+        MissLine = (item.HasMissLine ? item.MissLine : DefaultMissLine).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Penetration = item.Penetration.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Scaling = (item.HasScaling ? item.Scaling : DefaultScaling).ToString(System.Globalization.CultureInfo.InvariantCulture);
         Capacity = item.Capacity == 0 ? string.Empty : item.Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         MaxUses = item.MaxUses == 0 ? string.Empty : item.MaxUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -504,8 +532,10 @@ public sealed class ItemTemplateEditPresenter
         if (Choice.OwnsWeapon)
         {
             record.Polearm = Polearm; record.Damage = Damage ?? string.Empty;
+            record.MissLine = MissLineValue; record.Penetration = PenetrationValue;
             record.WoundBands.AddRange(WoundBands.Select(b => new WoundBandRecord { BodyPart = b.Part, FirstRoll = b.FirstRoll!.Value, LastRoll = b.LastRoll!.Value, WoundType = b.Wound }));
         }
+        if (Choice.OwnsShield) { record.Scaling = ScalingValue; }
         if (Choice.OwnsCapacity) { record.Capacity = CapacityValue; }
         if (Choice.OwnsUses) { record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));

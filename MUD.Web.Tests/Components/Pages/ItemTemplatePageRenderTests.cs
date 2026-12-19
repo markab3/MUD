@@ -329,6 +329,21 @@ public class ItemTemplatePageRenderTests
         Assert.Matches("<option value=\"" + kind + "\" selected", html);
     }
 
+    [Theory]
+    [InlineData("weapon", true, false)]
+    [InlineData("shield", false, true)]
+    [InlineData("armor", false, false)]
+    public async Task EditPage_ShowsTheMissLineAndPenetrationForAWeapon_AndTheScalingSectionForAShield(string kind, bool weapon, bool shield)
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(WithWoundLibrary(Seeded()), Query());
+        page.Presenter.Kind = kind;
+        await page.Invoke("StateHasChanged");
+        var html = await page.Html();
+        Assert.Equal(weapon, html.Contains("id=\"it-miss-line\"") && html.Contains("id=\"it-penetration\""));
+        Assert.Equal(shield, html.Contains("id=\"it-shield-section\"") && html.Contains("id=\"it-scaling\""));
+        Assert.Equal(kind == "armor", html.Contains("Armor (percent chance to save)"));
+    }
+
     [Fact]
     public async Task EditPage_AWeapon_HasTheHandsSelectOfOneAndTwo_AndThePolearmCheckboxAndTheDamageSelect()
     {
@@ -824,7 +839,7 @@ public class ItemTemplatePageRenderTests
         Assert.Matches(@"\.mud-field textarea, \.mud-field select \{ width: 100%;", css);
         Assert.Contains(".mud-field input { width: 100%; }", css);
         Assert.Matches(@"\.mud-fieldset \{[^}]*min-width: 0;", css);
-        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // damage + part, first, last, wound type of the one band
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // damage, miss line, penetration + part, first, last, wound type of the one band
 
         core.AddItemTemplate("a.plate", "a steel breastplate");
         var plate = core.ItemTemplate.ItemTemplates["a.plate"];

@@ -19,6 +19,9 @@ public sealed record ItemKindChoice(string Value, string Label, bool OwnsHands, 
         new ItemKindChoice("knapsack", "Knapsack", false, 0, false, false, true, false, true),
     };
 
+    // A shield owns the scaling percent (specs/COMBAT.md R3).
+    public bool OwnsShield => Value == "shield";
+
     // The choice for a stored word (null or empty = plain); null for a word that is not a kind.
     public static ItemKindChoice? Of(string? value) => All.FirstOrDefault(k => k.Value == (value ?? string.Empty));
 }

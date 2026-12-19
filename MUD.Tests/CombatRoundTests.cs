@@ -85,7 +85,7 @@ namespace MUD.Tests
             for (int i = 0; i < Combat.HeartbeatsPerRound; i++) { typeof(World).GetMethod("doHeartbeat", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(_world, new object[] { null }); }
             Assert.Equal(new[] { "You miss bob.", "Bob misses you." }, _ann.Messages);
             Assert.Empty(_bob.Wounds);
-            Assert.Equal(new[] { 100, 100 }, dice.Asked);
+            Assert.Equal(new[] { 99, 99 }, dice.Asked);
         }
 
         [Fact]
@@ -96,50 +96,89 @@ namespace MUD.Tests
             Hold(_ann, Sword(Band("any", 30, 30, "scratch")));
             for (int i = 0; i < Combat.HeartbeatsPerRound; i++) { typeof(World).GetMethod("doHeartbeat", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(_world, new object[] { null }); }
             Assert.Equal(new[] { "scratch" }, WoundTypes(_bob));
-            Assert.Equal(new[] { 100, BodyPart.TotalWeight - 1, 100 }, dice.Asked);
+            Assert.Equal(new[] { 99, BodyPart.TotalWeight - 1, 99 }, dice.Asked);
         }
 
-        // ---- armor ----
+        // ---- armor: a save (specs/COMBAT.md R4), never a step down ----
 
         [Fact]
-        public void AnAdjustedRollOf29IsDeflected_NamingTheArmorItem_AndAnAdjustedRollOf30Passes()
+        public void AnArmorItemSavesWhenItsDrawIsBelowItsValue_NamingTheItem_AndTheWoundIsNeverChanged()
         {
             Hold(_ann, Sword(Band("any", 0, 100, "gash")));
             Wear(_bob, "a leather vest", 20, "torso");
-            Round(49, Torso, 0);
+            var dice = new FixedDice(60, Torso, 19, 0);
+            _world.Combat.Dice = dice;
+            RunHeartbeats();
             Assert.Equal(new[] { "Your blow at bob's torso is deflected by a leather vest.", "Bob misses you." }, _ann.Messages);
             Assert.Equal(new[] { "Ann's blow at your torso is deflected by a leather vest.", "You miss ann." }, _bob.Messages);
             Assert.Empty(_bob.Wounds);
+            Assert.Equal(new[] { 99, BodyPart.TotalWeight - 1, 99, 99 }, dice.Asked);
 
             _ann.Messages.Clear();
-            Round(50, Torso, 0);
+            Round(60, Torso, 20, 0);                  // a draw of 20 is not below 20: the full gash, not a scratch
             Assert.Equal(new[] { "gash" }, WoundTypes(_bob));
         }
 
         [Fact]
-        public void TheArmorOfAllWornItemsThatCoverThePartAddsUp_AndItemsThatDoNotCoverItAddNothing()
+        public void EachCoveringItemRollsSeparately_InWornOrder_AndTheFirstSaveStopsTheRest()
         {
             Hold(_ann, Sword(Band("any", 0, 100, "gash")));
             Wear(_bob, "a shirt", 10, "torso");
             Wear(_bob, "a breastplate", 40, "torso", "neck");
             Wear(_bob, "a helm", 90, "head");
-            Round(79, Torso, 0);                      // 79 - 50 = 29: deflected
+            var dice = new FixedDice(60, Torso, 10, 39, 0);   // shirt: 10 is not below 10; breastplate: 39 is below 40, saved
+            _world.Combat.Dice = dice;
+            RunHeartbeats();
+            Assert.Contains("is deflected by a breastplate.", _ann.Messages[0]);
             Assert.Empty(_bob.Wounds);
-            Assert.Contains("is deflected by a breastplate.", _ann.Messages[0]);   // the item that gave the most armor is named
-            Round(80, Torso, 0);                      // 80 - 50 = 30: passes
-            Assert.Equal(new[] { "gash" }, WoundTypes(_bob));
+            Assert.Equal(new[] { 99, BodyPart.TotalWeight - 1, 99, 99, 99 }, dice.Asked);   // the helm does not cover the torso and rolled nothing
+
+            var more = new FixedDice(60, Torso, 5, 0);        // the shirt saves first: the breastplate asks no dice
+            _world.Combat.Dice = more;
+            RunHeartbeats();
+            Assert.Equal(new[] { 99, BodyPart.TotalWeight - 1, 99, 99 }, more.Asked);
+            Assert.Contains("is deflected by a shirt.", _ann.Messages[2]);
         }
 
         [Fact]
-        public void ArmorAbove71DeflectsEvenARollOf100()
+        public void PenetrationIsSubtractedFromTheChance_AnItemAtZeroAsksNoDice_AndTheCeilingIs95()
         {
             Hold(_ann, Sword(Band("any", 0, 100, "nasty_slash")));
-            Wear(_bob, "a plate", 71, "head");
-            Round(100, Head, 0);                      // 100 - 71 = 29
-            Assert.Empty(_bob.Wounds);
-            _bob.WornItems[0].Armor = 70;
-            Round(100, Head, 0);                      // 100 - 70 = 30
+            ((Weapon)_ann.HeldItems[0].Item).Penetration = 35;
+            Wear(_bob, "a jerkin", 30, "torso");               // 30 - 35 = 0: asks no dice
+            Wear(_bob, "chainmail", 50, "torso");              // 50 - 35 = 15
+            var dice = new FixedDice(60, Torso, 15, 0);        // 15 is not below 15: not saved
+            _world.Combat.Dice = dice;
+            RunHeartbeats();
             Assert.Equal(new[] { "nasty_slash" }, WoundTypes(_bob));
+            Assert.Equal(new[] { 99, BodyPart.TotalWeight - 1, 99, 99 }, dice.Asked);   // one save draw only: the jerkin asked none
+
+            _bob.Wounds.Clear();
+            ((Weapon)_ann.HeldItems[0].Item).Penetration = 0;
+            _bob.WornItems.Clear();
+            Wear(_bob, "a plate", 200, "head");
+            Round(60, Head, 94, 0);                            // chance 95: a draw of 94 saves
+            Assert.Empty(_bob.Wounds);
+            Round(60, Head, 95, 0);                            // a draw of 95 does not: 5 percent always get through
+            Assert.Equal(new[] { "nasty_slash" }, WoundTypes(_bob));
+        }
+
+        [Fact]
+        public void ASavedBlowAsksForNoSaveWhenNothingWasWounded_AGlancingBlowRollsNoArmor()
+        {
+            Hold(_ann, Sword(Band("any", 70, 100, "gash")));
+            Wear(_bob, "a plate", 90, "torso");
+            var dice = new FixedDice(40, Torso, 0);
+            _world.Combat.Dice = dice;
+            RunHeartbeats();
+            Assert.Equal("You hit bob's torso, but wound nothing.", _ann.Messages[0]);
+            Assert.Equal(new[] { 99, BodyPart.TotalWeight - 1, 99 }, dice.Asked);
+        }
+
+        private void RunHeartbeats()
+        {
+            MethodInfo method = typeof(World).GetMethod("doHeartbeat", BindingFlags.NonPublic | BindingFlags.Instance);
+            for (int i = 0; i < Combat.HeartbeatsPerRound; i++) { method.Invoke(_world, new object[] { null }); }
         }
 
         // ---- the bands ----

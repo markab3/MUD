@@ -223,6 +223,78 @@ namespace MUD.Tests
         }
 
         [Fact]
+        public void AWeaponTemplateStoresItsMissLineAndPenetration_AndAnAbsentMissLineIsTheDefault()
+        {
+            var f = new Fixture();
+            ItemTemplateRecord record = Record("t.sabre", shortText: "a sabre");
+            record.Kind = "weapon"; record.Hands = 1; record.MissLine = 25; record.Penetration = 10;
+
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
+
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            BsonDocument stored = f.Items.Items["t.sabre"].ToBsonDocument();
+            Assert.Equal((25, 10), (stored["missLine"].AsInt32, stored["penetration"].AsInt32));
+            Assert.Equal((25, 10), (reply.Template.MissLine, reply.Template.Penetration));
+            Assert.False(stored.Contains("scaling"));
+
+            ItemTemplateRecord plain = Record("t.knife", shortText: "a knife");
+            plain.Kind = "weapon"; plain.Hands = 1;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator(), plain)).Result);
+            BsonDocument bare = f.Items.Items["t.knife"].ToBsonDocument();
+            Assert.False(bare.Contains("missLine")); Assert.False(bare.Contains("penetration"));
+            Assert.Equal(30, f.Items.Items["t.knife"].MissLine);
+        }
+
+        [Fact]
+        public void AShieldTemplateStoresItsScaling_AndOtherKindsStoreNoneOfTheNewFields()
+        {
+            var f = new Fixture();
+            ItemTemplateRecord shield = Record("t.tower", shortText: "a tower shield");
+            shield.Kind = "shield"; shield.Scaling = 120; shield.MissLine = 5; shield.Penetration = 9;
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), shield));
+            Assert.Equal(AdminResult.Ok, reply.Result);
+            BsonDocument stored = f.Items.Items["t.tower"].ToBsonDocument();
+            Assert.Equal(120, stored["scaling"].AsInt32);
+            Assert.False(stored.Contains("missLine")); Assert.False(stored.Contains("penetration"));
+
+            ItemTemplateRecord coat = Record("t.coat", shortText: "a coat");
+            coat.Kind = "armor"; coat.Armor = 30; coat.Scaling = 90; coat.MissLine = 5; coat.Penetration = 9;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(f.Creator(), coat)).Result);
+            BsonDocument armor = f.Items.Items["t.coat"].ToBsonDocument();
+            foreach (string name in new[] { "scaling", "missLine", "penetration" }) { Assert.False(armor.Contains(name), name); }
+        }
+
+        [Theory]
+        [InlineData("weapon", 101, 0, 100, "MissLine", "Miss line must be from 0 to 100.")]
+        [InlineData("weapon", 30, -1, 100, "Penetration", "Penetration cannot be negative.")]
+        [InlineData("shield", 30, 0, -1, "Scaling", "Scaling cannot be negative.")]
+        public void BadMissLinePenetrationAndScalingAreFieldErrors(string kind, int missLine, int penetration, int scaling, string field, string message)
+        {
+            var f = new Fixture();
+            ItemTemplateRecord record = Record("t.bad", shortText: "a thing");
+            record.Kind = kind; record.Hands = 1; record.MissLine = missLine; record.Penetration = penetration; record.Scaling = scaling;
+            ItemTemplateEditReply reply = f.Api.CreateItemTemplate(Save(f.Creator(), record));
+            Assert.Equal(AdminResult.Invalid, reply.Result);
+            FieldError error = Assert.Single(reply.Errors);
+            Assert.Equal((field, message), (error.Field, error.Message));
+            Assert.False(f.Items.Items.ContainsKey("t.bad"));
+        }
+
+        [Fact]
+        public void AnAdminTemplateUpdateThatChangesOnlyTheMissLine_IsAuditedAsThatField()
+        {
+            var f = new Fixture();
+            string token = f.Creator();
+            ItemTemplateRecord record = Record("t.sabre", shortText: "a sabre");
+            record.Kind = "weapon"; record.Hands = 1;
+            Assert.Equal(AdminResult.Ok, f.Api.CreateItemTemplate(Save(token, record)).Result);
+            record.Version = 1; record.MissLine = 40;
+            Assert.Equal(AdminResult.Ok, f.Api.UpdateItemTemplate(Save(token, record)).Result);
+            Assert.Contains(f.Audit.Rows, r => r.Field == "missLine");
+            Assert.Equal(40, f.Items.Items["t.sabre"].MissLine);
+        }
+
+        [Fact]
         public void AnOrdinaryTemplateStoresNoUsableFieldsEvenIfUsesAreSent()
         {
             var f = new Fixture();

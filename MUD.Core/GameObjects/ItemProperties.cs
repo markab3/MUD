@@ -15,11 +15,17 @@ namespace MUD.Core.GameObjects
     //   Armor    - whole number, 0 or more; only meaningful when Wearable (specs/WOUNDS.md 7.3).
     //   Covers   - names of the body parts (BodyPart) a worn item protects; only meaningful when Wearable. Separate from Slots.
     //   WoundBands - what a weapon inflicts (WoundBand); an item with none is not a weapon.
+    //   MissLine - a weapon's miss line (specs/COMBAT.md R5), 0..100, default 30.
+    //   Penetration - a weapon's penetration, 0 or more, default 0 (subtracted from every armor save chance).
+    //   Scaling  - a shield's scaling in whole percent, 0 or more, default 100 (specs/COMBAT.md R3).
     public sealed class ItemProperties
     {
         public const int MaxHands = 2;
         public const int MaxSlots = 8;
         public const int MaxSlotLength = 30;
+        public const int DefaultMissLine = 30;
+        public const int MaxMissLine = 100;
+        public const int DefaultScaling = 100;
 
         private static readonly Regex SlotName = new Regex("^[a-z]+([ _][a-z]+)*$", RegexOptions.CultureInvariant);
 
@@ -32,6 +38,12 @@ namespace MUD.Core.GameObjects
         public bool Wearable { get; set; }
 
         public int Armor { get; set; }
+
+        public int MissLine { get; set; } = DefaultMissLine;
+
+        public int Penetration { get; set; }
+
+        public int Scaling { get; set; } = DefaultScaling;
 
         private List<string> _covers = new List<string>();
         private List<WoundBand> _woundBands = new List<WoundBand>();
@@ -62,6 +74,9 @@ namespace MUD.Core.GameObjects
             }
             if (Slots.Distinct().Count() != Slots.Count) { return "slots lists a slot twice."; }
             if (Armor < 0) { return "armor cannot be negative."; }
+            if (MissLine < 0 || MissLine > MaxMissLine) { return "miss line must be from 0 to " + MaxMissLine + "."; }
+            if (Penetration < 0) { return "penetration cannot be negative."; }
+            if (Scaling < 0) { return "scaling cannot be negative."; }
             foreach (string part in Covers)
             {
                 if (BodyPart.Named(part) == null) { return "each covered body part must be one of: " + string.Join(", ", BodyPart.All.Select(p => p.Name)) + "."; }
@@ -83,6 +98,7 @@ namespace MUD.Core.GameObjects
                 Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = Wearable ? new List<string>(Slots) : new List<string>(),
                 Armor = Wearable ? Armor : 0, Covers = Wearable ? new List<string>(Covers) : new List<string>(),
                 WoundBands = WoundBands.Select(b => b.Copy()).ToList(),
+                MissLine = MissLine, Penetration = Penetration, Scaling = Scaling,
             };
         }
 
@@ -92,6 +108,7 @@ namespace MUD.Core.GameObjects
             {
                 Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = new List<string>(Slots),
                 Armor = Armor, Covers = new List<string>(Covers), WoundBands = WoundBands.Select(b => b.Copy()).ToList(),
+                MissLine = MissLine, Penetration = Penetration, Scaling = Scaling,
             };
         }
     }

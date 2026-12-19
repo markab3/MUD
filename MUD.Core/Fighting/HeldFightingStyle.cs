@@ -57,5 +57,13 @@ namespace MUD.Core.Fighting
             if (weapon != null && ReferenceEquals(weapon, OffHand)) { return (int)((damageLevel + 2 * styleLevel) / 3); }
             return (int)((damageLevel + styleLevel) / 2);
         }
+
+        /// <summary>The attack skill value of an unarmed attack with an innate weapon: its damage skill level and the unarmed level averaged, rounded down (specs/COMBAT.md R1).</summary>
+        public int InnateAttackSkillValue(InnateWeapon weapon)
+        {
+            Skill damage = Skill.Find(weapon.Damage);
+            long damageLevel = damage == null ? 0 : _living.EffectiveSkill(damage);
+            return (int)((damageLevel + _living.EffectiveSkill(Skill.Unarmed)) / 2);
+        }
     }
 }

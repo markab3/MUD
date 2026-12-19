@@ -391,6 +391,9 @@ namespace MUD.Core.Import
                 else if (text != null) { _errors.Add(rctx + ": 'wearable' must be true or false."); }
             }
             if (Get(rewardMap, "slots") != null) { reward.Slots = StringList(rewardMap, "slots", rctx); }
+            reward.MissLine = Int(rewardMap, "missLine", rctx);
+            reward.Penetration = Int(rewardMap, "penetration", rctx);
+            reward.Scaling = Int(rewardMap, "scaling", rctx);
             if (reward.TemplateRef == null)
             {
                 // The item kind and a weapon's two skills (specs/ITEM_KINDS.md). A kind of the list is made by InventoryItem.Create; none = plain.
@@ -408,6 +411,8 @@ namespace MUD.Core.Import
                     if (weaponProblem != null) { _errors.Add(rctx + ": " + weaponProblem); }
                 }
                 else if (reward.Polearm != null || reward.Damage != null) { _errors.Add(rctx + ": polearm and damage are only for a weapon."); }
+                if (reward.Kind != MUD.Core.GameObjects.Weapon.KindName && (reward.MissLine != null || reward.Penetration != null)) { _errors.Add(rctx + ": missLine and penetration are only for a weapon."); }
+                if (reward.Kind != MUD.Core.GameObjects.Shield.KindName && reward.Scaling != null) { _errors.Add(rctx + ": scaling is only for a shield."); }
                 var problem = reward.PropertiesOver(null).Check();
                 if (problem != null) { _errors.Add(rctx + ": " + problem); }
             }
@@ -552,7 +557,7 @@ namespace MUD.Core.Import
                 if (rewardMap != null)
                 {
                     var rctx = sctx + ".reward";
-                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots", "kind", "polearm", "damage" }, rctx);
+                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots", "kind", "polearm", "damage", "missLine", "penetration", "scaling" }, rctx);
                     if (Get(rewardMap, "template") != null)
                     {
                         // A reference to an item template (specs/ROOM_FILES.md): the importer copies the template's fields. Only short and

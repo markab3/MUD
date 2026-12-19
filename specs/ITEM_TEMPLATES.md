@@ -59,8 +59,9 @@ each left out when default, so stored documents without them load as 0 / none / 
   `hands`, `legs`, `feet`), no repeats; each band names a body part or `any`, has `from` and `to` in 0..100 with `from` not above `to`.
   Bands may overlap and nothing limits their number; the first matching band in list order wins. The wound type id is **not** checked
   when stored: an unknown id is looked up when the item is attacked with, and then inflicts nothing.
-- **No area-file keys.** Armor, covers and bands are not keys of a search reward in a room file; they reach an item through an item template
-  (`template:` rewards copy them) or the admin API. The area file exporter does not write them.
+- **Meaning of `armor` (combat resolution, specs/COMBAT.md R4).** `armor` is the percent chance that the worn item saves a blow that would wound, reduced by the weapon's penetration (floor 0, ceiling 95); it was a number subtracted from the roll before. No stored value changed.
+- **`missLine`, `penetration`, `scaling` (specs/COMBAT.md R5, R8).** `ItemProperties` also holds `MissLine` (0 to 100, default 30) and `Penetration` (0 or more, default 0), owned by a Weapon, and `Scaling` (0 or more, default 100, a percent), owned by a Shield; a kind that does not own a field clears it on save. Stored flat on items and templates, omitted when the default. Admin API: `ItemTemplateRecord` `miss_line = 26` (optional), `penetration = 27`, `scaling = 28` (optional) with `INVALID` field errors `MissLine`, `Penetration`, `Scaling`; the update audit lists them. Website: `#it-miss-line` and `#it-penetration` in the Weapon wounds section, a Shield section with `#it-scaling`, and the Armor field labelled "Armor (percent chance to save)".
+- **Area-file keys.** `missLine` and `penetration` (weapon reward) and `scaling` (shield reward) are integers; a given key wins over the template's, a key for another kind is a validation error, and the exporter writes them only when not the default. Armor, covers and bands are still not keys of a search reward in a room file; they reach an item through an item template (`template:` rewards copy them) or the admin API. The area file exporter does not write them.
 - **No creator `edit` path.** `MUD.Core/Commands/Creator/EditCommand.cs` exists but is an empty file, so no creator command sets item
   properties today; the fields are settable through the admin API (`ItemTemplateRecord`, specs/ADMIN_API.md) only, and by the website (card 6): the item template edit page has a collapsible Armor section (armor kind only: an armor value and one checkbox per body part for covers) and a collapsible Weapon wounds section (weapon kind only: handling and damage selects and a list of bands, each row a body part select with `any` and the eight parts, a first and last roll 0..100 and a wound type select from the wound library, with Add wound band and Remove band buttons). The page applies the rules above before sending and shows the sentences inline (specs/WEB_BLAZOR.md "Item template pages").
 
@@ -165,27 +166,26 @@ eight combat skills of specs/SKILLS.md). The decisions are the card's reading (t
   collection (`terrain_meta`, next to the document `library`). A template that existed before the first run is left alone and counts as seeded.
 - **Damage and shape.** Each template has `kind: weapon` and the real field `damage` (`piercing`, `slashing`, `cleaving`, `blunt`), a stored skill key (specs/ITEM_KINDS.md). Revision 2026-12-17 (card t_174f45a7): the field `handling` is gone (its small and one-handed values both became hands 1, two-handed hands 2, polearm hands 2 with `polearm: true`). The four small weapons and the four one-handed weapons are now eight one-handed weapons; the style is not on the weapon (specs/SKILLS.md 3.7). The old `components.weaponSkills` placeholder was removed by `ItemKindMigration`.
 - **Hands.** The eight one-handed weapons 1; the four two-handed and the four polearms 2 (a polearm is held in both hands). Not wearable.
-- **Wounds.** Three bands each, part `any`, scratch / gash / nasty_slash (a hit below 30 is a miss, so bands start at 30). There is no bruise
-  or puncture wound type, so blunt and piercing weapons wound as scratch, gash or slash with those messages.
+- **Wounds (combat resolution, specs/COMBAT.md R6).** Every template carries the row of its damage type: the same miss line, penetration and bands for light and heavy weapons alike (a heavier weapon does not differ yet). The bands are part `any`. Slashing and cleaving have four bands, blunt and piercing three; piercing leaves the net rolls from its miss line to its first band as glancing blows (no wound). The seeder never overwrites an existing template, so a live database keeps the templates it has until the owner decides a migration.
 
-| id | shape / damage | hands | weight (0.1 oz) | bands: scratch / gash / nasty_slash |
+| id | shape / damage | hands | weight (0.1 oz) | miss line / penetration / bands (net roll -> wound) |
 |---|---|---|---|---|
-| `default.stiletto` | one-handed / piercing | 1 | 60 | 30-60 / 61-90 / 91-100 |
-| `default.hunting_knife` | one-handed / slashing | 1 | 100 | 30-60 / 61-90 / 91-100 |
-| `default.cleaver` | one-handed / cleaving | 1 | 240 | 30-60 / 61-90 / 91-100 |
-| `default.cosh` | one-handed / blunt | 1 | 120 | 30-60 / 61-90 / 91-100 |
-| `default.rapier` | one-handed / piercing | 1 | 320 | 30-50 / 51-70 / 71-100 |
-| `default.sabre` | one-handed / slashing | 1 | 400 | 30-50 / 51-70 / 71-100 |
-| `default.bearded_axe` | one-handed / cleaving | 1 | 480 | 30-50 / 51-70 / 71-100 |
-| `default.mace` | one-handed / blunt | 1 | 560 | 30-50 / 51-70 / 71-100 |
-| `default.estoc` | two-handed / piercing | 2 | 560 | 30-45 / 46-60 / 61-100 |
-| `default.greatsword` | two-handed / slashing | 2 | 800 | 30-45 / 46-60 / 61-100 |
-| `default.great_axe` | two-handed / cleaving | 2 | 1120 | 30-45 / 46-60 / 61-100 |
-| `default.maul` | two-handed / blunt | 2 | 1600 | 30-45 / 46-60 / 61-100 |
-| `default.spear` | polearm (polearm true) / piercing | 2 | 640 | 30-48 / 49-64 / 65-100 |
-| `default.glaive` | polearm (polearm true) / slashing | 2 | 960 | 30-48 / 49-64 / 65-100 |
-| `default.lochaber_axe` | polearm (polearm true) / cleaving | 2 | 1120 | 30-48 / 49-64 / 65-100 |
-| `default.polehammer` | polearm (polearm true) / blunt | 2 | 1200 | 30-48 / 49-64 / 65-100 |
+| `default.stiletto` | one-handed / piercing | 1 | 60 | 40 / 35 / 55-69 puncture, 70-89 deep_stab, 90-100 impalement |
+| `default.hunting_knife` | one-handed / slashing | 1 | 100 | 25 / 10 / 25-54 scratch, 55-84 gash, 85-97 nasty_slash, 98-100 savage_slash |
+| `default.cleaver` | one-handed / cleaving | 1 | 240 | 35 / 25 / 35-49 chip, 50-74 chop, 75-92 deep_chop, 93-100 cleave |
+| `default.cosh` | one-handed / blunt | 1 | 120 | 15 / 15 / 15-59 bruise, 60-89 contusion, 90-100 crushed_ribs |
+| `default.rapier` | one-handed / piercing | 1 | 320 | 40 / 35 / 55-69 puncture, 70-89 deep_stab, 90-100 impalement |
+| `default.sabre` | one-handed / slashing | 1 | 400 | 25 / 10 / 25-54 scratch, 55-84 gash, 85-97 nasty_slash, 98-100 savage_slash |
+| `default.bearded_axe` | one-handed / cleaving | 1 | 480 | 35 / 25 / 35-49 chip, 50-74 chop, 75-92 deep_chop, 93-100 cleave |
+| `default.mace` | one-handed / blunt | 1 | 560 | 15 / 15 / 15-59 bruise, 60-89 contusion, 90-100 crushed_ribs |
+| `default.estoc` | two-handed / piercing | 2 | 560 | 40 / 35 / 55-69 puncture, 70-89 deep_stab, 90-100 impalement |
+| `default.greatsword` | two-handed / slashing | 2 | 800 | 25 / 10 / 25-54 scratch, 55-84 gash, 85-97 nasty_slash, 98-100 savage_slash |
+| `default.great_axe` | two-handed / cleaving | 2 | 1120 | 35 / 25 / 35-49 chip, 50-74 chop, 75-92 deep_chop, 93-100 cleave |
+| `default.maul` | two-handed / blunt | 2 | 1600 | 15 / 15 / 15-59 bruise, 60-89 contusion, 90-100 crushed_ribs |
+| `default.spear` | polearm (polearm true) / piercing | 2 | 640 | 40 / 35 / 55-69 puncture, 70-89 deep_stab, 90-100 impalement |
+| `default.glaive` | polearm (polearm true) / slashing | 2 | 960 | 25 / 10 / 25-54 scratch, 55-84 gash, 85-97 nasty_slash, 98-100 savage_slash |
+| `default.lochaber_axe` | polearm (polearm true) / cleaving | 2 | 1120 | 35 / 25 / 35-49 chip, 50-74 chop, 75-92 deep_chop, 93-100 cleave |
+| `default.polehammer` | polearm (polearm true) / blunt | 2 | 1200 | 15 / 15 / 15-59 bruise, 60-89 contusion, 90-100 crushed_ribs |
 
 Not verified: the live database (the Mongo repositories were not run; the tests use in-memory fakes). The owner sees the templates on the item
 templates page after the next deploy.

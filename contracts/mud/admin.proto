@@ -1000,6 +1000,12 @@ message ItemTemplateRecord {
   int32 capacity = 24;
   // A weapon is a polearm (needs hands 2); false and not stored for any other kind. Added after the first release: a client that does not send it leaves false.
   bool polearm = 25;
+  // Combat resolution (specs/COMBAT.md R5, R3, R8). miss_line is a weapon's miss line, 0..100 (absent = 30); penetration is a weapon's penetration, 0 or more
+  // (absent = 0), subtracted from every armor save chance; scaling is a shield's scaling in whole percent, 0 or more (absent = 100). Each is stored only for the
+  // kind that owns it (weapon, weapon, shield) and only when not the default. Added after the first release: a client that does not send them leaves the default.
+  optional int32 miss_line = 26;
+  int32 penetration = 27;
+  optional int32 scaling = 28;
 }
 
 // One wound band of a weapon: a blow on body_part (a body part name, or "any") with an adjusted roll from first_roll to last_roll
@@ -1073,6 +1079,10 @@ message InnateWeaponRecord {
   string name = 1;
   string damage = 2;
   repeated WoundBandRecord wound_bands = 3;
+  // The net roll below which an attack with this weapon misses, 0..100 (absent = 30), and its penetration, 0 or more (specs/COMBAT.md R5).
+  // Added after the first release: a client that does not send them leaves 30 and 0.
+  optional int32 miss_line = 4;
+  int32 penetration = 5;
 }
 
 // area empty = every area.

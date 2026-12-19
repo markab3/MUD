@@ -160,6 +160,13 @@ namespace MUD.Core.Import
 
         public List<string> Slots { get; set; }
 
+        // A weapon's miss line and penetration and a shield's scaling percent (specs/COMBAT.md R8); null = the key is absent. Given with 'template:' a key wins over the template's.
+        public int? MissLine { get; set; }
+
+        public int? Penetration { get; set; }
+
+        public int? Scaling { get; set; }
+
         // Armor, covered body parts and wound bands (specs/WOUNDS.md 7.3) have no file keys; they are carried from an item template only.
         public int Armor { get; set; }
 
@@ -175,6 +182,9 @@ namespace MUD.Core.Import
             if (Hands.HasValue) { result.Hands = Hands.Value; }
             if (Wearable.HasValue) { result.Wearable = Wearable.Value; }
             if (Slots != null) { result.Slots = new List<string>(Slots); }
+            if (MissLine.HasValue) { result.MissLine = MissLine.Value; }
+            if (Penetration.HasValue) { result.Penetration = Penetration.Value; }
+            if (Scaling.HasValue) { result.Scaling = Scaling.Value; }
             // No file key sets these: they come from the base (a template), or from this definition once the importer has stored them here.
             if (baseProperties == null)
             {
@@ -192,6 +202,9 @@ namespace MUD.Core.Import
             Hands = properties.Hands;
             Wearable = properties.Wearable;
             Slots = new List<string>(properties.Slots);
+            MissLine = properties.MissLine;
+            Penetration = properties.Penetration;
+            Scaling = properties.Scaling;
             Armor = properties.Armor;
             Covers = new List<string>(properties.Covers);
             WoundBands = properties.WoundBands.Select(b => b.Copy()).ToList();

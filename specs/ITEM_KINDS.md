@@ -91,7 +91,9 @@ Common to every class (stay on `InventoryItem`): short, long, handles, adjective
 
 - **Weapon.** `hands` 1 or 2; `woundBands` (specs/WOUNDS.md 7.3); `polearm` (a boolean, default false, not stored when false; a polearm needs `hands` 2, so a polearm differs from a two-handed weapon, which is `hands` 2 and `polearm` false); `damage`
   one of `piercing`, `slashing`, `cleaving`, `blunt` (specs/SKILLS.md 3.1). The old field `handling` (small, one-handed, two-handed, polearm) is gone (card t_174f45a7; FightingStylesMigration moved it: polearm to `polearm` true and hands 2, two-handed to hands 2, one-handed and small to hands 1). The fighting style is not stored on the weapon: it comes from what the living holds (specs/SKILLS.md 3.7).
-- **Shield.** Held in one hand. It has no numbers: the owner has not said what a shield does, and none are invented.
+- **Weapon (combat resolution, specs/COMBAT.md R5, R8).** Also `missLine` (whole number 0 to 100, default 30, the net roll below which an attack misses) and `penetration` (whole number 0 or more, default 0, subtracted from every armor save chance). Each is stored flat, only for a Weapon, and omitted when it is the default.
+- **Shield.** Held in one hand. It has one number, `scaling` (whole percent, 0 or more, default 100, omitted when 100; specs/COMBAT.md R3): the block defence of a living in the `block` stance is its shields skill / 10 x scaling / 100, using the first held Shield. Stored flat, only for a Shield. Shield fatigue is deferred (COMBAT.md R11).
+- **Armor.** Its `armor` value is the percent chance to save a blow that would wound, minus the weapon's penetration, floor 0, ceiling 95 (COMBAT.md R4); it never lowers a wound tier.
 - **Wand.** Held and usable (verbs `zap`, `use`), unchanged (specs/ITEM_TEMPLATES.md "Usable items"). No wound bands.
 - **Torch** (new). Held in one hand. **It has no other fields and does nothing**: no light, no fuel, no lit state (the owner described none).
 - **Armor, Clothing.** Always wearable; unchanged. **Food.** Unchanged; not holdable, not wearable.
@@ -451,8 +453,8 @@ The start-up order after: `ThievesGuildHideMigration`, `UsableItemMigration`, an
 - **Tool** (a further holdable class). Can be added later as a new concrete class with `IHoldable`.
 - **Creators mixing interfaces** into a new class. Decided against (decision 3): creators pick one concrete class.
 - **Volume** (a limit by size as well as weight). Not asked; capacity is weight only.
-- The **shield's numbers** and the stance command (owner's next step).
-- **`polearm` and `damage`** are stored. The fighting style comes from what is held (specs/SKILLS.md 3.7); `damage` is read only by the attack skill value, which combat does not read yet.
+- **Built (card t_3630b108):** the shield's `scaling` and the `stance` command (specs/COMBAT.md R2, R3). Shield fatigue is still not built.
+- **`polearm` and `damage`** are stored. The fighting style comes from what is held (specs/SKILLS.md 3.7); `damage` picks the skill in the attack skill value, which combat reads (specs/COMBAT.md R1).
 - A **container on the floor** and **liquids**, **keys**, a **lantern that gives light**: not mentioned by the owner, not built.
 
 ## 12. Decisions of this revision (card 1 of 3), for the PR
