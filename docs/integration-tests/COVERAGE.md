@@ -1,0 +1,45 @@
+# Integration test coverage by feature
+
+Index of what a player, creator or admin can do, end to end, and whether an integration pass has covered it. "Covered" here means a case list in
+`docs/integration-tests/<feature>.md` that was run; unit tests under `MUD.Tests` and `MUD.Web.Tests` exist for many features and do not count as an
+integration pass. Features were derived from `specs/` and from the command classes in `MUD.Core/Commands` (Living, Player, Creator, Admin).
+
+Statuses: **not covered**, **covered** (date, PR), **findings open** (date, PR, finding ids). Pick a not-covered feature next; return to a feature
+only after a fix for its findings has merged on hermes.
+
+| Feature | Commands / surface (source) | Status |
+|---|---|---|
+| Communication | say, tell, chat, who, time (Player commands; SESSION_API channels) | **findings open**: 2026-12-20, PR in card t_29f12fd5 (see below); COM-F1, COM-F2 |
+| Move and look | look, exits, room entry text, light too dark/bright (ROOM_LIGHT, ROOM_FILES) | not covered |
+| Get, drop, inventory | get, drop, inventory (ITEM_KINDS) | not covered |
+| Containers | put, get ... from, pouch/knapsack weight (ITEM_KINDS) | not covered |
+| Wear and wield | wear, wield, remove, lower (ITEM_KINDS) | not covered |
+| Eat, food and wands | eat, wand, read (ITEM_KINDS) | not covered |
+| Fighting | attack, yield, stop, innate weapons, death (COMBAT) | not covered |
+| Wounds and conditions | wound, condition, status, healing (WOUNDS, LIVING_STATS) | not covered |
+| Stances | stance command, NPC starting stance (COMBAT, NPC_TEMPLATES) | not covered |
+| Spells and casting | cast, spells, components, books, teaching (SPELLS) | not covered |
+| Skills and mastery | skills, skill modifiers, mastery, knowledge (SKILLS) | not covered |
+| Stealth | hide, search, reveal (STEALTH) | not covered |
+| Day, night and light | world clock, sunrise/sunset messages, night descriptions (WORLD_CLOCK, ROOM_LIGHT); only `time` is covered, by Communication | not covered |
+| Account and session | login, quit, save, score, chpwd, term, help, commands (SESSION_API, API) | not covered |
+| Creator building | create, edit, build, clone, cd, ls, rm, dest, trans, tweak, proto, terraform, genmap, regen (ROOM_FILES, WEB_EDITING) | not covered |
+| Area import and export | import, export, area YAML round trip (ROOM_FILES) | not covered |
+| NPC templates | clone npc, template editor, behaviors (NPC_TEMPLATES, BEHAVIOR_CATALOGUE) | not covered |
+| Item templates | item template library and clone (ITEM_TEMPLATES) | not covered |
+| Terrain and generators | terrain types, generators, seed maps (TERRAIN_GENERATORS) | not covered |
+| Admin commands | promote, shutdown, roles (ADMIN_API, ARCHITECTURE) | not covered |
+| Admin API round trips | gRPC admin calls, audit rows (ADMIN_API) | not covered |
+| Website pages | account, creator and admin pages, command catalogue (WEB, WEB_BLAZOR) | not covered |
+| Modules | module host, supervisor, desert, temple, thieves guild, hello (MODULES, MODULE_*) | not covered |
+| Game loop and runtime state | heartbeat, regen, persistence of runtime state (GAME_LOOP, RUNTIME_STATE) | not covered |
+
+## Open findings
+
+| Id | Feature | Summary | File |
+|---|---|---|---|
+| COM-F1 | Communication | A command keyword typed with a capital (`Say hi`, `SAY hi`, `Chat hi`) is accepted but the argument is lost: `StripKeyword` is case-sensitive, command resolution is not. Confirmed. Possibly affects every command using `StripKeyword` (hypothesis). No fix card: the fix changes parsing for all commands, owner decides. | [communication.md](communication.md) |
+| COM-F2 | Communication | `Tell cy hi` throws NullReferenceException in `TellCommand.ParseCommand` (same cause as COM-F1). Confirmed in the test harness. No fix card, see COM-F1. | [communication.md](communication.md) |
+
+Skipped automated cases (reason names the finding): `CommunicationIntegrationTests.MixedCaseKeyword_RunsTheCommandWithItsArgument` (3 data rows, COM-F1) and
+`Tell_MixedCaseKeyword_DoesNotThrow_AndDelivers` (COM-F2).
