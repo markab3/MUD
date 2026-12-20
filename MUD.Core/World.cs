@@ -74,9 +74,13 @@ namespace MUD.Core
         private PersistenceWorker _persistence;
 
         // Everything below is touched only on the game thread (specs/GAME_LOOP.md section 3).
-        private Dictionary<SessionId, Player> _sessions;
+        private PlayerSessions _playerSessions;
 
-        private HashSet<string> _finalSavesPending;
+        // Built in the constructor; the fallback builds it for a World made without one (tests that skip the constructor).
+        private PlayerSessions OnlineSessions
+        {
+            get { return _playerSessions ?? (_playerSessions = new PlayerSessions(this, _sessionRegistry, () => _serviceProvider, _settings)); }
+        }
 
         private bool _shuttingDown;
 
@@ -123,9 +127,8 @@ namespace MUD.Core
         {
             _settings = settings;
             _clock = clock ?? SystemClock.Instance;
-            _sessions = new Dictionary<SessionId, Player>();
-            _finalSavesPending = new HashSet<string>();
             _serviceProvider = LoadTypes(dbClient);
+            _playerSessions = new PlayerSessions(this, _sessionRegistry, () => _serviceProvider, _settings);
 
             List<ICommand> loadedCommands = _serviceProvider.GetServices<ICommand>().ToList();
             AllCommands = new CommandSource(loadedCommands.ToList());
@@ -305,7 +308,7 @@ namespace MUD.Core
         {
             var parts = new List<string>();
             try { parts.AddRange(Players.ToList().Select(p => "player " + p.PlayerName + " (still online)")); } catch (Exception) { }
-            try { parts.AddRange(_finalSavesPending.ToList().Select(id => "player " + id + " (final save pending)")); } catch (Exception) { }
+            try { parts.AddRange(OnlineSessions.PendingFinalSaveIds.ToList().Select(id => "player " + id + " (final save pending)")); } catch (Exception) { }
             if (_persistence != null) { parts.Add(_persistence.PendingCount + " snapshot(s) queued in the persistence worker"); }
             return string.Join("; ", parts);
         }
@@ -445,17 +448,13 @@ namespace MUD.Core
         /// <summary>ICoreApi: true while the key has had too many failed logins.</summary>
         public bool IsThrottled(string remoteKey)
         {
-            LoginThrottle throttle = LoginThrottle;
-            return throttle != null && throttle.IsBlocked(remoteKey ?? string.Empty);
+            return OnlineSessions.IsThrottled(remoteKey);
         }
 
         /// <summary>ICoreApi: counts a failed login against the key, or clears its failure count after a success.</summary>
         public void RecordLoginOutcome(string remoteKey, bool success)
         {
-            LoginThrottle throttle = LoginThrottle;
-            if (throttle == null) { return; }
-            if (success) { throttle.RecordSuccess(remoteKey ?? string.Empty); }
-            else { throttle.RecordFailure(remoteKey ?? string.Empty); }
+            OnlineSessions.RecordLoginOutcome(remoteKey, success);
         }
 
         /// <summary>ICoreApi: logs the session in on the game thread; the caller waits (bounded) for the result.</summary>
@@ -628,7 +627,7 @@ namespace MUD.Core
                         if (_shuttingDown) { return; }
 
                         Player player;
-                        if (_sessions.TryGetValue(item.Session, out player))
+                        if (OnlineSessions.TryGetPlayer(item.Session, out player))
                         {
                             // After logout has started, further input from that session is ignored.
                             if (player.ConnectionStatus == PlayerConnectionStatuses.Offline) { return; }
@@ -642,9 +641,9 @@ namespace MUD.Core
                         ClientInbox ignored;
                         _inboxes.TryRemove(item.Session, out ignored);
                         Player player;
-                        if (_sessions.TryGetValue(item.Session, out player))
+                        if (OnlineSessions.TryGetPlayer(item.Session, out player))
                         {
-                            _sessions.Remove(item.Session);
+                            OnlineSessions.RetireConnection(item.Session);
                             // Current behavior preserved: losing the connection logs the player out.
                             player.Quit();
                         }
@@ -659,234 +658,62 @@ namespace MUD.Core
         /// <summary>Records that a player's final save is queued; their account cannot log in until it completes.</summary>
         public void BeginFinalSave(Player player, PersistRequest request)
         {
-            string id = player.Id;
-            _finalSavesPending.Add(id);
-            var snapshots = _serviceProvider != null ? _serviceProvider.GetService<IPlayerRepository>() as ISnapshotRepository : null;
-            Action<bool> previous = request.OnCompleted;
-            request.OnCompleted = persisted =>
-            {
-                if (previous != null) { previous(persisted); }
-                _finalSavesPending.Remove(id);
-                // The saved snapshot is now the truth; drop the stale live object so a re-login reloads it.
-                if (snapshots != null) { snapshots.Evict(id); }
-            };
+            OnlineSessions.BeginFinalSave(player, request);
         }
 
         /// <summary>True while a logout save for this player id has been queued but not yet written.</summary>
         public bool IsFinalSavePending(string playerId)
         {
-            return _finalSavesPending != null && _finalSavesPending.Contains(playerId);
+            return OnlineSessions.IsFinalSavePending(playerId);
         }
 
-        /// <summary>
-        /// Called by Player.Quit: the session no longer maps to a player, so a later Disconnected item for it
-        /// does not run the logout a second time.
-        /// </summary>
+        /// <summary>Called by Player.Quit: the session no longer maps to a player (see PlayerSessions.RetireConnection).</summary>
         public void RetireConnection(SessionId session)
         {
-            if (!session.IsEmpty && _sessions != null) { _sessions.Remove(session); }
+            OnlineSessions.RetireConnection(session);
         }
 
         public void AddPlayer(Player newPlayer)
         {
-            if (newPlayer == null) { return; }
-            if (!newPlayer.SessionId.IsEmpty) { _sessions[newPlayer.SessionId] = newPlayer; }
-            Players.Add(newPlayer);
-            foreach (var currentPlayer in Players)
-            {
-                currentPlayer.ReceiveMessage(String.Format("[%^Green%^{0} enters Planar Realms%^Reset%^]", newPlayer.PlayerName));
-            }
-            if (newPlayer.CurrentLocation != null)
-            {
-                newPlayer.CurrentLocation.EnterRoom(newPlayer, string.Format("{0} enters the game.", newPlayer.PlayerName));
-            }
-            newPlayer.DataReceivedHandler(null, "look");
+            OnlineSessions.AddPlayer(newPlayer);
         }
 
         public void RemovePlayer(Player player)
         {
-            if (Players.Remove(player))
-            {
-                Combat.EndFightsOf(player);
-                if (player.CurrentLocation != null)
-                {
-                    player.CurrentLocation.ExitRoom(player, string.Format("{0} leaves the game.", player.PlayerName));
-                }
-                foreach (var currentPlayer in Players)
-                {
-                    currentPlayer.ReceiveMessage(String.Format("[%^Green%^{0} left Planar Realms%^Reset%^]", player.PlayerName));
-                }
-            }
+            OnlineSessions.RemovePlayer(player);
         }
 
-        /// <summary>
-        /// Duplicate login: moves a live player to a new session (game thread). The old session is told why and
-        /// closed WITHOUT Quit, and its session mapping is removed first so its later Disconnected item finds no
-        /// player and cannot quit or save-and-remove it. The player stays in the world. An unknown new session id
-        /// does nothing.
-        /// </summary>
+        /// <summary>Duplicate login: moves a live player to a new session (game thread); see PlayerSessions.TakeOverSession.</summary>
         public void TakeOverSession(Player player, SessionId newSession)
         {
-            SessionConnection newConnection;
-            if (!_sessionRegistry.TryGet(newSession, out newConnection)) { return; }
-            SessionId oldSession = player.SessionId;
-            IFrontEndSink oldSink = player.OutputSink;
-            bool replacing = oldSink != null && oldSession != newSession;
-            if (replacing)
-            {
-                _sessions.Remove(oldSession);
-                oldSink.Output(oldSession, OutputChannel.System, "You have been logged in from another location.", false);
-            }
-            player.ClearPromptHandler();
-            AttachPlayer(player, newConnection);
-            player.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
-            _sessions[newSession] = player;
-            if (replacing)
-            {
-                oldSink.Close(oldSession, string.Empty, true);
-                oldSink.SessionEnded(oldSession, SessionEndReason.TakenOver);
-            }
-
-            player.ReceiveMessage("Reconnecting to your existing session.");
-            player.DataReceivedHandler(null, "look");
+            OnlineSessions.TakeOverSession(player, newSession);
         }
 
-        /// <summary>
-        /// Attaches a player to an open session (game thread). The player's sink is the session's own sink behind the terminal conversion
-        /// that used to be done in the player (the player's selected terminal is read when each message is sent).
-        /// </summary>
+        /// <summary>Attaches a player to an open session (game thread); see PlayerSessions.AttachPlayer.</summary>
         public bool AttachPlayer(Player player, SessionId session)
         {
-            SessionConnection connection;
-            if (player == null || !_sessionRegistry.TryGet(session, out connection)) { return false; }
-            AttachPlayer(player, connection);
-            return true;
+            return OnlineSessions.AttachPlayer(player, session);
         }
 
-        private void AttachPlayer(Player player, SessionConnection connection)
-        {
-            player.Attach(connection.Id, connection, connection.RemoteKey);
-            connection.Player = player;
-        }
-
-        /// <summary>
-        /// Logs the session in (game thread). Returns the outcome; the retired and still-saving explanations are also
-        /// sent to the session's sink, as before.
-        /// </summary>
+        /// <summary>Logs the session in (game thread); see PlayerSessions.DoLogin.</summary>
         public LoginResult DoLogin(string userName, string password, SessionId session)
         {
-            if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password)) { return LoginResult.BadCredentials; }
-            SessionConnection client;
-            if (!_sessionRegistry.TryGet(session, out client)) { return LoginResult.BadCredentials; }
-
-            var foundPlayer = GetPlayerAccounts().Authenticate(userName, password);
-
-            if (foundPlayer != null && PlayerAccounts.IsRetired(foundPlayer))
-            {
-                // Only reached with the right password. A retired character cannot be played (specs/WEB_EDITING.md 15).
-                client.Send(PlayerAccounts.RetiredMessage);
-                return LoginResult.Retired;
-            }
-
-            if (foundPlayer != null && IsFinalSavePending(foundPlayer.Id))
-            {
-                // The previous session's logout save is still queued; logging in now could load stale data.
-                client.Send("Your previous session is still being saved, try again in a moment.");
-                return LoginResult.TryAgainLater;
-            }
-
-            if (foundPlayer != null && Players.Contains(foundPlayer))
-            {
-                // The account already has a live player: the new connection takes it over.
-                TakeOverSession(foundPlayer, session);
-                return LoginResult.AlreadyOnline;
-            }
-
-            if (foundPlayer != null)
-            {
-                AttachPlayer(foundPlayer, client);
-                foundPlayer.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
-                MoveToDefaultRoomIfLocationMissing(foundPlayer);
-                AddPlayer(foundPlayer);
-                return LoginResult.Success;
-            }
-            return LoginResult.BadCredentials;
+            return OnlineSessions.DoLogin(userName, password, session);
         }
 
         public const string LostLocationMessage = "While you were away the world shifted, and the place you remember is gone. The currents of the realm carry you back to where all journeys begin.";
 
-        // A character whose saved room no longer exists (deleted on the website while they were away) wakes up in the
-        // default room. Does nothing when the room exists, or when the default room does not exist either.
-        private void MoveToDefaultRoomIfLocationMissing(Player player)
-        {
-            if (player.CurrentLocation != null) { return; }
-            string startKey = _settings != null ? _settings.StartRoomKey : null;
-            if (string.IsNullOrWhiteSpace(startKey) || GetRoom(startKey) == null) { return; }
-            player.CurrentLocation = null;
-            player.CurrentLocationId = startKey;
-            player.ReceiveMessage(LostLocationMessage);
-        }
-
-        /// <summary>
-        /// Creates a character and logs the session in as it (game thread). A name that is not allowed and a failed
-        /// save are explained to the session's sink here; a taken name is only returned as NameTaken, for the front
-        /// end to word.
-        /// </summary>
+        /// <summary>Creates a character and logs the session in as it (game thread); see PlayerSessions.DoCreateUser.</summary>
         public LoginResult DoCreateUser(string userName, string password, SessionId session)
         {
-            if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password)) { return LoginResult.BadCredentials; }
-            SessionConnection connectingClient;
-            if (!_sessionRegistry.TryGet(session, out connectingClient)) { return LoginResult.BadCredentials; }
-
-            var accounts = GetPlayerAccounts();
-            userName = PlayerAccounts.Clean(userName);
-
-            string nameProblem = PlayerAccounts.ValidateName(userName);
-            if (nameProblem != null)
-            {
-                connectingClient.Send(nameProblem);
-                return LoginResult.BadCredentials;
-            }
-
-            if (accounts.FindByName(userName) == null)
-            {
-                Player newPlayer = _serviceProvider.GetService<Player>();
-
-                newPlayer.PlayerName = userName;
-                newPlayer.NameKey = PlayerAccounts.Normalize(userName);
-                newPlayer.ShortDescription = userName;
-                newPlayer.Password = password;
-                newPlayer.Race = "human";
-                newPlayer.CurrentLocationId = _settings.StartRoomKey;
-                newPlayer.SelectedTerm = "Default"; // Or just do the subnegotiation to get a value for this...
-                newPlayer.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
-                AttachPlayer(newPlayer, connectingClient);
-
-                // The unique index decides under concurrent creates: a duplicate-key error on save means the name is taken.
-                var saved = accounts.TrySave(newPlayer);
-                if (saved == PlayerSaveResult.NameTaken) { return LoginResult.NameTaken; }
-                if (saved != PlayerSaveResult.Saved)
-                {
-                    connectingClient.Send("Unable to create your character right now. Please try again later.\r\n");
-                    return LoginResult.TryAgainLater;
-                }
-
-                AddPlayer(newPlayer);
-                return LoginResult.Success;
-            }
-            return LoginResult.NameTaken;
+            return OnlineSessions.DoCreateUser(userName, password, session);
         }
 
         // Creates the unique NameKey index. Never throws:
         // a problem is logged and startup continues (without the index if it cannot be created).
         public void PreparePlayerAccounts()
         {
-            GetPlayerAccounts().Initialize();
-        }
-
-        private PlayerAccounts GetPlayerAccounts()
-        {
-            return new PlayerAccounts(_serviceProvider.GetService<IPlayerRepository>(), Console.WriteLine);
+            OnlineSessions.PreparePlayerAccounts();
         }
 
         // Puts the stored rooms that carry a heartbeat entry in the heartbeat index (D56), so they tick from the start rather
