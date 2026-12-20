@@ -399,17 +399,6 @@ namespace MUD.Core.GameObjects
             return Inventory.Remove(item) || WornItems.Remove(item) || HeldItems.RemoveAll(h => h != null && ReferenceEquals(h.Item, item)) > 0;
         }
 
-        public bool CanCarryMore(InventoryItem item)
-        {
-            return CarriedWeight + item.TotalWeight <= MaxCarriedWeight;
-        }
-
-        // The entry holding something in the given hand, or null (a two-handed item is in both).
-        public HeldItem HeldIn(Hand hand)
-        {
-            return HeldItems.FirstOrDefault(h => h != null && h.Occupies(hand));
-        }
-
         // The Holding, Wearing and Carrying lines (each omitted when empty), one per line; empty when the living has nothing.
         // Inventory and looking at a living show this same text.
         public string DescribeBelongings()

@@ -67,6 +67,12 @@ namespace MUD.Core.Commands
             commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} gets {1} from {2}.", commandIssuer.DisplayName, itemList, target.ShortDescription), new Living[] { commandIssuer });
         }
 
+        // The weight rule: what is carried (Living.CarriedWeight) plus the item's total weight must not pass Living.MaxCarriedWeight.
+        internal bool CanCarryMore(Living carrier, InventoryItem item)
+        {
+            return carrier.CarriedWeight + item.TotalWeight <= Living.MaxCarriedWeight;
+        }
+
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
             if (string.IsNullOrWhiteSpace((string)commandArgs[0]))
@@ -97,7 +103,7 @@ namespace MUD.Core.Commands
                     foreach (InventoryItem currentItem in allowed)
                     {
                         if (!commandIssuer.CurrentLocation.Items.Contains(currentItem)) { continue; }
-                        if (!commandIssuer.CanCarryMore(currentItem)) { tooHeavy.Add(currentItem); continue; }
+                        if (!CanCarryMore(commandIssuer, currentItem)) { tooHeavy.Add(currentItem); continue; }
                         commandIssuer.CurrentLocation.Items.Remove(currentItem);
                         commandIssuer.Inventory.Add(currentItem);
                         movedObjects.Add(currentItem);

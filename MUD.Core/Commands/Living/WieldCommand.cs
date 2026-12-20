@@ -33,7 +33,7 @@ namespace MUD.Core.Commands
             Grip grip;
             if (holdable.Hands >= 2)
             {
-                HeldItem inTheWay = holder.HeldIn(Hand.Right) ?? holder.HeldIn(Hand.Left);
+                HeldItem inTheWay = HeldIn(holder, Hand.Right) ?? HeldIn(holder, Hand.Left);
                 if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
                 grip = Grip.Both;
             }
@@ -41,14 +41,20 @@ namespace MUD.Core.Commands
             {
                 Hand other = holder.DominantHand == Hand.Right ? Hand.Left : Hand.Right;
                 // With no side named: the dominant hand if free, else the other if free; with both busy the refusal names the dominant hand's item.
-                Hand chosen = side ?? (holder.HeldIn(holder.DominantHand) != null && holder.HeldIn(other) == null ? other : holder.DominantHand);
-                HeldItem inTheWay = holder.HeldIn(chosen);
+                Hand chosen = side ?? (HeldIn(holder, holder.DominantHand) != null && HeldIn(holder, other) == null ? other : holder.DominantHand);
+                HeldItem inTheWay = HeldIn(holder, chosen);
                 if (inTheWay != null) { return EquipResult.HandBlocked(item, inTheWay.Item); }
                 grip = chosen == Hand.Right ? Grip.Right : Grip.Left;
             }
             holder.Inventory.Remove(item);
             holder.HeldItems.Add(new HeldItem(item, grip));
             return EquipResult.DoneHolding(item, grip);
+        }
+
+        // The entry holding something in the given hand, or null (a two-handed item is in both).
+        internal HeldItem HeldIn(Living holder, Hand hand)
+        {
+            return holder.HeldItems.FirstOrDefault(h => h != null && h.Occupies(hand));
         }
 
         public void DoCommand(Living commandIssuer, object[] commandArgs)
