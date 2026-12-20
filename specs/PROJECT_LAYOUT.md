@@ -102,6 +102,7 @@ Files directly in `MUD.Core/`: `World.cs` (the composition of the game and the `
 | `MUD.Core/Repositories/` | One class per stored entity, one file each (`<Entity>Repository.cs`), plus the in-core account helpers for players | Entities (their folders); Mongo plumbing (that is `MUD.Data`) | `RoomRepository`, `PlayerRepository`, `AreaRepository` |
 | `MUD.Core/Repositories/Interfaces/` | One `I<Entity>Repository` per repository; tests fake these | Implementations | `IRoomRepository`, `IAreaRepository` |
 | `MUD.Core/Usage/` | The Claude plan usage history: `UsageSample` (one log line), `UsageReport` (a range as the page needs it: buckets, min, max, current, age), `IUsageLog` and `FileUsageLog` (reads the log file the usage cron job appends to; the `AdminApi.Usage.cs` partial lives in `Administration/`) | Calling Claude or holding its login (core only reads the file) | `FileUsageLog`, `UsageReport`, `UsageSample` |
+| `MUD.Core/Startup/` | The world's named start-up steps in the order they run (`WorldStartup`, `StartupStep`) | Steps the admin host runs; anything that runs after the game loop starts | `WorldStartup`, `StartupStep` |
 | `MUD.Core/Sessions/` | Front-end sessions: the Session gRPC service, registries of front ends and sessions, connections, the prompt channel | Anything telnet specific (`MUD.Telnet`) | `SessionService`, `SessionRegistry`, `FrontEndRegistry` |
 
 ## 3. MUD.Data
