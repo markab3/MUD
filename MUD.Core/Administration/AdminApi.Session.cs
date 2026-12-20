@@ -61,7 +61,7 @@ namespace MUD.Core.Administration
                 return new WebAuthReply { Result = AuthResult.AuthRetired };
             }
             AdminSession session = _sessions.Issue(player.Id, player.NameKey);
-            return new WebAuthReply { Result = AuthResult.AuthOk, Token = session.Token, PlayerName = player.PlayerName, Role = ToContract(RoleOf(player)) };
+            return new WebAuthReply { Result = AuthResult.AuthOk, Token = session.Token, PlayerName = player.PlayerName, Role = RoleOf(player) };
         }
 
         /// <summary>Ends the session. Always succeeds, also for a token that is already gone.</summary>
@@ -75,7 +75,7 @@ namespace MUD.Core.Administration
         public SessionInfoReply GetSession(TokenRequest request)
         {
             Actor actor = Authorize(request.Token, AdminRole.Player);
-            return new SessionInfoReply { PlayerName = actor.Player.PlayerName, Role = ToContract(actor.Role) };
+            return new SessionInfoReply { PlayerName = actor.Player.PlayerName, Role = actor.Role };
         }
 
         /// <summary>The caller's own record (the player behind the token), read-only and without any credential.</summary>
@@ -86,7 +86,7 @@ namespace MUD.Core.Administration
             return new OwnPlayerReply
             {
                 Name = p.PlayerName ?? string.Empty,
-                Role = ToContract(actor.Role),
+                Role = actor.Role,
                 ShortDescription = p.ShortDescription ?? string.Empty,
                 LongDescription = p.LongDescription ?? string.Empty,
                 Race = p.Race ?? string.Empty,
@@ -131,11 +131,6 @@ namespace MUD.Core.Administration
             byte[] a = SHA256.HashData(Encoding.UTF8.GetBytes(expected ?? string.Empty));
             byte[] b = SHA256.HashData(Encoding.UTF8.GetBytes(supplied ?? string.Empty));
             return CryptographicOperations.FixedTimeEquals(a, b);
-        }
-
-        private static AdminRole ToContract(AdminRole role)
-        {
-            return role;
         }
     }
 }

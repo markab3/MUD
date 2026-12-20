@@ -63,18 +63,18 @@ namespace MUD.Core.Administration
 
         // One audit row per entry that was added, removed or changed (config or priority), matched by (hook, module, type). Old and new are the entry
         // as a small document with the config as JSON text. Rows follow the sent order, removals follow after.
-        private static List<AuditChange> BehaviorAuditRows(IReadOnlyList<BehaviorRef> stored, IReadOnlyList<BehaviorRef> wanted)
+        private static List<FieldChange> BehaviorAuditRows(IReadOnlyList<BehaviorRef> stored, IReadOnlyList<BehaviorRef> wanted)
         {
-            var rows = new List<AuditChange>();
+            var rows = new List<FieldChange>();
             var remaining = (stored ?? new List<BehaviorRef>()).Where(s => s != null).ToList();
             foreach (BehaviorRef entry in wanted)
             {
                 BehaviorRef before = remaining.FirstOrDefault(s => s.HasSameBinding(entry.Hook, entry.Module, entry.Type));
-                if (before == null) { rows.Add(new AuditChange("behaviors", BsonNull.Value, EntryDocument(entry))); continue; }
+                if (before == null) { rows.Add(new FieldChange("behaviors", BsonNull.Value, EntryDocument(entry))); continue; }
                 remaining.Remove(before);
-                if (!BehaviorValidator.SameEntry(before, entry)) { rows.Add(new AuditChange("behaviors", EntryDocument(before), EntryDocument(entry))); }
+                if (!BehaviorValidator.SameEntry(before, entry)) { rows.Add(new FieldChange("behaviors", EntryDocument(before), EntryDocument(entry))); }
             }
-            foreach (BehaviorRef gone in remaining) { rows.Add(new AuditChange("behaviors", EntryDocument(gone), BsonNull.Value)); }
+            foreach (BehaviorRef gone in remaining) { rows.Add(new FieldChange("behaviors", EntryDocument(gone), BsonNull.Value)); }
             return rows;
         }
 

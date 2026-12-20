@@ -126,9 +126,9 @@ namespace MUD.Core.Administration
                     case StartUpdateResult.RateLimited: early = UpdateReply(AdminResult.Refused, UpdateManager.RateLimitedMessage); return 0;
                 }
                 string head = Short(_branches == null ? string.Empty : _branches.CachedHeadCommit);
-                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<AuditChange>
+                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<FieldChange>
                 {
-                    new AuditChange("update", BsonNull.Value, UpdateManager.ComponentName(target) + " at " + (head.Length == 0 ? "unknown head" : head) + " on " + updates.Ref + " by " + actor.Player.PlayerName),
+                    new FieldChange("update", BsonNull.Value, UpdateManager.ComponentName(target) + " at " + (head.Length == 0 ? "unknown head" : head) + " on " + updates.Ref + " by " + actor.Player.PlayerName),
                 });
                 if (!TryAudit(rows))
                 {
@@ -166,9 +166,9 @@ namespace MUD.Core.Administration
                     case AbortResult.NothingToAbort: early = AbortReply(AdminResult.Refused, UpdateManager.NothingToAbortMessage); return 0;
                     case AbortResult.TooLate: early = AbortReply(AdminResult.Refused, UpdateManager.AbortTooLateMessage); return 0;
                 }
-                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<AuditChange>
+                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<FieldChange>
                 {
-                    new AuditChange("update-abort", BsonNull.Value, "restart cancelled by " + actor.Player.PlayerName),
+                    new FieldChange("update-abort", BsonNull.Value, "restart cancelled by " + actor.Player.PlayerName),
                 });
                 if (!TryAudit(rows)) { early = AbortReply(AdminResult.AuditFailed, null); return 0; }
                 entries = rows;
@@ -210,9 +210,9 @@ namespace MUD.Core.Administration
             {
                 actorName = actor.Player.PlayerName;
                 if (!updates.TryHold()) { early = BranchReply(AdminResult.Refused, BranchBusyMessage, updates); return 0; }
-                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<AuditChange>
+                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<FieldChange>
                 {
-                    new AuditChange("branch", old, branch),
+                    new FieldChange("branch", old, branch),
                 });
                 if (!TryAudit(rows)) { updates.Release(); early = BranchReply(AdminResult.AuditFailed, null, updates); return 0; }
                 entries = rows;

@@ -91,11 +91,11 @@ namespace MUD.Core.Administration
             if (create && stored != null) { return NpcTemplateReply(AdminResult.AlreadyExists, NpcTemplateAlreadyExistsMessage); }
             if (!create && stored == null) { return NpcTemplateReply(AdminResult.NotFound, NpcTemplateNotFoundMessage); }
 
-            var rows = new List<AuditChange>();
+            var rows = new List<FieldChange>();
             if (create)
             {
                 entry.Version = 1;
-                rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
+                rows.Add(new FieldChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
             }
             else
             {
@@ -106,11 +106,11 @@ namespace MUD.Core.Administration
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
-                    if (!old.Equals(now)) { rows.Add(new AuditChange(field, old, now)); }
+                    if (!old.Equals(now)) { rows.Add(new FieldChange(field, old, now)); }
                 }
                 if (rows.Count == 0) { return NpcTemplateReply(AdminResult.NoChange, NpcTemplateNothingChangedMessage, null, stored); }
                 entry.Version = stored.Version + 1;
-                rows.Add(new AuditChange("version", stored.Version, entry.Version));
+                rows.Add(new FieldChange("version", stored.Version, entry.Version));
             }
 
             List<AuditRecord> entries = BuildEntries(actor, NpcTemplateEntity, entry.Id, entry.Id, rows);
@@ -218,7 +218,7 @@ namespace MUD.Core.Administration
             if (stored == null) { return NpcTemplateReply(AdminResult.NotFound, NpcTemplateNotFoundMessage); }
             // Delete protection by references: nothing references an NPC template yet (no room, spawn or NPC class uses one), so there is none.
 
-            List<AuditRecord> entries = BuildEntries(actor, NpcTemplateEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, NpcTemplateEntity, id, id, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return NpcTemplateReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

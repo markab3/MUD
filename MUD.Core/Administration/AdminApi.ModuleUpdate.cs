@@ -84,9 +84,9 @@ namespace MUD.Core.Administration
                     case StartUpdateResult.AlreadyRunning: early = UpdateReply(AdminResult.Refused, UpdateManager.AlreadyRunningMessage); return 0;
                     case StartUpdateResult.RateLimited: early = UpdateReply(AdminResult.Refused, UpdateManager.RateLimitedMessage); return 0;
                 }
-                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<AuditChange>
+                List<AuditRecord> rows = BuildEntries(actor, "deployment", "update", "update", new List<FieldChange>
                 {
-                    new AuditChange("update", BsonNull.Value, component + " at " + head + " on " + updates.Ref + " by " + actor.Player.PlayerName),
+                    new FieldChange("update", BsonNull.Value, component + " at " + head + " on " + updates.Ref + " by " + actor.Player.PlayerName),
                 });
                 if (!TryAudit(rows))
                 {

@@ -203,14 +203,14 @@ namespace MUD.Core.Administration
             if (prepare != null) { prepare(entity, stored); }
 
             BsonDocument after = entity.ToDefinitionDocument();
-            var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, after)); }
+            var rows = new List<FieldChange>();
+            if (create) { rows.Add(new FieldChange("*create*", BsonNull.Value, after)); }
             else
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 foreach (BsonElement element in after.Elements.Where(e => e.Name != "_id"))
                 {
-                    if (!before[element.Name].Equals(element.Value)) { rows.Add(new AuditChange(element.Name, before[element.Name], element.Value)); }
+                    if (!before[element.Name].Equals(element.Value)) { rows.Add(new FieldChange(element.Name, before[element.Name], element.Value)); }
                 }
                 if (rows.Count == 0) { return LibraryReply(AdminResult.NoChange, LibraryNothingChangedMessage, null, CurrentVersion(), r => reply(r, stored)); }
             }
@@ -247,7 +247,7 @@ namespace MUD.Core.Administration
             catch (Exception ex) when (ex is not OutOfMemoryException) { return LibraryFailed("read", kind, id, ex); }
             if (stored == null) { return LibraryReply(AdminResult.NotFound, LibraryNotFoundMessage); }
 
-            List<AuditRecord> entries = BuildEntries(actor, kind.Entity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, kind.Entity, id, id, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return LibraryReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

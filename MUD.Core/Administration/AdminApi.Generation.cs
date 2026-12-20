@@ -61,7 +61,7 @@ namespace MUD.Core.Administration
                 var service = new GenerationService(new RoomRepositoryImportStore(_rooms), () => { _libraryCache.Refresh(); return _libraryCache; }, MapSource(),
                     entries =>
                     {
-                        List<AuditRecord> records = entries.SelectMany(e => BuildEntries(actor, "room", e.Key, e.Key, new List<AuditChange> { new AuditChange(e.Field, BsonNull.Value, e.Summary) })).ToList();
+                        List<AuditRecord> records = entries.SelectMany(e => BuildEntries(actor, "room", e.Key, e.Key, new List<FieldChange> { new FieldChange(e.Field, BsonNull.Value, e.Summary) })).ToList();
                         if (!TryAudit(records)) { return null; }
                         return applied => Finish(records, applied);
                     });

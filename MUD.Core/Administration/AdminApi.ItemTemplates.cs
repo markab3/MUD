@@ -140,11 +140,11 @@ namespace MUD.Core.Administration
                 entry.Behaviors = entry.Behaviors.Select(n => stored.Behaviors.FirstOrDefault(s => s != null && BehaviorValidator.SameEntry(s, n)) ?? n).ToList();
             }
 
-            var rows = new List<AuditChange>();
+            var rows = new List<FieldChange>();
             if (create)
             {
                 entry.Version = 1;
-                rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
+                rows.Add(new FieldChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
             }
             else
             {
@@ -154,16 +154,16 @@ namespace MUD.Core.Administration
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
-                    if (!old.Equals(now)) { rows.Add(new AuditChange(field, old, now)); }
+                    if (!old.Equals(now)) { rows.Add(new FieldChange(field, old, now)); }
                 }
                 // Behaviors: one row per entry added, removed or changed (a pure reorder is stored but has no row of its own).
-                List<AuditChange> behaviorRows = BehaviorAuditRows(stored.Behaviors, entry.Behaviors);
+                List<FieldChange> behaviorRows = BehaviorAuditRows(stored.Behaviors, entry.Behaviors);
                 rows.AddRange(behaviorRows);
                 bool reordered = behaviorRows.Count == 0 && !before.GetValue("behaviors", BsonNull.Value).Equals(after.GetValue("behaviors", BsonNull.Value));
                 if (rows.Count == 0 && !reordered) { return WithWarnings(ItemTemplateReply(AdminResult.NoChange, ItemTemplateNothingChangedMessage, null, stored), warnings); }
-                if (reordered) { rows.Add(new AuditChange("behaviors", before.GetValue("behaviors", BsonNull.Value), after.GetValue("behaviors", BsonNull.Value))); }
+                if (reordered) { rows.Add(new FieldChange("behaviors", before.GetValue("behaviors", BsonNull.Value), after.GetValue("behaviors", BsonNull.Value))); }
                 entry.Version = stored.Version + 1;
-                rows.Add(new AuditChange("version", stored.Version, entry.Version));
+                rows.Add(new FieldChange("version", stored.Version, entry.Version));
             }
 
             List<AuditRecord> entries = BuildEntries(actor, ItemTemplateEntity, entry.Id, entry.Id, rows);
@@ -315,7 +315,7 @@ namespace MUD.Core.Administration
             catch (AdminCallException) { return ItemTemplateReply(AdminResult.Failed, ItemTemplateWriteFailedMessage); }
             if (references.Count > 0) { return ItemTemplateReply(AdminResult.Refused, ItemTemplateReferencedMessage(references.Count)); }
 
-            List<AuditRecord> entries = BuildEntries(actor, ItemTemplateEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, ItemTemplateEntity, id, id, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return ItemTemplateReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

@@ -91,30 +91,28 @@ namespace MUD.Core.Administration
 
             int? x = Optional(request.HasX, request.X), y = Optional(request.HasY, request.Y), z = Optional(request.HasZ, request.Z);
             var set = new BsonDocument();
-            var rows = new List<AuditChange>();
-            DiffText(rows, set, "ShortDescription", live.ShortDescription, checkedRoom.Short);
-            DiffText(rows, set, "LongDescription", live.LongDescription, checkedRoom.Long);
+            var rows = new List<FieldChange>();
+            FieldChange.Text("ShortDescription", live.ShortDescription, checkedRoom.Short)?.Apply(rows, set);
+            FieldChange.Text("LongDescription", live.LongDescription, checkedRoom.Long)?.Apply(rows, set);
             // The sun and night fields change only when the request sent them.
-            if (checkedRoom.NightDescription != null) { DiffOptionalText(rows, set, "NightDescription", live.NightDescription, checkedRoom.NightDescription); }
-            if (checkedRoom.SunsetMessage != null) { DiffOptionalText(rows, set, "SunsetMessage", live.SunsetMessage, checkedRoom.SunsetMessage); }
-            if (checkedRoom.SunriseMessage != null) { DiffOptionalText(rows, set, "SunriseMessage", live.SunriseMessage, checkedRoom.SunriseMessage); }
+            if (checkedRoom.NightDescription != null) { FieldChange.OptionalText("NightDescription", live.NightDescription, checkedRoom.NightDescription)?.Apply(rows, set); }
+            if (checkedRoom.SunsetMessage != null) { FieldChange.OptionalText("SunsetMessage", live.SunsetMessage, checkedRoom.SunsetMessage)?.Apply(rows, set); }
+            if (checkedRoom.SunriseMessage != null) { FieldChange.OptionalText("SunriseMessage", live.SunriseMessage, checkedRoom.SunriseMessage)?.Apply(rows, set); }
             if (checkedRoom.Light.HasValue && checkedRoom.Light.Value != live.Light)
             {
-                set["Light"] = (int)checkedRoom.Light.Value;
-                rows.Add(new AuditChange("Light", (int)live.Light, (int)checkedRoom.Light.Value));
+                new FieldChange("Light", (int)live.Light, (int)checkedRoom.Light.Value).Apply(rows, set);
             }
             if (request.HasOutside && request.Outside != live.Outside)
             {
-                set["Outside"] = request.Outside;
-                rows.Add(new AuditChange("Outside", live.Outside, request.Outside));
+                new FieldChange("Outside", live.Outside, request.Outside).Apply(rows, set);
             }
-            DiffText(rows, set, "Area", live.Area ?? string.Empty, checkedRoom.Area);
-            DiffNumber(rows, set, "X", live.X, x);
-            DiffNumber(rows, set, "Y", live.Y, y);
-            DiffNumber(rows, set, "Z", live.Z, z);
+            FieldChange.Text("Area", live.Area ?? string.Empty, checkedRoom.Area)?.Apply(rows, set);
+            FieldChange.Number("X", live.X, x)?.Apply(rows, set);
+            FieldChange.Number("Y", live.Y, y)?.Apply(rows, set);
+            FieldChange.Number("Z", live.Z, z)?.Apply(rows, set);
             BsonArray oldExits = ExitsToBson(live.Exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId }));
             BsonArray newExits = ExitsToBson(checkedRoom.Exits);
-            if (!oldExits.Equals(newExits)) { set["Exits"] = newExits; rows.Add(new AuditChange("Exits", oldExits, newExits)); }
+            if (!oldExits.Equals(newExits)) { new FieldChange("Exits", oldExits, newExits).Apply(rows, set); }
             bool featuresChanged = false;
             if (newFeatures != null)
             {
@@ -123,8 +121,7 @@ namespace MUD.Core.Administration
                 if (!oldFeatures.Equals(newFeaturesBson))
                 {
                     featuresChanged = true;
-                    set["Features"] = MergedFeatureDocuments(live, newFeatures);
-                    rows.Add(new AuditChange("Features", oldFeatures, newFeaturesBson));
+                    new FieldChange("Features", oldFeatures, newFeaturesBson, MergedFeatureDocuments(live, newFeatures)).Apply(rows, set);
                 }
             }
             bool behaviorsChanged = false;
@@ -133,7 +130,7 @@ namespace MUD.Core.Administration
                 // An entry sent back as stored keeps the stored object (its schema version stays).
                 List<MUD.Core.Behaviors.BehaviorRef> stored = live.Behaviors.Where(b => b != null).ToList();
                 newBehaviors = newBehaviors.Select(n => stored.FirstOrDefault(s => MUD.Core.Behaviors.Catalogue.BehaviorValidator.SameEntry(s, n)) ?? n).ToList();
-                List<AuditChange> behaviorRows = BehaviorAuditRows(stored, newBehaviors);
+                List<FieldChange> behaviorRows = BehaviorAuditRows(stored, newBehaviors);
                 if (behaviorRows.Count > 0 || stored.Count != newBehaviors.Count)
                 {
                     behaviorsChanged = true;
@@ -241,15 +238,15 @@ namespace MUD.Core.Administration
                 Z = z,
                 Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList()
             };
-            var rows = new List<AuditChange>
+            var rows = new List<FieldChange>
             {
-                new AuditChange("ShortDescription", BsonNull.Value, checkedRoom.Short),
-                new AuditChange("LongDescription", BsonNull.Value, checkedRoom.Long),
-                new AuditChange("Area", BsonNull.Value, checkedRoom.Area),
-                new AuditChange("X", BsonNull.Value, ToBson(x)),
-                new AuditChange("Y", BsonNull.Value, ToBson(y)),
-                new AuditChange("Z", BsonNull.Value, ToBson(z)),
-                new AuditChange("Exits", BsonNull.Value, ExitsToBson(checkedRoom.Exits)),
+                new FieldChange("ShortDescription", BsonNull.Value, checkedRoom.Short),
+                new FieldChange("LongDescription", BsonNull.Value, checkedRoom.Long),
+                new FieldChange("Area", BsonNull.Value, checkedRoom.Area),
+                new FieldChange("X", BsonNull.Value, ToBson(x)),
+                new FieldChange("Y", BsonNull.Value, ToBson(y)),
+                new FieldChange("Z", BsonNull.Value, ToBson(z)),
+                new FieldChange("Exits", BsonNull.Value, ExitsToBson(checkedRoom.Exits)),
             };
             List<AuditRecord> entries = BuildEntries(actor, "room", key, key, rows);
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed); }
@@ -322,22 +319,22 @@ namespace MUD.Core.Administration
             Func<IEnumerable<Exit>, BsonArray> asBson = exits => ExitsToBson(exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId }));
 
             var entries = new List<AuditRecord>();
-            entries.AddRange(BuildEntries(actor, "room", key, key, new List<AuditChange>
+            entries.AddRange(BuildEntries(actor, "room", key, key, new List<FieldChange>
             {
-                new AuditChange("Key", key, newKey),
-                new AuditChange("Area", old.Area ?? string.Empty, area),
+                new FieldChange("Key", key, newKey),
+                new FieldChange("Area", old.Area ?? string.Empty, area),
             }));
             var movedExits = repoint(old.Exits);
             if (old.Exits.Any(e => e.DestinationId == key))
             {
-                entries.AddRange(BuildEntries(actor, "room", key, key, new List<AuditChange> { new AuditChange("Exits", asBson(old.Exits), asBson(movedExits)) }));
+                entries.AddRange(BuildEntries(actor, "room", key, key, new List<FieldChange> { new FieldChange("Exits", asBson(old.Exits), asBson(movedExits)) }));
             }
             var newExitsByRoom = new Dictionary<string, List<Exit>>(StringComparer.Ordinal);
             foreach (Room other in referencing)
             {
                 List<Exit> updated = repoint(other.Exits);
                 newExitsByRoom[other.Id] = updated;
-                entries.AddRange(BuildEntries(actor, "room", other.Id, other.Id, new List<AuditChange> { new AuditChange("Exits", asBson(other.Exits), asBson(updated)) }));
+                entries.AddRange(BuildEntries(actor, "room", other.Id, other.Id, new List<FieldChange> { new FieldChange("Exits", asBson(other.Exits), asBson(updated)) }));
             }
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed, RoomFrom(old)); }
 
@@ -441,24 +438,24 @@ namespace MUD.Core.Administration
             List<Room> referencing = _rooms.IdsWithExitTo(key).Where(id => id != key).Select(id => _rooms.Get(id)).Where(r => r != null).ToList();
 
             var entries = new List<AuditRecord>();
-            entries.AddRange(BuildEntries(actor, "room", key, key, new List<AuditChange>
+            entries.AddRange(BuildEntries(actor, "room", key, key, new List<FieldChange>
             {
-                new AuditChange("ShortDescription", dead.ShortDescription ?? string.Empty, BsonNull.Value),
-                new AuditChange("LongDescription", dead.LongDescription ?? string.Empty, BsonNull.Value),
-                new AuditChange("Area", dead.Area ?? string.Empty, BsonNull.Value),
-                new AuditChange("X", ToBson(dead.X), BsonNull.Value),
-                new AuditChange("Y", ToBson(dead.Y), BsonNull.Value),
-                new AuditChange("Z", ToBson(dead.Z), BsonNull.Value),
-                new AuditChange("Exits", ExitsToBson(dead.Exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId })), BsonNull.Value),
+                new FieldChange("ShortDescription", dead.ShortDescription ?? string.Empty, BsonNull.Value),
+                new FieldChange("LongDescription", dead.LongDescription ?? string.Empty, BsonNull.Value),
+                new FieldChange("Area", dead.Area ?? string.Empty, BsonNull.Value),
+                new FieldChange("X", ToBson(dead.X), BsonNull.Value),
+                new FieldChange("Y", ToBson(dead.Y), BsonNull.Value),
+                new FieldChange("Z", ToBson(dead.Z), BsonNull.Value),
+                new FieldChange("Exits", ExitsToBson(dead.Exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId })), BsonNull.Value),
             }));
             var keptByRoom = new Dictionary<string, List<Exit>>(StringComparer.Ordinal);
             foreach (Room other in referencing)
             {
                 List<Exit> kept = other.Exits.Where(e => e.DestinationId != key).ToList();
                 keptByRoom[other.Id] = kept;
-                entries.AddRange(BuildEntries(actor, "room", other.Id, other.Id, new List<AuditChange>
+                entries.AddRange(BuildEntries(actor, "room", other.Id, other.Id, new List<FieldChange>
                 {
-                    new AuditChange("Exits", ExitsToBson(other.Exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId })), ExitsToBson(kept.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId }))),
+                    new FieldChange("Exits", ExitsToBson(other.Exits.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId })), ExitsToBson(kept.Select(e => new RoomExit { Name = e.Name, To = e.DestinationId }))),
                 }));
             }
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed, RoomFrom(dead)); }

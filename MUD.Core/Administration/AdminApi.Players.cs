@@ -130,35 +130,34 @@ namespace MUD.Core.Administration
             }
 
             var set = new BsonDocument();
-            var rows = new List<AuditChange>();
-            DiffOptionalText(rows, set, PlayerFields.ShortDescription, target.ShortDescription, checkedPlayer.Short);
-            DiffOptionalText(rows, set, PlayerFields.LongDescription, target.LongDescription, checkedPlayer.Long);
-            DiffOptionalText(rows, set, PlayerFields.Race, target.Race, checkedPlayer.Race);
-            DiffOptionalText(rows, set, PlayerFields.Gender, target.Gender, checkedPlayer.Gender);
-            DiffOptionalText(rows, set, PlayerFields.Class, target.Class, checkedPlayer.Class);
-            DiffOptionalText(rows, set, PlayerFields.Guild, target.Guild, checkedPlayer.Guild);
+            var rows = new List<FieldChange>();
+            FieldChange.OptionalText(PlayerFields.ShortDescription, target.ShortDescription, checkedPlayer.Short)?.Apply(rows, set);
+            FieldChange.OptionalText(PlayerFields.LongDescription, target.LongDescription, checkedPlayer.Long)?.Apply(rows, set);
+            FieldChange.OptionalText(PlayerFields.Race, target.Race, checkedPlayer.Race)?.Apply(rows, set);
+            FieldChange.OptionalText(PlayerFields.Gender, target.Gender, checkedPlayer.Gender)?.Apply(rows, set);
+            FieldChange.OptionalText(PlayerFields.Class, target.Class, checkedPlayer.Class)?.Apply(rows, set);
+            FieldChange.OptionalText(PlayerFields.Guild, target.Guild, checkedPlayer.Guild)?.Apply(rows, set);
             bool textChanged = rows.Count > 0;
             bool knownChanged = !target.KnownCommands.SequenceEqual(requestedWords);
             if (knownChanged)
             {
-                set[PlayerFields.KnownCommands] = new BsonArray(requestedWords);
-                rows.Add(new AuditChange(PlayerFields.KnownCommands, new BsonArray(target.KnownCommands), new BsonArray(requestedWords)));
+                new FieldChange(PlayerFields.KnownCommands, new BsonArray(target.KnownCommands), new BsonArray(requestedWords)).Apply(rows, set);
             }
             // One audit row per skill that is added (old value absent, new "added, level N") or whose level differs (old level, new level).
             // The document written is the whole `skills` document the player will have, in the shape Living.StoredSkills stores.
             var newSkills = SkillLevels.FromStored(target.StoredSkills);
-            var skillRows = new List<AuditChange>();
+            var skillRows = new List<FieldChange>();
             foreach (Skill skill in Skill.All)
             {
                 int level;
                 if (!requestedSkills.TryGetValue(skill, out level)) { continue; }
                 if (!target.Skills.Has(skill))
                 {
-                    skillRows.Add(new AuditChange("skills." + skill.Key, BsonNull.Value, "added, level " + level.ToString(CultureInfo.InvariantCulture)));
+                    skillRows.Add(new FieldChange("skills." + skill.Key, BsonNull.Value, "added, level " + level.ToString(CultureInfo.InvariantCulture)));
                 }
                 else if (target.Skills.Get(skill) != level)
                 {
-                    skillRows.Add(new AuditChange("skills." + skill.Key, target.Skills.Get(skill), level));
+                    skillRows.Add(new FieldChange("skills." + skill.Key, target.Skills.Get(skill), level));
                 }
                 else { continue; }
                 newSkills.Set(skill, level);
@@ -170,15 +169,14 @@ namespace MUD.Core.Administration
             }
             if (retiredChange.HasValue)
             {
-                set[PlayerFields.Retired] = retiredChange.Value;
-                rows.Add(new AuditChange(PlayerFields.Retired, target.Retired, retiredChange.Value));
+                new FieldChange(PlayerFields.Retired, target.Retired, retiredChange.Value).Apply(rows, set);
             }
             Roles newRoles = null;
             if (roleChange.HasValue)
             {
                 newRoles = new Roles { Creator = roleChange.Value >= AdminRole.Creator, Admin = roleChange.Value == AdminRole.Admin, CurrentDirectory = target.Roles.CurrentDirectory };
                 set[PlayerFields.Roles] = newRoles.ToBsonDocument();
-                rows.Add(new AuditChange("Role", targetRole.ToString(), roleChange.Value.ToString()));
+                rows.Add(new FieldChange("Role", targetRole.ToString(), roleChange.Value.ToString()));
             }
             if (rows.Count == 0) { return new UpdatePlayerReply { Result = AdminResult.NoChange, Player = current }; }
 
