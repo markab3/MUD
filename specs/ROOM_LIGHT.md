@@ -26,7 +26,7 @@ is 20 at night, which is too dark.
 
 ## 3. Seeing (`Room.Examine`)
 
-`Room.Examine(examiner)` is the one place that decides. The look command, the room shown on entering or moving (`Living.CommitMove`) and the room shown
+`Room.Examine(examiner)` is the one place that decides. The look command, the room shown on entering or moving (`Move.Commit`) and the room shown
 to an admin who teleports a player all call it, so none has its own copy. With effective light below `Room.TooDarkBelow` (30) it returns exactly
 `It is too dark here and you are unable to see anything.`; above `Room.TooBrightAbove` (210) it returns `It is too bright here and you are unable to see
 anything.` (text CHOSEN by the card). So 29 and 211 are hidden, 30 and 210 are seen.

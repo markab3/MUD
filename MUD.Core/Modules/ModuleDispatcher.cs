@@ -333,7 +333,7 @@ namespace MUD.Core.Modules
             var entry = new MUD.Core.Behaviors.BehaviorRef(BehaviorHooks.CommandEntered, command.Module, CommandTypePrefix + command.Name);
             var handler = new CommandHandler(this, command);
 
-            actor.RunBefore(onComplete => _events.BeginBeforeFor(EventNames.CommandEntered, parties, payload, asking, entry, BehaviorHooks.CommandEntered, handler, onComplete), outcome =>
+            actor.Parking.Run(onComplete => _events.BeginBeforeFor(EventNames.CommandEntered, parties, payload, asking, entry, BehaviorHooks.CommandEntered, handler, onComplete), outcome =>
             {
                 switch (outcome.Result)
                 {

@@ -303,7 +303,7 @@ namespace MUD.Tests
                 {
                     queue.AddCommand(new CommandExecution(thief, "hide", thief.ResolveCommand("hide")));
                     Assert.True(thief.IsParked);
-                    Assert.Equal(1, thief.CancelWaitingChains());
+                    Assert.Equal(1, thief.Parking.Cancel());
                     return 0;
                 });
 

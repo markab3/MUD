@@ -41,7 +41,7 @@ namespace MUD.Core.Commands
                 }
                 if (candidates.Count == 0) { return; }
                 string requested = (string)commandArgs[0];
-                commandIssuer.MoveItemsThrough(BehaviorHooks.ItemDrop, "drop", candidates, allowed =>
+                new ItemMove(commandIssuer, BehaviorHooks.ItemDrop, "drop", candidates, allowed =>
                 {
                     // Only move items that were actually removed from the inventory.
                     var movedObjects = new List<GameObject>();
@@ -69,7 +69,7 @@ namespace MUD.Core.Commands
                         commandIssuer.ReceiveMessage(string.Format("You don't have any {0} to drop.", requested));
                     }
                     return movedObjects;
-                });
+                }).Run();
             }
             else
             {

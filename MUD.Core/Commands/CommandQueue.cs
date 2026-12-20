@@ -36,7 +36,7 @@ namespace MUD.Core.Commands
                 Clear(issuer);
                 // Also ends a Before chain this living is parked on, unless its commit has begun (D62): the commit is one
                 // synchronous step on the game thread, so a stop that arrives here is always before it.
-                issuer.CancelWaitingChains();
+                issuer.Parking.Cancel();
                 return;
             }
 
