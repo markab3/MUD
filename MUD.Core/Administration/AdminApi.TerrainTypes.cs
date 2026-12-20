@@ -87,13 +87,13 @@ namespace MUD.Core.Administration
             if (!create && stored == null) { return TerrainTypeReply(AdminResult.NotFound, TerrainTypeNotFoundMessage); }
 
             var entry = new TerrainType { Id = id, Name = name, Description = description };
-            var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
+            var rows = new List<FieldChange>();
+            if (create) { rows.Add(new FieldChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
             else
             {
                 // Only the name and the description can change; the id (and so the area) is the key.
-                if (!string.Equals(stored.Name, name, StringComparison.Ordinal)) { rows.Add(new AuditChange("name", stored.Name ?? string.Empty, name)); }
-                if (!string.Equals(stored.Description ?? string.Empty, description, StringComparison.Ordinal)) { rows.Add(new AuditChange("description", stored.Description ?? string.Empty, description)); }
+                if (!string.Equals(stored.Name, name, StringComparison.Ordinal)) { rows.Add(new FieldChange("name", stored.Name ?? string.Empty, name)); }
+                if (!string.Equals(stored.Description ?? string.Empty, description, StringComparison.Ordinal)) { rows.Add(new FieldChange("description", stored.Description ?? string.Empty, description)); }
                 if (rows.Count == 0) { return TerrainTypeReply(AdminResult.NoChange, TerrainTypeNothingChangedMessage, null, stored); }
             }
 
@@ -159,7 +159,7 @@ namespace MUD.Core.Administration
             if (stored == null) { return TerrainTypeReply(AdminResult.NotFound, TerrainTypeNotFoundMessage); }
             if (use.Any) { return TerrainTypeReply(AdminResult.Refused, TerrainTypeInUseMessage(use.Fragments, use.Features, use.Phrases, use.AsNeighbor), null, stored); }
 
-            List<AuditRecord> entries = BuildEntries(actor, TerrainTypeEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, TerrainTypeEntity, id, id, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return TerrainTypeReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

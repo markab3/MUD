@@ -91,9 +91,9 @@ namespace MUD.Core.Administration
                     if (status.State == ModuleState.Stopping) { return ModuleReply(AdminResult.NoChange, ModuleAlreadyStoppingMessage, status); }
                 }
 
-                List<AuditRecord> entries = BuildEntries(actor, "module", status.Name, status.Name, new List<AuditChange>
+                List<AuditRecord> entries = BuildEntries(actor, "module", status.Name, status.Name, new List<FieldChange>
                 {
-                    new AuditChange("Action", BsonNull.Value, action),
+                    new FieldChange("Action", BsonNull.Value, action),
                 });
                 if (!TryAudit(entries)) { return ModuleReply(AdminResult.AuditFailed, null, status); }
 
@@ -132,9 +132,9 @@ namespace MUD.Core.Administration
             {
                 return Mutate(request.Token, AdminRole.Admin, actor =>
                 {
-                    List<AuditRecord> entries = BuildEntries(actor, "module", status.Name, status.Name, new List<AuditChange>
+                    List<AuditRecord> entries = BuildEntries(actor, "module", status.Name, status.Name, new List<FieldChange>
                     {
-                        new AuditChange("handover", plan.OldVersion ?? string.Empty, plan.NewVersion ?? string.Empty),
+                        new FieldChange("handover", plan.OldVersion ?? string.Empty, plan.NewVersion ?? string.Empty),
                     });
                     if (!TryAudit(entries)) { _modules.CancelHandOver(status.Name); return ModuleReply(AdminResult.AuditFailed, null, status); }
                     string answer = _modules.BeginHandOver(status.Name);

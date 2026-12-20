@@ -117,13 +117,13 @@ namespace MUD.Core.Administration
             if (!create && stored == null) { return AreaReply(AdminResult.NotFound, AreaNotFoundMessage); }
 
             var entry = new Area { Id = id, Name = name, Description = description };
-            var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
+            var rows = new List<FieldChange>();
+            if (create) { rows.Add(new FieldChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
             else
             {
                 // Only the name and the description can change; the id is the key.
-                if (!string.Equals(stored.Name, name, StringComparison.Ordinal)) { rows.Add(new AuditChange("name", stored.Name ?? string.Empty, name)); }
-                if (!string.Equals(stored.Description ?? string.Empty, description, StringComparison.Ordinal)) { rows.Add(new AuditChange("description", stored.Description ?? string.Empty, description)); }
+                if (!string.Equals(stored.Name, name, StringComparison.Ordinal)) { rows.Add(new FieldChange("name", stored.Name ?? string.Empty, name)); }
+                if (!string.Equals(stored.Description ?? string.Empty, description, StringComparison.Ordinal)) { rows.Add(new FieldChange("description", stored.Description ?? string.Empty, description)); }
                 if (rows.Count == 0) { return AreaReply(AdminResult.NoChange, AreaNothingChangedMessage, null, stored); }
             }
 
@@ -166,7 +166,7 @@ namespace MUD.Core.Administration
                 return AreaReply(AdminResult.Refused, AreaInUseMessage(roomCount, terrainTypeCount, npcTemplateCount), null, stored);
             }
 
-            List<AuditRecord> entries = BuildEntries(actor, AreaEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, AreaEntity, id, id, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return AreaReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

@@ -172,13 +172,13 @@ namespace MUD.Core.Administration
             catch (Exception ex) when (ex is not OutOfMemoryException) { return SeedMapFailed("read", name, ex); }
 
             var entry = new SeedMap { Id = name, Area = prefix, Yaml = yaml, Version = create ? 1 : stored.Version + 1, Source = SeedMap.SourceWeb };
-            var rows = new List<AuditChange>();
-            if (create) { rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
+            var rows = new List<FieldChange>();
+            if (create) { rows.Add(new FieldChange("*create*", BsonNull.Value, entry.ToDefinitionDocument())); }
             else
             {
                 // The whole old and new text, so an edit can be undone from the audit trail.
-                rows.Add(new AuditChange("yaml", stored.Yaml ?? string.Empty, yaml));
-                rows.Add(new AuditChange("version", stored.Version, entry.Version));
+                rows.Add(new FieldChange("yaml", stored.Yaml ?? string.Empty, yaml));
+                rows.Add(new FieldChange("version", stored.Version, entry.Version));
             }
 
             List<AuditRecord> entries = BuildEntries(actor, SeedMapEntity, name, name, rows);
@@ -212,7 +212,7 @@ namespace MUD.Core.Administration
             if (generated == null) { return SeedMapReply(AdminResult.Refused, "The generated rooms of this seed map could not be counted. Nothing was changed.", null, stored); }
             if (generated.Count > 0) { return SeedMapReply(AdminResult.Refused, SeedMapInUseMessage(generated.Count), null, stored); }
 
-            List<AuditRecord> entries = BuildEntries(actor, SeedMapEntity, name, name, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, SeedMapEntity, name, name, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return SeedMapReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

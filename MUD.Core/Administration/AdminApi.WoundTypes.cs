@@ -85,11 +85,11 @@ namespace MUD.Core.Administration
                 if (!exists) { return WoundTypeReply(AdminResult.Invalid, null, new[] { AdminPlayerValidator.Error("PerHeartbeat", "The wound added each heartbeat must be another wound type of the library.") }); }
             }
 
-            var rows = new List<AuditChange>();
+            var rows = new List<FieldChange>();
             if (create)
             {
                 entry.Version = 1;
-                rows.Add(new AuditChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
+                rows.Add(new FieldChange("*create*", BsonNull.Value, entry.ToDefinitionDocument()));
             }
             else
             {
@@ -99,11 +99,11 @@ namespace MUD.Core.Administration
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
-                    if (!old.Equals(now)) { rows.Add(new AuditChange(field, old, now)); }
+                    if (!old.Equals(now)) { rows.Add(new FieldChange(field, old, now)); }
                 }
                 if (rows.Count == 0) { return WoundTypeReply(AdminResult.NoChange, WoundTypeNothingChangedMessage, null, stored); }
                 entry.Version = stored.Version + 1;
-                rows.Add(new AuditChange("version", stored.Version, entry.Version));
+                rows.Add(new FieldChange("version", stored.Version, entry.Version));
             }
 
             List<AuditRecord> entries = BuildEntries(actor, WoundTypeEntity, entry.Id, entry.Id, rows);
@@ -137,7 +137,7 @@ namespace MUD.Core.Administration
             if (stored == null) { return WoundTypeReply(AdminResult.NotFound, WoundTypeNotFoundMessage); }
             if (users.Count > 0) { return WoundTypeReply(AdminResult.Refused, WoundTypeInUseMessage(users), null, stored); }
 
-            List<AuditRecord> entries = BuildEntries(actor, WoundTypeEntity, id, id, new List<AuditChange> { new AuditChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
+            List<AuditRecord> entries = BuildEntries(actor, WoundTypeEntity, id, id, new List<FieldChange> { new FieldChange("*delete*", stored.ToDefinitionDocument(), BsonNull.Value) });
             if (!TryAudit(entries)) { return WoundTypeReply(AdminResult.AuditFailed, null); }
 
             bool deleted;

@@ -51,47 +51,61 @@ namespace MUD.Core.Administration
             return reply;
         }
 
-        private sealed class AuditChange
+        // One field of one edit: what the audit row says (field, old, new) and what the update stores for it.
+        // The stored value is the new value unless the update writes something other than what the row shows.
+        private sealed class FieldChange
         {
-            public AuditChange(string field, BsonValue oldValue, BsonValue newValue)
+            public FieldChange(string field, BsonValue oldValue, BsonValue newValue)
+                : this(field, oldValue, newValue, newValue)
+            {
+            }
+
+            public FieldChange(string field, BsonValue oldValue, BsonValue newValue, BsonValue stored)
             {
                 Field = field;
                 Old = oldValue;
                 New = newValue;
+                Stored = stored;
             }
 
             public string Field;
             public BsonValue Old;
             public BsonValue New;
+            public BsonValue Stored;
+
+            // Adds the audit row and the $set entry of this change.
+            public void Apply(List<FieldChange> rows, BsonDocument set)
+            {
+                set[Field] = Stored;
+                rows.Add(this);
+            }
+
+            // The Text, Number and OptionalText changes are null when the value did not change.
+            public static FieldChange Text(string field, string oldValue, string newValue)
+            {
+                if (string.Equals(oldValue, newValue, StringComparison.Ordinal)) { return null; }
+                return new FieldChange(field, oldValue ?? string.Empty, newValue);
+            }
+
+            // Blank is null (unplaced), never 0.
+            public static FieldChange Number(string field, int? oldValue, int? newValue)
+            {
+                if (oldValue == newValue) { return null; }
+                return new FieldChange(field, ToBson(oldValue), ToBson(newValue));
+            }
+
+            // null and empty are the same "unset" value.
+            public static FieldChange OptionalText(string field, string oldValue, string newValue)
+            {
+                string before = string.IsNullOrEmpty(oldValue) ? null : oldValue;
+                string after = string.IsNullOrEmpty(newValue) ? null : newValue;
+                if (string.Equals(before, after, StringComparison.Ordinal)) { return null; }
+                BsonValue newBson = after == null ? (BsonValue)BsonNull.Value : after;
+                return new FieldChange(field, before == null ? (BsonValue)BsonNull.Value : before, newBson);
+            }
         }
 
-        private static void DiffText(List<AuditChange> rows, BsonDocument set, string field, string oldValue, string newValue)
-        {
-            if (string.Equals(oldValue, newValue, StringComparison.Ordinal)) { return; }
-            set[field] = newValue;
-            rows.Add(new AuditChange(field, oldValue ?? string.Empty, newValue));
-        }
-
-        // Blank is null (unplaced), never 0.
-        private static void DiffNumber(List<AuditChange> rows, BsonDocument set, string field, int? oldValue, int? newValue)
-        {
-            if (oldValue == newValue) { return; }
-            set[field] = ToBson(newValue);
-            rows.Add(new AuditChange(field, ToBson(oldValue), ToBson(newValue)));
-        }
-
-        // null and empty are the same "unset" value.
-        private static void DiffOptionalText(List<AuditChange> rows, BsonDocument set, string field, string oldValue, string newValue)
-        {
-            string before = string.IsNullOrEmpty(oldValue) ? null : oldValue;
-            string after = string.IsNullOrEmpty(newValue) ? null : newValue;
-            if (string.Equals(before, after, StringComparison.Ordinal)) { return; }
-            BsonValue newBson = after == null ? (BsonValue)BsonNull.Value : after;
-            set[field] = newBson;
-            rows.Add(new AuditChange(field, before == null ? (BsonValue)BsonNull.Value : before, newBson));
-        }
-
-        private List<AuditRecord> BuildEntries(Actor actor, string entity, string entityId, string entityName, IEnumerable<AuditChange> rows)
+        private List<AuditRecord> BuildEntries(Actor actor, string entity, string entityId, string entityName, IEnumerable<FieldChange> rows)
         {
             DateTime now = Now();
             return rows.Select(r => new AuditRecord
