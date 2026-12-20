@@ -9,6 +9,7 @@ using MUD.Core.Formatting;
 using Microsoft.Extensions.DependencyInjection;
 using MUD.CoreApi;
 using MUD.Core.Sessions;
+using MUD.Core.Startup;
 using MUD.Core.Repositories;
 using MUD.Core.Repositories.Interfaces;
 using MUD.Core.GameObjects;
@@ -80,6 +81,14 @@ namespace MUD.Core
         private PlayerSessions OnlineSessions
         {
             get { return _playerSessions ?? (_playerSessions = new PlayerSessions(this, _sessionRegistry, () => _serviceProvider, _settings)); }
+        }
+
+        private WorldStartup _startup;
+
+        // The ordered start-up steps. Built on first use so a World made without the constructor (tests) still has them.
+        private WorldStartup Startup
+        {
+            get { return _startup ?? (_startup = new WorldStartup(this, () => _serviceProvider, _settings, () => OnlineSessions)); }
         }
 
         private bool _shuttingDown;
@@ -237,7 +246,6 @@ namespace MUD.Core
                 .BuildServiceProvider();
 
             // Make sure the classMaps are properly registered.
-            // TODO: Do assembly scans here.
             // BSON class maps are process-global, so they are registered once, by the first World.
             // Later Worlds must not clear them: that corrupts maps other threads are using.
             lock (_classMapLock)
@@ -271,7 +279,7 @@ namespace MUD.Core
                 Volatile.Write(ref _gameThreadId, Thread.CurrentThread.ManagedThreadId);
                 // Component and behavior edits on this thread now emit their change events to Events.
                 eventBinding = Events.Bind();
-                IndexStoredHeartbeatEntries();
+                Startup.IndexStoredHeartbeatEntries.Run();
                 _loop.Run();
             }
             finally
@@ -709,66 +717,22 @@ namespace MUD.Core
             return OnlineSessions.DoCreateUser(userName, password, session);
         }
 
-        // Creates the unique NameKey index. Never throws:
-        // a problem is logged and startup continues (without the index if it cannot be created).
+        /// <summary>Start-up step PreparePlayerAccounts; see WorldStartup.</summary>
         public void PreparePlayerAccounts()
         {
-            OnlineSessions.PreparePlayerAccounts();
+            Startup.PreparePlayerAccounts.Run();
         }
 
-        // Puts the stored rooms that carry a heartbeat entry in the heartbeat index (D56), so they tick from the start rather
-        // than from the first time somebody enters them. Rooms are never evicted, so loading them all is no extra
-        // residency. Needs the database, which is not available to the tests: a failure is logged and the rooms are
-        // indexed when first entered instead.
-        private void IndexStoredHeartbeatEntries()
-        {
-            try
-            {
-                var rooms = _serviceProvider.GetService<IRoomRepository>();
-                if (rooms == null) { return; }
-                foreach (Room room in rooms.GetAll()) { Events.Heartbeats.Track(room); }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("Could not index the stored rooms with heartbeat entries: " + ex.Message);
-            }
-        }
-
-        // Ensures the `default` area record (specs/ROOM_FILES.md "The default area") and reports a start room that is not in the database. Called by
-        // the host right after the world is built, before the content import. Never throws: a failure is logged.
+        /// <summary>Start-up step PrepareDefaultArea; see WorldStartup. The host calls it right after the world is built, before the content import.</summary>
         public void PrepareDefaultArea()
         {
-            try
-            {
-                
-                MUD.Core.Areas.DefaultArea.Ensure(_serviceProvider.GetService<IAreaRepository>(), Console.WriteLine);
-                MUD.Core.ItemTemplates.WeaponTemplateSeeder.Run(_serviceProvider.GetService<IItemTemplateRepository>(), _serviceProvider.GetService<ILibraryMetaRepository>(), MUD.Core.ItemTemplates.WeaponTemplateSeeder.ReadEmbedded(), Console.WriteLine);
-                if (!string.IsNullOrWhiteSpace(_settings.StartRoomKey))
-                {
-                    var rooms = GetRoomRepository();
-                    if (rooms.GetRawDocument(_settings.StartRoomKey) == null)
-                    {
-                        Console.WriteLine("ERROR: the start room '" + _settings.StartRoomKey + "' (WorldSettings:StartRoomKey) does not exist in the database.");
-                    }
-                }
-            }
-            catch (Exception ex) when (!(ex is OutOfMemoryException))
-            {
-                Console.WriteLine("The default area check failed (" + ex.GetType().Name + ": " + ex.Message + ").");
-            }
+            Startup.PrepareDefaultArea.Run();
         }
 
-        // Imports every area file in the configured content directory (no-op when none is configured).
+        /// <summary>Start-up step ImportContent; see WorldStartup.</summary>
         public void ImportContent()
         {
-            if (string.IsNullOrWhiteSpace(_settings.ContentDirectory) || !_settings.ImportOnStartup) { return; }
-
-            var store = new MUD.Core.Import.RoomRepositoryImportStore(_serviceProvider.GetService<IRoomRepository>());
-            var service = new MUD.Core.Import.AreaFileService(new MUD.Core.Import.AreaImporter(store, _serviceProvider.GetService<IAreaRepository>(), _serviceProvider.GetService<IItemTemplateRepository>(), _serviceProvider.GetService<INpcTemplateRepository>()), _settings.ContentDirectory);
-            foreach (var line in service.ImportAll())
-            {
-                Console.WriteLine(line);
-            }
+            Startup.ImportContent.Run();
         }
 
         public virtual Room GetRoom(string roomId)
