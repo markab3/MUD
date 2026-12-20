@@ -201,12 +201,12 @@ Runtime state is written through to MongoDB (see RUNTIME_STATE.md).
 
 ## Where the deployment code lives
 
-All of it is in `MUD.Core/Deployment/`, namespace `MUD.Core.Deployment`, one public type per file:
+All of it except the admin api parts (last item) is in `MUD.Core/Deployment/`, namespace `MUD.Core.Deployment`, one public type per file:
 
 - the update run: `UpdateManager`, `UpdateRun`, `UpdateReport`, `UpdateSettings`, `UpdateTarget`, `StartUpdateResult`, `AbortResult`, the host seam `IUpdateRunner` / `SystemUpdateRunner`, `UpdateBranchStore`, `CountdownAnnouncer`, `ModuleUpdateDriver`;
 - the records: `DeployRecords.cs`, `OperationsWriter`;
 - status and inspection: `DeploymentStatusService`, `RepoInspector`, `ModuleDeployment`;
-- the admin api parts `AdminApi.Update.cs`, `AdminApi.ModuleUpdate.cs`, `AdminApi.Deployment.cs`. These are partial classes of `AdminApi`, so they keep `namespace MUD.Core.Administration` although the files live in `Deployment/`.
+- the admin api parts `AdminApi.Update.cs`, `AdminApi.ModuleUpdate.cs`, `AdminApi.Deployment.cs`. These are partial classes of `AdminApi`, and the files live in `MUD.Core/Administration/` with the other `AdminApi.<Area>.cs` partials.
 
 ## Deploy records and component deploys (deploy series, card A)
 
