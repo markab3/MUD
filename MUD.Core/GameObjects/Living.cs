@@ -70,61 +70,27 @@ namespace MUD.Core.GameObjects
         [BsonIgnore]
         public short Alacrity { get { return (short)Math.Max(0, Vital(_maxAlacrity, type => type.Alacrity) - AlacritySpent); } }
 
-        // ---- Spent alacrity (specs/SPELLS.md section 3) ----
-        // What casting has spent and not yet got back: taken off the derived Alacrity, and it comes back by AlacrityRecoveredPerHeartbeat each
-        // heartbeat (chosen). Stored as "alacritySpent", omitted at 0.
-        public const int AlacrityRecoveredPerHeartbeat = 10;
+        // ---- Casting (specs/SPELLS.md section 3) ----
+        // The casting state (CastingState): the cast in progress and the alacrity spent on casting. One per living, runtime; only the spent alacrity is stored.
+        [BsonIgnore]
+        public CastingState CastState { get { return _castState ?? (_castState = new CastingState(this)); } }
+        private CastingState _castState;
 
-        private int _alacritySpent;
-
+        // Stored as "alacritySpent", omitted at 0.
         [BsonElement("alacritySpent")]
         [BsonIgnoreIfDefault]
-        public int AlacritySpent { get { return _alacritySpent; } set { _alacritySpent = value < 0 ? 0 : value; } }
+        public int AlacritySpent { get { return CastState.AlacritySpent; } set { CastState.AlacritySpent = value; } }
 
-        public void SpendAlacrity(int amount)
-        {
-            AlacritySpent += amount;
-            TrackNpcClock();
-        }
+        // The cast in progress, or null.
+        [BsonIgnore]
+        public SpellCast Casting { get { return CastState.Current; } }
 
-        /// <summary>One heartbeat of spent alacrity: AlacrityRecoveredPerHeartbeat comes back, down to 0.</summary>
-        public void AgeAlacrity()
-        {
-            if (AlacritySpent > 0) { AlacritySpent = Math.Max(0, AlacritySpent - AlacrityRecoveredPerHeartbeat); }
-        }
+        public void InterruptCasting(string reason) { CastState.InterruptCasting(reason); }
 
         // An NPC is not visited by the world's heartbeat, so an NPC with something to age is put on the list the world does visit (WoundedNpcs).
-        private void TrackNpcClock()
+        internal void TrackNpcClock()
         {
             if (this is NPC && _world != null && _world.WoundedNpcs != null) { _world.WoundedNpcs.Track((NPC)this); }
-        }
-
-        // ---- Casting (specs/SPELLS.md section 3) ----
-        // The cast in progress, or null. Runtime only. One at a time.
-        [BsonIgnore]
-        public SpellCast Casting { get; set; }
-
-        /// <summary>Starts casting the spell at the target (null when the spell has no target). The cast command has checked and charged the caster.</summary>
-        public void BeginCasting(Spell spell, GameObject target)
-        {
-            Casting = new SpellCast(this, spell, target);
-            TrackNpcClock();
-            Casting.Begin();
-        }
-
-        /// <summary>One heartbeat of the cast in progress, if any.</summary>
-        public void AgeCasting()
-        {
-            if (Casting != null) { Casting.Beat(); }
-        }
-
-        /// <summary>Ends the cast in progress and tells the caster why ("you moved"). Nothing is refunded: the alacrity is gone and no component was taken yet. With no cast in progress nothing happens.</summary>
-        public void InterruptCasting(string reason)
-        {
-            if (Casting == null) { return; }
-            Spell spell = Casting.Spell;
-            Casting = null;
-            ReceiveMessage(string.Format("Your {0} spell is interrupted because {1}.", spell.DisplayName, reason));
         }
 
         // ---- Wounds (specs/WOUNDS.md) ----
@@ -151,14 +117,6 @@ namespace MUD.Core.GameObjects
         public string[] KnownSpells { get { return _knownSpells ?? (_knownSpells = new string[0]); } set { _knownSpells = value ?? new string[0]; } }
         private string[] _knownSpells;
         public bool ShouldSerializeKnownSpells() { return KnownSpells.Length > 0; }
-
-        /// <summary>Adds a spell key at the end of the list. A key already in the list is left alone. True when it was added.</summary>
-        public bool LearnSpell(string key)
-        {
-            if (KnownSpells.Contains(key)) { return false; }
-            KnownSpells = KnownSpells.Concat(new[] { key }).ToArray();
-            return true;
-        }
 
         // ---- Timed skill modifiers (specs/SKILLS.md 3.8) ----
         // Stored with the living like the wounds ("modifiers"); none stored reads as empty.
@@ -334,14 +292,6 @@ namespace MUD.Core.GameObjects
         public string[] KnownCommands { get { return _knownCommands ?? (_knownCommands = new string[0]); } set { _knownCommands = value ?? new string[0]; } }
         private string[] _knownCommands;
 
-        /// <summary>Adds a command word at the end of the list. A word already in the list is left alone. True when it was added.</summary>
-        public bool LearnCommand(string word)
-        {
-            if (KnownCommands.Contains(word)) { return false; }
-            KnownCommands = KnownCommands.Concat(new[] { word }).ToArray();
-            return true;
-        }
-
         public List<InventoryItem> Inventory { get { return _inventory ?? (_inventory = new List<InventoryItem>()); } set { _inventory = value; } }
         private List<InventoryItem> _inventory;
 
@@ -491,8 +441,8 @@ namespace MUD.Core.GameObjects
         {
             AgeWounds();
             AgeSkillModifiers();
-            AgeAlacrity();
-            AgeCasting();
+            CastState.AgeAlacrity();
+            CastState.AgeCasting();
             // Delivers this living's own heartbeat entries through the dispatcher: each is resolved by (Module, Type), and
             // an entry nothing is registered for is dormant, skipped and counted (D10, D60). The world calls this for
             // every player; other entities with an entry are reached through the heartbeat index (D56). Without a bound

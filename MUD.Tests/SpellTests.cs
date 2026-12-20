@@ -111,7 +111,7 @@ namespace MUD.Tests
             Place(s.Hall, s.Wolf);
             s.Watcher = new SpellMob(s.World) { Id = "n.bob", ShortDescription = "bob", Handles = new List<string> { "bob" }, KnownCommands = new string[0] };
             Place(s.Hall, s.Watcher);
-            s.Ann.LearnSpell("test-bolt");
+            s.Bolt.TeachTo(s.Ann);
             s.Ann.Messages.Clear(); s.Wolf.Messages.Clear(); s.Watcher.Messages.Clear(); // the arrivals
             return s;
         }
@@ -244,7 +244,7 @@ namespace MUD.Tests
         public void AMissingComponentIsRefusedBeforeAnyAlacrityIsSpent()
         {
             Scene s = NewScene();
-            s.Ann.LearnSpell("test-bolt-storm");
+            s.Storm.TeachTo(s.Ann);
             s.Ann.Inventory.Add(Item("t.focus", "focus"));
             Say(s.Ann, "cast test bolt storm");
             Assert.Equal("You lack a component for Test Bolt Storm: t.dust.", s.Ann.Messages.Last());
@@ -256,7 +256,7 @@ namespace MUD.Tests
         public void TooLittleAlacrityGivesTheOwnersExactSentence_AndSpendsNothing()
         {
             Scene s = NewScene();
-            s.Ann.SpendAlacrity(950); // 50 left, the spell costs 100 at mastery 0
+            s.Ann.CastState.SpendAlacrity(950); // 50 left, the spell costs 100 at mastery 0
             Say(s.Ann, "cast test bolt at wolf");
             Assert.Equal("You can't seem to focus on this spell right now.", s.Ann.Messages.Last());
             Assert.Equal(950, s.Ann.AlacritySpent);
@@ -303,7 +303,7 @@ namespace MUD.Tests
         public void ASpellWithNoStepsRunsItsEffectAtOnce_AndIgnoresAnyTarget()
         {
             Scene s = NewScene();
-            s.Ann.LearnSpell("test-glow");
+            s.Glow.TeachTo(s.Ann);
             Say(s.Ann, "cast test glow at wolf");
             Assert.Equal(1, s.Glow.Cast);
             Assert.Null(s.Ann.Casting);
@@ -313,7 +313,7 @@ namespace MUD.Tests
         public void SpentAlacrityComesBackEachHeartbeat()
         {
             Scene s = NewScene();
-            s.Ann.SpendAlacrity(25);
+            s.Ann.CastState.SpendAlacrity(25);
             Assert.Equal(975, s.Ann.Alacrity);
             s.Ann.DoHeartbeat();
             s.Ann.DoHeartbeat();
@@ -326,7 +326,7 @@ namespace MUD.Tests
         public void TheLongestKnownSpellNameThatStartsTheWordsIsTheSpell()
         {
             Scene s = NewScene();
-            s.Ann.LearnSpell("test-bolt-storm");
+            s.Storm.TeachTo(s.Ann);
             s.Ann.Inventory.Add(Item("t.dust", "dust"));
             s.Ann.Inventory.Add(Item("t.focus", "focus"));
             Say(s.Ann, "cast test bolt storm"); // both Test Bolt and Test Bolt Storm start the words
@@ -339,7 +339,7 @@ namespace MUD.Tests
         public void MovingInterruptsTheCast_RefundsNothing_AndTakesNoComponent()
         {
             Scene s = NewScene();
-            s.Ann.LearnSpell("test-bolt-storm");
+            s.Storm.TeachTo(s.Ann);
             InventoryItem dust = Item("t.dust", "dust");
             s.Ann.Inventory.Add(dust);
             s.Ann.Inventory.Add(Item("t.focus", "focus"));
@@ -396,7 +396,7 @@ namespace MUD.Tests
         public void AConsumedComponentGoesAfterTheLastStep_AndAKeptOneStays()
         {
             Scene s = NewScene();
-            s.Ann.LearnSpell("test-bolt-storm");
+            s.Storm.TeachTo(s.Ann);
             InventoryItem dust = Item("t.dust", "dust");
             InventoryItem focus = Item("t.focus", "focus");
             s.Ann.Inventory.Add(dust);
@@ -472,7 +472,7 @@ namespace MUD.Tests
             Say(s.Ann, "spells");
             Assert.Equal("Spells you know\r\n  Test Bolt: 0/1000", s.Ann.Messages.Last());
             s.Ann.Mastery.Set("test-bolt", 340);
-            s.Ann.LearnSpell("test-glow");
+            s.Glow.TeachTo(s.Ann);
             s.Ann.Mastery.Set("test-glow", 1000);
             Say(s.Ann, "spells");
             Assert.Equal("Spells you know\r\n  Test Bolt: 340/1000\r\n  Test Glow: mastered", s.Ann.Messages.Last());
@@ -486,7 +486,7 @@ namespace MUD.Tests
         public void AnNpcCastsThroughTheSameCommand_OnTheWoundClock()
         {
             Scene s = NewScene();
-            s.Wolf.LearnSpell("test-bolt");
+            s.Bolt.TeachTo(s.Wolf);
             Say(s.Wolf, "cast test bolt at ann");
             Assert.NotNull(s.Wolf.Casting);
             Assert.Equal(900, s.Wolf.Alacrity);
@@ -533,9 +533,9 @@ namespace MUD.Tests
             Assert.False(empty.Contains("knownSpells"));
             Assert.False(empty.Contains("alacritySpent"));
             var mob = new SpellMob(null);
-            mob.LearnSpell("test-bolt");
-            mob.LearnSpell("test-glow");
-            mob.SpendAlacrity(30);
+            new TestBolt().TeachTo(mob);
+            new TestGlow().TeachTo(mob);
+            mob.CastState.SpendAlacrity(30);
             BsonDocument doc = mob.ToBsonDocument();
             Assert.Equal(new BsonArray { "test-bolt", "test-glow" }, doc["knownSpells"]);
             Assert.Equal(30, doc["alacritySpent"].AsInt32);

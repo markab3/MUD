@@ -3,20 +3,22 @@ using MUD.Core.GameObjects;
 
 namespace MUD.Core.Spells
 {
-    // One cast in progress (specs/SPELLS.md section 3): runtime only, never stored. Living.BeginCasting makes it and it stays in Living.Casting until the
+    // One cast in progress (specs/SPELLS.md section 3): runtime only, never stored. CastingState.BeginCasting makes it and it stays in CastingState.Current until the
     // effect has run or something interrupts it. The caster's heartbeat calls Beat. Game thread only.
     public sealed class SpellCast
     {
         private readonly Living _caster;
+        private readonly CastingState _state;
         private readonly GameObject _target;
         private int _next;
         private int _wait;
 
         public Spell Spell { get; }
 
-        public SpellCast(Living caster, Spell spell, GameObject target)
+        public SpellCast(Living caster, CastingState state, Spell spell, GameObject target)
         {
             _caster = caster;
+            _state = state;
             Spell = spell;
             _target = target;
             _wait = spell.Steps.Count > 0 ? spell.Steps[0].DelayBeats : 0;
@@ -50,7 +52,7 @@ namespace MUD.Core.Spells
         // interrupted cast takes none. A consumed component that is no longer on the person is not replaced and does not stop the effect.
         private void Finish()
         {
-            _caster.Casting = null;
+            _state.EndCast();
             foreach (SpellComponent component in Spell.Components.Where(c => c.Consumed))
             {
                 InventoryItem item = _caster.ItemsOnPerson().FirstOrDefault(i => i.TemplateId == component.TemplateKey);

@@ -161,7 +161,7 @@ How behaviour is attached today:
 ### 2.3a Learned commands (card t_d1c97979)
 
 - `Living.KnownCommands` (`string[]`, never null; none stored reads as empty) is stored with every living: the player document and an NPC's
-  document carry the array `KnownCommands`, in the order the words were learned. `Living.LearnCommand(word)` appends a word; one already
+  document carry the array `KnownCommands`, in the order the words were learned. `TeachCommand.AddKnownCommand(living, word)` appends a word; one already
   there is a no-op. Before this card the property was not stored with anything and nothing set it.
 - A command of `CommandCategories.Learned` is in `World.AllCommands` only. `ResolveCommand` finds it through `GetKnownCommandSource()`, the
   subset of `AllCommands` named by the living's list, and never through `DefaultCommands`, `CreatorCommands` or `AdminCommands`.

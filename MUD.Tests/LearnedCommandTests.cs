@@ -112,7 +112,7 @@ namespace MUD.Tests
             var repo = new FakePlayerRepo();
             World world = NewWorld();
             Witness ann = Add(world, "ann", repo);
-            ann.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(ann, "whistle");
             Assert.True(ann.Save(true));
 
             Player reloaded = BsonSerializer.Deserialize<Player>(repo.Docs["p.ann"]);
@@ -124,9 +124,9 @@ namespace MUD.Tests
         public void LearningAWordAlreadyKnownChangesNothing_AndTheListKeepsItsOrder()
         {
             var living = new NPC(null);
-            Assert.True(living.LearnCommand("hide"));
-            Assert.True(living.LearnCommand("whistle"));
-            Assert.False(living.LearnCommand("hide"));
+            Assert.True(TeachCommand.AddKnownCommand(living, "hide"));
+            Assert.True(TeachCommand.AddKnownCommand(living, "whistle"));
+            Assert.False(TeachCommand.AddKnownCommand(living, "hide"));
             Assert.Equal(new[] { "hide", "whistle" }, living.KnownCommands);
         }
 
@@ -137,7 +137,7 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             Witness wizard = Add(world, "wizard");
             Witness creator = Add(world, "creator");
             creator.Roles.Creator = true;
@@ -171,7 +171,7 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             Witness wizard = Add(world, "wizard");
 
             Say(thief, "commands");
@@ -191,7 +191,7 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             thief.Mastery.Set("whistle", 340);
 
             Say(thief, "commands");
@@ -205,7 +205,7 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             thief.Mastery.Set("whistle", 1000);
 
             Say(thief, "commands");
@@ -219,8 +219,8 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("hide");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "hide");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             thief.Mastery.Set("whistle", 5);
 
             Say(thief, "commands");
@@ -233,7 +233,7 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             thief.Mastery.Set("fireball", 700);
             Witness wizard = Add(world, "wizard");
             wizard.Mastery.Set("fireball", 700);
@@ -256,7 +256,7 @@ namespace MUD.Tests
             Witness thief = Add(world, "thief");
             thief.Roles.Creator = true;
             thief.Inventory.Add(new Wand { Id = "i.wand2", ShortDescription = "wand of missiles", Handles = new List<string> { "wand" }, Plurals = new List<string>(), Uses = 1, MaxUses = 1 });
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             thief.Mastery.Set("whistle", 340);
 
             Say(plain, "commands");
@@ -292,7 +292,7 @@ namespace MUD.Tests
         {
             World world = NewWorld();
             Witness thief = Add(world, "thief");
-            thief.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(thief, "whistle");
             Witness wizard = Add(world, "wizard");
 
             Say(thief, "help whistle");
@@ -361,7 +361,7 @@ namespace MUD.Tests
             Witness creator = Add(world, "cris");
             creator.Roles.Creator = true;
             Witness ann = Add(world, "ann");
-            ann.LearnCommand("whistle");
+            TeachCommand.AddKnownCommand(ann, "whistle");
 
             Say(creator, "teach ann whistle");
 

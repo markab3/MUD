@@ -60,7 +60,7 @@ order and each refusal has its own sentence; **a refusal spends nothing**:
 
 - **Alacrity is spent at the start** **(owner)**, after every check. Alacrity was derived only (MaxAlacrity minus wound effects); spending needs a stored amount,
   so `Living.AlacritySpent` **(chosen name)** is stored as `alacritySpent` (omitted at 0) and the derived `Alacrity` is `max(0, MaxAlacrity - wound effects - AlacritySpent)`.
-  It comes back **10 per heartbeat** (`Living.AlacrityRecoveredPerHeartbeat`, **chosen**; the owner gave no recovery rate), on the wound clock (section 3.4).
+  It comes back **10 per heartbeat** (`CastingState.AlacrityRecoveredPerHeartbeat`, **chosen**; the owner gave no recovery rate), on the wound clock (section 3.4).
 - **Steps** **(owner)**: each step has a message to the caster, a message to the others in the room (the caster is excluded) and a delay in heartbeats. The
   step is shown when its delay has passed counted from the previous step (from the start of the cast for the first step); delay 0 shows it at once, so a first
   step with delay 0 is shown by the `cast` command itself. `{caster}` (the caster's name, capitalised) and `{target}` (the target's name) in a text are filled when shown **(chosen)**;
@@ -83,8 +83,8 @@ Any move goes through `CommitMove`, so a living moved by someone else (`trans`) 
 
 ### 3.4 The clock
 
-A player's `DoHeartbeat` calls `AgeAlacrity` and `AgeCasting` after the modifiers. An NPC is not visited by the world's heartbeat, so an NPC that is casting or has spent alacrity is
-tracked in `World.WoundedNpcs` (`Living.SpendAlacrity` and `BeginCasting` track it) and its `Heartbeat` calls the same two methods; the NPC leaves the set when it has no wounds,
+A player's `DoHeartbeat` calls `CastState.AgeAlacrity` and `CastState.AgeCasting` (`CastingState`, the casting state the living holds) after the modifiers. An NPC is not visited by the world's heartbeat, so an NPC that is casting or has spent alacrity is
+tracked in `World.WoundedNpcs` (`CastingState.SpendAlacrity` and `BeginCasting` track it) and its `Heartbeat` calls the same two methods; the NPC leaves the set when it has no wounds,
 no modifiers, no spent alacrity and no cast **(chosen: the set is the one list of NPCs with something to age, the name is older than this use)**.
 
 ### 3.5 The effect API
@@ -102,7 +102,7 @@ is not replaced and does not stop the effect **(chosen)**.
 ## 5. Knowing spells and teaching
 
 - **`Living.KnownSpells`** (string array of spell keys, in the order learned **(owner: like KnownCommands)**). Stored with the living as `knownSpells`, omitted when empty; a stored
-  document without it loads empty. `Living.LearnSpell(key)` appends and says false for a repeat. A key the world has no spell for stays in the list and is ignored by `cast` and `spells` **(chosen)**.
+  document without it loads empty. `Spell.TeachTo(living)` appends and says false for a repeat. A key the world has no spell for stays in the list and is ignored by `cast` and `spells` **(chosen)**.
 - **Mastery** of a spell is the existing mastery score (specs/SKILLS.md section 4) keyed by the spell key.
 - **`teach <player> <word>`** teaches a spell as well as a command. **How it tells them apart (chosen):** a word that is a learned command teaches the command (as before, so a command wins if a
   word were both); otherwise a word that is the key of a registered spell teaches the spell (`You have learned the <name> spell.` / `already knows the <key> spell.`); otherwise `There is no learned command called <word>.` as before.
