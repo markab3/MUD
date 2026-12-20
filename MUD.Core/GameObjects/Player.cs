@@ -455,11 +455,11 @@ namespace MUD.Core.GameObjects
             BeforeChain chain = null;
             chain = _world.Events.BeginBefore(EventNames.CommandEntered, parties, payload, true, outcome =>
             {
-                if (chain != null) { UnregisterWaitingChain(chain); }
+                if (chain != null) { Parking.Unregister(chain); }
                 if (ReferenceEquals(_lineChain, chain)) { _lineChain = null; }
                 FinishLine(line, matchedCommand, outcome);
             });
-            if (chain != null && !chain.IsComplete) { _lineChain = chain; RegisterWaitingChain(chain); }
+            if (chain != null && !chain.IsComplete) { _lineChain = chain; Parking.Register(chain); }
             return true;
         }
 

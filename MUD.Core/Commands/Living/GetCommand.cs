@@ -94,7 +94,7 @@ namespace MUD.Core.Commands
                 // commit below is the move as it always was.
                 var candidates = matchedObjects.OfType<InventoryItem>().ToList();
                 string requested = (string)commandArgs[0];
-                commandIssuer.MoveItemsThrough(BehaviorHooks.ItemTake, "get", candidates, allowed =>
+                new ItemMove(commandIssuer, BehaviorHooks.ItemTake, "get", candidates, allowed =>
                 {
                     // Only move items that were actually removed from the room.
                     var movedObjects = new List<GameObject>();
@@ -129,7 +129,7 @@ namespace MUD.Core.Commands
                         commandIssuer.ReceiveMessage(string.Format("You can't get any {0}.", requested));
                     }
                     return movedObjects;
-                });
+                }).Run();
             }
             else
             {

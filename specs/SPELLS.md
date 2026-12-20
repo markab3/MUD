@@ -73,13 +73,13 @@ order and each refusal has its own sentence; **a refusal spends nothing**:
 ### 3.3 Interruption **(owner)**
 
 A cast ends at once, with `Your <name> spell is interrupted because <reason>.` to the caster, when the caster:
-- **moves** to another room (`Living.CommitMove`, the one place a move happens: `... because you moved.`);
+- **moves** to another room (`Move.Commit`, the one place a move happens: `... because you moved.`);
 - **picks something up**: `get` (from the room or out of a container) that took something (`... because you picked something up.`);
 - **wields** something: `wield` / `hold` that held an item (`... because you took hold of something.`).
 
 **Nothing is refunded** **(chosen)**: the alacrity stays spent, and because the components are taken only when the last step has run (section 4) none was taken. The effect
 does not run and the mastery does not rise. An interruption with no cast in progress says nothing. Anything else (dropping, wearing, being hit) does not interrupt: the owner named only holding and moving.
-Any move goes through `CommitMove`, so a living moved by someone else (`trans`) is interrupted too (a consequence of there being one move path, not a separate rule).
+Any move goes through `Move.Commit`, so a living moved by someone else (`trans`) is interrupted too (a consequence of there being one move path, not a separate rule).
 
 ### 3.4 The clock
 
