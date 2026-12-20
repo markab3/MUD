@@ -51,8 +51,8 @@ namespace MUD.Tests
             Place(hall, s.Wolf);
             s.Watcher = new Mob(s.World) { Id = "n.bob", ShortDescription = "bob", Handles = new List<string> { "bob" }, KnownCommands = new string[0] };
             Place(hall, s.Watcher);
-            s.Ann.LearnSpell("fire-arrow");
-            s.Ann.LearnSpell("nebulosity");
+            s.World.Spells.Get("fire-arrow").TeachTo(s.Ann);
+            s.World.Spells.Get("nebulosity").TeachTo(s.Ann);
             s.Ann.Messages.Clear(); s.Wolf.Messages.Clear(); s.Watcher.Messages.Clear();
             return s;
         }
@@ -202,7 +202,7 @@ namespace MUD.Tests
         public void FireArrow_AnNpcCastsItAtAPlayer()
         {
             var s = NewScene();
-            s.Wolf.LearnSpell("fire-arrow");
+            s.World.Spells.Get("fire-arrow").TeachTo(s.Wolf);
             s.World.Combat.Dice = new FixedDice(80, 0);
             Say(s.Wolf, "cast fire arrow at ann");
             s.World.WoundedNpcs.Heartbeat();
@@ -236,7 +236,7 @@ namespace MUD.Tests
         public void Nebulosity_IgnoresATarget_AndAnNpcCanCastIt()
         {
             var s = NewScene();
-            s.Wolf.LearnSpell("nebulosity");
+            s.World.Spells.Get("nebulosity").TeachTo(s.Wolf);
             Say(s.Wolf, "cast nebulosity at ann");
             s.World.WoundedNpcs.Heartbeat();
             Assert.Equal(Nebulosity.DodgingBonus, s.Wolf.EffectiveSkill(Skill.Dodging));

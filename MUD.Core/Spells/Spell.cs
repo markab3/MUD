@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MUD.Core.GameObjects;
 using MUD.Core.Mastery;
 
@@ -36,6 +37,14 @@ namespace MUD.Core.Spells
 
         // Runs after the last step. The target is null for the rule None, a Living for Living and an InventoryItem for Item.
         public abstract void Effect(Living caster, GameObject target);
+
+        /// <summary>Adds this spell's key at the end of the learner's KnownSpells. A spell the learner already knows is left alone. True when it was added.</summary>
+        public bool TeachTo(Living learner)
+        {
+            if (learner.KnownSpells.Contains(Key)) { return false; }
+            learner.KnownSpells = learner.KnownSpells.Concat(new[] { Key }).ToArray();
+            return true;
+        }
 
         // The alacrity cost for a mastery score (specs/SPELLS.md section 1): BaseCost x (1 - 0.5 x mastery / 1000), rounded to the nearest whole
         // number (halves away from zero), then clamped: never below MinimumCost and never above MaximumCost. A mastery outside 0..1000 counts as the nearest edge.

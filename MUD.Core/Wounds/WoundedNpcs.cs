@@ -28,8 +28,8 @@ namespace MUD.Core.Wounds
             {
                 npc.AgeWounds();
                 npc.AgeSkillModifiers();
-                npc.AgeAlacrity();
-                npc.AgeCasting();
+                npc.CastState.AgeAlacrity();
+                npc.CastState.AgeCasting();
                 if (npc.Wounds.Count == 0 && npc.SkillModifiers.Count == 0 && npc.AlacritySpent == 0 && npc.Casting == null) { _npcs.Remove(npc); }
             }
         }

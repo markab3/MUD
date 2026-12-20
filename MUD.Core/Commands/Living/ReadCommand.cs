@@ -36,7 +36,7 @@ namespace MUD.Core.Commands
             }
 
             // A key the world has no spell for is skipped: there is nothing to learn from it.
-            var learned = book.Spells.Where(key => commandIssuer.World.Spells.Get(key) != null && commandIssuer.LearnSpell(key)).ToList();
+            var learned = book.Spells.Where(key => commandIssuer.World.Spells.Get(key) != null && commandIssuer.World.Spells.Get(key).TeachTo(commandIssuer)).ToList();
             if (learned.Count == 0)
             {
                 commandIssuer.ReceiveMessage(string.Format("You read {0} {1} but learn nothing new.", book.ShortDescription.GetArticle(), book.ShortDescription));

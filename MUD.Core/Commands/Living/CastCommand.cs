@@ -91,8 +91,8 @@ namespace MUD.Core.Commands
                 return;
             }
 
-            commandIssuer.SpendAlacrity(cost);
-            commandIssuer.BeginCasting(spell, target);
+            commandIssuer.CastState.SpendAlacrity(cost);
+            commandIssuer.CastState.BeginCasting(spell, target);
         }
     }
 }

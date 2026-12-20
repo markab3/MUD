@@ -25,6 +25,14 @@ namespace MUD.Core.Commands
 
         private World _world;
 
+        /// <summary>Adds a command word at the end of the target's KnownCommands. A word already in the list is left alone. True when it was added.</summary>
+        public static bool AddKnownCommand(Living target, string word)
+        {
+            if (target.KnownCommands.Contains(word)) { return false; }
+            target.KnownCommands = target.KnownCommands.Concat(new[] { word }).ToArray();
+            return true;
+        }
+
         public TeachCommand(World world)
         {
             _world = world;
@@ -63,7 +71,7 @@ namespace MUD.Core.Commands
             // A word that is a learned command teaches the command (it wins if a word were both); otherwise a word that is the key of a registered spell teaches the spell.
             if (!_world.AllCommands.LearnedKeywords().Contains(word) && _world.Spells?.Get(word) != null)
             {
-                if (!target.LearnSpell(word))
+                if (!_world.Spells.Get(word).TeachTo(target))
                 {
                     commandIssuer.ReceiveMessage(string.Format("{0} already knows the {1} spell.", target.PlayerName, word));
                     return;
@@ -80,7 +88,7 @@ namespace MUD.Core.Commands
                 return;
             }
 
-            if (!target.LearnCommand(word))
+            if (!AddKnownCommand(target, word))
             {
                 commandIssuer.ReceiveMessage(string.Format("{0} already knows the {1} command.", target.PlayerName, word));
                 return;
