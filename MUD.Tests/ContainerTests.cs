@@ -171,7 +171,7 @@ namespace MUD.Tests
             Assert.Equal(4960, scene.Player.CarriedWeight);
             var rock = Thing("rock", 1500);
             scene.Room.Items.Add(rock);
-            Assert.False(scene.Player.CanCarryMore(rock));
+            Assert.False(new GetCommand().CanCarryMore(scene.Player, rock));
             Say(scene, "get rock");
             Assert.Equal("You can't carry any more: a rock is too heavy.", Last(scene));
             Assert.Contains(rock, scene.Room.Items);

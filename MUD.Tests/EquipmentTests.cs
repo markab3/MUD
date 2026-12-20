@@ -288,8 +288,8 @@ namespace MUD.Tests
             EquipResult both = new WieldCommand().Apply(living, axe, Hand.Left); // the side is ignored
             Assert.Equal(Grip.Both, both.Grip);
             Assert.Single(living.HeldItems);
-            Assert.Same(axe, living.HeldIn(Hand.Right).Item);
-            Assert.Same(axe, living.HeldIn(Hand.Left).Item);
+            Assert.Same(axe, new WieldCommand().HeldIn(living, Hand.Right).Item);
+            Assert.Same(axe, new WieldCommand().HeldIn(living, Hand.Left).Item);
 
             Assert.Equal(EquipOutcome.HandsBusy, new WieldCommand().Apply(living, dagger, null).Outcome);
             Assert.True(new LowerCommand().Apply(living, axe).Succeeded);
@@ -498,8 +498,8 @@ namespace MUD.Tests
             Assert.Equal("You can't carry any more: a feather is too heavy.", Last(scene));
 
             // A zero-weight item still fits only when the total is within the limit: the check is total + weight <= 6400.
-            Assert.False(scene.Player.CanCarryMore(Item("feather", 1)));
-            Assert.False(scene.Player.CanCarryMore(Item("air", 0)));
+            Assert.False(new GetCommand().CanCarryMore(scene.Player, Item("feather", 1)));
+            Assert.False(new GetCommand().CanCarryMore(scene.Player, Item("air", 0)));
 
             // Adding to Inventory directly (what a search reward and clone do) is not checked.
             scene.Player.Inventory.Add(Item("big rock", 7000));
@@ -514,8 +514,8 @@ namespace MUD.Tests
         {
             var living = new EquipmentOnlooker(null);
             living.Inventory.Add(Item("load", 6399));
-            Assert.True(living.CanCarryMore(Item("one", 1)));
-            Assert.False(living.CanCarryMore(Item("two", 2)));
+            Assert.True(new GetCommand().CanCarryMore(living, Item("one", 1)));
+            Assert.False(new GetCommand().CanCarryMore(living, Item("two", 2)));
         }
 
         [Fact]
