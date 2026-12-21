@@ -24,7 +24,7 @@ before skipping: they failed as described below). Whole `MUD.Tests` project: 300
 | GDI-03 | get with no object | Ann: `get`, `get   ` | `Get what? Syntax: get <object>`; floor unchanged | as expected | passed |
 | GDI-04 | get by plural | two coins (plural `coins`) and a rock; Ann: `get coins` | both coins taken, rock stays, one message `You get iron coin and iron coin.` | as expected | passed |
 | GDI-05 | get with quantity | three coins; Ann: `get 2 coins` | two taken, one stays | as expected | passed |
-| GDI-06 | get with trailing ordinal | two short swords; Ann: `get sword 2` | the second sword only (the code comment in `Living.Match`: "sword 2 would get the second sword") | **both swords are taken** | **failed**, test skipped, finding GDI-F1 |
+| GDI-06 | get with trailing ordinal | two short swords; Ann: `get sword 2` | the second sword only (the code comment in `Living.Match`: "sword 2 would get the second sword") | **both swords are taken** | **failed**, now **fixed** (GDI-F1 fixed with the ordinal PR), test runs |
 | GDI-07 | weight limit, exactly reached | Ann carries 6300; floor brick 100; `get brick` | taken (limit is "not more than" 6400) | as expected, carried 6400 | passed |
 | GDI-08 | weight limit, one over | Ann carries 6301; brick 100; `get brick` | `You can't carry any more: a brick is too heavy.`; brick stays; Bob hears nothing | as expected | passed |
 | GDI-09 | partial take | Ann carries 6150; bars 200, 200, 40; `get bars` | first and third bar taken, the second refused with the too-heavy line, carried 6390 | as expected | passed |
@@ -49,7 +49,8 @@ before skipping: they failed as described below). Whole `MUD.Tests` project: 300
 
 ## Findings (open)
 
-### GDI-F1: `get sword 2` does not pick the second sword; a trailing number is a zero based index with a bound that excludes the last (confirmed, behaviour change so no fix card)
+### GDI-F1: `get sword 2` does not pick the second sword; a trailing number is a zero based index with a bound that excludes the last (confirmed; FIXED with the ordinal PR)
+- **Fixed with this PR (ordinal), owner decision 2026-12-21:** a trailing number N selects the Nth match counting from 1 (`sword 1` the first, `sword 2` the second). A number of 0, or larger than the number of matches, still returns all matches (unchanged fall-through). The text below describes the behaviour before the fix. `GetDropInventoryIntegrationTests.Get_WithTrailingNumber_TakesTheSecondOfTwoSwords` is no longer skipped; tests for `sword 1`, three swords, 0 and a number beyond the count were added.
 - Expected: `sword 2` selects the second sword, per the comment in `Living.Match` ("so \"sword 2\" would get the second sword in the room"). `specs/SPEC.md` lists
   object matching with plurals and ordinals as "Partial", so there is no finer written requirement; the comment is the only statement of intent (the expectation is an assumption from it).
 - Actual: with two swords on the floor `get sword 2` takes both. In general `ordinal < matches.Count` is tested and `matches[ordinal]` is returned, so `sword 1` returns the SECOND
