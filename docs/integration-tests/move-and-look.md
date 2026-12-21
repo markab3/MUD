@@ -12,7 +12,7 @@ Common precondition: Hall (exits north to Cellar, east to Garden), Cellar (exit 
 Cy in the cellar; clock at game hour 12 unless stated; room light 120, indoor.
 Run: `dotnet test MUD.Tests --filter MoveAndLookIntegrationTests`.
 
-Result of the run on 2026-12-21 (hermes at fb60f2c plus this branch): **39 passed (26 test methods, theory rows counted), 0 skipped, 0 failed**. Whole
+Result of the run on 2026-12-21 (hermes at fb60f2c plus this branch): **39 passed (25 test methods, theory rows counted), 0 skipped, 0 failed**. Whole
 `MUD.Tests`: 3061 passed, 0 skipped, 0 failed on the second full run; the first full run had one failure, `ModuleHandOverTests.IfTheNewBuildExitsTheOldOneKeepsServingTheTailIsReportedAndNothingElseChanges`
 (unrelated, passed alone twice and on the rerun: looks timing flaky, hypothesis, not investigated).
 No findings.
