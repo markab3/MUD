@@ -17,7 +17,7 @@ NPCs. World state is persisted in MongoDB.
 | Pre-login gate: `connect`, `create`, `who`, `quit` | Working |
 | Rooms, exits, `look`, movement | Working |
 | Items: `get`, `drop`, `inventory`, `wear`/`remove`, `wield`/`lower` | Working |
-| Object matching incl. plurals/ordinals ("2 swords") | Partial (see README checklist) |
+| Object matching incl. plurals/ordinals ("2 swords" is a quantity; a trailing number, "sword 2", is the 2nd match counting from 1; 0 or more than the matches gives all matches) | Partial (see README checklist) |
 | Chat: `say`, `tell`, `who` | Working |
 | Creator mode: build/clone/dest/edit/terraform/proto/apply | Working, rough |
 | NPCs | Entity exists (`NPC : Living`), no AI |

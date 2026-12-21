@@ -135,7 +135,7 @@ namespace MUD.Tests
         }
 
         // GDI-06
-        [Fact(Skip = "Finding GDI-F1: a trailing number is a zero based index in Living.Match, so 'get sword 2' with two swords takes both")]
+        [Fact]
         public void Get_WithTrailingNumber_TakesTheSecondOfTwoSwords()
         {
             var s = NewScene();
@@ -144,6 +144,45 @@ namespace MUD.Tests
             Type(s.Ann, "get sword 2");
             Assert.Equal(new[] { second }, s.Ann.Inventory.ToArray());
             Assert.Equal(new[] { first }, s.Hall.Items.ToArray());
+        }
+
+        // GDI-F1: the number counts from 1
+        [Fact]
+        public void Get_WithTrailingNumberOne_TakesTheFirstSword()
+        {
+            var s = NewScene();
+            var first = Thing("short sword"); var second = Thing("short sword");
+            s.Hall.Items.AddRange(new[] { first, second });
+            Type(s.Ann, "get sword 1");
+            Assert.Equal(new[] { first }, s.Ann.Inventory.ToArray());
+            Assert.Equal(new[] { second }, s.Hall.Items.ToArray());
+        }
+
+        [Theory]
+        [InlineData(1, 0)]
+        [InlineData(2, 1)]
+        [InlineData(3, 2)]
+        public void Get_WithTrailingNumber_OfThreeSwords_TakesTheNth(int number, int index)
+        {
+            var s = NewScene();
+            var swords = new[] { Thing("short sword"), Thing("short sword"), Thing("short sword") };
+            s.Hall.Items.AddRange(swords);
+            Type(s.Ann, "get sword " + number);
+            Assert.Equal(new[] { swords[index] }, s.Ann.Inventory.ToArray());
+            Assert.Equal(2, s.Hall.Items.Count);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(4)]
+        public void Get_WithTrailingNumber_ZeroOrBeyondTheCount_TakesAllMatches(int number)
+        {
+            var s = NewScene();
+            var swords = new[] { Thing("short sword"), Thing("short sword"), Thing("short sword") };
+            s.Hall.Items.AddRange(swords);
+            Type(s.Ann, "get sword " + number);
+            Assert.Equal(swords, s.Ann.Inventory.ToArray());
+            Assert.Empty(s.Hall.Items);
         }
 
         // GDI-07
