@@ -10,7 +10,7 @@ only after a fix for its findings has merged on hermes.
 | Feature | Commands / surface (source) | Status |
 |---|---|---|
 | Communication | say, tell, chat, who, time (Player commands; SESSION_API channels) | **findings fixed**: 2026-12-20, PR in card t_29f12fd5 (see below); COM-F1, COM-F2 fixed with the casekeyword PR |
-| Move and look | look, exits, room entry text, light too dark/bright (ROOM_LIGHT, ROOM_FILES) | not covered |
+| Move and look | look, exits, room entry text, light too dark/bright (ROOM_LIGHT, ROOM_FILES) | **covered**: 2026-12-21, PR in card t_5fb93261; no findings; [move-and-look.md](move-and-look.md) |
 | Get, drop, inventory | get, drop, inventory (ITEM_KINDS) | **findings fixed**: 2026-12-20, PR in card t_6a3c97c1 (see below); GDI-F1 fixed with the ordinal PR, COM-F1 (confirmed for get and drop) fixed with the casekeyword PR; [get-drop-inventory.md](get-drop-inventory.md) |
 | Containers | put, get ... from, pouch/knapsack weight (ITEM_KINDS) | not covered |
 | Wear and wield | wear, wield, remove, lower (ITEM_KINDS) | not covered |
