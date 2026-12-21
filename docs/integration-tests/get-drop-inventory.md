@@ -44,8 +44,8 @@ before skipping: they failed as described below). Whole `MUD.Tests` project: 300
 | GDI-23 | empty sections omitted | Ann carries a rock; `i` | only `Carrying: a grey rock` | as expected | passed |
 | GDI-24 | inventory follows get and drop | get, `i`, drop, `i` | `Carrying: a grey rock`, then `You have nothing.` | as expected | passed |
 | GDI-25 | inventory is private | Ann: `i` | Bob hears nothing | as expected | passed |
-| GDI-26 | capitalised keyword, get | `Get rock`, `GET rock` | takes the rock (commands resolve case-insensitively) | rock stays on the floor, Ann is told `Get what? Syntax: get <object>` (argument lost) | **failed**, test skipped, finding COM-F1 (confirmed for get) |
-| GDI-27 | capitalised keyword, drop | `Drop rock`, `DROP rock` | drops the rock | rock stays in the inventory (argument lost) | **failed**, test skipped, finding COM-F1 (confirmed for drop) |
+| GDI-26 | capitalised keyword, get | `Get rock`, `GET rock` | takes the rock (commands resolve case-insensitively) | rock stays on the floor, Ann is told `Get what? Syntax: get <object>` (argument lost) | **failed**, now **fixed** (COM-F1 fixed with the casekeyword PR), test runs |
+| GDI-27 | capitalised keyword, drop | `Drop rock`, `DROP rock` | drops the rock | rock stays in the inventory (argument lost) | **failed**, now **fixed** (COM-F1 fixed with the casekeyword PR), test runs |
 
 ## Findings (open)
 
@@ -60,9 +60,9 @@ before skipping: they failed as described below). Whole `MUD.Tests` project: 300
   `sword 1` means in all of them, and any content or habit relying on the current behaviour. That is a wider behaviour change, so NO fix card was filed: the owner decides.
   No existing test pins the current behaviour (searched `MUD.Tests` for ordinal forms).
 
-### COM-F1 extends to get and drop (confirmed; see [communication.md](communication.md))
+### COM-F1 extends to get and drop (confirmed; FIXED with the casekeyword PR; see [communication.md](communication.md))
 `Get rock`, `GET rock`, `Drop rock`, `DROP rock` are accepted as the commands but lose the argument (`StripKeyword` is case-sensitive). That confirms the hypothesis recorded in
-COM-F1 that other `StripKeyword` commands are affected. Still no fix card (parsing change for all commands, owner decides).
+COM-F1 that other `StripKeyword` commands are affected. Fixed with the casekeyword PR.
 
 ## Observations (no requirement found, not failures)
 - `drop` of a plural that matches both a carried and a worn item tells the player about the worn one and drops the carried ones; not tested, no written requirement.

@@ -386,7 +386,7 @@ namespace MUD.Tests
         }
 
         // GDI-26: COM-F1 (see docs/integration-tests/communication.md) also hits get and drop, observed in this pass.
-        [Theory(Skip = "Finding COM-F1: StripKeyword is case-sensitive, so a capitalised keyword loses its argument (confirmed here for get and drop)")]
+        [Theory]
         [InlineData("Get rock")]
         [InlineData("GET rock")]
         public void Get_MixedCaseKeyword_TakesTheItem(string line)
@@ -398,7 +398,7 @@ namespace MUD.Tests
         }
 
         // GDI-27
-        [Theory(Skip = "Finding COM-F1: StripKeyword is case-sensitive, so a capitalised keyword loses its argument (confirmed here for get and drop)")]
+        [Theory]
         [InlineData("Drop rock")]
         [InlineData("DROP rock")]
         public void Drop_MixedCaseKeyword_DropsTheItem(string line)

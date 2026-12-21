@@ -9,9 +9,9 @@ only after a fix for its findings has merged on hermes.
 
 | Feature | Commands / surface (source) | Status |
 |---|---|---|
-| Communication | say, tell, chat, who, time (Player commands; SESSION_API channels) | **findings open**: 2026-12-20, PR in card t_29f12fd5 (see below); COM-F1, COM-F2 |
+| Communication | say, tell, chat, who, time (Player commands; SESSION_API channels) | **findings fixed**: 2026-12-20, PR in card t_29f12fd5 (see below); COM-F1, COM-F2 fixed with the casekeyword PR |
 | Move and look | look, exits, room entry text, light too dark/bright (ROOM_LIGHT, ROOM_FILES) | not covered |
-| Get, drop, inventory | get, drop, inventory (ITEM_KINDS) | **findings open**: 2026-12-20, PR in card t_6a3c97c1 (see below); GDI-F1, COM-F1 confirmed for get and drop; [get-drop-inventory.md](get-drop-inventory.md) |
+| Get, drop, inventory | get, drop, inventory (ITEM_KINDS) | **findings open**: 2026-12-20, PR in card t_6a3c97c1 (see below); GDI-F1 open, COM-F1 (confirmed for get and drop) fixed with the casekeyword PR; [get-drop-inventory.md](get-drop-inventory.md) |
 | Containers | put, get ... from, pouch/knapsack weight (ITEM_KINDS) | not covered |
 | Wear and wield | wear, wield, remove, lower (ITEM_KINDS) | not covered |
 | Eat, food and wands | eat, wand, read (ITEM_KINDS) | not covered |
@@ -38,11 +38,10 @@ only after a fix for its findings has merged on hermes.
 
 | Id | Feature | Summary | File |
 |---|---|---|---|
-| COM-F1 | Communication | A command keyword typed with a capital (`Say hi`, `SAY hi`, `Chat hi`) is accepted but the argument is lost: `StripKeyword` is case-sensitive, command resolution is not. Confirmed. Possibly affects every command using `StripKeyword` (hypothesis). No fix card: the fix changes parsing for all commands, owner decides. | [communication.md](communication.md) |
-| COM-F2 | Communication | `Tell cy hi` throws NullReferenceException in `TellCommand.ParseCommand` (same cause as COM-F1). Confirmed in the test harness. No fix card, see COM-F1. | [communication.md](communication.md) |
+| COM-F1 | Communication | A command keyword typed with a capital (`Say hi`, `SAY hi`, `Chat hi`) is accepted but the argument is lost: `StripKeyword` is case-sensitive, command resolution is not. Confirmed. **Fixed with this PR (casekeyword):** `StripKeyword` now matches the keyword ignoring case; the argument keeps the player's letters. | [communication.md](communication.md) |
+| COM-F2 | Communication | `Tell cy hi` throws NullReferenceException in `TellCommand.ParseCommand` (same cause as COM-F1). Confirmed in the test harness. **Fixed with this PR (casekeyword):** same cause as COM-F1, and `ParseCommand` no longer reads a null. | [communication.md](communication.md) |
 | GDI-F1 | Get, drop, inventory | A trailing number (`get sword 2`) is treated as a zero based index with an off-by-one bound in `Living.Match`: with two swords both are taken, `sword 1` means the second. Confirmed. Shared by every command that names an object, so no fix card: owner decides. | [get-drop-inventory.md](get-drop-inventory.md) |
-| COM-F1 (extended) | Get, drop, inventory | Confirmed for `Get rock` / `Drop rock` too (argument lost); see COM-F1. | [get-drop-inventory.md](get-drop-inventory.md) |
+| COM-F1 (extended) | Get, drop, inventory | Confirmed for `Get rock` / `Drop rock` too (argument lost); see COM-F1. **Fixed with this PR (casekeyword).** | [get-drop-inventory.md](get-drop-inventory.md) |
 
-Skipped automated cases (reason names the finding): `CommunicationIntegrationTests.MixedCaseKeyword_RunsTheCommandWithItsArgument` (3 data rows, COM-F1) and
-`Tell_MixedCaseKeyword_DoesNotThrow_AndDelivers` (COM-F2); `GetDropInventoryIntegrationTests.Get_WithTrailingNumber_TakesTheSecondOfTwoSwords` (GDI-F1),
-`Get_MixedCaseKeyword_TakesTheItem` and `Drop_MixedCaseKeyword_DropsTheItem` (COM-F1).
+Skipped automated cases (reason names the finding): `GetDropInventoryIntegrationTests.Get_WithTrailingNumber_TakesTheSecondOfTwoSwords` (GDI-F1). The COM-F1 and COM-F2 cases
+(`MixedCaseKeyword_RunsTheCommandWithItsArgument`, `Tell_MixedCaseKeyword_DoesNotThrow_AndDelivers`, `Get_MixedCaseKeyword_TakesTheItem`, `Drop_MixedCaseKeyword_DropsTheItem`) are no longer skipped.

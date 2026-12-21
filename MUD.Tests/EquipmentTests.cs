@@ -191,6 +191,17 @@ namespace MUD.Tests
             Assert.Contains(halfPlate, living.Inventory);
         }
 
+        [Theory]
+        [InlineData("wear Steel Cloak", "Steel Cloak")]
+        [InlineData("Wear Steel Cloak", "Steel Cloak")]
+        [InlineData("WEAR Steel Cloak", "Steel Cloak")]
+        [InlineData("Wear", "")]
+        public void WearCommand_KeywordIsMatchedIgnoringCase_AndTheArgumentKeepsItsLetters(string line, string expected)
+        {
+            object[] args = new WearCommand().ParseCommand(null, line);
+            Assert.Equal(expected, (string)args[0]);
+        }
+
         [Fact]
         public void WearCommandMessages()
         {

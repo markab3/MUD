@@ -262,7 +262,7 @@ namespace MUD.Tests
 
         // COM-21: finding COM-F1. The command is resolved case-insensitively (CommandSource.GetCommandFromInput) but the argument is cut
         // with a case-sensitive keyword match (CommandExtensions.StripKeyword), so "Say hi" runs say with no argument.
-        [Theory(Skip = "Open finding COM-F1 (docs/integration-tests/communication.md): a keyword typed in other than lower case reaches the command with no argument")]
+        [Theory]
         [InlineData("Say hi", "Ann says: hi")]
         [InlineData("SAY hi", "Ann says: hi")]
         [InlineData("Chat hi", "(Chat) Ann: hi")]
@@ -274,7 +274,7 @@ namespace MUD.Tests
         }
 
         // COM-22: finding COM-F2. TellCommand.ParseCommand reads the null that StripKeyword returned.
-        [Fact(Skip = "Open finding COM-F2 (docs/integration-tests/communication.md): 'Tell cy hi' throws NullReferenceException in TellCommand.ParseCommand")]
+        [Fact]
         public void Tell_MixedCaseKeyword_DoesNotThrow_AndDelivers()
         {
             var s = NewScene();

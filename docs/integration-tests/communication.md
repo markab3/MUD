@@ -33,12 +33,13 @@ Result of the run on 2026-12-20 (hermes at 4d0dd30 plus this branch): **22 passe
 | COM-18 | time | Ann: `time` | `It is H:00 in the game, and it is day/night.` matching the clock | as expected | passed |
 | COM-19 | colour tag in a say | Ann: `say %^Red%^hi` | recorded behavior: the command passes the tag through (the Telnet client strips input, InputSanitiseTests) | `Ann says: %^Red%^hi` | passed (characterisation) |
 | COM-20 | unknown command | Ann: `shout hello` | `Command not recognized.`, nothing broadcast | as expected | passed |
-| COM-21 | mixed-case keyword runs with its argument (`Say hi`, `SAY hi`, `Chat hi`) | Ann types the line | Bob hears `Ann says: hi` / `(Chat) Ann: hi` (commands resolve case-insensitively, so the line is accepted as say/chat) | Ann gets `You must provide something to chat!`, nobody hears anything | **failed**, test skipped, finding COM-F1 |
-| COM-22 | mixed-case tell | Ann: `Tell cy hi` | Cy gets `Ann tells you: hi` | `NullReferenceException` thrown out of the command run | **failed**, test skipped, finding COM-F2 |
+| COM-21 | mixed-case keyword runs with its argument (`Say hi`, `SAY hi`, `Chat hi`) | Ann types the line | Bob hears `Ann says: hi` / `(Chat) Ann: hi` (commands resolve case-insensitively, so the line is accepted as say/chat) | Ann gets `You must provide something to chat!`, nobody hears anything | **failed**, now **fixed** (finding COM-F1 fixed with the casekeyword PR), test runs |
+| COM-22 | mixed-case tell | Ann: `Tell cy hi` | Cy gets `Ann tells you: hi` | `NullReferenceException` thrown out of the command run | **failed**, now **fixed** (finding COM-F2 fixed with the casekeyword PR), test runs |
 
-## Findings (open)
+## Findings (fixed with the casekeyword PR)
 
-### COM-F1: a command keyword typed with a capital is accepted but its argument is lost (confirmed)
+### COM-F1: a command keyword typed with a capital is accepted but its argument is lost (confirmed; FIXED with the casekeyword PR)
+- Fix: `StripKeyword` matches the keyword ignoring case; the argument keeps the player's own letters. The text below records the finding as found.
 - Expected: `Say hi` behaves like `say hi`. The command source matches keywords case-insensitively (`CommandSource.GetCommandFromInput`, `input.ToLower()`), so the line is
   accepted and queued as the say command.
 - Actual: the say/chat command runs with no argument and answers `You must provide something to chat!` (observed for `Say hi`, `SAY hi`, `CHAT hi`).
@@ -49,7 +50,8 @@ Result of the run on 2026-12-20 (hermes at 4d0dd30 plus this branch): **22 passe
 - Fix card: NOT filed. Making the match case-insensitive in `StripKeyword` is a one-line change but it changes the parsing of every command that uses it (wider behaviour), so by the
   owner rule it waits for the owner.
 
-### COM-F2: `Tell cy hi` throws NullReferenceException (confirmed, same root cause as COM-F1)
+### COM-F2: `Tell cy hi` throws NullReferenceException (confirmed, same root cause as COM-F1; FIXED with the casekeyword PR)
+- Fix: the COM-F1 fix, plus `TellCommand.ParseCommand` returns null (the existing `Tell who what now?` refusal) when the argument is missing. The text below records the finding as found.
 - Expected: delivered, or at worst a refusal message.
 - Actual: `TellCommand.ParseCommand` does `input.IndexOf(" ")` on the null from `StripKeyword` before its null check, so the exception propagates out of the command run
   (observed in the test harness as an exception from `Player.DataReceivedHandler`). What the live server does with that exception was not examined (hypothesis: logged by the queue or
