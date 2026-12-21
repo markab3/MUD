@@ -542,9 +542,9 @@ namespace MUD.Core.GameObjects
             // If nothing matches on plurals, return the first (or ordinal) item that matches otherwise.
             matches = searchList.Where(g => g.IsMatchForString(input)).ToArray();
 
-            if (ordinalValue != null && ordinalValue < matches.Count())
+            if (ordinalValue != null && ordinalValue >= 1 && ordinalValue <= matches.Count())
             {
-                return new GameObject[] { matches[ordinalValue.Value] }; // Return the ordinalValue-th match
+                return new GameObject[] { matches[ordinalValue.Value - 1] }; // Return the ordinalValue-th match, counting from 1
             }
 
             return matches; // Return all singular matches
