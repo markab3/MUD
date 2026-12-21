@@ -27,8 +27,9 @@ namespace MUD.Core.Commands
 
             // TODO: This is a bad way to do things. What if we want to tell "captain smith" something? 
             // Really should have a way to match things in a room.
+            if (string.IsNullOrWhiteSpace(input)) { return null; }
             var firstSpace = input.IndexOf(" ");
-            if (string.IsNullOrWhiteSpace(input) || firstSpace == -1) { return null; }
+            if (firstSpace == -1) { return null; }
 
             return new object[] { input.Substring(0, firstSpace).Trim(), input.Substring(firstSpace).Trim() };
         }

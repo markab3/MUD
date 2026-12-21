@@ -26,7 +26,7 @@ namespace MUD.Core.Commands
 
             foreach (string currentKeyword in command.CommandKeywords)
             {
-                if (input.StartsWith(currentKeyword + " ") || input == currentKeyword)
+                if (input.StartsWith(currentKeyword + " ", System.StringComparison.OrdinalIgnoreCase) || input.Equals(currentKeyword, System.StringComparison.OrdinalIgnoreCase))
                 {
                     remainingInput = input.Substring(currentKeyword.Length).Trim();
                     break;
