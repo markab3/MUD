@@ -1,0 +1,22 @@
+{
+  "itemTemplates": [
+    {
+      "_id": "default.bread",  "value": 3, "area": "default", "short": "loaf of bread",
+      "long": "A tasty loaf of fresh bread.",
+      "handles": ["bread", "loaf"], "adjectives": [], "plurals": ["loaves", "breads"],
+      "kind": "food", "version": 1
+    },
+    {
+      "_id": "default.quarterstaff",  "value": 20, "area": "default", "short": "quarterstaff",
+      "long": "At first glance this quarterstaff appears to be little more than a long, straight stick. Upon closer inspection, it is clear that the wood was carefully selected for its strength and the craftsmanship will distinguish it in combat, if needed.",
+      "handles": ["staff"], "adjectives": [], "plurals": ["quarterstaves", "staves"],
+      "version": 1
+    },
+    {
+      "_id": "default.red_robe",  "value": 8, "area": "default", "short": "Red Robe",
+      "long": "This is a simple robe made of thick cloth and dyed a shade of deep crimson. It is voluminous and reaches all the way to the floor. A hood at the top can be pulled over one's head as well.",
+      "handles": ["robe"], "adjectives": ["red"], "plurals": ["robes"],
+      "version": 1
+    }
+  ]
+}

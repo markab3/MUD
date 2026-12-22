@@ -17,7 +17,7 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void TheShippedTemplates_AreArmorOrShield_PassTheRules_AndCarryNoValue()
+        public void TheShippedTemplates_AreArmorOrShield_PassTheRules_AndCarryAValue()
         {
             var all = Shipped();
             Assert.Equal(14, all.Count);
@@ -30,7 +30,7 @@ namespace MUD.Tests
                 Assert.Null(ItemTemplateRules.CheckKind(t.Kind));
                 Assert.Null(ItemTemplateRules.CheckProperties(t.Properties));
                 Assert.InRange((int)t.Weight, 1, 1600);
-                Assert.False(BsonDocument.Parse(ArmorTemplateSeeder.ReadEmbedded())["itemTemplates"].AsBsonArray.Any(e => e.AsBsonDocument.Contains("value")));
+                Assert.True(t.Value > 0, t.Id);   // the default store card gave every template a value
             }
             Assert.Equal(11, all.Count(t => t.Kind == "armor"));
             Assert.Equal(new[] { 80, 100, 120 }, all.Where(t => t.Kind == "shield").Select(t => t.Scaling));

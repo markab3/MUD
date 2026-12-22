@@ -150,7 +150,7 @@ header like this:
   (`DeleteArea` answers `REFUSED`, "The default area cannot be deleted."), its id is fixed like every area id, and its name and description
   stay editable. Wherever the website needs an area and no link or query string supplied one (Create room, New item template, the terrain
   library page and a new terrain entry), `default` is preselected. The shipped sample file `MUD.Main/Content/default.yaml` (prefix `default`,
-  rooms `default.hall`, ...) and the sample map `maps/sample_land.map.yaml` (generator prefix `default`; the map keeps its file name, a map name
+  rooms `default.hall`, `default.city_square` south of the hall, `default.general_store` east of the square, ...) and the sample map `maps/sample_land.map.yaml` (generator prefix `default`; the map keeps its file name, a map name
   is independent of its area) belong to it. `maps/sample_city.map.yaml` (prefix `sample_city`) is not part of it.
 - **Consolidation of the earlier sample areas.** `sample_area` and `sample_land` were folded into `default` by a one-off startup migration, removed
   after completion on 2026-11-29.
