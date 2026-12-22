@@ -79,8 +79,8 @@ namespace MUD.Core.GameObjects
                 if (element.Name == PlayerFields.Id) { continue; }
                 set[element.Name] = element.Value;
             }
-            // A purse of 0 is not in the snapshot, and a field-level $set of what is present would leave the old amount stored: write the 0.
-            if (!set.Contains(PlayerFields.Gold)) { set[PlayerFields.Gold] = 0; }
+            // An empty purse is not in the snapshot, and a field-level $set of what is present would leave the old coins stored: write the empty list.
+            if (!set.Contains(PlayerFields.Purse)) { set[PlayerFields.Purse] = new BsonArray(); }
             return set;
         }
 

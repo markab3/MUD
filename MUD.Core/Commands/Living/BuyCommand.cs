@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Text.RegularExpressions;
 using MUD.Core.Formatting;
@@ -15,7 +16,7 @@ namespace MUD.Core.Commands
         public CommandCategories CommandCategory { get => CommandCategories.Default; }
         public string SourceFile { get => MUD.Contracts.SourcePaths.Capture(); }
 
-        public string HelpText { get => "Buy an item from the shop you are in, or several of it. The price is in gold; see list.\r\n \r\nSyntax: buy <item> [count]"; }
+        public string HelpText { get => "Buy an item from the shop you are in, or several of it. The price is paid in gold coins from your purse; see list.\r\n \r\nSyntax: buy <item> [count]"; }
 
         public object[] ParseCommand(Living commandIssuer, string input)
         {
@@ -49,18 +50,19 @@ namespace MUD.Core.Commands
             wanted = wanted.Take(count).ToList();
 
             long total = wanted.Sum(item => (long)shop.PriceOf(item));
-            if (total > commandIssuer.Gold)
+            if (total > commandIssuer.Purse.Total)
             {
-                commandIssuer.ReceiveMessage(string.Format("You need {0} gold for that and you have only {1}.", total, commandIssuer.Gold));
+                commandIssuer.ReceiveMessage(string.Format("You need {0} for that and you have only {1} in your purse.", Coins.Text((int)Math.Min(total, int.MaxValue)), Coins.Text(commandIssuer.Purse.Total)));
                 return;
             }
-            if (commandIssuer.CarriedWeight + wanted.Sum(item => (long)item.TotalWeight) > Living.MaxCarriedWeight)
+            // The price leaves the purse, so its weight does not count against the carry rule.
+            if (commandIssuer.CarriedWeight - total + wanted.Sum(item => (long)item.TotalWeight) > Living.MaxCarriedWeight)
             {
                 commandIssuer.ReceiveMessage("You can't carry that much: it is too heavy.");
                 return;
             }
 
-            commandIssuer.Gold -= (int)total;
+            commandIssuer.Purse.Take((int)total);
             foreach (InventoryItem item in wanted)
             {
                 shop.Contents.Remove(item);
@@ -70,7 +72,7 @@ namespace MUD.Core.Commands
             (commandIssuer as Player)?.Save(true);
             room.SaveState();
             string itemList = wanted.Select(item => item.ShortDescription).GetListText();
-            commandIssuer.ReceiveMessage(string.Format("You buy {0} for {1} gold.", itemList, total));
+            commandIssuer.ReceiveMessage(string.Format("You buy {0} for {1}.", itemList, Coins.Text((int)total)));
             room.TellRoom(string.Format("{0} buys {1}.", commandIssuer.DisplayName, itemList), new Living[] { commandIssuer });
         }
     }

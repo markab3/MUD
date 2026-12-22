@@ -132,23 +132,23 @@ public class ShopWebTests
     public async Task ThePlayerEditorShowsTheGold_SendsItOnlyWhenChanged_AndRefusesText()
     {
         var core = new FakePlayerClient().AddPlayer("Ann");
-        core.Players["ann"].Gold = 12;
+        core.Players["ann"].Coins = 12;
         var p = new PlayerEditPresenter(core, Token, AccountRole.Admin, "ann");
         await p.LoadAsync();
-        Assert.Equal("12", p.Gold);
+        Assert.Equal("12", p.Coins);
 
         p.Short = "Ann the tall";
         await p.SaveAsync();
-        Assert.False(core.PlayerUpdates.Last().HasGold);
+        Assert.False(core.PlayerUpdates.Last().HasCoins);
 
-        p.Gold = "500";
+        p.Coins = "500";
         Assert.Equal(PlayerEditOutcome.Ok, await p.SaveAsync());
-        Assert.Equal(500, core.PlayerUpdates.Last().Gold);
-        Assert.Equal("500", p.Gold);
+        Assert.Equal(500, core.PlayerUpdates.Last().Coins);
+        Assert.Equal("500", p.Coins);
 
-        p.Gold = "-3";
+        p.Coins = "-3";
         Assert.Equal(PlayerEditOutcome.Invalid, await p.SaveAsync());
-        Assert.Contains("Gold: must be a whole number, 0 or more.", p.Problems);
+        Assert.Contains("Coins: must be a whole number, 0 or more.", p.Problems);
         Assert.Equal(2, core.PlayerUpdates.Count);
     }
 

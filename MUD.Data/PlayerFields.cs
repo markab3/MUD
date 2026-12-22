@@ -17,7 +17,13 @@ namespace MUD.Data
         public const string KnownCommands = "KnownCommands";
         public const string Retired = "Retired";
         public const string Skills = "skills";
-        public const string Gold = "gold";
+        public const string Purse = "purse";
+
+        // The audit name of the coin total an admin sets.
+        public const string Coins = "coins";
+
+        // The number the player document held before the purse (read only by the one-time GoldToCoinsMigration).
+        public const string OldGold = "gold";
 
         // The roles component (decisions D45, G30): an embedded document { creator, admin, currentDirectory }. The Admin
         // service changes creator and admin; currentDirectory belongs to the game.

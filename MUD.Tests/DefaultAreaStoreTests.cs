@@ -102,20 +102,20 @@ namespace MUD.Tests
             var world = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), new FakeClock());
             var imported = BsonSerializer.Deserialize<Room>(store.Docs["default.general_store"]);
             var room = new Room(new FakeRoomRepo()) { Id = imported.Id, ShortDescription = imported.ShortDescription, LongDescription = imported.LongDescription, Shop = imported.Shop };
-            var player = new StorePlayer(world) { Id = "p.ann", PlayerName = "Ann", ShortDescription = "Ann", Race = "elf", KnownCommands = new string[0], Gold = 200 };
+            var player = new StorePlayer(world) { Id = "p.ann", PlayerName = "Ann", ShortDescription = "Ann", Race = "elf", KnownCommands = new string[0], Purse = { Contents = { new Coins(200) } } };
             room.EnterRoom(player, "Ann arrives");
             player.CurrentLocation = room; player.CurrentLocationId = room.Id;
             player.ConnectionStatus = PlayerConnectionStatuses.LoggedIn;
             world.Players.Add(player);
 
             player.DataReceivedHandler(null, "buy stiletto");
-            Assert.Equal("You buy stiletto for 25 gold.", player.Heard.Last());
-            Assert.Equal(175, player.Gold);
+            Assert.Equal("You buy stiletto for 25 gold coins.", player.Heard.Last());
+            Assert.Equal(175, player.Purse.Total);
             Assert.Equal(32, room.Shop.Contents.Count);
 
             player.DataReceivedHandler(null, "sell stiletto");
-            Assert.Equal("You sell stiletto for 13 gold.", player.Heard.Last());   // 25 at 50 percent, halves up
-            Assert.Equal(188, player.Gold);
+            Assert.Equal("You sell stiletto for 13 gold coins.", player.Heard.Last());   // 25 at 50 percent, halves up
+            Assert.Equal(188, player.Purse.Total);
             Assert.Equal(33, room.Shop.Contents.Count);
             Assert.Empty(player.Inventory);
         }

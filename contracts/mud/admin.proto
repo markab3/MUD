@@ -432,8 +432,8 @@ message PlayerDetail {
   // The skills the player HAS (stored, level 0 included), in the order of the game's skill list. A skill never given is not listed.
   // Added after the other fields (additive).
   repeated PlayerSkill skills = 12;
-  // The purse, whole gold (specs/SHOPS.md). Added after the other fields (additive).
-  int32 gold = 13;
+  // The coins the player has in the purse, whole number of gold coins (specs/ITEM_KINDS.md, Coins). Added after the other fields (additive).
+  int32 coins = 13;
 }
 
 // A skill the player has and its whole level.
@@ -494,8 +494,8 @@ message UpdatePlayerRequest {
   // The whole list of skills the player will have. A skill in the list that the player does not have is added (even at 0); a skill
   // left out of the list is left as stored, never removed. Added after the other fields (additive).
   repeated SkillSetting skills = 12;
-  // The purse in gold, 0 or more; absent means leave as it is. Added after the other fields (additive).
-  optional int32 gold = 13;
+  // The coins in the purse, 0 or more: replaces the purse contents; absent means leave as it is. Added after the other fields (additive).
+  optional int32 coins = 13;
 }
 
 message UpdatePlayerReply {

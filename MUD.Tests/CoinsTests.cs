@@ -144,14 +144,14 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void APickedUpStackMergesIntoTheStackCarried()
+        public void APickedUpStackMergesIntoTheStackInThePurse()
         {
             var scene = NewScene();
-            scene.Player.Inventory.Add(Stack(2));
+            scene.Player.Purse.Contents.Add(Stack(2));
             scene.Room.Items.Add(Stack(5));
             Say(scene, "get coins");
             Assert.Equal("You get 5 gold coins.", Last(scene));
-            Assert.Equal(7, OnlyStack(scene.Player.Inventory).Count);
+            Assert.Equal(7, OnlyStack(scene.Player.Purse.Contents).Count);
             Assert.Empty(scene.Room.Items);
         }
 
@@ -161,7 +161,7 @@ namespace MUD.Tests
             var scene = NewScene();
             var satchel = Satchel();
             scene.Player.Inventory.Add(satchel);
-            scene.Player.Inventory.Add(Stack(6));
+            scene.Player.Purse.Contents.Add(Stack(6));
             ((IContainer)satchel).Add(Stack(7));
             Say(scene, "put coins in satchel");
             Assert.Equal("You put 6 gold coins in satchel.", Last(scene));
@@ -171,7 +171,7 @@ namespace MUD.Tests
             Assert.Equal("You don't have any coins to drop.", Last(scene));
             Say(scene, "get coins from satchel");
             Assert.Equal("You get 13 gold coins from satchel.", Last(scene));
-            Assert.Equal(13, scene.Player.Inventory.OfType<Coins>().Single().Count);
+            Assert.Equal(13, scene.Player.Purse.Contents.OfType<Coins>().Single().Count);
             Assert.Empty(satchel.Contents);
         }
 
@@ -202,10 +202,10 @@ namespace MUD.Tests
             Say(scene, "get 5 coins");
             Assert.Equal("You get 5 gold coins.", Last(scene));
             Assert.Equal(7, OnlyStack(scene.Room.Items).Count);
-            Assert.Equal(5, OnlyStack(scene.Player.Inventory).Count);
+            Assert.Equal(5, OnlyStack(scene.Player.Purse.Contents).Count);
             Say(scene, "get 7 gold");
             Assert.Empty(scene.Room.Items);
-            Assert.Equal(12, OnlyStack(scene.Player.Inventory).Count);
+            Assert.Equal(12, OnlyStack(scene.Player.Purse.Contents).Count);
         }
 
         [Fact]
@@ -228,15 +228,15 @@ namespace MUD.Tests
             var scene = NewScene();
             var satchel = Satchel();
             scene.Player.Inventory.Add(satchel);
-            scene.Player.Inventory.Add(Stack(10));
+            scene.Player.Purse.Contents.Add(Stack(10));
             Say(scene, "put 3 coins in satchel");
             Assert.Equal("You put 3 gold coins in satchel.", Last(scene));
-            Assert.Equal(7, scene.Player.Inventory.OfType<Coins>().Single().Count);
+            Assert.Equal(7, scene.Player.Purse.Contents.OfType<Coins>().Single().Count);
             Assert.Equal(3, OnlyStack(satchel.Contents).Count);
             Say(scene, "get 2 coins from satchel");
             Assert.Equal("You get 2 gold coins from satchel.", Last(scene));
             Assert.Equal(1, OnlyStack(satchel.Contents).Count);
-            Assert.Equal(9, scene.Player.Inventory.OfType<Coins>().Single().Count);
+            Assert.Equal(9, scene.Player.Purse.Contents.OfType<Coins>().Single().Count);
         }
 
         [Fact]

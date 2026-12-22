@@ -562,8 +562,7 @@ refuses, until card 3. The driver's maximum nesting depth was not found. A live 
 Owner request 2026-12-21, revised the same day: coins are items that can be picked up, dropped and put in containers, with descriptions and weight; and
 "Keep it all one denomination, but do the rest of it regarding the coins being items." So there is ONE kind of coin, the **gold coin, worth 1 gold**
 (**chosen** name: gold, because prices, `score` and the shops already say gold). There is no denomination type and no change-making. This card is the item;
-the purse slot, the `coins` command and money through coins are card 2 (the whole number `Living.Gold` is **not touched** here, and item `value` stays in
-gold). Wording marked **(chosen)** is a rule the card had to choose.
+the purse slot, the `coins` command and money through coins are card 2 (section 17; item `value` stays in gold). Wording marked **(chosen)** is a rule the card had to choose.
 
 - **Class and kind.** `Coins` (`MUD.Core/GameObjects/Coins.cs`), kind word `coins`, derives from `InventoryItem` like the other kinds, stored with its class
   discriminator `Coins`. It is no `IHoldable`, `IWearable`, `IContainer` or `IUsable`. `InventoryItem.Kinds` ends with `coins` (the kind rule now reads
@@ -600,8 +599,37 @@ gold). Wording marked **(chosen)** is a rule the card had to choose.
   (`Shop.StockFrom`); an area file whose shop `stock` names a coins template is an import error (`a shop does not stock coins.`) and so is a room edit
   through the admin API (`A shop does not stock coins.` on `Shop`). The General Store's stock list in `default.yaml` names no coin template (the coin
   template is in its own seed file, so the "one of every template" stock of the store card is unchanged).
-- **Not built here.** The purse slot, the `coins` command, paying and being paid in coins (card 2). A stored `Coins` document with a count of 0 is not
+- **Not built here.** The purse slot, the `coins` command, paying and being paid in coins (card 2, section 17). A stored `Coins` document with a count of 0 is not
   repaired. Nothing was run against MongoDB.
+
+## 17. The purse, the `coins` command and money through coins (card t_98f7aac0, card 2 of 2)
+
+Owner revision 2026-12-21: one coin kind (the gold coin, 1 gold), no denominations, no change-making; item and template `value` stays in gold, not rescaled.
+Wording marked **(chosen)** is a rule the card had to choose.
+
+- **The purse.** Every living (player and NPC) has `Living.Purse` (`MUD.Core/GameObjects/Purse.cs`), a built-in container in a slot of its own: it is not an
+  item (it cannot be dropped, worn, sold, matched by name or listed in the belongings), it implements `IContainer`, holds **only `Coins`** (any other item is
+  answered `ContainerAddResult.NotCoins`), has no capacity limit, and its stacks merge into one. `Purse.Total` is the number of coins; `Add(n)`, `Take(n)`
+  (false and no change when it holds fewer) and `SetTotal(n)`. Stored on the living as the embedded list `purse` of coin stacks (`Living.StoredPurse`), omitted
+  when empty. A dead NPC drops its purse coins in the room with its other things.
+- **Weight.** The weight of the purse coins counts once in `Living.CarriedWeight` (the carry rule); coins inside other containers count through those containers.
+- **Where coins go.** `get <coins>` and `get <coins> from <container>` put the coins in the purse, merging into the stack there **(chosen: coins always go to the
+  purse unless the player says `put <coins> in <container>`)**. `drop <coins>` and `put <coins> in <container>` take from the purse first and, when it has none that
+  match, from the carried items as before. Coins already inside other containers stay there. Counts work as in section 16.
+- **The `coins` command** (`MUD.Core/Commands/Living/CoinsCommand.cs`, default category): one line for the purse when it holds coins, then one line for every
+  container on the person (carried, held or worn; a container inside a container is its own line) that **directly** holds coins, then a total line:
+  `In your purse you have 12 gold coins.` / `In your satchel, you have 7 gold coins.` / `All together, you have 19 gold coins.` One coin is `1 gold coin`. A
+  container is named by its short description **without a leading article (chosen)**: `a leather satchel` is `In your leather satchel, ...`. With no coins at all:
+  `You have no coins.` **(chosen)**. With coins in the purse only the total line is still shown **(chosen)**. `Living.ContainersWithCoins()` and
+  `Living.CoinsAltogether()` give the places and the total; `score` ends with `Coins: <total as above>` or `Coins: none`.
+- **Shops** pay and are paid in the purse (specs/SHOPS.md): `buy` takes the price in coins from the purse only, `sell` adds the payment to it.
+- **Admin API and website.** `PlayerDetail.coins` / `UpdatePlayerRequest.coins` (the former `gold`, field 13) set the total, replacing the purse contents (audit
+  row `coins`, old and new total); the player editor has the **Coins** field.
+- **One-time migration** `GoldToCoinsMigration` (read the live database first, then run at start-up and delete later): the stored `gold` number n becomes a
+  purse of n gold coins and `gold` is set to 0. Idempotent. Item and template values are not changed.
+- **Not built.** An optional purse list for NPC templates; coins in a shop; change-making. A coin stack that is already in a living's carried items (before
+  this card, `get` put it there) is still found and used by `drop`, `put` and `sell`, but is not part of `purse` and not counted by `buy`; it is counted
+  by `coins` only inside containers. Nothing was run against MongoDB.
 
 ## 14. History (earlier versions of this spec, kept for the stored examples they gave)
 

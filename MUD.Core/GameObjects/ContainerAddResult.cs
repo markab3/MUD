@@ -10,5 +10,7 @@ namespace MUD.Core.GameObjects
         InsideItself,
         // The item is a container that holds this one (at any depth).
         InsideWhatItHolds,
+        // The container is a purse and the item is not coins.
+        NotCoins,
     }
 }

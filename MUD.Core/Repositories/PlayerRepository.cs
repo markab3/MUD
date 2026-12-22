@@ -58,6 +58,11 @@ namespace MUD.Core.Repositories {
             return FindDocuments(new BsonDocument(), new BsonDocument { { "skills", 1 } });
         }
 
+        public List<BsonDocument> ListStoredGold()
+        {
+            return FindDocuments(new BsonDocument(), new BsonDocument { { "gold", 1 }, { "purse", 1 } });
+        }
+
         public int CountAdmins()
         {
             return CountDocuments(new BsonDocument(PlayerFields.RolesAdmin, true));

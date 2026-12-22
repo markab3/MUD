@@ -26,7 +26,7 @@ Meanings the owner has set (for the future behaviour):
 | `Wounds` | list of `{ type, remaining }`, stored as `wounds` | The active wounds (specs/WOUNDS.md 7.2). Default: none |
 | `MaxHealth`, `MaxStamina`, `MaxAlacrity` | `short` | 1..1000. Default 1000 |
 | `Experience` | `long` | 0 or more. Default 0 |
-| `Gold` | `int` | the purse, 0 or more (specs/SHOPS.md). Stored as `gold`, omitted from the snapshot when 0. Default 0 |
+| `Purse` | `Purse` (coin stacks) | the coins, in a slot of their own (specs/ITEM_KINDS.md section 17). Stored as the list `purse`, omitted from the snapshot when empty. Default empty |
 | `Strength`, `Dexterity`, `Intelligence`, `Wisdom`, `Constitution`, `Charisma` | `byte` | 0..255 by type. Default 10 |
 
 Assumptions the owner accepted: the vitals are on a 0-1000 scale (essentially percentages with no decimals) with a

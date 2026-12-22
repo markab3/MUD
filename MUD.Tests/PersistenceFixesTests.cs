@@ -104,6 +104,7 @@ namespace MUD.Tests
         public List<BsonDocument> ListGuildCommandsAndBehaviors() { return new List<BsonDocument>(); }
         public List<BsonDocument> ListStoredItems() { return new List<BsonDocument>(); }
         public List<BsonDocument> ListStoredSkills() { return new List<BsonDocument>(); }
+        public List<BsonDocument> ListStoredGold() { return new List<BsonDocument>(); }
         public int CountAdmins() { return 0; }
         public void Insert(Player model) { Inserts++; }
         public bool Update(Player model) { Updates++; if (UpdateResult) { Stored.Add(model.Id); } return UpdateResult; }

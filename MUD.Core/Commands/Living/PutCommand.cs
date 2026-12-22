@@ -41,18 +41,20 @@ namespace MUD.Core.Commands
             }
 
             var onPerson = commandIssuer.ItemsOnPerson().ToList();
-            var items = Living.MatchAmong(requested, onPerson).OfType<InventoryItem>().ToList();
+            // Coins named are taken from the purse first.
+            var items = Living.MatchAmong(requested, commandIssuer.Purse.Contents).OfType<InventoryItem>().ToList();
+            if (items.Count == 0) { items = Living.MatchAmong(requested, onPerson).OfType<InventoryItem>().ToList(); }
             if (items.Count == 0)
             {
                 commandIssuer.ReceiveMessage(string.Format("You don't have any {0} to put away.", requested));
                 return;
             }
             // The item is carried: one that is held or worn is refused as drop refuses it.
-            foreach (InventoryItem notCarried in items.Where(i => !commandIssuer.Inventory.Contains(i)).ToList())
+            foreach (InventoryItem notCarried in items.Where(i => !commandIssuer.Inventory.Contains(i) && !commandIssuer.Purse.Contents.Contains(i)).ToList())
             {
                 commandIssuer.ReceiveMessage(string.Format("You are {0} {1} {2}: {3} it first.", commandIssuer.WornItems.Contains(notCarried) ? "wearing" : "holding", notCarried.ShortDescription.GetArticle(), notCarried.ShortDescription, commandIssuer.WornItems.Contains(notCarried) ? "remove" : "lower"));
             }
-            items = items.Where(i => commandIssuer.Inventory.Contains(i)).ToList();
+            items = items.Where(i => commandIssuer.Inventory.Contains(i) || commandIssuer.Purse.Contents.Contains(i)).ToList();
             if (items.Count == 0) { return; }
 
             InventoryItem target = Living.MatchAmong(requestedContainer, onPerson).OfType<InventoryItem>().FirstOrDefault();
@@ -85,7 +87,7 @@ namespace MUD.Core.Commands
                 switch (container.Add(item))
                 {
                     case ContainerAddResult.Added:
-                        carried.TakeOut(commandIssuer.Inventory, item);
+                        carried.TakeOut(commandIssuer.Purse.Contents.Contains(carried) ? commandIssuer.Purse.Contents : commandIssuer.Inventory, item);
                         moved.Add(item);
                         break;
                     case ContainerAddResult.InsideItself:
