@@ -238,6 +238,12 @@ namespace MUD.Core.GameObjects
         [BsonDefaultValue((long)0)]
         public long Experience { get { return _experience; } set { _experience = value < 0 ? 0 : value; } }
 
+        // The purse: whole gold, 0 or more (specs/SHOPS.md). Stored as "gold", omitted when 0.
+        [BsonElement("gold")]
+        [BsonIgnoreIfDefault]
+        public int Gold { get { return _gold; } set { _gold = value < 0 ? 0 : value; } }
+        private int _gold;
+
         [BsonDefaultValue((byte)10)]
         public byte Strength { get; set; } = DefaultAbilityScore;
         [BsonDefaultValue((byte)10)]

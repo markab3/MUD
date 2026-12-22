@@ -107,11 +107,11 @@ namespace MUD.Core.Import
         public static readonly string[] DefinitionFields = new[]
         {
             "ShortDescription", "LongDescription", "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage", "Handles", "Adjectives", "Plurals",
-            "Exits", "Features", "search", "behaviors", "gen", "Area", "X", "Y", "Z"
+            "Exits", "Features", "search", "behaviors", "gen", "Area", "X", "Y", "Z", "shop"
         };
 
         // Definition fields a room stores only when set (omitted when false or empty).
-        private static readonly string[] OptionalRoomFields = new[] { "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage" };
+        private static readonly string[] OptionalRoomFields = new[] { "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage", "shop" };
 
         private readonly IRoomImportStore _store;
         private readonly MUD.Core.Repositories.Interfaces.IAreaRepository _areas;
@@ -339,6 +339,7 @@ namespace MUD.Core.Import
             }
 
             ResolveRewardTemplates(area, errors);
+            CheckShopTemplates(area, errors);
 
             if (area.Npcs.Count > 0 && _npcs == null) { errors.Add("The file has NPC templates but the NPC template library is not available."); }
             foreach (var group in area.Npcs.GroupBy(n => n.Id))
@@ -389,6 +390,21 @@ namespace MUD.Core.Import
                     {
                         errors.Add(string.Format("Room '{0}' already exists and belongs to area '{1}'.", room.FullKey, storedArea.AsString));
                     }
+                }
+            }
+        }
+
+        // Every template a shop's starting stock names must exist in the item template library (specs/SHOPS.md).
+        private void CheckShopTemplates(AreaDefinition area, List<string> errors)
+        {
+            foreach (var room in area.Rooms.Where(r => r.Shop != null))
+            {
+                foreach (var entry in room.Shop.StartingStock)
+                {
+                    var where = string.Format("Room '{0}', shop stock '{1}'", room.FullKey, entry.Template);
+                    if (_templates == null) { errors.Add(where + ": the item template library is not available to check it."); continue; }
+                    try { if (_templates.Get(entry.Template) == null) { errors.Add(where + ": the item template does not exist."); } }
+                    catch (Exception ex) when (!(ex is OutOfMemoryException)) { errors.Add(string.Format("{0}: the item template could not be read ({1}).", where, ex.GetType().Name)); }
                 }
             }
         }
@@ -481,6 +497,16 @@ namespace MUD.Core.Import
                 }).ToList(),
                 Gen = def.Gen == null ? null : new GenProvenance { Map = def.Gen.Map, Terrain = def.Gen.Terrain, Seed = def.Gen.Seed, LibVersion = def.Gen.LibVersion }
             };
+            BsonDocument keptShop = null;
+            if (def.Shop != null)
+            {
+                // The stock is state: a stored shop that has been stocked keeps its stock (and the YAML stock list is not applied again); otherwise the starting stock is made now.
+                var storedShop = existing == null ? null : existing.GetValue("shop", BsonNull.Value) as BsonDocument;
+                bool stocked = storedShop != null && storedShop.GetValue("stocked", BsonBoolean.False).ToBoolean();
+                var shop = new MUD.Core.GameObjects.Shop { SellPercent = def.Shop.SellPercent, BuyPercent = def.Shop.BuyPercent, StartingStock = def.Shop.StartingStock };
+                if (stocked) { keptShop = storedShop; } else { shop.StockFrom(key => _templates.Get(key)); }
+                carrier.Shop = shop;
+            }
             var carrierDoc = carrier.ToBsonDocument();
 
             var desired = new BsonDocument();
@@ -496,6 +522,13 @@ namespace MUD.Core.Import
                     continue;
                 }
                 desired[field] = carrierDoc.GetValue(field, BsonNull.Value);
+            }
+
+            if (keptShop != null)
+            {
+                var desiredShop = desired["shop"].AsBsonDocument;
+                desiredShop["stock"] = keptShop.GetValue("stock", new BsonArray()).DeepClone();
+                desiredShop["stocked"] = BsonBoolean.True;
             }
 
             if (existing != null && replaceGenerated)

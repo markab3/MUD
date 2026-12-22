@@ -129,6 +129,13 @@ namespace MUD.Core.Administration
                 return badSkills;
             }
 
+            if (request.HasGold && request.Gold < 0)
+            {
+                var badGold = new UpdatePlayerReply { Result = AdminResult.Invalid, Player = current };
+                badGold.Errors.Add(AdminPlayerValidator.Error("Gold", "Gold must be a whole number, 0 or more."));
+                return badGold;
+            }
+
             var set = new BsonDocument();
             var rows = new List<FieldChange>();
             FieldChange.OptionalText(PlayerFields.ShortDescription, target.ShortDescription, checkedPlayer.Short)?.Apply(rows, set);
@@ -138,6 +145,7 @@ namespace MUD.Core.Administration
             FieldChange.OptionalText(PlayerFields.Class, target.Class, checkedPlayer.Class)?.Apply(rows, set);
             FieldChange.OptionalText(PlayerFields.Guild, target.Guild, checkedPlayer.Guild)?.Apply(rows, set);
             bool textChanged = rows.Count > 0;
+            if (request.HasGold) { FieldChange.Number(PlayerFields.Gold, target.Gold, request.Gold)?.Apply(rows, set); }
             bool knownChanged = !target.KnownCommands.SequenceEqual(requestedWords);
             if (knownChanged)
             {
@@ -205,6 +213,7 @@ namespace MUD.Core.Administration
                 target.Class = checkedPlayer.Class;
                 target.Guild = checkedPlayer.Guild;
             }
+            if (request.HasGold) { target.Gold = request.Gold; }
             if (retiredChange.HasValue) { target.Retired = retiredChange.Value; }
             if (newRoles != null)
             {
@@ -247,6 +256,7 @@ namespace MUD.Core.Administration
                 Guild = player.Guild ?? string.Empty,
                 KnownCommands = { player.KnownCommands },
                 Retired = player.Retired,
+                Gold = player.Gold,
                 Role = RoleOf(player),
                 Skills = { Skill.All.Where(skill => player.Skills.Has(skill)).Select(skill => new PlayerSkill { Key = skill.Key, Level = player.Skills.Get(skill) }) }
             };

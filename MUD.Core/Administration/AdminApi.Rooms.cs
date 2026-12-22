@@ -85,6 +85,7 @@ namespace MUD.Core.Administration
             {
                 newBehaviors = CheckSentBehaviors(MUD.Core.Behaviors.Catalogue.BehaviorKinds.Room, request.Behaviors, live.Behaviors, MaxRoomBehaviors, checkedRoom.Errors, behaviorWarnings);
             }
+            Shop newShop = request.ShopSet ? CheckShop(request.Shop, checkedRoom.Errors) : null;
             if (checkedRoom.Errors.Count > 0) { return RoomReply(AdminResult.Invalid, RoomFrom(live), checkedRoom.Errors); }
             FieldError dangling = DanglingError(checkedRoom, request.ConfirmDangling);
             if (dangling != null) { return RoomReply(AdminResult.Invalid, RoomFrom(live), new[] { dangling }); }
@@ -138,6 +139,17 @@ namespace MUD.Core.Administration
                     set["behaviors"] = new BsonArray(newBehaviors.Select(b => (BsonValue)b.ToBsonDocument()));
                 }
             }
+            bool shopChanged = false;
+            if (request.ShopSet)
+            {
+                newShop = ShopWithStock(newShop, live.Shop);
+                BsonValue oldShopDefinition = ShopDefinition(live.Shop), newShopDefinition = ShopDefinition(newShop);
+                if (!oldShopDefinition.Equals(newShopDefinition) || (newShop != null && live.Shop != null && !live.Shop.Stocked))
+                {
+                    shopChanged = true;
+                    new FieldChange("shop", oldShopDefinition, newShopDefinition, newShop == null ? BsonNull.Value : newShop.ToBsonDocument()).Apply(rows, set);
+                }
+            }
             if (rows.Count == 0) { return RoomReplyWith(RoomReply(AdminResult.NoChange, RoomFrom(live)), behaviorWarnings); }
 
             List<AuditRecord> entries = BuildEntries(actor, "room", key, key, rows);
@@ -161,6 +173,7 @@ namespace MUD.Core.Administration
                 live.RebuildExitCommands();
                 if (featuresChanged) { ApplyFeatures(live, newFeatures); }
                 if (behaviorsChanged) { ApplyBehaviors(live, newBehaviors); }
+                if (shopChanged) { live.Shop = newShop; }
             });
             Finish(entries, saved);
             if (!saved) { return RoomReply(AdminResult.Failed, RoomFrom(live)); }
@@ -200,6 +213,7 @@ namespace MUD.Core.Administration
                 request.HasSunsetMessage ? request.SunsetMessage : null, request.HasSunriseMessage ? request.SunriseMessage : null);
             AdminRoomValidator.CheckLight(checkedRoom, request.HasLight ? request.Light : (int?)null);
             var errors = checkedRoom.Errors.ToList();
+            Shop newShop = request.ShopSet ? CheckShop(request.Shop, errors) : null;
             if (key.IndexOf('.') < 0)
             {
                 // New rooms are always authored: '<area prefix>.<local key>'.
@@ -236,7 +250,8 @@ namespace MUD.Core.Administration
                 X = x,
                 Y = y,
                 Z = z,
-                Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList()
+                Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList(),
+                Shop = ShopWithStock(newShop, null)
             };
             var rows = new List<FieldChange>
             {
@@ -248,6 +263,7 @@ namespace MUD.Core.Administration
                 new FieldChange("Z", BsonNull.Value, ToBson(z)),
                 new FieldChange("Exits", BsonNull.Value, ExitsToBson(checkedRoom.Exits)),
             };
+            if (newShop != null) { rows.Add(new FieldChange("shop", BsonNull.Value, ShopDefinition(newShop))); }
             List<AuditRecord> entries = BuildEntries(actor, "room", key, key, rows);
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed); }
 
@@ -778,6 +794,7 @@ namespace MUD.Core.Administration
             {
                 if (entry != null) { detail.Searches.Add(SearchToDetail(entry.EntryId, entry.Target, entry.RefreshMilliseconds, entry.Reward == null ? null : entry.Reward.ShortDescription, entry.Discovery == null ? null : new RoomSearchDiscovery { Id = entry.Discovery.FlagId ?? string.Empty, Found = entry.Discovery.Found ?? string.Empty, Again = entry.Discovery.Again ?? string.Empty })); }
             }
+            if (room.Shop != null) { detail.Shop = ShopToDetail(room.Shop); }
             if (room.Gen != null)
             {
                 detail.Gen = new RoomGen { Map = room.Gen.Map ?? string.Empty, Terrain = room.Gen.Terrain ?? string.Empty, Seed = room.Gen.Seed ?? string.Empty, LibVersion = room.Gen.LibVersion ?? 0 };
@@ -878,6 +895,8 @@ namespace MUD.Core.Administration
                     LibVersion = Number(gen.AsBsonDocument, "libVersion") ?? 0
                 };
             }
+            RoomShop shopDetail = ShopToDetail(document);
+            if (shopDetail != null) { detail.Shop = shopDetail; }
             return detail;
         }
     }

@@ -33,7 +33,7 @@ choose because the owner gave none; the owner may change it. Everything else is 
    class: plain item, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack. Creators cannot mix interfaces into a new class.
 4. **Containers.** `IContainer` (the items inside; a capacity in WEIGHT units like item weight, 0.1 oz). Two concrete classes (names are the
    concierge's choice, the owner may change them): `Pouch : InventoryItem, IContainer` (carried, not wearable) and `Knapsack : InventoryItem,
-   IContainer, IWearable` (wearable, takes the slots its template gives it). A shop that is also a room is **not built** (no currency exists); only
+   IContainer, IWearable` (wearable, takes the slots its template gives it). A shop that is also a room is **built by specs/SHOPS.md** (card t_f4484e07); only
    make sure `Room` could implement `IContainer` later without a change to the interface.
 5. **Weight of a container** is its own weight plus the total weight of everything inside it, recursively, worked out when asked, never stored, counted
    once. A 1 lb backpack holding 30 lb weighs 31 lb and that 31 lb counts against the carry limit (`Living.MaxCarriedWeight` 6400).
@@ -443,7 +443,7 @@ The start-up order after: `ThievesGuildHideMigration`, `UsableItemMigration`, an
 
 ## 11. Deferred (not built, not decided)
 
-- **Shops.** The owner imagines a shop that is also a room. No currency exists. Not built.
+- **Shops.** Built: specs/SHOPS.md (gold, `value`, a `Shop` on a room that implements `IContainer`, `list`, `buy`, `sell`, `value`).
 - **Room as a container.** Only this is guaranteed: `Room` could implement `IContainer` later **without a change to the interface**. The interface declares
   `Contents` and `Capacity` only; it has no weight member (a room has no weight) and no ban on a huge capacity. A room would expose its existing `Items` as
   `Contents` (not stored twice) and answer an unlimited `Capacity` (for example the largest int; the interface needs no "unlimited" flag because the

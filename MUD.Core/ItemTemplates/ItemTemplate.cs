@@ -39,6 +39,12 @@ namespace MUD.Core.ItemTemplates
         [BsonIgnoreIfDefault]
         public short Weight { get { return (short)_properties.Weight; } set { _properties.Weight = value; } }
 
+        // What an item made from this template is worth in gold (specs/SHOPS.md); not stored when 0.
+        [BsonElement("value", Order = 29)]
+        [BsonDefaultValue(0)]
+        [BsonIgnoreIfDefault]
+        public int Value { get { return _properties.Value; } set { _properties.Value = value; } }
+
         [BsonElement("hands", Order = 10)]
         [BsonDefaultValue((byte)0)]
         [BsonIgnoreIfDefault]

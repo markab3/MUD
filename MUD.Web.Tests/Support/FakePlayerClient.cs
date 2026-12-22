@@ -74,6 +74,7 @@ public class FakePlayerClient : IPlayerClient
                 current.Gender = request.Gender;
                 current.Class = request.Class;
                 current.Guild = request.Guild;
+                if (request.HasGold) { current.Gold = request.Gold; }
                 current.KnownCommands.Clear();
                 current.KnownCommands.AddRange(request.KnownCommands);
                 foreach (var setting in request.Skills)

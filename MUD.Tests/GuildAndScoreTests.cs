@@ -165,7 +165,7 @@ namespace MUD.Tests
             Assert.Equal(
                 "Score for Ann\nRace: elf\nGuild: Thieves Guild\nExperience: 5000000000\n"
                 + "Strength: 14  Dexterity: 11  Intelligence: 12\nWisdom: 13  Constitution: 15  Charisma: 9\n"
-                + "Condition:\n  Health: 640/1000 (64%)\n  Fatigue: 125/500 (25%)\n  Alacrity: 800/800 (100%)", text);
+                + "Condition:\n  Health: 640/1000 (64%)\n  Fatigue: 125/500 (25%)\n  Alacrity: 800/800 (100%)\nGold: 0", text);
         }
 
         [Fact]

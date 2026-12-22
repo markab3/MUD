@@ -312,7 +312,13 @@ message RoomDetail {
   // The room's light level, 0 to 255. 120 is an average well-lit room; below 30 is too dark to see the description, above 210 too bright.
   // Always sent (120 for a room that stores none).
   int32 light = 17;
+  // The shop this room is (specs/SHOPS.md); absent when the room is no shop.
+  RoomShop shop = 18;
 }
+
+// The shop a room is (specs/SHOPS.md): the price percents and the STARTING stock (item template keys and counts). items_in_stock is read-only: how many items are in stock now.
+message RoomShop { int32 sell_percent = 1; int32 buy_percent = 2; repeated ShopStockLine starting_stock = 3; int32 items_in_stock = 4; }
+message ShopStockLine { string template = 1; int32 count = 2; }
 
 // One behavior entry of a room (BehaviorRef). config_json is the entry's config as compact JSON text; "{}" when there is none, never empty.
 message RoomBehavior { string hook = 1; string module = 2; string type = 3; int32 priority = 4; string config_json = 5; }
@@ -367,6 +373,10 @@ message RoomEditRequest {
   optional string sunrise_message = 18;
   // Applied only when the caller sent it. A whole number 0 to 255; anything else is refused with a field error on "Light".
   optional int32 light = 19;
+  // Applied only when shop_set is true: shop present makes (or keeps) the room a shop with these percents and starting stock; shop absent removes the shop.
+  // The starting stock makes the items only the first time the room is a shop; a shop that has been stocked keeps its stock.
+  bool shop_set = 20;
+  RoomShop shop = 21;
 }
 
 message DeleteRoomRequest {
@@ -422,6 +432,8 @@ message PlayerDetail {
   // The skills the player HAS (stored, level 0 included), in the order of the game's skill list. A skill never given is not listed.
   // Added after the other fields (additive).
   repeated PlayerSkill skills = 12;
+  // The purse, whole gold (specs/SHOPS.md). Added after the other fields (additive).
+  int32 gold = 13;
 }
 
 // A skill the player has and its whole level.
@@ -482,6 +494,8 @@ message UpdatePlayerRequest {
   // The whole list of skills the player will have. A skill in the list that the player does not have is added (even at 0); a skill
   // left out of the list is left as stored, never removed. Added after the other fields (additive).
   repeated SkillSetting skills = 12;
+  // The purse in gold, 0 or more; absent means leave as it is. Added after the other fields (additive).
+  optional int32 gold = 13;
 }
 
 message UpdatePlayerReply {
@@ -1006,6 +1020,8 @@ message ItemTemplateRecord {
   optional int32 miss_line = 26;
   int32 penetration = 27;
   optional int32 scaling = 28;
+  // What an item made from this template is worth in gold, 0 or more (specs/SHOPS.md). Added after the first release: a client that does not send it leaves 0.
+  int32 value = 29;
 }
 
 // One wound band of a weapon: a blow on body_part (a body part name, or "any") with an adjusted roll from first_roll to last_roll

@@ -57,6 +57,8 @@ else
                 <input id="pe-class" value="@p.Class" @onchange="e => Edit(() => p.Class = e.Value?.ToString())" maxlength="32" /></div>
             <div class="mud-field"><label for="pe-guild">Guild</label>
                 <input id="pe-guild" value="@p.Guild" @onchange="e => Edit(() => p.Guild = e.Value?.ToString())" maxlength="40" /></div>
+            <div class="mud-field"><label for="pe-gold">Gold</label>
+                <input id="pe-gold" type="number" inputmode="numeric" min="0" step="1" value="@p.Gold" @onchange="e => Edit(() => p.Gold = e.Value?.ToString())" /></div>
             <details class="mud-section mud-collapse" id="pe-commands" open="@(!string.IsNullOrWhiteSpace(p.KnownCommands) || p.Problems.Any(m => m.Contains("learned command")))">
                 <summary><h2>Known commands</h2></summary>
                 <div class="mud-section-body">

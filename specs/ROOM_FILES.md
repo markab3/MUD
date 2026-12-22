@@ -294,6 +294,8 @@ Optional room keys, all omitted when unset (an empty text is the same as omitted
       nightDescription: "A black pond."    # optional, shown instead of long at night
 ```
 
+A room can be a shop: the optional key `shop` (`sellPercent`, `buyPercent`, `stock` of `template` and `count`) is a definition field; the stock of the file is the STARTING stock and is made only when the stored shop has not been stocked, so a re-import never duplicates it (specs/SHOPS.md section 5). A search reward also takes `value` (gold).
+
 `outside` must be `true` or `false`. A night description follows the `long` rules (section 11, 4000 characters). They are definition fields
 (`NightDescription`, `Outside`, `SunsetMessage`, `SunriseMessage` on the room, `NightDescription` on a feature): an import writes the file's value, and
 a file that no longer sets one clears the stored value; a room that never had it is not given the key. The exporter writes them only when set.

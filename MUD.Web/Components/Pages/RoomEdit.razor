@@ -4,6 +4,7 @@
 @inject IBehaviorClient BehaviorClient
 @inject IGenerationClient GenerationClient
 @inject IRoomClient RoomClient
+@inject IItemTemplateClient ItemTemplateClient
 @inject NavigationManager Navigation
 @inject NoticeService Notices
 @inject DraftStore Drafts
@@ -135,6 +136,48 @@ else
             </section>
         </details>
 
+
+        <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Shop)" @key="p.Sections.KeyOf(RoomEditSections.Shop)">
+            <summary><h2 id="re-shop-h">Shop</h2></summary>
+            <section class="mud-section-body" aria-labelledby="re-shop-h">
+                <div class="mud-check"><label><input id="re-isshop" type="checkbox" checked="@p.IsShop" aria-describedby="re-isshop-hint" @onchange="e => Edit(() => p.IsShop = (bool)(e.Value ?? false))" /> This room is a shop</label>
+                    <span class="mud-hint" id="re-isshop-hint">Players here can list, buy, sell and value. Turning this off removes the shop and its stock when you save.</span></div>
+                @if (p.IsShop)
+                {
+                    <div class="mud-field"><label for="re-sell">Sell-to-player price (percent of value)</label>
+                        <input id="re-sell" type="number" inputmode="numeric" min="0" step="1" value="@p.SellPercent" @onchange="e => Edit(() => p.SellPercent = e.Value?.ToString())" /></div>
+                    <div class="mud-field"><label for="re-buy">Buy-from-player price (percent of value)</label>
+                        <input id="re-buy" type="number" inputmode="numeric" min="0" step="1" value="@p.BuyPercent" @onchange="e => Edit(() => p.BuyPercent = e.Value?.ToString())" /></div>
+                    <fieldset class="mud-fieldset">
+                        <legend>Starting stock</legend>
+                        <p class="mud-hint">The items the shop is first stocked with, from item templates. After that the stock lives in the room (buying removes, selling adds), and changing this list does not restock it. In stock now: @p.ItemsInStock.</p>
+                        @for (var i = 0; i < p.ShopStock.Count; i++)
+                        {
+                            var index = i;
+                            var line = p.ShopStock[index];
+                            <div class="mud-row-card">
+                                <h3>Stock line @(index + 1)</h3>
+                                <div class="mud-field"><label for="re-st@(index)-template">Item template</label>
+                                    <select id="re-st@(index)-template" @onchange="e => Edit(() => line.Template = e.Value?.ToString())">
+                                        @if (!string.IsNullOrEmpty(line.Template) && p.ShopTemplates.All(t => t.Id != line.Template))
+                                        {
+                                            <option value="@line.Template" selected>@line.Template</option>
+                                        }
+                                        @foreach (var t in p.ShopTemplates)
+                                        {
+                                            <option value="@t.Id" selected="@(t.Id == line.Template)">@t.Id - @t.Short</option>
+                                        }
+                                    </select></div>
+                                <div class="mud-field"><label for="re-st@(index)-count">Count</label>
+                                    <input id="re-st@(index)-count" type="number" inputmode="numeric" min="1" step="1" value="@line.Count" @onchange="e => Edit(() => line.Count = e.Value?.ToString())" /></div>
+                                <div class="mud-actions"><button type="button" class="mud-btn" @onclick="() => Edit(() => p.RemoveShopLine(index))">Remove</button></div>
+                            </div>
+                        }
+                        <div class="mud-actions"><button type="button" class="mud-btn" disabled="@(p.ShopStock.Count >= RoomEditPresenter.MaxShopLines)" @onclick="() => Edit(p.AddShopLine)">Add stock line</button></div>
+                    </fieldset>
+                }
+            </section>
+        </details>
     </form>
 
     <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Behaviors)" @key="p.Sections.KeyOf(RoomEditSections.Behaviors)">
@@ -236,6 +279,7 @@ else
         if (await presenter.LoadAsync() == RoomEditOutcome.Ok)
         {
             await presenter.LoadAreasAsync();
+            await presenter.LoadShopTemplatesAsync(ItemTemplateClient);
             presenter.Notice = Notices.Take();
         }
         _presenter = presenter;

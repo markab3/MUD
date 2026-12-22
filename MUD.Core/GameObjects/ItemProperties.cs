@@ -33,6 +33,9 @@ namespace MUD.Core.GameObjects
 
         public int Weight { get; set; }
 
+        // What the item is worth in gold (specs/SHOPS.md), 0 or more, default 0.
+        public int Value { get; set; }
+
         public int Hands { get; set; }
 
         public bool Wearable { get; set; }
@@ -63,6 +66,7 @@ namespace MUD.Core.GameObjects
         {
             if (Weight < 0) { return "weight cannot be negative."; }
             if (Weight > short.MaxValue) { return "weight must be at most " + short.MaxValue + " (units of 0.1 oz)."; }
+            if (Value < 0) { return "value cannot be negative."; }
             if (Hands < 0 || Hands > MaxHands) { return "hands must be 0 (not wieldable), 1 (one-handed) or 2 (two-handed)."; }
             if (Slots.Count > MaxSlots) { return "slots may have at most " + MaxSlots + " entries."; }
             foreach (string slot in Slots)
@@ -95,7 +99,7 @@ namespace MUD.Core.GameObjects
         {
             return new ItemProperties
             {
-                Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = Wearable ? new List<string>(Slots) : new List<string>(),
+                Weight = Weight, Value = Value, Hands = Hands, Wearable = Wearable, Slots = Wearable ? new List<string>(Slots) : new List<string>(),
                 Armor = Wearable ? Armor : 0, Covers = Wearable ? new List<string>(Covers) : new List<string>(),
                 WoundBands = WoundBands.Select(b => b.Copy()).ToList(),
                 MissLine = MissLine, Penetration = Penetration, Scaling = Scaling,
@@ -106,7 +110,7 @@ namespace MUD.Core.GameObjects
         {
             return new ItemProperties
             {
-                Weight = Weight, Hands = Hands, Wearable = Wearable, Slots = new List<string>(Slots),
+                Weight = Weight, Value = Value, Hands = Hands, Wearable = Wearable, Slots = new List<string>(Slots),
                 Armor = Armor, Covers = new List<string>(Covers), WoundBands = WoundBands.Select(b => b.Copy()).ToList(),
                 MissLine = MissLine, Penetration = Penetration, Scaling = Scaling,
             };

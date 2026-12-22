@@ -813,7 +813,7 @@ public class ItemTemplatePageRenderTests
         Assert.DoesNotContain("<table", markup);
         Assert.Contains("<div class=\"mud-field\"><label for=\"it-capacity\">Capacity</label>", markup);
         Assert.Contains("<summary><h2>Equipment</h2></summary>", markup);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // weight and capacity, one per line
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(markup, "class=\"mud-field\"").Count);   // weight, value and capacity, one per line
         Assert.Contains("id=\"it-save\"", html);   // the pinned Save bar
     }
 
