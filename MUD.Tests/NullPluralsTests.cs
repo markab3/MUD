@@ -46,7 +46,7 @@ namespace MUD.Tests
             }
             Assert.NotNull(path);
             var store = new FakeStore();
-            Assert.True(new AreaImporter(store).Import(File.ReadAllText(path)).Success);
+            Assert.True(new AreaImporter(store, null, null, new FakeNpcTemplateRepository()).Import(File.ReadAllText(path)).Success);
             var room = new Room(new FakeRoomRepo()) { Id = "default.hall" };
             room.ApplyDefinition(BsonSerializer.Deserialize<Room>(store.Docs["default.hall"]));
             return room;

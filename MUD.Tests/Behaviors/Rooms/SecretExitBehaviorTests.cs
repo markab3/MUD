@@ -414,7 +414,7 @@ namespace MUD.Tests
             }
             Assert.NotNull(path);
             var store = new FakeStore();
-            var result = new MUD.Core.Import.AreaImporter(store).Import(System.IO.File.ReadAllText(path));
+            var result = new MUD.Core.Import.AreaImporter(store, null, null, new FakeNpcTemplateRepository()).Import(System.IO.File.ReadAllText(path));
             Assert.True(result.Success, string.Join("; ", result.Errors));
 
             BsonDocument hall = store.Docs["default.hall"];
