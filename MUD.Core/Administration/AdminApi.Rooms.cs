@@ -86,6 +86,11 @@ namespace MUD.Core.Administration
                 newBehaviors = CheckSentBehaviors(MUD.Core.Behaviors.Catalogue.BehaviorKinds.Room, request.Behaviors, live.Behaviors, MaxRoomBehaviors, checkedRoom.Errors, behaviorWarnings);
             }
             string kind = WantedKind(request, live.Kind, checkedRoom.Errors);
+            // A bank that holds money does not become another kind (chosen).
+            if (live is BankRoom heldBank && kind != BankRoom.KindName && heldBank.VaultTotal > 0)
+            {
+                checkedRoom.Errors.Add(new FieldError { Field = "Kind", Message = "The vault holds " + heldBank.VaultTotal + " gold, so this bank cannot become a room of type " + kind + "." });
+            }
             ShopRoom newShop = request.ShopSet && request.Shop != null && kind == ShopRoom.KindName ? CheckShop(request.Shop, checkedRoom.Errors) : null;
             if (checkedRoom.Errors.Count > 0) { return RoomReply(AdminResult.Invalid, RoomFrom(live), checkedRoom.Errors); }
             FieldError dangling = DanglingError(checkedRoom, request.ConfirmDangling);
@@ -406,6 +411,7 @@ namespace MUD.Core.Administration
 
             var moved = Room.Create(old.Kind, _rooms);
             if (old is ShopRoom oldShop) { ((ShopRoom)moved).TakeDefinition(oldShop); }
+            if (old is BankRoom oldBank) { ((BankRoom)moved).Contents = oldBank.Contents; ((BankRoom)moved).Balances = oldBank.Balances; }
             moved.Id = newKey;
             moved.ShortDescription = old.ShortDescription;
             moved.LongDescription = old.LongDescription;
@@ -845,6 +851,7 @@ namespace MUD.Core.Administration
             }
             detail.Kind = room.Kind;
             if (room is ShopRoom shop) { detail.Shop = ShopToDetail(shop); }
+            if (room is BankRoom bank) { detail.Bank = new RoomBank { VaultTotal = bank.VaultTotal, Accounts = bank.Accounts }; }
             if (room.Gen != null)
             {
                 detail.Gen = new RoomGen { Map = room.Gen.Map ?? string.Empty, Terrain = room.Gen.Terrain ?? string.Empty, Seed = room.Gen.Seed ?? string.Empty, LibVersion = room.Gen.LibVersion ?? 0 };
@@ -948,6 +955,18 @@ namespace MUD.Core.Administration
             detail.Kind = KindOf(document);
             RoomShop shopDetail = ShopToDetail(document);
             if (shopDetail != null) { detail.Shop = shopDetail; }
+            if (detail.Kind == BankRoom.KindName)
+            {
+                detail.Bank = new RoomBank();
+                if (document.TryGetValue("vault", out BsonValue vault) && vault.IsBsonArray)
+                {
+                    detail.Bank.VaultTotal = vault.AsBsonArray.Sum(stack => stack.IsBsonDocument ? stack.AsBsonDocument.GetValue("count", 0).ToInt64() : 0L);
+                }
+                if (document.TryGetValue("balances", out BsonValue balances) && balances.IsBsonArray)
+                {
+                    detail.Bank.Accounts = balances.AsBsonArray.Count(entry => entry.IsBsonDocument && entry.AsBsonDocument.GetValue("v", 0).ToInt64() > 0);
+                }
+            }
             return detail;
         }
     }

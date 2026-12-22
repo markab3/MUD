@@ -224,6 +224,10 @@ namespace MUD.Core.Import
                 {
                     // The fields only the old kind owns are dropped, not set to null: the document is rewritten below.
                     if (room.Kind != ShopRoom.KindName) { foreach (var owned in ShopRoom.OwnedFields) { changed.Remove(owned); } }
+                    // A bank that holds money does not become another kind (chosen): the whole import is refused, nothing is written.
+                    var storedVault = existing.GetValue("vault", BsonNull.Value);
+                    long heldGold = storedKind == BankRoom.KindName && storedVault.IsBsonArray ? storedVault.AsBsonArray.Sum(stack => stack.IsBsonDocument ? stack.AsBsonDocument.GetValue("count", 0).ToInt64() : 0L) : 0L;
+                    if (heldGold > 0) { result.Errors.Add(string.Format("{0}: the bank holds {1} gold and cannot become a room of type {2}.", room.FullKey, heldGold, room.Kind)); }
                     result.KindChanges.Add(string.Format("{0}: {1} to {2}", room.FullKey, storedKind, room.Kind));
                 }
                 else if (existing == null && room.Kind != Room.PlainKindName)
@@ -247,7 +251,7 @@ namespace MUD.Core.Import
                 else if (kindChanged)
                 {
                     var whole = existing.DeepClone().AsBsonDocument;
-                    foreach (var owned in ShopRoom.OwnedFields) { whole.Remove(owned); }
+                    foreach (var owned in ShopRoom.OwnedFields.Concat(BankRoom.OwnedFields)) { whole.Remove(owned); }
                     foreach (var element in changed) { whole[element.Name] = element.Value; }
                     // The class name of the new kind; a plain room has none.
                     whole.Remove("_t");

@@ -68,7 +68,7 @@ namespace MUD.Tests
 
             RoomEditReply bad = f.Api.CreateRoom(Make("t.bank", "castle"));
             Assert.Equal(AdminResult.Invalid, bad.Result);
-            Assert.Contains(bad.Errors, e => e.Field == "Kind" && e.Message == "The room type must be one of room, shop.");
+            Assert.Contains(bad.Errors, e => e.Field == "Kind" && e.Message == "The room type must be one of room, shop, bank.");
             Assert.False(f.Rooms.Stored.ContainsKey("t.bank"));
         }
 

@@ -182,6 +182,16 @@ else
             </section>
         </details>
         }
+        @if (p.IsBank)
+        {
+        <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Bank)" @key="p.Sections.KeyOf(RoomEditSections.Bank)">
+            <summary><h2 id="re-bank-h">Bank</h2></summary>
+            <section class="mud-section-body" aria-labelledby="re-bank-h">
+                <p class="mud-hint">Players here can deposit, withdraw and check their balance. The balances are local to this room.</p>
+                <p id="re-bank-vault">The vault holds @p.VaultTotal gold in @p.Accounts @(p.Accounts == 1 ? "account" : "accounts").</p>
+            </section>
+        </details>
+        }
     </form>
 
     <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Behaviors)" @key="p.Sections.KeyOf(RoomEditSections.Behaviors)">
