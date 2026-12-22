@@ -23,7 +23,7 @@ namespace MUD.Core.Commands
                 "Score for {0}\r\n"
                 + "Race: {1}\r\nGuild: {2}\r\nExperience: {3}\r\n"
                 + "Strength: {4}  Dexterity: {5}  Intelligence: {6}\r\nWisdom: {7}  Constitution: {8}  Charisma: {9}\r\n"
-                + "Condition:\r\n  Health: {10}\r\n  Fatigue: {11}\r\n  Alacrity: {12}\r\nGold: {13}",
+                + "Condition:\r\n  Health: {10}\r\n  Fatigue: {11}\r\n  Alacrity: {12}\r\nCoins: {13}",
                 Name(commandIssuer),
                 string.IsNullOrWhiteSpace(commandIssuer.Race) ? "none" : commandIssuer.Race,
                 string.IsNullOrWhiteSpace(commandIssuer.Guild) ? "none" : commandIssuer.Guild,
@@ -33,7 +33,7 @@ namespace MUD.Core.Commands
                 new VitalReading(commandIssuer.Health, commandIssuer.MaxHealth),
                 new VitalReading(commandIssuer.Stamina, commandIssuer.MaxStamina),
                 new VitalReading(commandIssuer.Alacrity, commandIssuer.MaxAlacrity),
-                commandIssuer.Gold));
+                commandIssuer.CoinsAltogether() == 0 ? "none" : Coins.Text(commandIssuer.CoinsAltogether())));
         }
 
         // A player's name; a living without one (an NPC) by its short description.

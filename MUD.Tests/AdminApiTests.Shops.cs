@@ -175,35 +175,35 @@ namespace MUD.Tests
         }
 
         [Fact]
-        public void APlayersPurseIsShownAndSetByTheAdminApi_OnlyWhenSent_AndNeverNegative()
+        public void APlayersCoinsAreShownAndSetByTheAdminApi_OnlyWhenSent_AndNeverNegative()
         {
             var f = new Fixture();
             f.AddPlayer("Cris", admin: true);
             AdminApiPerson pat = f.AddPlayer("Pat");
-            pat.Gold = 12;
+            pat.Purse.SetTotal(12);
             f.Players.Stored[pat.Id] = pat.ToBsonDocument();
             string token = f.Login("cris");
-            Assert.Equal(12, f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" }).Player.Gold);
+            Assert.Equal(12, f.Api.GetPlayer(new GetPlayerRequest { Token = token, NameKey = "pat" }).Player.Coins);
 
             UpdatePlayerRequest keep = PlayerEdit(token, "pat");
             Assert.Equal(AdminResult.NoChange, f.Api.UpdatePlayer(keep).Result);
-            Assert.Equal(12, pat.Gold);
+            Assert.Equal(12, pat.Purse.Total);
 
             UpdatePlayerRequest set = PlayerEdit(token, "pat");
-            set.Gold = 500;
+            set.Coins = 500;
             UpdatePlayerReply reply = f.Api.UpdatePlayer(set);
             Assert.Equal(AdminResult.Ok, reply.Result);
-            Assert.Equal(500, pat.Gold);
-            Assert.Equal(500, reply.Player.Gold);
-            Assert.Equal(500, f.Players.Stored[pat.Id]["gold"].AsInt32);
-            Assert.Contains(f.Audit.Rows, r => r.Field == "gold" && r.Old.AsInt32 == 12 && r.New.AsInt32 == 500);
+            Assert.Equal(500, pat.Purse.Total);
+            Assert.Equal(500, reply.Player.Coins);
+            Assert.Equal(500, f.Players.Stored[pat.Id]["purse"][0]["count"].AsInt32);
+            Assert.Contains(f.Audit.Rows, r => r.Field == "coins" && r.Old.AsInt32 == 12 && r.New.AsInt32 == 500);
 
             UpdatePlayerRequest negative = PlayerEdit(token, "pat");
-            negative.Gold = -3;
+            negative.Coins = -3;
             UpdatePlayerReply bad = f.Api.UpdatePlayer(negative);
             Assert.Equal(AdminResult.Invalid, bad.Result);
-            Assert.Contains(bad.Errors, e => e.Field == "Gold");
-            Assert.Equal(500, pat.Gold);
+            Assert.Contains(bad.Errors, e => e.Field == "Coins");
+            Assert.Equal(500, pat.Purse.Total);
         }
     }
 }

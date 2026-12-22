@@ -48,7 +48,10 @@ namespace MUD.Core.GameObjects
 
         // '1 gold coin' / '12 gold coins'.
         [BsonIgnore]
-        public string CountedText { get { return _count + " " + CoinName + (_count == 1 ? " coin" : " coins"); } }
+        public string CountedText { get { return Text(_count); } }
+
+        // '1 gold coin' / '12 gold coins' for any number of coins.
+        public static string Text(int count) { return count + " " + CoinName + (count == 1 ? " coin" : " coins"); }
 
         // The refusal for a count the player typed that this stack cannot give (verb: get, drop, put), or null when the count is fine.
         public string CountProblem(int typed, string verb)

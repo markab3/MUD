@@ -124,6 +124,7 @@ namespace MUD.Tests
 
         public List<BsonDocument> ListGuildCommandsAndBehaviors() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
         public List<BsonDocument> ListStoredSkills() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
+        public List<BsonDocument> ListStoredGold() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
         public List<BsonDocument> ListStoredItems() { return Stored.Values.Select(d => d.DeepClone().AsBsonDocument).ToList(); }
 
         public int CountAdmins()

@@ -30,6 +30,10 @@ namespace MUD.Core.Repositories.Interfaces
         // Reads stored documents only: it never makes a stored player live.
         List<BsonDocument> ListStoredSkills();
 
+        // Stored documents of every player reduced to _id, gold and purse, for the one-time GoldToCoinsMigration.
+        // Reads stored documents only: it never makes a stored player live.
+        List<BsonDocument> ListStoredGold();
+
         // How many players hold the admin flag in their roles component.
         int CountAdmins();
     }

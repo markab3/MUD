@@ -129,11 +129,11 @@ namespace MUD.Core.Administration
                 return badSkills;
             }
 
-            if (request.HasGold && request.Gold < 0)
+            if (request.HasCoins && request.Coins < 0)
             {
-                var badGold = new UpdatePlayerReply { Result = AdminResult.Invalid, Player = current };
-                badGold.Errors.Add(AdminPlayerValidator.Error("Gold", "Gold must be a whole number, 0 or more."));
-                return badGold;
+                var badCoins = new UpdatePlayerReply { Result = AdminResult.Invalid, Player = current };
+                badCoins.Errors.Add(AdminPlayerValidator.Error("Coins", "Coins must be a whole number, 0 or more."));
+                return badCoins;
             }
 
             var set = new BsonDocument();
@@ -145,7 +145,14 @@ namespace MUD.Core.Administration
             FieldChange.OptionalText(PlayerFields.Class, target.Class, checkedPlayer.Class)?.Apply(rows, set);
             FieldChange.OptionalText(PlayerFields.Guild, target.Guild, checkedPlayer.Guild)?.Apply(rows, set);
             bool textChanged = rows.Count > 0;
-            if (request.HasGold) { FieldChange.Number(PlayerFields.Gold, target.Gold, request.Gold)?.Apply(rows, set); }
+            // The coins replace the purse contents: the audit row shows the old and the new total, and the whole purse list is written.
+            if (request.HasCoins && request.Coins != target.Purse.Total)
+            {
+                var newPurse = new Purse();
+                newPurse.Add(request.Coins);
+                rows.Add(new FieldChange(PlayerFields.Coins, target.Purse.Total, request.Coins));
+                set[PlayerFields.Purse] = new BsonArray(newPurse.Contents.Select(stack => stack.ToBsonDocument(typeof(InventoryItem))));
+            }
             bool knownChanged = !target.KnownCommands.SequenceEqual(requestedWords);
             if (knownChanged)
             {
@@ -213,7 +220,7 @@ namespace MUD.Core.Administration
                 target.Class = checkedPlayer.Class;
                 target.Guild = checkedPlayer.Guild;
             }
-            if (request.HasGold) { target.Gold = request.Gold; }
+            if (request.HasCoins) { target.Purse.SetTotal(request.Coins); }
             if (retiredChange.HasValue) { target.Retired = retiredChange.Value; }
             if (newRoles != null)
             {
@@ -256,7 +263,7 @@ namespace MUD.Core.Administration
                 Guild = player.Guild ?? string.Empty,
                 KnownCommands = { player.KnownCommands },
                 Retired = player.Retired,
-                Gold = player.Gold,
+                Coins = player.Purse.Total,
                 Role = RoleOf(player),
                 Skills = { Skill.All.Where(skill => player.Skills.Has(skill)).Select(skill => new PlayerSkill { Key = skill.Key, Level = player.Skills.Get(skill) }) }
             };

@@ -106,15 +106,15 @@ namespace MUD.Tests
         {
             var s = NewScene();
             s.Shop.Shop.Contents.AddRange(new[] { Thing("iron sword", 10), Thing("iron sword", 10) });
-            s.Ann.Gold = 25;
+            s.Ann.Purse.SetTotal(25);
             Type(s.Ann, "buy sword");
-            Assert.Equal("You buy iron sword for 10 gold.", s.Ann.Last);
-            Assert.Equal(15, s.Ann.Gold);
+            Assert.Equal("You buy iron sword for 10 gold coins.", s.Ann.Last);
+            Assert.Equal(15, s.Ann.Purse.Total);
             Assert.Single(s.Ann.Inventory);
             Assert.Single(s.Shop.Shop.Contents);
             Assert.Contains("Ann buys iron sword.", s.Bob.Heard);
             // Saved: the player with the new purse, the room with the stock that is left (and nothing of it in the room's own items).
-            Assert.Equal(15, s.Ann.Repo.Docs["p.ann"]["gold"].AsInt32);
+            Assert.Equal(15, s.Ann.Repo.Docs["p.ann"]["purse"][0]["count"].AsInt32);
             Assert.Single(s.ShopRepo.Docs["t.shop"]["shop"]["stock"].AsBsonArray);
             Assert.Empty(s.ShopRepo.Docs["t.shop"]["Items"].AsBsonArray);
         }
@@ -124,9 +124,9 @@ namespace MUD.Tests
         {
             var s = NewScene();
             for (int i = 0; i < 3; i++) { s.Shop.Shop.Contents.Add(Thing("iron sword", 10)); }
-            s.Ann.Gold = 100;
+            s.Ann.Purse.SetTotal(100);
             Type(s.Ann, "buy sword 2");
-            Assert.Equal(80, s.Ann.Gold);
+            Assert.Equal(80, s.Ann.Purse.Total);
             Assert.Equal(2, s.Ann.Inventory.Count);
             Assert.Single(s.Shop.Shop.Contents);
         }
@@ -137,15 +137,15 @@ namespace MUD.Tests
             var s = NewScene();
             s.Shop.Shop.Contents.Add(Thing("iron sword", 10));
             s.Shop.Shop.Contents.Add(Thing("anvil", 5, weight: 6000));
-            s.Ann.Gold = 9;
+            s.Ann.Purse.SetTotal(9);
 
             Type(s.Ann, "buy dragon");
             Assert.Equal("The shop has no dragon for sale.", s.Ann.Last);
             Type(s.Ann, "buy sword 2");
             Assert.Equal("The shop has only 1 of iron sword.", s.Ann.Last);
             Type(s.Ann, "buy sword");
-            Assert.Equal("You need 10 gold for that and you have only 9.", s.Ann.Last);
-            s.Ann.Gold = 1000;
+            Assert.Equal("You need 10 gold coins for that and you have only 9 gold coins in your purse.", s.Ann.Last);
+            s.Ann.Purse.SetTotal(1000);
             s.Ann.Inventory.Add(Thing("lead block", 0, weight: 1000));
             Type(s.Ann, "buy anvil");
             Assert.Equal("You can't carry that much: it is too heavy.", s.Ann.Last);
@@ -154,7 +154,7 @@ namespace MUD.Tests
             Type(s.Ann, "buy");
             Assert.StartsWith("Buy what?", s.Ann.Last);
 
-            Assert.Equal(1000, s.Ann.Gold);
+            Assert.Equal(1000, s.Ann.Purse.Total);
             Assert.Equal(2, s.Shop.Shop.Contents.Count);
             Assert.Single(s.Ann.Inventory);
 
@@ -187,8 +187,8 @@ namespace MUD.Tests
             var sword = Thing("iron sword", 10);
             s.Ann.Inventory.Add(sword);
             Type(s.Ann, "sell sword");
-            Assert.Equal("You sell iron sword for 5 gold.", s.Ann.Last);
-            Assert.Equal(5, s.Ann.Gold);
+            Assert.Equal("You sell iron sword for 5 gold coins.", s.Ann.Last);
+            Assert.Equal(5, s.Ann.Purse.Total);
             Assert.Empty(s.Ann.Inventory);
             Assert.Same(sword, s.Shop.Shop.Contents.Single());
             Assert.Contains("Ann sells iron sword.", s.Bob.Heard);
@@ -252,7 +252,7 @@ namespace MUD.Tests
             Type(s.Ann, "value dragon");
             Assert.Equal("You are not carrying any dragon.", s.Ann.Last);
             Assert.Equal(2, s.Ann.Inventory.Count);
-            Assert.Equal(0, s.Ann.Gold);
+            Assert.Equal(0, s.Ann.Purse.Total);
             s.Street.EnterRoom(s.Ann, "Ann arrives"); s.Ann.CurrentLocation = s.Street;
             Type(s.Ann, "value sword");
             Assert.Equal("There is no shop here.", s.Ann.Last);
@@ -265,22 +265,22 @@ namespace MUD.Tests
             var mob = new ShopKeeperMob(s.World);
             s.Shop.EnterRoom(mob, "x arrives"); mob.CurrentLocation = s.Shop; mob.CurrentLocationId = s.Shop.Id;
             s.Shop.Shop.Contents.Add(Thing("iron sword", 10));
-            mob.Gold = 10;
+            mob.Purse.SetTotal(10);
             new BuyCommand().DoCommand(mob, new object[] { "sword" });
-            Assert.Equal(0, mob.Gold);
+            Assert.Equal(0, mob.Purse.Total);
             Assert.Single(mob.Inventory);
             new SellCommand().DoCommand(mob, new object[] { "sword" });
-            Assert.Equal(5, mob.Gold);
+            Assert.Equal(5, mob.Purse.Total);
             Assert.Single(s.Shop.Shop.Contents);
         }
 
         [Fact]
-        public void Score_ShowsGold()
+        public void Score_ShowsTheCoins()
         {
             var s = NewScene();
-            s.Ann.Gold = 42;
+            s.Ann.Purse.SetTotal(42);
             Type(s.Ann, "score");
-            Assert.EndsWith("Gold: 42", s.Ann.Last);
+            Assert.EndsWith("Coins: 42 gold coins", s.Ann.Last);
         }
 
         // ---------------------------------------------------------------- stored shape
@@ -289,11 +289,9 @@ namespace MUD.Tests
         public void ThePurseAndTheValueAreStoredOnlyWhenNotZero_AndComeBack()
         {
             var ann = new ShopPlayer(null, new FakePlayerRepo()) { Id = "p.ann" };
-            Assert.False(ann.ToBsonDocument().Contains("gold"));
-            ann.Gold = 7;
-            Assert.Equal(7, ann.ToBsonDocument()["gold"].AsInt32);
-            ann.Gold = -5;
-            Assert.Equal(0, ann.Gold);
+            Assert.False(ann.ToBsonDocument().Contains("purse"));
+            ann.Purse.SetTotal(7);
+            Assert.Equal(7, ann.ToBsonDocument()["purse"][0]["count"].AsInt32);
 
             var plain = Thing("gem", 0);
             Assert.False(plain.ToBsonDocument().Contains("value"));
@@ -342,11 +340,11 @@ namespace MUD.Tests
             s.Ann.Inventory.Add(Thing("iron sword", 10));
             Type(s.Ann, "sell sword");
             Assert.Single(s.ShopRepo.Docs["t.shop"]["shop"]["stock"].AsBsonArray);
-            Assert.Equal(5, s.Ann.Repo.Docs["p.ann"]["gold"].AsInt32);
+            Assert.Equal(5, s.Ann.Repo.Docs["p.ann"]["purse"][0]["count"].AsInt32);
             s.Shop.Shop.SellPercent = 50;
             Type(s.Ann, "buy sword");
-            Assert.Equal(0, s.Ann.Gold);
-            Assert.Equal(0, s.Ann.Repo.Docs["p.ann"]["gold"].AsInt32);   // the field-level save writes the 0 that the snapshot leaves out
+            Assert.Equal(0, s.Ann.Purse.Total);
+            Assert.Empty(s.Ann.Repo.Docs["p.ann"]["purse"].AsBsonArray);   // the field-level save writes the empty list that the snapshot leaves out
         }
 
         // ---------------------------------------------------------------- area files

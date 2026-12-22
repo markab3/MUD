@@ -263,6 +263,15 @@ namespace MUD.Main
             {
                 Console.WriteLine("DefaultItemValueMigration failed: " + ex.Message);
             }
+            try
+            {
+                // One-time step (GoldToCoinsMigration): delete it, and this call, once it has run on the live database.
+                new MUD.Core.Repositories.GoldToCoinsMigration(_gameWorld.GetPlayerRepository(), Console.WriteLine).Run();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("GoldToCoinsMigration failed: " + ex.Message);
+            }
             _gameWorld.LoginThrottle = _loginThrottle;
             Thread gameWorldThread = new Thread(_gameWorld.Start);
             gameWorldThread.Start();

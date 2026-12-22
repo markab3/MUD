@@ -69,7 +69,7 @@ namespace MUD.Core.Commands
             {
                 InventoryItem portion = item.Portion(count);
                 item.TakeOut(container.Contents, portion);
-                portion.AddTo(commandIssuer.Inventory);
+                portion.AddTo(portion is Coins ? commandIssuer.Purse.Contents : commandIssuer.Inventory);
                 taken.Add(portion);
             }
             (commandIssuer as Player)?.Save(true);
@@ -127,7 +127,8 @@ namespace MUD.Core.Commands
                         InventoryItem portion = currentItem.Portion(count);
                         if (!CanCarryMore(commandIssuer, portion)) { tooHeavy.Add(portion); continue; }
                         currentItem.TakeOut(commandIssuer.CurrentLocation.Items, portion);
-                        portion.AddTo(commandIssuer.Inventory);
+                        // Coins always go to the purse (chosen); everything else is carried.
+                        portion.AddTo(portion is Coins ? commandIssuer.Purse.Contents : commandIssuer.Inventory);
                         movedObjects.Add(portion);
                     }
                     foreach (InventoryItem heavy in tooHeavy)

@@ -26,9 +26,10 @@ namespace MUD.Core.GameObjects
             if (room != null)
             {
                 room.Items.AddRange(ItemsOnPerson().ToList());
+                foreach (InventoryItem coins in Purse.Contents.ToList()) { coins.AddTo(room.Items); }
                 room.SaveState();
             }
-            Inventory.Clear(); WornItems.Clear(); HeldItems.Clear();
+            Inventory.Clear(); WornItems.Clear(); HeldItems.Clear(); Purse.Contents.Clear();
             RemoveFromWorld();
         }
 

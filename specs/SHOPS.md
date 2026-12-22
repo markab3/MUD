@@ -7,14 +7,15 @@ Wording marked **(chosen)** is a rule the card had to choose because the owner g
 
 ## 1. Gold (the purse)
 
-- A living (player or NPC) has a whole-number purse in one coin unit named **gold**: `Living.Gold`, an `int`, 0 or more (a negative value is stored as 0).
-  Stored with the living as `gold`, omitted from the snapshot when 0. Coin items exist (specs/ITEM_KINDS.md section 16: a stack of gold coins, each worth 1 gold) but are not yet the purse: this number is replaced by coins in the purse by the next card.
-- A new player starts with 0 gold **(chosen)**. `score` ends with a line `Gold: <n>`.
-- A player's field-level save writes `gold` even when it is 0 (a `$set` of only the fields that are present would otherwise leave the old amount
-  stored after the purse is spent). So a saved player document always has `gold`; the snapshot of a living with 0 does not.
-- The creator `tweak` command sets it with no extra code (`tweak me gold 100`: it is a stored whole number). The website player editor has a **Gold**
-  field; the admin API carries it (section 6). An admin edit sends the field only when the person changed it, so a save does not overwrite what the
-  player earned or spent meanwhile.
+- A living (player or NPC) has a **purse** (`Living.Purse`, specs/ITEM_KINDS.md section 17): its coins are real items, a stack of gold coins (section 16), each
+  worth 1 gold. The whole number `Living.Gold` is **gone**. The price of everything is paid in coins from the purse and what a shop pays goes into it.
+- A new player starts with no coins **(chosen)**. `score` ends with a line `Coins: <n> gold coins` for every coin the living has (the purse and the containers
+  on the person), or `Coins: none` **(chosen)**. A player's field-level save writes `purse` even when it is empty (an empty list), because the snapshot omits it
+  and a `$set` of only the fields present would leave the old coins stored.
+- The website player editor and the admin API have a **Coins** number (section 6): it replaces the purse contents with that many gold coins.
+- **One-time migration** `GoldToCoinsMigration` (wired with the other start-up steps in `MUD.Main/Program.cs`, to be deleted later): a stored player with `gold`
+  n above 0 gets a purse of n gold coins (n gold = n coins) and `gold` is set to 0 (the repository can only set fields, so the old field stays stored as 0 and
+  is never read; a second run finds nothing above 0 and writes nothing). Item and template values are **not** rescaled: `value` stays in gold.
 
 ## 2. Value
 
@@ -56,12 +57,12 @@ crash duplicates rather than loses; sell: room then player). The room hears `<na
 | Command | Behaviour | Refusals (one plain sentence each) |
 |---|---|---|
 | `list` | One line per kind of item (same short description and price): `<name> - <price> gold (<count>)` | `There is no shop here.`; `There is nothing for sale here.` |
-| `buy <item> [count]` | Takes `count` (default 1) of the first matching kind from the stock, pays the total, puts them in the inventory: `You buy <items> for <n> gold.` A trailing whole number is the count | no shop; `The shop has no <x> for sale.`; `The shop has only <n> of <item>.`; `You must buy at least one.`; `You need <n> gold for that and you have only <m>.`; `You can't carry that much: it is too heavy.` (the weight rule of the carry check: `CarriedWeight` plus the total weight of what is bought must not pass `MaxCarriedWeight`) |
-| `sell <item>` | Every matching **carried** item (not worn, not held) whose payment is above 0 goes to the stock; pays the total: `You sell <items> for <n> gold.` | no shop; `You don't have any <x> to sell.`; `You are wearing\|holding a <item>: remove\|lower it first.`; `The shop will not buy <item>: it is worth nothing.` |
+| `buy <item> [count]` | Takes `count` (default 1) of the first matching kind from the stock, takes the total **in coins from the purse only** (not from other containers; **chosen**) and puts the items in the inventory: `You buy <items> for <n> gold coins.` A trailing whole number is the count | no shop; `The shop has no <x> for sale.`; `The shop has only <n> of <item>.`; `You must buy at least one.`; `You need <n> gold coins for that and you have only <m> gold coins in your purse.`; `You can't carry that much: it is too heavy.` (the weight rule of the carry check: `CarriedWeight` minus the price (the coins leave the purse) plus the total weight of what is bought must not pass `MaxCarriedWeight`) |
+| `sell <item>` | Every matching **carried** item (not worn, not held) whose payment is above 0 goes to the stock; pays the total in gold coins into the purse: `You sell <items> for <n> gold coins.` Coins are matched and refused: `The shop does not buy coins.` | no shop; `You don't have any <x> to sell.`; `You are wearing\|holding a <item>: remove\|lower it first.`; `The shop will not buy <item>: it is worth nothing.` |
 | `value <item>` | `The shop would pay <n> gold for <item>.` for a carried item; sells nothing | no shop; `You are not carrying any <x>.`; `The shop will not buy <item>: it is worth nothing.` |
 
 Chosen: an item is "worth nothing" to a shop when its payment rounds to 0 (value 0, or a buy percent that is too low). A container sold with things
-inside it goes to the shop with its contents **(chosen: no extra rule)**. A purse that would pass `int.MaxValue` is held at `int.MaxValue`.
+inside it goes to the shop with its contents **(chosen: no extra rule)**. A purse that would pass `int.MaxValue` coins is held at `int.MaxValue`. Shops have no coins of their own and add none to their stock; `list` and `value` still show prices in gold.
 
 ## 5. Area files (specs/ROOM_FILES.md)
 
@@ -97,15 +98,16 @@ inside it goes to the shop with its contents **(chosen: no extra rule)**. A purs
   percents and starting stock, not the items). `CreateRoom` takes it too. Refused with a field error on `Shop`: a percent outside 0 to 10000, more than
   50 stock lines, a count outside 1 to 1000, a template that does not exist (or an empty one).
 - `ItemTemplateRecord.value` (29); an error on `Value` when negative; audit row `value`.
-- `PlayerDetail.gold` (13) and `UpdatePlayerRequest.optional gold` (13): applied only when sent; negative is refused with a field error on `Gold`;
-  audit row `gold`.
+- `PlayerDetail.coins` (13) and `UpdatePlayerRequest.optional coins` (13) (the field `gold` renamed, same number, so the wire form is unchanged): the whole
+  number of gold coins in the purse, applied only when sent; it **replaces the purse contents** with one stack of that many coins; negative is refused with a
+  field error on `Coins`; audit row `coins` (old and new total) and the stored `purse` list is written.
 - Website: the room editor has a collapsed **Shop** section (checkbox "This room is a shop", the two percents, and starting stock lines each a native
   select of the item templates plus a count; no Cancel; saved by the pinned Save bar; the draft keeps the section). The item template editor has the
-  **Value (gold)** field in Equipment. The player editor has a **Gold** field.
+  **Value (gold)** field in Equipment. The player editor has a **Coins (gold coins in the purse)** field (`#pe-coins`).
 
 ## 7. Not built / left open
 
 - No restock timer, no per-shop currency other than gold, no haggling, no shopkeeper NPC, no selling of worn or held items without taking them off.
 - `buy` takes the first matching kind only; `sell` sells every match of the typed words that is carried and worth something.
-- Not verified here: nothing was run against MongoDB (the repositories' real field-level writes of `shop` and `gold`); the in-memory fakes of the tests
+- Not verified here: nothing was run against MongoDB (the repositories' real field-level writes of `shop` and `purse`, and the migration); the in-memory fakes of the tests
   model `$set` per top-level field, which is what the code writes.

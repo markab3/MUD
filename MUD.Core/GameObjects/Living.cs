@@ -238,11 +238,14 @@ namespace MUD.Core.GameObjects
         [BsonDefaultValue((long)0)]
         public long Experience { get { return _experience; } set { _experience = value < 0 ? 0 : value; } }
 
-        // The purse: whole gold, 0 or more (specs/SHOPS.md). Stored as "gold", omitted when 0.
-        [BsonElement("gold")]
-        [BsonIgnoreIfDefault]
-        public int Gold { get { return _gold; } set { _gold = value < 0 ? 0 : value; } }
-        private int _gold;
+        // The purse (specs/ITEM_KINDS.md, Coins): this living's coins, in a slot of their own. Stored as the embedded list "purse", omitted when empty.
+        [BsonIgnore]
+        public Purse Purse { get { return _purse ?? (_purse = new Purse()); } }
+        private Purse _purse;
+
+        [BsonElement("purse")]
+        public List<InventoryItem> StoredPurse { get { return Purse.Contents; } set { Purse.Contents = value ?? new List<InventoryItem>(); } }
+        public bool ShouldSerializeStoredPurse() { return Purse.Contents.Count > 0; }
 
         [BsonDefaultValue((byte)10)]
         public byte Strength { get; set; } = DefaultAbilityScore;
@@ -335,13 +338,37 @@ namespace MUD.Core.GameObjects
         [BsonIgnore]
         public int CarriedWeight
         {
-            get { return ItemsOnPerson().Sum(item => item.TotalWeight); }
+            get { return ItemsOnPerson().Sum(item => item.TotalWeight) + ((IContainer)Purse).ContentsWeight; }
         }
 
         // Everything on this living: carried, then held, then worn. The contents of a container are not on the person (specs/ITEM_KINDS.md rule 10).
         public IEnumerable<InventoryItem> ItemsOnPerson()
         {
             return Inventory.Concat(HeldItems.Where(h => h != null && h.Item != null).Select(h => h.Item)).Concat(WornItems);
+        }
+
+        // The containers on this living that directly hold coins, each with how many coins it holds directly, in the order met (a container inside a
+        // container is its own place). The purse is not among them.
+        public List<KeyValuePair<InventoryItem, int>> ContainersWithCoins()
+        {
+            var found = new List<KeyValuePair<InventoryItem, int>>();
+            foreach (InventoryItem item in ItemsOnPerson()) { CollectCoins(item, found); }
+            return found;
+        }
+
+        private static void CollectCoins(InventoryItem item, List<KeyValuePair<InventoryItem, int>> found)
+        {
+            var container = item as IContainer;
+            if (container == null) { return; }
+            int coins = container.Contents.OfType<Coins>().Sum(stack => stack.Count);
+            if (coins > 0) { found.Add(new KeyValuePair<InventoryItem, int>(item, coins)); }
+            foreach (InventoryItem inside in container.Contents) { CollectCoins(inside, found); }
+        }
+
+        // Every coin this living has: the purse and the containers on the person.
+        public int CoinsAltogether()
+        {
+            return Purse.Total + ContainersWithCoins().Sum(place => place.Value);
         }
 
         public bool IsOnPerson(InventoryItem item)

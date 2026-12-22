@@ -44,8 +44,8 @@ public sealed class PlayerEditPresenter
     public string? Gender { get; set; }
     public string? Class { get; set; }
     public string? Guild { get; set; }
-    // The purse in gold, as typed (a whole number, 0 or more).
-    public string? Gold { get; set; }
+    // The gold coins in the purse, as typed (a whole number, 0 or more).
+    public string? Coins { get; set; }
     // The known commands as plain words, one per line (what the page's text box holds); core validates them against the learned commands.
     public string? KnownCommands { get; set; }
 
@@ -134,7 +134,7 @@ public sealed class PlayerEditPresenter
         var d = DraftOffer;
         DraftOffer = null;
         if (d == null) { return; }
-        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class; Guild = d.Guild; Gold = d.Gold; KnownCommands = d.KnownCommands;
+        Short = d.Short; Long = d.Long; Race = d.Race; Gender = d.Gender; Class = d.Class; Guild = d.Guild; Coins = d.Coins; KnownCommands = d.KnownCommands;
         Skills = d.Skills.Select(s => new PlayerSkillEntry { Key = s.Key, Level = s.Level }).ToList();
         // A role or retired flag the editor may not set is not taken from a draft; core would refuse it anyway.
         if (CanSetRetired) { Retired = d.Retired; }
@@ -156,9 +156,9 @@ public sealed class PlayerEditPresenter
         Error = null;
         Notice = null;
         Problems.Clear();
-        var goldText = (Gold ?? string.Empty).Trim();
-        var gold = 0;
-        if (goldText.Length > 0 && !int.TryParse(goldText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out gold)) { Problems.Add("Gold: must be a whole number, 0 or more."); return PlayerEditOutcome.Invalid; }
+        var coinsText = (Coins ?? string.Empty).Trim();
+        var coins = 0;
+        if (coinsText.Length > 0 && !int.TryParse(coinsText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out coins)) { Problems.Add("Coins: must be a whole number, 0 or more."); return PlayerEditOutcome.Invalid; }
         try
         {
             var request = new UpdatePlayerRequest
@@ -174,7 +174,7 @@ public sealed class PlayerEditPresenter
                 Role = ToAdminRole(Role),
             };
             // Sent only when the person changed it, so a save does not overwrite what the player earned or spent meanwhile.
-            if (goldText.Length > 0 && (Current == null || gold != Current.Gold)) { request.Gold = gold; }
+            if (coinsText.Length > 0 && (Current == null || coins != Current.Coins)) { request.Coins = coins; }
             request.KnownCommands.AddRange((KnownCommands ?? string.Empty).Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0));
             request.Skills.AddRange(Skills.Select(s => new SkillSetting { Key = s.Key, Level = s.Level ?? string.Empty }));
             var reply = await _playerClient.UpdatePlayerAsync(_token, request, cancellation);
@@ -238,7 +238,7 @@ public sealed class PlayerEditPresenter
         Gender = player.Gender;
         Class = player.Class;
         Guild = player.Guild;
-        Gold = player.Gold.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Coins = player.Coins.ToString(System.Globalization.CultureInfo.InvariantCulture);
         KnownCommands = string.Join('\n', player.KnownCommands);
         Skills = player.Skills.Select(s => new PlayerSkillEntry { Key = s.Key, Level = s.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ToList();
         Retired = player.Retired;
