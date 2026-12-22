@@ -668,7 +668,7 @@ existing one writes its original id and area (neither has a setter the form can 
 (`ItemTemplateWords.CheckJsonObject`); core validates everything else. Component data and behavior configs are shown indented and sent as typed (core
 re-serialises them compactly). No draft storage (the terrain editor's `DraftStore`) is used here.
 
-**Coins (card t_8d248a2b): the kind select ends with Coins, which shows a `#it-coins-section` with a number input `#it-count` (min 1, sent as `count`; no denomination: there is one kind of coin).** &nbsp;
+**Coins (card t_8d248a2b): the kind select ends with Coins, which shows a `#it-coins-section` with a number input `#it-count` (min 1, sent as `count`; no denomination: there is one kind of coin).**
 
 **Kind (card t_76ede07d, specs/ITEM_KINDS.md; revised 2026-12-15 by card t_df22b3a7: the list is Plain item / Food / Wand / Weapon / Shield / Torch / Armor / Clothing / Pouch / Knapsack, "Holdable item" is gone, and Pouch and Knapsack show a required capacity).** The edit page has an always open `<details id="it-kind-section" class="mud-section mud-collapse">` "Kind"
 (arrow at the left) before Equipment: `#it-kind` (native select: Plain item / Food / Wand / Weapon / Shield / Torch / Armor / Clothing / Pouch / Knapsack, every row a concrete class and no checklist of capabilities; the one list is
