@@ -47,10 +47,10 @@ namespace MUD.Tests
             RoomEditReply reply = api.UpdateRoom(ShopEdit(token, 120, 40, ("t.sword", 2), ("t.hat", 1)));
 
             Assert.Equal(AdminResult.Ok, reply.Result);
-            Shop live = f.Rooms.Cache["t.hall"].Shop;
+            var live = Assert.IsType<ShopRoom>(f.Rooms.Cache["t.hall"]);
             Assert.Equal((120, 40, true, 3), (live.SellPercent, live.BuyPercent, live.Stocked, live.Contents.Count));
             Assert.Equal(new[] { 30, 30, 4 }, live.Contents.Select(i => i.Value).OrderByDescending(v => v).ToArray());
-            BsonDocument stored = f.Rooms.Stored["t.hall"]["shop"].AsBsonDocument;
+            BsonDocument stored = f.Rooms.Stored["t.hall"];
             Assert.Equal(3, stored["stock"].AsBsonArray.Count);
             Assert.Equal(120, stored["sellPercent"].AsInt32);
             Assert.Empty(f.Rooms.Cache["t.hall"].Items);
@@ -70,15 +70,16 @@ namespace MUD.Tests
             AdminApi api = WithLibrary(f, ShopLibrary());
             string token = f.Login("cris");
             Assert.Equal(AdminResult.Ok, api.UpdateRoom(ShopEdit(token, 100, 50, ("t.sword", 2))).Result);
-            f.Rooms.Cache["t.hall"].Shop.Contents.RemoveAt(0);   // one sword was bought
+            ((ShopRoom)f.Rooms.Cache["t.hall"]).Contents.RemoveAt(0);   // one sword was bought
+            f.Rooms.Cache["t.hall"].SaveState();
 
             RoomEditReply reply = api.UpdateRoom(ShopEdit(token, 90, 50, ("t.sword", 5), ("t.hat", 5)));
 
             Assert.Equal(AdminResult.Ok, reply.Result);
-            Shop live = f.Rooms.Cache["t.hall"].Shop;
+            var live = Assert.IsType<ShopRoom>(f.Rooms.Cache["t.hall"]);
             Assert.Equal((90, 1), (live.SellPercent, live.Contents.Count));
             Assert.Equal(2, live.StartingStock.Count);
-            Assert.Equal(1, f.Rooms.Stored["t.hall"]["shop"]["stock"].AsBsonArray.Count);
+            Assert.Equal(1, f.Rooms.Stored["t.hall"]["stock"].AsBsonArray.Count);
             Assert.Equal(1, reply.Room.Shop.ItemsInStock);
             // Saving the same form again changes nothing.
             Assert.Equal(AdminResult.NoChange, api.UpdateRoom(ShopEdit(token, 90, 50, ("t.sword", 5), ("t.hat", 5))).Result);
@@ -95,13 +96,13 @@ namespace MUD.Tests
 
             RoomEditRequest older = Fixture.Edit(token, "t.hall", "a new short", "a new long", "t", "exitaa", "t.start");
             Assert.Equal(AdminResult.Ok, api.UpdateRoom(older).Result);
-            Assert.NotNull(f.Rooms.Cache["t.hall"].Shop);
+            Assert.IsType<ShopRoom>(f.Rooms.Cache["t.hall"]);
 
             RoomEditRequest remove = Fixture.Edit(token, "t.hall", "a new short", "a new long", "t", "exitaa", "t.start");
             remove.ShopSet = true;
             Assert.Equal(AdminResult.Ok, api.UpdateRoom(remove).Result);
-            Assert.Null(f.Rooms.Cache["t.hall"].Shop);
-            Assert.True(f.Rooms.Stored["t.hall"]["shop"].IsBsonNull);
+            Assert.IsType<Room>(f.Rooms.Cache["t.hall"]);
+            Assert.False(f.Rooms.Stored["t.hall"].Contains("stock"));
             Assert.Null(api.GetRoom(new GetRoomRequest { Token = token, Key = "t.hall" }).Room.Shop);
         }
 
@@ -122,7 +123,7 @@ namespace MUD.Tests
                 Assert.Equal(AdminResult.Invalid, reply.Result);
                 Assert.Contains(reply.Errors, e => e.Field == "Shop");
             }
-            Assert.Null(f.Rooms.Cache["t.hall"].Shop);
+            Assert.IsType<Room>(f.Rooms.Cache["t.hall"]);
             Assert.Empty(f.Audit.Rows);
         }
 
@@ -140,7 +141,7 @@ namespace MUD.Tests
             RoomEditReply reply = api.CreateRoom(request);
 
             Assert.Equal(AdminResult.Ok, reply.Result);
-            Assert.Equal(2, f.Rooms.Cache["t.store"].Shop.Contents.Count);
+            Assert.Equal(2, ((ShopRoom)f.Rooms.Cache["t.store"]).Contents.Count);
             Assert.Equal(2, reply.Room.Shop.ItemsInStock);
         }
 

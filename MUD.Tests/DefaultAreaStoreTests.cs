@@ -69,17 +69,17 @@ namespace MUD.Tests
         public void TheStoreStocksOneOfEveryItemTemplateOfTheDefaultArea_AndAReimportDoesNotRestock()
         {
             var store = ImportSample(out _);
-            var shop = BsonSerializer.Deserialize<Room>(store.Docs["default.general_store"]);
+            var shop = Assert.IsType<ShopRoom>(BsonSerializer.Deserialize<Room>(store.Docs["default.general_store"]));
             string[] expected = SeededTemplates().Select(t => t.Id).OrderBy(x => x, StringComparer.Ordinal).ToArray();
             Assert.Equal(33, expected.Length);
-            Assert.Equal(expected, shop.Shop.StartingStock.Select(l => l.Template).OrderBy(x => x, StringComparer.Ordinal).ToArray());
-            Assert.All(shop.Shop.StartingStock, l => Assert.Equal(1, l.Count));
-            Assert.Equal(33, shop.Shop.Contents.Count);
-            Assert.True(shop.Shop.Stocked);
+            Assert.Equal(expected, shop.StartingStock.Select(l => l.Template).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.All(shop.StartingStock, l => Assert.Equal(1, l.Count));
+            Assert.Equal(33, shop.Contents.Count);
+            Assert.True(shop.Stocked);
 
             var again = new AreaImporter(store, null, FakeItemTemplateRepository.DefaultAreaSeeded(), new FakeNpcTemplateRepository()).Import(File.ReadAllText(SamplePath()));
             Assert.True(again.Success, string.Join("; ", again.Errors));
-            Assert.Equal(33, BsonSerializer.Deserialize<Room>(store.Docs["default.general_store"]).Shop.Contents.Count);
+            Assert.Equal(33, ((ShopRoom)BsonSerializer.Deserialize<Room>(store.Docs["default.general_store"])).Contents.Count);
         }
 
         [Fact]
@@ -101,7 +101,8 @@ namespace MUD.Tests
             var store = ImportSample(out _);
             var world = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), new FakeClock());
             var imported = BsonSerializer.Deserialize<Room>(store.Docs["default.general_store"]);
-            var room = new Room(new FakeRoomRepo()) { Id = imported.Id, ShortDescription = imported.ShortDescription, LongDescription = imported.LongDescription, Shop = imported.Shop };
+            var room = new ShopRoom(new FakeRoomRepo()) { Id = imported.Id, ShortDescription = imported.ShortDescription, LongDescription = imported.LongDescription };
+            room.TakeDefinition((ShopRoom)imported);
             var player = new StorePlayer(world) { Id = "p.ann", PlayerName = "Ann", ShortDescription = "Ann", Race = "elf", KnownCommands = new string[0], Purse = { Contents = { new Coins(200) } } };
             room.EnterRoom(player, "Ann arrives");
             player.CurrentLocation = room; player.CurrentLocationId = room.Id;
@@ -111,12 +112,12 @@ namespace MUD.Tests
             player.DataReceivedHandler(null, "buy stiletto");
             Assert.Equal("You buy stiletto for 25 gold coins.", player.Heard.Last());
             Assert.Equal(175, player.Purse.Total);
-            Assert.Equal(32, room.Shop.Contents.Count);
+            Assert.Equal(32, room.Contents.Count);
 
             player.DataReceivedHandler(null, "sell stiletto");
             Assert.Equal("You sell stiletto for 13 gold coins.", player.Heard.Last());   // 25 at 50 percent, halves up
             Assert.Equal(188, player.Purse.Total);
-            Assert.Equal(33, room.Shop.Contents.Count);
+            Assert.Equal(33, room.Contents.Count);
             Assert.Empty(player.Inventory);
         }
 

@@ -314,6 +314,8 @@ message RoomDetail {
   int32 light = 17;
   // The shop this room is (specs/SHOPS.md); absent when the room is no shop.
   RoomShop shop = 18;
+  // The kind of the room, one word: "room" (a plain room) or "shop" (specs/ROOM_FILES.md section 4a). Always sent.
+  string kind = 19;
 }
 
 // The shop a room is (specs/SHOPS.md): the price percents and the STARTING stock (item template keys and counts). items_in_stock is read-only: how many items are in stock now.
@@ -377,6 +379,11 @@ message RoomEditRequest {
   // The starting stock makes the items only the first time the room is a shop; a shop that has been stocked keeps its stock.
   bool shop_set = 20;
   RoomShop shop = 21;
+  // The kind the room should have: "room" or "shop". Applied only when the caller sent it (field presence); a caller that predates it leaves the kind as it is,
+  // except that shop_set with a shop makes the room a shop and shop_set without one makes it a plain room. Another word is refused with a field error on "Kind".
+  // Changing the kind of an existing room keeps the fields the two kinds share and drops what the new kind does not own (a shop's percents, starting stock and stock).
+  // shop with a kind other than "shop" is refused with a field error on "Shop".
+  optional string kind = 22;
 }
 
 message DeleteRoomRequest {

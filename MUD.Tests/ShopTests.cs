@@ -36,7 +36,8 @@ namespace MUD.Tests
         private class Scene
         {
             public World World;
-            public Room Shop, Street;
+            public ShopRoom Shop;
+            public Room Street;
             public FakeRoomRepo ShopRepo;
             public ShopPlayer Ann, Bob;
         }
@@ -57,7 +58,7 @@ namespace MUD.Tests
             var world = new World(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1"), new WorldSettings(), new FakeClock());
             var s = new Scene { World = world };
             s.ShopRepo = new FakeRoomRepo();
-            s.Shop = new Room(s.ShopRepo) { Id = "t.shop", ShortDescription = "a shop", LongDescription = "A shop.", Shop = new Shop() };
+            s.Shop = new ShopRoom(s.ShopRepo) { Id = "t.shop", ShortDescription = "a shop", LongDescription = "A shop." };
             s.Street = new Room(new FakeRoomRepo()) { Id = "t.street", ShortDescription = "a street", LongDescription = "A street." };
             s.Ann = Join(s, "Ann", s.Shop); s.Bob = Join(s, "Bob", s.Shop);
             s.Ann.Heard.Clear(); s.Bob.Heard.Clear();
@@ -93,8 +94,8 @@ namespace MUD.Tests
         public void List_ShowsOneLinePerKindWithNamePriceAndCount_PriceIsValueTimesSellPercent()
         {
             var s = NewScene();
-            s.Shop.Shop.SellPercent = 150;
-            s.Shop.Shop.Contents.AddRange(new[] { Thing("iron sword", 10), Thing("iron sword", 10), Thing("iron sword", 10), Thing("wool hat", 3) });
+            s.Shop.SellPercent = 150;
+            s.Shop.Contents.AddRange(new[] { Thing("iron sword", 10), Thing("iron sword", 10), Thing("iron sword", 10), Thing("wool hat", 3) });
             Type(s.Ann, "list");
             Assert.Equal("iron sword - 15 gold (3)\r\nwool hat - 5 gold (1)", s.Ann.Last);
         }
@@ -105,17 +106,17 @@ namespace MUD.Tests
         public void Buy_TakesTheItemOutOfTheStock_PaysTheGold_SavesPlayerAndRoom_AndTellsTheRoom()
         {
             var s = NewScene();
-            s.Shop.Shop.Contents.AddRange(new[] { Thing("iron sword", 10), Thing("iron sword", 10) });
+            s.Shop.Contents.AddRange(new[] { Thing("iron sword", 10), Thing("iron sword", 10) });
             s.Ann.Purse.SetTotal(25);
             Type(s.Ann, "buy sword");
             Assert.Equal("You buy iron sword for 10 gold coins.", s.Ann.Last);
             Assert.Equal(15, s.Ann.Purse.Total);
             Assert.Single(s.Ann.Inventory);
-            Assert.Single(s.Shop.Shop.Contents);
+            Assert.Single(s.Shop.Contents);
             Assert.Contains("Ann buys iron sword.", s.Bob.Heard);
             // Saved: the player with the new purse, the room with the stock that is left (and nothing of it in the room's own items).
             Assert.Equal(15, s.Ann.Repo.Docs["p.ann"]["purse"][0]["count"].AsInt32);
-            Assert.Single(s.ShopRepo.Docs["t.shop"]["shop"]["stock"].AsBsonArray);
+            Assert.Single(s.ShopRepo.Docs["t.shop"]["stock"].AsBsonArray);
             Assert.Empty(s.ShopRepo.Docs["t.shop"]["Items"].AsBsonArray);
         }
 
@@ -123,20 +124,20 @@ namespace MUD.Tests
         public void Buy_WithACount_TakesThatManyAndChargesForAll()
         {
             var s = NewScene();
-            for (int i = 0; i < 3; i++) { s.Shop.Shop.Contents.Add(Thing("iron sword", 10)); }
+            for (int i = 0; i < 3; i++) { s.Shop.Contents.Add(Thing("iron sword", 10)); }
             s.Ann.Purse.SetTotal(100);
             Type(s.Ann, "buy sword 2");
             Assert.Equal(80, s.Ann.Purse.Total);
             Assert.Equal(2, s.Ann.Inventory.Count);
-            Assert.Single(s.Shop.Shop.Contents);
+            Assert.Single(s.Shop.Contents);
         }
 
         [Fact]
         public void Buy_RefusalsEachHaveTheirOwnSentenceAndChangeNothing()
         {
             var s = NewScene();
-            s.Shop.Shop.Contents.Add(Thing("iron sword", 10));
-            s.Shop.Shop.Contents.Add(Thing("anvil", 5, weight: 6000));
+            s.Shop.Contents.Add(Thing("iron sword", 10));
+            s.Shop.Contents.Add(Thing("anvil", 5, weight: 6000));
             s.Ann.Purse.SetTotal(9);
 
             Type(s.Ann, "buy dragon");
@@ -155,7 +156,7 @@ namespace MUD.Tests
             Assert.StartsWith("Buy what?", s.Ann.Last);
 
             Assert.Equal(1000, s.Ann.Purse.Total);
-            Assert.Equal(2, s.Shop.Shop.Contents.Count);
+            Assert.Equal(2, s.Shop.Contents.Count);
             Assert.Single(s.Ann.Inventory);
 
             s.Street.EnterRoom(s.Ann, "Ann arrives"); s.Ann.CurrentLocation = s.Street;
@@ -172,7 +173,7 @@ namespace MUD.Tests
         [InlineData(2000000000, 100, 2000000000)]  // no overflow
         public void ThePriceIsValueTimesThePercentRoundedToTheNearestGold(int value, int percent, int expected)
         {
-            var shop = new Shop { SellPercent = percent, BuyPercent = percent };
+            var shop = new ShopRoom(new FakeRoomRepo()) { SellPercent = percent, BuyPercent = percent };
             var item = Thing("gem", value);
             Assert.Equal(expected, shop.PriceOf(item));
             Assert.Equal(expected, shop.PaymentFor(item));
@@ -190,7 +191,7 @@ namespace MUD.Tests
             Assert.Equal("You sell iron sword for 5 gold coins.", s.Ann.Last);
             Assert.Equal(5, s.Ann.Purse.Total);
             Assert.Empty(s.Ann.Inventory);
-            Assert.Same(sword, s.Shop.Shop.Contents.Single());
+            Assert.Same(sword, s.Shop.Contents.Single());
             Assert.Contains("Ann sells iron sword.", s.Bob.Heard);
             // What was sold can be bought at the sell percent.
             Type(s.Bob, "list");
@@ -210,7 +211,7 @@ namespace MUD.Tests
             Assert.Single(s.Ann.Inventory);
 
             // Worth 1 gold at 50 percent rounds to 1 (0.5 up), so it sells; at buy percent 0 nothing is paid and it is refused.
-            s.Shop.Shop.BuyPercent = 0;
+            s.Shop.BuyPercent = 0;
             s.Ann.Inventory.Add(Thing("gold ring", 100));
             Type(s.Ann, "sell ring");
             Assert.Equal("The shop will not buy gold ring: it is worth nothing.", s.Ann.Last);
@@ -218,10 +219,10 @@ namespace MUD.Tests
             var worn = new Clothing { Id = "i.cloak", ShortDescription = "cloak", Handles = new List<string> { "cloak" }, Value = 40 };
             worn.Wearable = true;
             s.Ann.WornItems.Add(worn);
-            s.Shop.Shop.BuyPercent = 50;
+            s.Shop.BuyPercent = 50;
             Type(s.Ann, "sell cloak");
             Assert.Equal("You are wearing a cloak: remove it first.", s.Ann.Last);
-            Assert.Empty(s.Shop.Shop.Contents);
+            Assert.Empty(s.Shop.Contents);
 
             s.Street.EnterRoom(s.Ann, "Ann arrives"); s.Ann.CurrentLocation = s.Street;
             Type(s.Ann, "sell rag");
@@ -264,14 +265,14 @@ namespace MUD.Tests
             var s = NewScene();
             var mob = new ShopKeeperMob(s.World);
             s.Shop.EnterRoom(mob, "x arrives"); mob.CurrentLocation = s.Shop; mob.CurrentLocationId = s.Shop.Id;
-            s.Shop.Shop.Contents.Add(Thing("iron sword", 10));
+            s.Shop.Contents.Add(Thing("iron sword", 10));
             mob.Purse.SetTotal(10);
             new BuyCommand().DoCommand(mob, new object[] { "sword" });
             Assert.Equal(0, mob.Purse.Total);
             Assert.Single(mob.Inventory);
             new SellCommand().DoCommand(mob, new object[] { "sword" });
             Assert.Equal(5, mob.Purse.Total);
-            Assert.Single(s.Shop.Shop.Contents);
+            Assert.Single(s.Shop.Contents);
         }
 
         [Fact]
@@ -315,22 +316,22 @@ namespace MUD.Tests
         [Fact]
         public void AShopRoundTripsThroughItsStoredDocumentWithItsStock()
         {
-            var room = new Room(new FakeRoomRepo()) { Id = "t.shop", ShortDescription = "a shop", LongDescription = "A shop." };
-            room.Shop = new Shop { SellPercent = 120, BuyPercent = 40, Stocked = true };
-            room.Shop.StartingStock.Add(new ShopStockEntry { Template = "t.sword", Count = 2 });
-            room.Shop.Contents.Add(Thing("iron sword", 10));
+            var room = new ShopRoom(new FakeRoomRepo()) { Id = "t.shop", ShortDescription = "a shop", LongDescription = "A shop.", SellPercent = 120, BuyPercent = 40, Stocked = true };
+            room.StartingStock.Add(new ShopStockEntry { Template = "t.sword", Count = 2 });
+            room.Contents.Add(Thing("iron sword", 10));
             room.Items.Add(Thing("lying on the floor", 1));
 
-            Room back = BsonSerializer.Deserialize<Room>(room.ToBsonDocument());
+            Room loaded = BsonSerializer.Deserialize<Room>(room.ToBsonDocument());
+            var back = Assert.IsType<ShopRoom>(loaded);
 
-            Assert.Equal((120, 40, true), (back.Shop.SellPercent, back.Shop.BuyPercent, back.Shop.Stocked));
-            Assert.Equal("iron sword", back.Shop.Contents.Single().ShortDescription);
-            Assert.Equal(10, back.Shop.Contents.Single().Value);
-            Assert.Equal(("t.sword", 2), (back.Shop.StartingStock.Single().Template, back.Shop.StartingStock.Single().Count));
+            Assert.Equal((120, 40, true), (back.SellPercent, back.BuyPercent, back.Stocked));
+            Assert.Equal("iron sword", back.Contents.Single().ShortDescription);
+            Assert.Equal(10, back.Contents.Single().Value);
+            Assert.Equal(("t.sword", 2), (back.StartingStock.Single().Template, back.StartingStock.Single().Count));
             // The stock is apart from what lies in the room.
             Assert.Equal("lying on the floor", back.Items.Single().ShortDescription);
-            Assert.False(new Room(new FakeRoomRepo()) { Id = "t.plain" }.ToBsonDocument().Contains("shop"));
-            Assert.Null(BsonSerializer.Deserialize<Room>(new BsonDocument { { "_id", "t.x" } }).Shop);
+            Assert.False(new Room(new FakeRoomRepo()) { Id = "t.plain" }.ToBsonDocument().Contains("stock"));
+            Assert.IsType<Room>(BsonSerializer.Deserialize<Room>(new BsonDocument { { "_id", "t.x" } }));
         }
 
         [Fact]
@@ -339,9 +340,9 @@ namespace MUD.Tests
             var s = NewScene();
             s.Ann.Inventory.Add(Thing("iron sword", 10));
             Type(s.Ann, "sell sword");
-            Assert.Single(s.ShopRepo.Docs["t.shop"]["shop"]["stock"].AsBsonArray);
+            Assert.Single(s.ShopRepo.Docs["t.shop"]["stock"].AsBsonArray);
             Assert.Equal(5, s.Ann.Repo.Docs["p.ann"]["purse"][0]["count"].AsInt32);
-            s.Shop.Shop.SellPercent = 50;
+            s.Shop.SellPercent = 50;
             Type(s.Ann, "buy sword");
             Assert.Equal(0, s.Ann.Purse.Total);
             Assert.Empty(s.Ann.Repo.Docs["p.ann"]["purse"].AsBsonArray);   // the field-level save writes the empty list that the snapshot leaves out
@@ -386,28 +387,28 @@ rooms:
             var importer = new AreaImporter(store, null, Library());
             Assert.True(importer.Import(ShopArea).Success);
 
-            var stored = BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]);
-            Assert.Equal((120, 40, true), (stored.Shop.SellPercent, stored.Shop.BuyPercent, stored.Shop.Stocked));
-            Assert.Equal(new[] { "a hat", "a sword", "a sword" }, stored.Shop.Contents.Select(i => i.ShortDescription).OrderBy(x => x).ToArray());
-            Assert.Equal(new[] { 30, 30, 4 }, stored.Shop.Contents.Select(i => i.Value).OrderByDescending(x => x).ToArray());
-            Assert.False(store.Docs["t.plain"].Contains("shop"));
+            var stored = Assert.IsType<ShopRoom>(BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]));
+            Assert.Equal((120, 40, true), (stored.SellPercent, stored.BuyPercent, stored.Stocked));
+            Assert.Equal(new[] { "a hat", "a sword", "a sword" }, stored.Contents.Select(i => i.ShortDescription).OrderBy(x => x).ToArray());
+            Assert.Equal(new[] { 30, 30, 4 }, stored.Contents.Select(i => i.Value).OrderByDescending(x => x).ToArray());
+            Assert.False(store.Docs["t.plain"].Contains("stock"));
 
             // A buyer takes both swords and the stored room is saved; importing the same file again does not restock it.
-            stored.Shop.Contents.RemoveAll(i => i.ShortDescription == "a sword");
-            store.Docs["t.shop"]["shop"] = stored.ToBsonDocument()["shop"];
+            stored.Contents.RemoveAll(i => i.ShortDescription == "a sword");
+            store.Docs["t.shop"]["stock"] = stored.ToBsonDocument()["stock"];
             Assert.True(importer.Import(ShopArea).Success);
-            Assert.Equal(new[] { "a hat" }, BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]).Shop.Contents.Select(i => i.ShortDescription).ToArray());
+            Assert.Equal(new[] { "a hat" }, ((ShopRoom)BsonSerializer.Deserialize<Room>(store.Docs["t.shop"])).Contents.Select(i => i.ShortDescription).ToArray());
 
             // A shop sold out stays sold out.
-            var empty = BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]);
-            empty.Shop.Contents.Clear();
-            store.Docs["t.shop"]["shop"] = empty.ToBsonDocument()["shop"];
+            var empty = (ShopRoom)BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]);
+            empty.Contents.Clear();
+            store.Docs["t.shop"]["stock"] = empty.ToBsonDocument()["stock"];
             Assert.True(importer.Import(ShopArea).Success);
-            Assert.Empty(BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]).Shop.Contents);
+            Assert.Empty(((ShopRoom)BsonSerializer.Deserialize<Room>(store.Docs["t.shop"])).Contents);
 
             // The percents are definition: a changed file changes them and keeps the stock.
             Assert.True(importer.Import(ShopArea.Replace("sellPercent: 120", "sellPercent: 90")).Success);
-            Assert.Equal(90, BsonSerializer.Deserialize<Room>(store.Docs["t.shop"]).Shop.SellPercent);
+            Assert.Equal(90, ((ShopRoom)BsonSerializer.Deserialize<Room>(store.Docs["t.shop"])).SellPercent);
         }
 
         [Fact]

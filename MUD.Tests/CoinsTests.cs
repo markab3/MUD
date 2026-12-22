@@ -341,17 +341,21 @@ namespace MUD.Tests
         public void AShopDoesNotBuyCoins_AndDoesNotStockThem()
         {
             var scene = NewScene();
-            scene.Room.Shop = new Shop();
+            var shopRoom = new ShopRoom(new FakeRoomRepo()) { Id = "t.shop", ShortDescription = "a shop", LongDescription = "A shop." };
+            scene.Room.ExitRoom(scene.Player);
+            shopRoom.EnterRoom(scene.Player, "ann arrives");
+            scene.Player.CurrentLocation = shopRoom;
+            scene.Player.CurrentLocationId = shopRoom.Id;
             scene.Player.Inventory.Add(Stack(5));
             scene.Player.Inventory.Add(new InventoryItem { Id = "i.gem", ShortDescription = "a gem", LongDescription = "A gem.", Handles = new List<string> { "gem" }, Value = 10 });
             Say(scene, "sell coins");
             Assert.Equal("The shop does not buy coins.", Last(scene));
             Say(scene, "sell gold");
             Assert.Equal("The shop does not buy coins.", Last(scene));
-            Assert.Empty(scene.Room.Shop.Contents);
+            Assert.Empty(shopRoom.Contents);
             Assert.Equal(2, scene.Player.Inventory.Count);
 
-            var shop = new Shop { StartingStock = { new ShopStockEntry { Template = "t.gold_coin", Count = 3 }, new ShopStockEntry { Template = "t.gem", Count = 1 } } };
+            var shop = new ShopRoom(new FakeRoomRepo()) { StartingStock = { new ShopStockEntry { Template = "t.gold_coin", Count = 3 }, new ShopStockEntry { Template = "t.gem", Count = 1 } } };
             var library = new FakeItemTemplateRepository();
             library.Items["t.gold_coin"] = new ItemTemplate { Id = "t.gold_coin", Area = "t", Short = "gold coin", Long = "A coin.", Kind = "coins" };
             library.Items["t.gem"] = new ItemTemplate { Id = "t.gem", Area = "t", Short = "a gem", Long = "A gem." };

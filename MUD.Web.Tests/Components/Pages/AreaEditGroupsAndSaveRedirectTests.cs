@@ -69,7 +69,7 @@ public class AreaEditGroupsTests
         Assert.Contains("href=\"/creator/seed-maps/edit?area=a\">New seed map</a>", maps);
 
         var rooms = Group(html, "rooms");
-        Assert.Contains("<a href=\"/creator/rooms/a.hall\">a.hall</a>", rooms);
+        Assert.Contains("<a href=\"/creator/rooms/a.hall\">a.hall - plain room</a>", rooms);
         Assert.DoesNotContain("b.den", rooms);
         Assert.Contains("href=\"/creator/world?area=a\">Rooms in the world</a>", rooms);
         Assert.Contains("New room</a>", rooms);

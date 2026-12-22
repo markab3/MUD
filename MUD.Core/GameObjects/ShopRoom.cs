@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MongoDB.Bson.Serialization.Attributes;
 using MUD.Core.ItemTemplates;
+using MUD.Core.Repositories.Interfaces;
 
 namespace MUD.Core.GameObjects
 {
@@ -16,12 +17,23 @@ namespace MUD.Core.GameObjects
         public int Count { get; set; }
     }
 
-    // Something that holds a stock of items for sale (specs/SHOPS.md). A room has an optional Shop. The stock is REAL items (Contents): buying removes an
-    // item, selling adds one. It is kept apart from the items lying in the room. The two percents and the starting stock are definition; the stock is state.
-    public class Shop : IContainer
+    // A room that is a shop (specs/SHOPS.md): a kind of room (specs/ROOM_FILES.md section 4a), stored with the class name ShopRoom. It holds a stock of items for
+    // sale and implements IContainer for it (Contents is the stock; the capacity is unlimited). The stock is REAL items: buying removes an item, selling adds one.
+    // It is kept apart from the items lying in the room (Room.Items). The two percents and the starting stock are definition; the stock is state.
+    [BsonDiscriminator(Required = true)]
+    public class ShopRoom : Room, IContainer
     {
+        public const string KindName = "shop";
         public const int DefaultSellPercent = 100;
         public const int DefaultBuyPercent = 50;
+
+        // The stored fields only a shop room owns. A room of another kind has none of them (a kind change drops them).
+        public static readonly string[] OwnedFields = new[] { "sellPercent", "buyPercent", "startingStock", "stock", "stocked" };
+
+        public ShopRoom(IRoomRepository roomRepository) : base(roomRepository) { }
+
+        [BsonIgnore]
+        public override string Kind { get { return KindName; } }
 
         // The items in stock, in the order they came; always stored (an empty stock stored as empty is what keeps the starting stock from being made again).
         [BsonElement("stock")]
@@ -64,13 +76,27 @@ namespace MUD.Core.GameObjects
         private static int Percent(int value, int percent) { return (int)(((long)value * percent + 50) / 100); }
 
         // Takes the definition (percents, starting stock) of another copy of this shop; its own stock stays unless it was never stocked and the other was.
-        public Shop TakeDefinition(Shop source)
+        public ShopRoom TakeDefinition(ShopRoom source)
         {
             SellPercent = source.SellPercent;
             BuyPercent = source.BuyPercent;
             StartingStock = source.StartingStock;
             if (!Stocked && source.Stocked) { Contents = source.Contents; Stocked = true; }
             return this;
+        }
+
+        // The definition of a room, and the shop part of it when the other is a shop too.
+        public override void ApplyDefinition(Room source)
+        {
+            base.ApplyDefinition(source);
+            if (source is ShopRoom shop) { TakeDefinition(shop); }
+        }
+
+        // The stock is state: it is written with the items of the room.
+        protected override void AddStateFields(MongoDB.Bson.BsonDocument state, MongoDB.Bson.BsonDocument whole)
+        {
+            state["stock"] = whole["stock"];
+            state["stocked"] = whole["stocked"];
         }
 
         // Makes the stock from the starting stock when the shop has never been stocked; does nothing otherwise. A template that does not exist is skipped.

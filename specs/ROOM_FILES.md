@@ -203,6 +203,45 @@ see 6.2). Note `Plurals` has no initializer in GameObject today (null), so
 the importer MUST write an explicit empty list, and `IsPluralMatchForString`
 needs a null guard — follow-up (section 14).
 
+### 4a. Room kinds (`type`; card t_4a306a01)
+
+Owner decision 2026-12-21: "Shops and banks shouldn't overlap. Let's make them each subclasses of room." A room has exactly one **kind**, and the kind is a
+concrete class, the pattern of the item kinds (specs/ITEM_KINDS.md): `Room` (a plain room) or `ShopRoom : Room`. A later card adds `BankRoom : Room` and nothing
+else to the mechanism.
+
+| Kind word | Class | Owns (besides the common fields) |
+|---|---|---|
+| `room` | `Room` | nothing |
+| `shop` | `ShopRoom` | `sellPercent`, `buyPercent`, `startingStock` (definition), `stock`, `stocked` (state); specs/SHOPS.md |
+
+- **Stored.** The class discriminator `_t` stored with the room document names the kind (the last name is the class, as for items). **A room document with no
+  discriminator is a plain `Room`**: the live rooms have none (or the plain chain `["Entity","GameObject","Room"]`) and keep loading. The importer writes no
+  discriminator for a plain room it inserts. Fields a kind does not own are not stored. The class name of a kind is unique across the solution and the test
+  projects (a test checks the kind classes), as for items.
+- **`Room.Kinds`** lists the words; `Room.Create(kind, repository)` makes the class of a word (null for a word that is no kind); `Room.KindOfClass(name)` is the
+  word of a stored class name. Every creation path makes the room from its kind: the importer's carrier, `AdminApi` create and relocate, and the creator's `build`
+  command (a plain `Room`, as before).
+- **Area file key `type`.** `room` (the default; it is omitted by the exporter) or `shop`. Any other value is an import error naming the allowed ones
+  (`room 'hall': 'type' must be one of room, shop.`). The key `shop:` is only for a room of type shop: on a room whose `type` is not shop it is an import error
+  (`room 'hall': 'shop' is only for a room of type shop.`). **Chosen:** a `shop:` key with **no** `type` is read as type shop, so a file written before
+  this card still imports; `default.yaml` says `type: shop` now. A shop with no `shop:` key has the default percents (100 and 50) and no starting stock.
+- **Changing the kind of a stored room (chosen).** The importer's field-level upsert of a room that exists as another kind **changes its kind in place**: the
+  stored document is rewritten with the new class, keeping the shared fields and everything stored that belongs to both kinds (descriptions, exits, features,
+  search state, behaviors, `Items`) and dropping what only the old kind owns (a shop becoming a plain room loses its prices, starting stock and stock). The
+  import summary says so: `Import complete: 0 inserted, 1 updated, 0 unchanged, 0 orphaned. Room type changed: t.hall: room to shop.` (`ImportResult.KindChanges`).
+  A live (cached) room of the old class is replaced by a room of the new class: the people in it and the heartbeat entry follow, and its items stay.
+- **Export.** The exporter reads the kind from the stored class, writes `type: shop` for a shop (and nothing for a plain room) and the `shop:` key for a shop;
+  an exported file imports again with no change.
+- **Definition fields.** `AreaImporter.DefinitionFields` lists `sellPercent`, `buyPercent` and `startingStock` (they were under `shop`) instead of `shop`; they
+  are written for a shop room only. The stock and `stocked` are state, set once when the room is first stocked (specs/SHOPS.md section 5).
+- **Website and admin API.** `RoomDetail.kind` (19) and `RoomEditRequest.optional kind` (22); the room editor's "Room type" select (specs/ADMIN_API.md,
+  specs/WEB_BLAZOR.md, the room editor).
+- **One-time migration.** `ShopRoomMigration` (wired in `MUD.Main/Program.cs` before the content import; delete it and its call once it has run on the live
+  database) rewrites every stored room that has the old field `shop` (a shop as an optional part) as a `ShopRoom` document: the fields move up to the room, the
+  `shop` field is gone and the class name is written; a room whose `shop` is null loses the field and stays plain. A second run finds no `shop` field and writes
+  nothing. Live database, read-only, read by card t_4a306a01: 6 rooms in total, 0 with a `shop` field (3 with no discriminator, 3 with the plain chain), so the step converts
+  nothing there today.
+
 ### 4.3 Exits
 
 ```
@@ -294,7 +333,7 @@ Optional room keys, all omitted when unset (an empty text is the same as omitted
       nightDescription: "A black pond."    # optional, shown instead of long at night
 ```
 
-A room can be a shop: the optional key `shop` (`sellPercent`, `buyPercent`, `stock` of `template` and `count`) is a definition field; the stock of the file is the STARTING stock and is made only when the stored shop has not been stocked, so a re-import never duplicates it (specs/SHOPS.md section 5). A search reward also takes `value` (gold).
+A room can be a shop: the key `type: shop` (section 4a) makes it one, and the optional key `shop` (`sellPercent`, `buyPercent`, `stock` of `template` and `count`) then holds its prices and its STARTING stock. These are definition fields of the shop room; the stock of the file is made only when the stored shop has not been stocked, so a re-import never duplicates it (specs/SHOPS.md section 5). A search reward also takes `value` (gold).
 
 `outside` must be `true` or `false`. A night description follows the `long` rules (section 11, 4000 characters). They are definition fields
 (`NightDescription`, `Outside`, `SunsetMessage`, `SunriseMessage` on the room, `NightDescription` on a feature): an import writes the file's value, and
@@ -441,6 +480,7 @@ Authoritative classification. The importer writes definition fields only.
 
 Definition (authored; overwritten by import, subject to 6.4 and section 9):
 - `ShortDescription`, `LongDescription`, `Handles`, `Adjectives`, `Plurals`
+- the kind of the room (`type`, section 4a: the stored class discriminator) and the definition fields of the kind (a shop's `sellPercent`, `buyPercent`, `startingStock`)
 - `Exits` (name, destination)
 - `Features` (all their own descriptive fields and their property configs)
 - `ExtendedProperties` configuration (behavior, id, params: `SearchTarget`,
@@ -646,6 +686,7 @@ removable. This migration is out of scope here.
 
 ## 8. Room subclass resolution (summary)
 
+- The kind of a room (section 4a, key `type`) is resolved first: `room` is a plain `Room`, `shop` is a `ShopRoom`.
 - No `class`: instantiated as plain `Room`.
 - `class` given: validated in phase 1 as above. Importer never loads
   assemblies; it only looks in assemblies the World already loaded.

@@ -26,7 +26,7 @@ namespace MUD.Tests
             return true;
         }
         public void Insert(Room model) { Stored[model.Id] = model.ToBsonDocument(); Cache[model.Id] = model; }
-        public bool Update(Room model) { Stored[model.Id] = model.ToBsonDocument(); return true; }
+        public bool Update(Room model) { Stored[model.Id] = model.ToBsonDocument(); Cache[model.Id] = model; return true; }
         public bool Delete(Room model) { return Stored.Remove(model.Id); }
         public IEnumerable<Room> GetAll() { return Cache.Values; }
         public IEnumerable<Room> Search(Expression<Func<Room, bool>> m) { return new Room[0]; }
@@ -39,7 +39,19 @@ namespace MUD.Tests
             foreach (var e in set) { Stored[id][e.Name] = e.Value.DeepClone(); }
             // Like the real repository: a cached live room is refreshed from the stored document, never left stale.
             Room live;
-            if (Cache.TryGetValue(id, out live)) { live.ApplyDefinition(MongoDB.Bson.Serialization.BsonSerializer.Deserialize<Room>(Stored[id])); }
+            if (Cache.TryGetValue(id, out live))
+            {
+                Room fresh = MongoDB.Bson.Serialization.BsonSerializer.Deserialize<Room>(Stored[id]);
+                if (live.GetType() == fresh.GetType()) { live.ApplyDefinition(fresh); }
+                else
+                {
+                    // A stored room of another kind takes the live room's place (RoomRepository.RefreshCached).
+                    Room changed = live.ChangedTo(fresh.Kind);
+                    live.PassPeopleTo(changed);
+                    changed.ApplyDefinition(fresh);
+                    Cache[id] = changed;
+                }
+            }
         }
 
         // The listings the admin api reads (stored documents). Tests make them fail or add extra documents through these members.
@@ -58,6 +70,7 @@ namespace MUD.Tests
             return Stored.Where(p => p.Value.Contains("Exits") && p.Value["Exits"].AsBsonArray.Any(e => e["DestinationId"].AsString == key)).Select(p => p.Key).ToList();
         }
         public List<BsonDocument> ListStoredItems() { return Stored.Select(p => { var d = p.Value.DeepClone().AsBsonDocument; d["_id"] = p.Key; return d; }).ToList(); }
+        public List<BsonDocument> ListWithShopField() { return Stored.Where(p => p.Value.Contains("shop")).Select(p => { var d = p.Value.DeepClone().AsBsonDocument; d["_id"] = p.Key; return d; }).ToList(); }
         public List<BsonDocument> ListBehaviors()
         {
             if (FailListings) { throw new InvalidOperationException("db down"); }

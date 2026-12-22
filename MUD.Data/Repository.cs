@@ -401,6 +401,12 @@ namespace MUD.Data
             }
         }
 
+        // Puts another instance in the cache in place of the cached one with the same id. For RefreshCached, which runs under _sync.
+        protected void Recache(TModel model)
+        {
+            _modelCache[model.Id] = model;
+        }
+
         // Called with the live (cached) instance and a freshly loaded copy, under _sync. Default: evict.
         protected virtual void RefreshCached(TModel cached, TModel fresh)
         {

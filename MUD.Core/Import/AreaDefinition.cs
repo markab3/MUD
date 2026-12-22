@@ -59,8 +59,11 @@ namespace MUD.Core.Import
 
         public List<FeatureDefinition> Features { get; set; } = new List<FeatureDefinition>();
 
-        // The shop this room is (file key 'shop'): percents and the STARTING stock (specs/SHOPS.md); null when it is no shop.
-        public MUD.Core.GameObjects.Shop Shop { get; set; }
+        // The kind of the room (file key 'type', specs/ROOM_FILES.md section 4a): a word of Room.Kinds. 'room' when the file says nothing.
+        public string Kind { get; set; } = MUD.Core.GameObjects.Room.PlainKindName;
+
+        // The shop this room is (file key 'shop'): percents and the STARTING stock (specs/SHOPS.md); null unless the kind is shop.
+        public MUD.Core.GameObjects.ShopRoom Shop { get; set; }
 
         public List<SearchPropertyDefinition> Properties { get; set; } = new List<SearchPropertyDefinition>();
 

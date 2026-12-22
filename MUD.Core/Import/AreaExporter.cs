@@ -181,11 +181,16 @@ namespace MUD.Core.Import
             };
             if (room.Short == null) { errors.Add(ctx + ": ShortDescription is required."); }
             if (room.Long == null) { errors.Add(ctx + ": LongDescription is required."); }
-            if (doc.TryGetValue("shop", out var shopValue) && shopValue.IsBsonDocument)
+            // The kind is the class name of the stored document (no discriminator is a plain room).
+            var classNames = doc.GetValue("_t", BsonNull.Value);
+            var className = classNames.IsBsonArray && classNames.AsBsonArray.Count > 0 ? classNames.AsBsonArray[classNames.AsBsonArray.Count - 1] : classNames;
+            var kind = MUD.Core.GameObjects.Room.KindOfClass(className.IsString ? className.AsString : null);
+            if (kind == null) { errors.Add(ctx + ": its class '" + className + "' is not a room kind a file can name."); }
+            else { room.Kind = kind; }
+            if (kind == MUD.Core.GameObjects.ShopRoom.KindName)
             {
-                var shopDoc = shopValue.AsBsonDocument;
-                room.Shop = new MUD.Core.GameObjects.Shop { SellPercent = Int(shopDoc, "sellPercent") ?? MUD.Core.GameObjects.Shop.DefaultSellPercent, BuyPercent = Int(shopDoc, "buyPercent") ?? MUD.Core.GameObjects.Shop.DefaultBuyPercent };
-                foreach (var entryDoc in Docs(shopDoc, "startingStock", ctx, errors))
+                room.Shop = new MUD.Core.GameObjects.ShopRoom(null) { SellPercent = Int(doc, "sellPercent") ?? MUD.Core.GameObjects.ShopRoom.DefaultSellPercent, BuyPercent = Int(doc, "buyPercent") ?? MUD.Core.GameObjects.ShopRoom.DefaultBuyPercent };
+                foreach (var entryDoc in Docs(doc, "startingStock", ctx, errors))
                 {
                     room.Shop.StartingStock.Add(new MUD.Core.GameObjects.ShopStockEntry { Template = Str(entryDoc, "template"), Count = Int(entryDoc, "count") ?? 1 });
                 }
@@ -444,6 +449,7 @@ namespace MUD.Core.Import
         {
             const string body = "    ";
             sb.Append("  - key: ").Append(Scalar(room.LocalKey)).Append('\n');
+            if (room.Kind != MUD.Core.GameObjects.Room.PlainKindName) { sb.Append(body).Append("type: ").Append(room.Kind).Append('\n'); }
             sb.Append(body).Append("short: ").Append(Quote(room.Short)).Append('\n');
             WriteText(sb, body, "long", room.Long);
             if (room.NightDescription != null) { WriteText(sb, body, "nightDescription", room.NightDescription); }
@@ -463,7 +469,7 @@ namespace MUD.Core.Import
         }
 
         // The room's shop (specs/SHOPS.md): the percents and the starting stock; the items in stock are state and are not exported.
-        private static void WriteShop(StringBuilder sb, string indent, MUD.Core.GameObjects.Shop shop)
+        private static void WriteShop(StringBuilder sb, string indent, MUD.Core.GameObjects.ShopRoom shop)
         {
             if (shop == null) { return; }
             sb.Append(indent).Append("shop:\n");

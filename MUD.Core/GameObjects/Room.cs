@@ -12,6 +12,72 @@ namespace MUD.Core.GameObjects
 {
     public class Room : GameObject, MUD.Core.Behaviors.IBehaviorHolder
     {
+        // The kind of a room (specs/ROOM_FILES.md section 4a): exactly one, a concrete class. The word of the kind is what the area file key `type`, the admin API
+        // and the website say. A plain room is a Room; every other kind is a subclass and says its own word. Stored as the class name (the discriminator).
+        public const string PlainKindName = "room";
+
+        [BsonIgnore]
+        public virtual string Kind { get { return PlainKindName; } }
+
+        // The words of the kinds, in the order the website lists them.
+        public static readonly IReadOnlyList<string> Kinds = new[] { PlainKindName, ShopRoom.KindName };
+
+        // A new room of the kind, or null for a word that is no kind.
+        public static Room Create(string kind, IRoomRepository roomRepository)
+        {
+            if (kind == PlainKindName) { return new Room(roomRepository); }
+            if (kind == ShopRoom.KindName) { return new ShopRoom(roomRepository); }
+            return null;
+        }
+
+        // The kind word of a stored class name (the last entry of "_t"); a document with no discriminator is a plain room. Null for a name that is no kind.
+        public static string KindOfClass(string className)
+        {
+            if (string.IsNullOrEmpty(className)) { return PlainKindName; }
+            foreach (string kind in Kinds)
+            {
+                if (Create(kind, null).GetType().Name == className) { return kind; }
+            }
+            return null;
+        }
+
+        // The class names the driver stores with a room of the kind (the "_t" value; the last one names the concrete class). BsonNull for the plain kind: a document
+        // with no discriminator is a plain room (the driver itself writes one for a plain Room only when it knows a subclass, which is not something to depend on).
+        public static MongoDB.Bson.BsonValue StoredClassName(string kind)
+        {
+            if (kind == PlainKindName) { return MongoDB.Bson.BsonNull.Value; }
+            MongoDB.Bson.BsonDocument stored = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(Create(kind, null), typeof(Room));
+            return stored.GetValue("_t", MongoDB.Bson.BsonNull.Value);
+        }
+
+        // This room as a room of another kind: a new object with everything the two kinds share (descriptions, features, exits, search, behaviors, items and the
+        // temporary exits). What only this kind owns is not carried over. The people in this room stay in it until PassPeopleTo. Used when a room's kind is changed.
+        public Room ChangedTo(string kind)
+        {
+            Room changed = Create(kind, _roomRepository);
+            changed.Id = Id;
+            changed.CopyFrom(this);
+            changed.Search = Search;
+            changed.Items = Items;
+            changed._temporaryExits.AddRange(_temporaryExits);
+            changed.RebuildExitCommands();
+            return changed;
+        }
+
+        // Everyone in this room, and its place in the heartbeat index, go to the room that takes its place (made by ChangedTo).
+        public void PassPeopleTo(Room successor)
+        {
+            MUD.Core.Events.EventDispatcher dispatcher = MUD.Core.Events.EventDispatcher.Current;
+            if (dispatcher != null) { dispatcher.Heartbeats.Untrack(this); dispatcher.Heartbeats.Track(successor); }
+            foreach (Living living in _occupants.ToList())
+            {
+                _occupants.Remove(living);
+                living.CurrentLocation = successor;
+                living.CurrentLocationId = successor.Id;
+                successor._occupants.Add(living);
+            }
+        }
+
         // Behavior entries (owner decisions D5, D53): stored as the embedded array "behaviors". Not dispatched yet.
         [BsonElement("behaviors")]
         public List<MUD.Core.Behaviors.BehaviorRef> Behaviors
@@ -107,11 +173,6 @@ namespace MUD.Core.GameObjects
 
         public List<InventoryItem> Items { get { return _items ?? (_items = new List<InventoryItem>()); } set { _items = value; } }
         private List<InventoryItem> _items;
-
-        // The shop this room is, or null (specs/SHOPS.md). Stored as "shop" (the percents and starting stock are definition, the stock is state).
-        [BsonElement("shop")]
-        [BsonIgnoreIfNull]
-        public Shop Shop { get; set; }
 
         public List<Feature> Features { get { return _features ?? (_features = new List<Feature>()); } set { _features = value; } }
         private List<Feature> _features;
@@ -282,7 +343,13 @@ namespace MUD.Core.GameObjects
 
         // Copies authored definition fields (specs/ROOM_FILES.md section 5) from another copy of this room.
         // State (Items, occupants) is untouched.
-        public void ApplyDefinition(Room source)
+        public virtual void ApplyDefinition(Room source)
+        {
+            CopyFrom(source);
+            RebuildExitCommands();
+        }
+
+        private void CopyFrom(Room source)
         {
             ShortDescription = source.ShortDescription;
             LongDescription = source.LongDescription;
@@ -298,14 +365,12 @@ namespace MUD.Core.GameObjects
             Search.ApplyDefinition(source.Search);
             Features = source.Features;
             Behaviors = source.Behaviors;
-            Shop = Shop == null || source.Shop == null ? source.Shop : Shop.TakeDefinition(source.Shop);
             Gen = source.Gen;
             Exits = source.Exits;
             Area = source.Area;
             X = source.X;
             Y = source.Y;
             Z = source.Z;
-            RebuildExitCommands();
         }
 
         // The persistence sink for rooms, or null when saves are written synchronously (startup, plain fakes in tests).
@@ -401,6 +466,9 @@ namespace MUD.Core.GameObjects
             return false;
         }
 
+        // The kind adds the stored fields of its own state to a state write (a shop room: its stock). A plain room has none.
+        protected virtual void AddStateFields(MongoDB.Bson.BsonDocument state, MongoDB.Bson.BsonDocument whole) { }
+
         // Write-through of runtime state (Items). Persists only the state fields of the stored document, so
         // authored definition fields are never rewritten from this in-memory copy. Falls back to a whole-document
         // Save() when the room has never been stored. Call after every mutation of Items.
@@ -412,7 +480,7 @@ namespace MUD.Core.GameObjects
 
                 var whole = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(this);
                 var state = new MongoDB.Bson.BsonDocument("Items", whole["Items"]);
-                if (Shop != null) { state["shop"] = whole["shop"]; }
+                AddStateFields(state, whole);
                 if (Sink != null)
                 {
                     // The worker falls back to replacing the whole document if no stored document matches.

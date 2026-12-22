@@ -33,6 +33,12 @@ namespace MUD.Tests
             }
             foreach (var element in set) { doc[element.Name] = element.Value.DeepClone(); }
         }
+
+        public void Replace(string id, BsonDocument document)
+        {
+            UpsertCount++;
+            Docs[id] = document.DeepClone().AsBsonDocument;
+        }
     }
 
     public class AreaImporterTests

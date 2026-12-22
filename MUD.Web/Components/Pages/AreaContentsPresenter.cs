@@ -80,8 +80,8 @@ public sealed class AreaContentsPresenter
             (await _seedMapClient.ListSeedMapsAsync(_token, area, cancellation)).Where(m => m.Area == area).OrderBy(m => m.Name, StringComparer.Ordinal)
                 .Select(m => new AreaContentEntry(m.Name, WebRoutes.SeedMapEdit(m.Name, area))).ToList());
         await Fill(Rooms, async () =>
-            (await _roomClient.ListRoomsAsync(_token, cancellation)).Where(r => r.Area == area).Select(r => r.Key).OrderBy(k => k, StringComparer.Ordinal)
-                .Select(k => new AreaContentEntry(k, WebRoutes.RoomEdit(k))).ToList(), MaxRooms);
+            (await _roomClient.ListRoomsAsync(_token, cancellation)).Where(r => r.Area == area).OrderBy(r => r.Key, StringComparer.Ordinal)
+                .Select(r => new AreaContentEntry(r.Key + " - " + (RoomKindChoice.Of(r.Kind)?.Label ?? r.Kind).ToLowerInvariant(), WebRoutes.RoomEdit(r.Key))).ToList(), MaxRooms);
     }
 
     private static async Task Fill(AreaContentGroup group, Func<Task<List<AreaContentEntry>>> load, int cap = int.MaxValue)

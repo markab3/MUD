@@ -26,6 +26,7 @@ public class ShopWebTests
         var core = new FakeRoomClient().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start"));
         if (isShop)
         {
+            core.Rooms["t.hall"].Kind = "shop";
             core.Rooms["t.hall"].Shop = new RoomShop { SellPercent = 120, BuyPercent = 40, ItemsInStock = 3 };
             core.Rooms["t.hall"].Shop.StartingStock.Add(new ShopStockLine { Template = "t.sword", Count = 2 });
         }
@@ -50,7 +51,7 @@ public class ShopWebTests
     }
 
     [Fact]
-    public async Task SavingSendsTheShopAsTheFormHoldsIt_AndANonShopSendsNoShopSoCoreRemovesIt()
+    public async Task SavingSendsTheShopAsTheFormHoldsIt_AndANonShopSendsTheRoomTypeAndNoShop()
     {
         var core = ShopRoom(true);
         var p = Make(core);
@@ -59,13 +60,15 @@ public class ShopWebTests
         p.ShopStock.Add(new ShopStockInput { Template = "t.hat", Count = "4" });
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
         var sent = core.RoomUpdates.Single();
+        Assert.Equal("shop", sent.Kind);
         Assert.True(sent.ShopSet);
         Assert.Equal((90, 40), (sent.Shop.SellPercent, sent.Shop.BuyPercent));
         Assert.Equal(new[] { ("t.sword", 2), ("t.hat", 4) }, sent.Shop.StartingStock.Select(l => (l.Template, l.Count)).ToArray());
 
         p.IsShop = false;
         Assert.Equal(RoomEditOutcome.Ok, await p.SaveAsync());
-        Assert.True(core.RoomUpdates.Last().ShopSet);
+        Assert.Equal("room", core.RoomUpdates.Last().Kind);
+        Assert.False(core.RoomUpdates.Last().ShopSet);
         Assert.Null(core.RoomUpdates.Last().Shop);
         Assert.False(p.IsShop);
     }
@@ -98,7 +101,7 @@ public class ShopWebTests
         Assert.Equal("75", p.SellPercent);
 
         var older = RoomEditDraft.From(p);
-        older.ShopSet = false; older.IsShop = false; older.SellPercent = null; older.BuyPercent = null; older.ShopStock = new();
+        older.Kind = null; older.ShopSet = false; older.IsShop = false; older.SellPercent = null; older.BuyPercent = null; older.ShopStock = new();
         older.Short = "changed";
         p.OfferDraft(older);
         p.RestoreDraft();
@@ -201,13 +204,15 @@ public class ShopWebTests
     public async Task TheRoomPageShowsACollapsedShopSectionWithTheStockLineAsANativeSelectOfTheTemplates()
     {
         var core = new FakeCore().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start")).AddItemTemplate("t.sword", "a sword").AddItemTemplate("t.hat", "a hat");
+        core.Room.Rooms["t.hall"].Kind = "shop";
         core.Room.Rooms["t.hall"].Shop = new RoomShop { SellPercent = 120, BuyPercent = 40, ItemsInStock = 3 };
         core.Room.Rooms["t.hall"].Shop.StartingStock.Add(new ShopStockLine { Template = "t.sword", Count = 2 });
 
         string html = await RenderRoomPage(core);
 
         Assert.Contains("<summary><h2 id=\"re-shop-h\">Shop</h2></summary>", html);
-        Assert.Contains("id=\"re-isshop\" type=\"checkbox\" checked", html);
+        Assert.Contains("<option value=\"shop\" selected>Shop</option>", html);
+        Assert.DoesNotContain("re-isshop", html);
         Assert.Contains("id=\"re-sell\"", html);
         Assert.Contains("value=\"120\"", html);
         Assert.Contains("<select id=\"re-st0-template\"", html);
@@ -222,12 +227,46 @@ public class ShopWebTests
     }
 
     [Fact]
-    public async Task ARoomThatIsNoShopShowsTheCheckboxUnchecked_AndNoPercentFields()
+    public async Task ARoomThatIsNoShopShowsTheRoomTypeSelectOnPlainRoom_AndNoShopSection()
     {
         var core = new FakeCore().AddRoom("t.start").AddRoom("t.hall", "t", 1, 1, 0, ("north", "t.start"));
         string html = await RenderRoomPage(core);
-        Assert.Contains("id=\"re-isshop\"", html);
-        Assert.DoesNotContain("id=\"re-isshop\" type=\"checkbox\" checked", html);
+        Assert.Contains("<label for=\"re-kind\">Room type</label>", html);
+        Assert.Contains("<option value=\"room\" selected>Plain room</option>", html);
+        Assert.Contains("<option value=\"shop\">Shop</option>", html);
+        Assert.DoesNotContain("re-shop-h", html);
         Assert.DoesNotContain("id=\"re-sell\"", html);
+        // The type select is the first field of the Basics section.
+        Assert.True(html.IndexOf("id=\"re-kind\"", StringComparison.Ordinal) < html.IndexOf("id=\"re-short\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ChangingAShopToAPlainRoomSaysWhatIsDroppedBeforeSaving_AndKeepsQuietWhenNothingIsDropped()
+    {
+        var p = Make(ShopRoom(true));
+        await p.LoadAsync();
+        Assert.Null(p.KindChangeNote);
+        p.Kind = "room";
+        Assert.Equal("Saving this room as a plain room keeps its descriptions, exits, features and behaviors and drops the fields that type does not own: the shop's prices, starting stock and the stock in the shop (3 in stock now).", p.KindChangeNote);
+        p.Kind = "shop";
+        Assert.Null(p.KindChangeNote);
+
+        var plain = Make(ShopRoom(false));
+        await plain.LoadAsync();
+        plain.Kind = "shop";
+        Assert.Null(plain.KindChangeNote);
+        Assert.Equal(RoomEditOutcome.Ok, await plain.SaveAsync());
+    }
+
+    [Fact]
+    public async Task AnUnknownRoomTypeIsAProblemAndNothingIsSent()
+    {
+        var core = ShopRoom(false);
+        var p = Make(core);
+        await p.LoadAsync();
+        p.Kind = "castle";
+        Assert.Equal(RoomEditOutcome.Problem, await p.SaveAsync());
+        Assert.Equal(new[] { "Kind" }, p.ProblemFields);
+        Assert.Empty(core.RoomUpdates);
     }
 }

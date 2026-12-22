@@ -443,7 +443,7 @@ The start-up order after: `ThievesGuildHideMigration`, `UsableItemMigration`, an
 
 ## 11. Deferred (not built, not decided)
 
-- **Shops.** Built: specs/SHOPS.md (gold, `value`, a `Shop` on a room that implements `IContainer`, `list`, `buy`, `sell`, `value`).
+- **Shops.** Built: specs/SHOPS.md (gold, `value`, a `ShopRoom` (a kind of room) that implements `IContainer`, `list`, `buy`, `sell`, `value`).
 - **Room as a container.** Only this is guaranteed: `Room` could implement `IContainer` later **without a change to the interface**. The interface declares
   `Contents` and `Capacity` only; it has no weight member (a room has no weight) and no ban on a huge capacity. A room would expose its existing `Items` as
   `Contents` (not stored twice) and answer an unlimited `Capacity` (for example the largest int; the interface needs no "unlimited" flag because the
@@ -596,7 +596,7 @@ the purse slot, the `coins` command and money through coins are card 2 (section 
 - **Seeded template.** `MUD.Core/ItemTemplates/coin-templates.json` holds `default.gold_coin` (count 1), seeded once per id by `CoinTemplateSeeder` with its own
   marker document `coin_templates`, never overwriting and never bringing back a deleted one (the pattern of the weapon seeder).
 - **Shops do not take coins (chosen).** `sell` refuses a stack with `The shop does not buy coins.`; a shop's starting stock skips a coins template
-  (`Shop.StockFrom`); an area file whose shop `stock` names a coins template is an import error (`a shop does not stock coins.`) and so is a room edit
+  (`ShopRoom.StockFrom`); an area file whose shop `stock` names a coins template is an import error (`a shop does not stock coins.`) and so is a room edit
   through the admin API (`A shop does not stock coins.` on `Shop`). The General Store's stock list in `default.yaml` names no coin template (the coin
   template is in its own seed file, so the "one of every template" stock of the store card is unchanged).
 - **Not built here.** The purse slot, the `coins` command, paying and being paid in coins (card 2, section 17). A stored `Coins` document with a count of 0 is not

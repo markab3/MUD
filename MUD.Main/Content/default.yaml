@@ -119,6 +119,7 @@ rooms:
         reverse: west
 
   - key: general_store
+    type: shop
     short: "the General Store"
     long: >
       Shelves line every wall of this cramped shop, crowded with blades, axes, spears, caps, mail and shields of every make. A long

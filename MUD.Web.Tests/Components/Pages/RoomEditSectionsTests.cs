@@ -123,9 +123,31 @@ public class RoomEditSectionsTests
     {
         await using var page = await Page.OpenAsync(Core(), "t.hall");
         var s = Sections(await page.Html());
-        Assert.Equal(new[] { "Basics", "Exits", "Features", "Shop", "Behaviors", "Move room (change its key)", "Delete" }, s.Keys);
+        Assert.Equal(new[] { "Basics", "Exits", "Features", "Behaviors", "Move room (change its key)", "Delete" }, s.Keys);
         Assert.True(s["Basics"]);
         Assert.All(s.Where(x => x.Key != "Basics"), x => Assert.False(x.Value, x.Key + " must start closed"));
+    }
+
+    [Fact]
+    public async Task Page_ShowsTheTypeChangeSentenceUnderTheSelectWhenAShopIsMadePlain()
+    {
+        var core = Core();
+        core.Room.Rooms["t.hall"].Kind = "shop";
+        await using var page = await Page.OpenAsync(core, "t.hall");
+        Assert.DoesNotContain("id=\"re-kind-note\"", await page.Html());
+        await page.Edit<RoomEditPresenter>(p => p.Kind = "room");
+        Assert.Contains("id=\"re-kind-note\" role=\"status\">Saving this room as a plain room keeps", await page.Html());
+    }
+
+    [Fact]
+    public async Task Page_AShopRoomHasTheShopSection_ClosedByDefault()
+    {
+        var core = Core();
+        core.Room.Rooms["t.hall"].Kind = "shop";
+        await using var page = await Page.OpenAsync(core, "t.hall");
+        var s = Sections(await page.Html());
+        Assert.Equal(new[] { "Basics", "Exits", "Features", "Shop", "Behaviors", "Move room (change its key)", "Delete" }, s.Keys);
+        Assert.False(s["Shop"]);
     }
 
     [Fact]
@@ -146,7 +168,7 @@ public class RoomEditSectionsTests
     {
         await using var page = await Page.OpenAsync(Core(), "t.hall");
         var html = await page.Html();
-        Assert.Equal(7, Regex.Matches(html, "<summary><h2 id=\"re-[a-z]+-h\">[^<]+</h2></summary>").Count);
+        Assert.Equal(6, Regex.Matches(html, "<summary><h2 id=\"re-[a-z]+-h\">[^<]+</h2></summary>").Count);
         // No h2 is left outside a summary.
         Assert.Equal(Regex.Matches(html, "<h2").Count, Regex.Matches(html, "<summary><h2").Count);
         // The body keeps the labelling by the heading.

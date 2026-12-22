@@ -19,6 +19,9 @@ namespace MUD.Core.Import
 
         // Upsert: $set the given fields, and $setOnInsert the insert defaults.
         void Upsert(string id, BsonDocument set, BsonDocument setOnInsert);
+
+        // Rewrites the whole stored document of an existing room (a change of the room's kind, specs/ROOM_FILES.md section 4a).
+        void Replace(string id, BsonDocument document);
     }
 
     public enum ImportAction { Insert, Update, Unchanged }
@@ -40,6 +43,9 @@ namespace MUD.Core.Import
         public List<string> Warnings { get; set; } = new List<string>();
 
         public List<RoomImportPlan> Plan { get; set; } = new List<RoomImportPlan>();
+
+        // Stored rooms whose kind the file changed (specs/ROOM_FILES.md section 4a), as "<key>: <old kind> to <new kind>".
+        public List<string> KindChanges { get; set; } = new List<string>();
 
         // What the importer does with the file's NPC templates (key = the template id). Same actions as a room; the summary counts rooms only.
         public List<RoomImportPlan> NpcPlan { get; set; } = new List<RoomImportPlan>();
@@ -82,7 +88,8 @@ namespace MUD.Core.Import
                 return string.Format("Import failed with {0} error(s); nothing was written.", Errors.Count);
             }
             return string.Format("{0}{1} inserted, {2} updated, {3} unchanged, {4} orphaned.",
-                DryRun ? "Dry run: " : "Import complete: ", Count(ImportAction.Insert), Count(ImportAction.Update), Count(ImportAction.Unchanged), Orphans.Count);
+                DryRun ? "Dry run: " : "Import complete: ", Count(ImportAction.Insert), Count(ImportAction.Update), Count(ImportAction.Unchanged), Orphans.Count)
+                + (KindChanges.Count == 0 ? string.Empty : " Room type changed: " + string.Join(", ", KindChanges) + ".");
         }
     }
 
@@ -107,11 +114,11 @@ namespace MUD.Core.Import
         public static readonly string[] DefinitionFields = new[]
         {
             "ShortDescription", "LongDescription", "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage", "Handles", "Adjectives", "Plurals",
-            "Exits", "Features", "search", "behaviors", "gen", "Area", "X", "Y", "Z", "shop"
+            "Exits", "Features", "search", "behaviors", "gen", "Area", "X", "Y", "Z", "sellPercent", "buyPercent", "startingStock"
         };
 
         // Definition fields a room stores only when set (omitted when false or empty).
-        private static readonly string[] OptionalRoomFields = new[] { "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage", "shop" };
+        private static readonly string[] OptionalRoomFields = new[] { "NightDescription", "Light", "Outside", "SunsetMessage", "SunriseMessage", "sellPercent", "buyPercent", "startingStock" };
 
         private readonly IRoomImportStore _store;
         private readonly MUD.Core.Repositories.Interfaces.IAreaRepository _areas;
@@ -187,7 +194,7 @@ namespace MUD.Core.Import
             if (!result.Success) { return result; }
 
             // Phase 2: plan. Read-only.
-            var writes = new List<Tuple<string, BsonDocument, BsonDocument>>();
+            var writes = new List<RoomWrite>();
             foreach (var room in area.Rooms)
             {
                 var existing = _store.Find(room.FullKey);
@@ -201,7 +208,10 @@ namespace MUD.Core.Import
                     replace = existing == null || (storedMap != null && storedMap.IsString && storedMap.AsString == room.Gen.Map);
                     if (!replace) { result.NotOwned.Add(room.FullKey); }
                 }
-                var desired = BuildDesiredFields(room, area.Prefix, existing, result, replaceBehaviors, replace);
+                // The kind of the stored room (no discriminator is a plain room); a file that gives another kind changes it in place.
+                var storedKind = existing == null ? null : StoredKind(existing);
+                var kindChanged = existing != null && storedKind != room.Kind;
+                var desired = BuildDesiredFields(room, area.Prefix, existing, kindChanged, result, replaceBehaviors, replace);
                 var changed = new BsonDocument();
                 foreach (var element in desired)
                 {
@@ -210,21 +220,44 @@ namespace MUD.Core.Import
                         changed.Add(element);
                     }
                 }
+                if (kindChanged)
+                {
+                    // The fields only the old kind owns are dropped, not set to null: the document is rewritten below.
+                    if (room.Kind != ShopRoom.KindName) { foreach (var owned in ShopRoom.OwnedFields) { changed.Remove(owned); } }
+                    result.KindChanges.Add(string.Format("{0}: {1} to {2}", room.FullKey, storedKind, room.Kind));
+                }
+                else if (existing == null && room.Kind != Room.PlainKindName)
+                {
+                    // A new room of a kind other than the plain one is stored with its class name; a plain room has none.
+                    changed["_t"] = Room.StoredClassName(room.Kind);
+                }
 
                 var plan = new RoomImportPlan { Key = room.FullKey, ChangedFields = changed.Names.ToList() };
+                if (kindChanged) { plan.ChangedFields.Add("_t"); }
                 if (existing == null) { plan.Action = ImportAction.Insert; }
-                else if (changed.ElementCount > 0) { plan.Action = ImportAction.Update; }
+                else if (changed.ElementCount > 0 || kindChanged) { plan.Action = ImportAction.Update; }
                 else { plan.Action = ImportAction.Unchanged; }
                 if (replace && existing != null && plan.Action == ImportAction.Update) { result.Replaced.Add(room.FullKey); }
                 result.Plan.Add(plan);
 
                 if (plan.Action == ImportAction.Insert)
                 {
-                    writes.Add(Tuple.Create(room.FullKey, changed, new BsonDocument("Items", new BsonArray())));
+                    writes.Add(new RoomWrite { Key = room.FullKey, Set = changed, SetOnInsert = new BsonDocument("Items", new BsonArray()) });
+                }
+                else if (kindChanged)
+                {
+                    var whole = existing.DeepClone().AsBsonDocument;
+                    foreach (var owned in ShopRoom.OwnedFields) { whole.Remove(owned); }
+                    foreach (var element in changed) { whole[element.Name] = element.Value; }
+                    // The class name of the new kind; a plain room has none.
+                    whole.Remove("_t");
+                    var className = Room.StoredClassName(room.Kind);
+                    if (!className.IsBsonNull) { whole["_t"] = className; }
+                    writes.Add(new RoomWrite { Key = room.FullKey, Whole = whole });
                 }
                 else if (plan.Action == ImportAction.Update)
                 {
-                    writes.Add(Tuple.Create(room.FullKey, changed, (BsonDocument)null));
+                    writes.Add(new RoomWrite { Key = room.FullKey, Set = changed });
                 }
             }
 
@@ -254,18 +287,35 @@ namespace MUD.Core.Import
                 {
                     try
                     {
-                        _store.Upsert(write.Item1, write.Item2, write.Item3);
+                        if (write.Whole != null) { _store.Replace(write.Key, write.Whole); } else { _store.Upsert(write.Key, write.Set, write.SetOnInsert); }
                     }
                     catch (Exception ex)
                     {
                         // Safe to re-run: the import is idempotent.
                         result.Errors.Add(string.Format("Write failed for '{0}': {1}. Rooms written before the failure: {2}. Re-run the import to finish.",
-                            write.Item1, ex.Message, string.Join(", ", writes.TakeWhile(w => w != write).Select(w => w.Item1))));
+                            write.Key, ex.Message, string.Join(", ", writes.TakeWhile(w => w != write).Select(w => w.Key))));
                         break;
                     }
                 }
             }
             return result;
+        }
+
+        // One write of the apply phase: a field-level upsert (Set, SetOnInsert), or the whole document when the room's kind changes.
+        private sealed class RoomWrite
+        {
+            public string Key;
+            public BsonDocument Set;
+            public BsonDocument SetOnInsert;
+            public BsonDocument Whole;
+        }
+
+        // The kind word of a stored room document: its class name is the last entry of "_t"; a document with no discriminator is a plain room.
+        private static string StoredKind(BsonDocument stored)
+        {
+            var names = stored.GetValue("_t", BsonNull.Value);
+            var last = names.IsBsonArray && names.AsBsonArray.Count > 0 ? names.AsBsonArray[names.AsBsonArray.Count - 1] : names;
+            return Room.KindOfClass(last.IsString ? last.AsString : null);
         }
 
         // Creates the area record when missing; an existing record is never changed (web edits win). A failure here does not stop the rooms.
@@ -462,56 +512,51 @@ namespace MUD.Core.Import
 
         // Builds the complete desired value of every definition field for one room, merging in
         // state that lives inside matched list elements.
-        private BsonDocument BuildDesiredFields(RoomDefinition def, string prefix, BsonDocument existing, ImportResult result, bool replaceBehaviors, bool replaceGenerated)
+        private BsonDocument BuildDesiredFields(RoomDefinition def, string prefix, BsonDocument existing, bool kindChanged, ImportResult result, bool replaceBehaviors, bool replaceGenerated)
         {
-            var carrier = new Room(null)
+            var carrier = Room.Create(def.Kind, null);
+            carrier.Id = def.FullKey;
+            carrier.ShortDescription = def.Short;
+            carrier.LongDescription = def.Long;
+            carrier.NightDescription = def.NightDescription;
+            carrier.Light = def.Light;
+            carrier.Outside = def.Outside;
+            carrier.SunsetMessage = def.SunsetMessage;
+            carrier.SunriseMessage = def.SunriseMessage;
+            carrier.Handles = new List<string>(def.Handles);
+            carrier.Adjectives = new List<string>(def.Adjectives);
+            carrier.Plurals = new List<string>(def.Plurals);
+            carrier.Area = prefix;
+            carrier.X = def.X;
+            carrier.Y = def.Y;
+            carrier.Z = def.Z;
+            carrier.Exits = def.Exits.Select(e => new Exit { Name = e.Dir, DestinationId = e.To }).ToList();
+            carrier.Search = new MUD.Core.Components.Search { Entries = def.Properties.Select(ToSearchEntry).ToList() };
+            carrier.Behaviors = def.Behaviors.Select(b => b.Clone()).ToList();
+            carrier.Features = def.Features.Select(f => new Feature
             {
-                Id = def.FullKey,
-                ShortDescription = def.Short,
-                LongDescription = def.Long,
-                NightDescription = def.NightDescription,
-                Light = def.Light,
-                Outside = def.Outside,
-                SunsetMessage = def.SunsetMessage,
-                SunriseMessage = def.SunriseMessage,
-                Handles = new List<string>(def.Handles),
-                Adjectives = new List<string>(def.Adjectives),
-                Plurals = new List<string>(def.Plurals),
-                Area = prefix,
-                X = def.X,
-                Y = def.Y,
-                Z = def.Z,
-                Exits = def.Exits.Select(e => new Exit { Name = e.Dir, DestinationId = e.To }).ToList(),
-                Search = new MUD.Core.Components.Search { Entries = def.Properties.Select(ToSearchEntry).ToList() },
-                Behaviors = def.Behaviors.Select(b => b.Clone()).ToList(),
-                Features = def.Features.Select(f =>
-                {
-                    var feature = new Feature
-                    {
-                        Id = def.FullKey + "#" + f.Short.ToLowerInvariant(),
-                        ShortDescription = f.Short,
-                        LongDescription = f.Long,
-                        NightDescription = f.NightDescription,
-                        RoomLine = f.RoomLine,
-                        Handles = new List<string>(f.Handles),
-                        Adjectives = new List<string>(f.Adjectives),
-                        Plurals = new List<string>(f.Plurals),
-                        TemplateId = f.TemplateId,
-                        TemplateVersion = f.TemplateVersion,
-                    };
-                    return feature;
-                }).ToList(),
-                Gen = def.Gen == null ? null : new GenProvenance { Map = def.Gen.Map, Terrain = def.Gen.Terrain, Seed = def.Gen.Seed, LibVersion = def.Gen.LibVersion }
-            };
-            BsonDocument keptShop = null;
-            if (def.Shop != null)
+                Id = def.FullKey + "#" + f.Short.ToLowerInvariant(),
+                ShortDescription = f.Short,
+                LongDescription = f.Long,
+                NightDescription = f.NightDescription,
+                RoomLine = f.RoomLine,
+                Handles = new List<string>(f.Handles),
+                Adjectives = new List<string>(f.Adjectives),
+                Plurals = new List<string>(f.Plurals),
+                TemplateId = f.TemplateId,
+                TemplateVersion = f.TemplateVersion,
+            }).ToList();
+            carrier.Gen = def.Gen == null ? null : new GenProvenance { Map = def.Gen.Map, Terrain = def.Gen.Terrain, Seed = def.Gen.Seed, LibVersion = def.Gen.LibVersion };
+            // The stock of a shop room is state: a stored shop that has been stocked keeps its stock (and the YAML stock list is not applied again); otherwise the starting
+            // stock is made now. A room that was another kind has no stock yet.
+            bool keepStock = false;
+            if (carrier is ShopRoom shop)
             {
-                // The stock is state: a stored shop that has been stocked keeps its stock (and the YAML stock list is not applied again); otherwise the starting stock is made now.
-                var storedShop = existing == null ? null : existing.GetValue("shop", BsonNull.Value) as BsonDocument;
-                bool stocked = storedShop != null && storedShop.GetValue("stocked", BsonBoolean.False).ToBoolean();
-                var shop = new MUD.Core.GameObjects.Shop { SellPercent = def.Shop.SellPercent, BuyPercent = def.Shop.BuyPercent, StartingStock = def.Shop.StartingStock };
-                if (stocked) { keptShop = storedShop; } else { shop.StockFrom(key => _templates.Get(key)); }
-                carrier.Shop = shop;
+                shop.SellPercent = def.Shop.SellPercent;
+                shop.BuyPercent = def.Shop.BuyPercent;
+                shop.StartingStock = def.Shop.StartingStock;
+                keepStock = !kindChanged && existing != null && existing.GetValue("stocked", BsonBoolean.False).ToBoolean();
+                if (!keepStock) { shop.StockFrom(key => _templates.Get(key)); }
             }
             var carrierDoc = carrier.ToBsonDocument();
 
@@ -530,11 +575,10 @@ namespace MUD.Core.Import
                 desired[field] = carrierDoc.GetValue(field, BsonNull.Value);
             }
 
-            if (keptShop != null)
+            if (carrier is ShopRoom && !keepStock)
             {
-                var desiredShop = desired["shop"].AsBsonDocument;
-                desiredShop["stock"] = keptShop.GetValue("stock", new BsonArray()).DeepClone();
-                desiredShop["stocked"] = BsonBoolean.True;
+                desired["stock"] = carrierDoc["stock"];
+                desired["stocked"] = carrierDoc["stocked"];
             }
 
             if (existing != null && replaceGenerated)

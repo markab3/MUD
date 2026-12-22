@@ -46,6 +46,11 @@ else
         <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Basics)" @key="p.Sections.KeyOf(RoomEditSections.Basics)">
             <summary><h2 id="re-basics-h">Basics</h2></summary>
             <section class="mud-section-body" aria-labelledby="re-basics-h">
+            <div class="mud-field"><label for="re-kind">Room type</label>
+                <select id="re-kind" @onchange="e => Edit(() => p.Kind = e.Value?.ToString())">
+                    @foreach (var k in RoomKindChoice.All) { <option value="@k.Value" selected="@(p.Kind == k.Value)">@k.Label</option> }
+                </select></div>
+            @if (p.KindChangeNote != null) { <p class="mud-hint" id="re-kind-note" role="status">@p.KindChangeNote</p> }
             <div class="mud-field"><label for="re-short">Short description</label>
                 <input id="re-short" value="@p.Short" @onchange="e => Edit(() => p.Short = e.Value?.ToString())" maxlength="100" required /></div>
             <div class="mud-field"><label for="re-long">Long description</label>
@@ -137,13 +142,12 @@ else
         </details>
 
 
+        @if (p.IsShop)
+        {
         <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Shop)" @key="p.Sections.KeyOf(RoomEditSections.Shop)">
             <summary><h2 id="re-shop-h">Shop</h2></summary>
             <section class="mud-section-body" aria-labelledby="re-shop-h">
-                <div class="mud-check"><label><input id="re-isshop" type="checkbox" checked="@p.IsShop" aria-describedby="re-isshop-hint" @onchange="e => Edit(() => p.IsShop = (bool)(e.Value ?? false))" /> This room is a shop</label>
-                    <span class="mud-hint" id="re-isshop-hint">Players here can list, buy, sell and value. Turning this off removes the shop and its stock when you save.</span></div>
-                @if (p.IsShop)
-                {
+                <p class="mud-hint">Players here can list, buy, sell and value. Choosing another room type removes the shop and its stock when you save.</p>
                     <div class="mud-field"><label for="re-sell">Sell-to-player price (percent of value)</label>
                         <input id="re-sell" type="number" inputmode="numeric" min="0" step="1" value="@p.SellPercent" @onchange="e => Edit(() => p.SellPercent = e.Value?.ToString())" /></div>
                     <div class="mud-field"><label for="re-buy">Buy-from-player price (percent of value)</label>
@@ -175,9 +179,9 @@ else
                         }
                         <div class="mud-actions"><button type="button" class="mud-btn" disabled="@(p.ShopStock.Count >= RoomEditPresenter.MaxShopLines)" @onclick="() => Edit(p.AddShopLine)">Add stock line</button></div>
                     </fieldset>
-                }
             </section>
         </details>
+        }
     </form>
 
     <details class="mud-section mud-collapse" open="@p.Sections.IsOpen(RoomEditSections.Behaviors)" @key="p.Sections.KeyOf(RoomEditSections.Behaviors)">
