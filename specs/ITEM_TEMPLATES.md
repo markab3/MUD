@@ -202,3 +202,30 @@ templates page after the next deploy.
 5. **Component data schema.** It is free JSON today. Should the known component types be offered or checked?
 6. **Moving a template to another area** means a new id (the id is the key); there is no move rpc, as the area is the prefix.
 7. **Concurrent edits.** Last write wins; the version only increases. The website does not keep unsaved drafts for this page.
+
+## Armor and shield templates
+
+Owner request 2026-12-21 (card t_e6c7e9ad): basic armor and shield templates in the default area. All values are **chosen**; the owner can change any.
+
+- **Repo data and seeding.** `MUD.Core/ItemTemplates/armor-templates.json` (embedded, same stored shape). `ArmorTemplateSeeder` seeds it exactly as `WeaponTemplateSeeder` does the weapons (shared code: once per id, never overwrites, a deleted template stays deleted), with its own document `armor_templates` (field `seeded`) in the library meta collection, and runs in `World.PrepareDefaultArea` right after the weapons. **No `value`**: the shop card adds it.
+- **Armor** (`kind: armor`, wearable). `armor` is the save percent (specs/COMBAT.md R4); save chance = armor - penetration (R6: blunt 15, slashing 10, cleaving 25, piercing 35). Light 30 (saves 15 blunt, 20 slashing, 5 cleaving, 0 piercing), medium 50 (35, 40, 25, 15), heavy 70 (55, 60, 45, 35). Slot names are `<part> armor`.
+- **Shields** (`kind: shield`, hands 1, not wearable) with the scaling percents of COMBAT.md R3: wooden 80, large wooden 100 (the default, not stored), steel tower 120.
+
+| id | weight (0.1 oz) | slot | covers | armor / scaling |
+|---|---|---|---|---|
+| `default.leather_cap` | 40 | head armor | head | 30 |
+| `default.leather_jerkin` | 300 | torso armor | torso | 30 |
+| `default.leather_bracers` | 80 | arms armor | left arm, right arm | 30 |
+| `default.leather_gloves` | 30 | hands armor | hands | 30 |
+| `default.leather_greaves` | 160 | legs armor | legs | 30 |
+| `default.leather_boots` | 120 | feet armor | feet | 30 |
+| `default.chain_shirt` | 1100 | torso armor | torso | 50 |
+| `default.chain_coif` | 300 | head armor | head, neck | 50 |
+| `default.steel_breastplate` | 1600 | torso armor | torso | 70 |
+| `default.steel_helm` | 500 | head armor | head | 70 |
+| `default.plate_greaves` | 900 | legs armor | legs | 70 |
+| `default.wooden_shield` | 300 | | | scaling 80 |
+| `default.large_wooden_shield` | 600 | | | scaling 100 |
+| `default.steel_tower_shield` | 1400 | | | scaling 120 |
+
+Together the armors cover all eight body parts (the gloves cover `hands`, the coif the `neck`). Chosen: leather gloves are added beyond the requested list so `hands` is covered; no clothing kind is used.

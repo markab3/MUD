@@ -19,6 +19,7 @@
     <EmbeddedResource Include="Generation\Library\terrain-library.yaml" />
     <EmbeddedResource Include="Wounds\wound-types.json" />
     <EmbeddedResource Include="ItemTemplates\weapon-templates.json" />
+    <EmbeddedResource Include="ItemTemplates\armor-templates.json" />
   </ItemGroup>
 
 </Project>

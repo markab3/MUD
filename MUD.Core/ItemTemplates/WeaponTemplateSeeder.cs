@@ -18,10 +18,12 @@ namespace MUD.Core.ItemTemplates
         public const string MarkerId = "weapon_templates";
         public const string MarkerField = "seeded";
 
-        public static string ReadEmbedded()
+        public static string ReadEmbedded() { return ReadEmbedded(ResourceName); }
+
+        public static string ReadEmbedded(string resourceName)
         {
             Assembly assembly = typeof(WeaponTemplateSeeder).Assembly;
-            string name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith(ResourceName, StringComparison.Ordinal));
+            string name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith(resourceName, StringComparison.Ordinal));
             if (name == null) { return null; }
             using (var reader = new StreamReader(assembly.GetManifestResourceStream(name))) { return reader.ReadToEnd(); }
         }
@@ -29,9 +31,15 @@ namespace MUD.Core.ItemTemplates
         // Returns how many item templates were inserted.
         public static int Run(IItemTemplateRepository store, ILibraryMetaRepository marker, string json, Action<string> log, string by = "startup")
         {
+            return Run(store, marker, json, log, MarkerId, by);
+        }
+
+        // The same seeding with its own document of seeded ids (the armor templates keep theirs apart).
+        public static int Run(IItemTemplateRepository store, ILibraryMetaRepository marker, string json, Action<string> log, string markerId, string by)
+        {
             log = log ?? (_ => { });
             if (store == null || marker == null || json == null) { return 0; }
-            BsonDocument stored = marker.GetRawDocument(MarkerId);
+            BsonDocument stored = marker.GetRawDocument(markerId);
             BsonArray seeded = stored != null && stored.Contains(MarkerField) ? stored[MarkerField].AsBsonArray : new BsonArray();
             int inserted = 0;
             foreach (BsonValue entry in BsonDocument.Parse(json)["itemTemplates"].AsBsonArray)
@@ -44,7 +52,7 @@ namespace MUD.Core.ItemTemplates
                     log("Item templates: '" + template.Id + "' seeded.");
                 }
                 seeded.Add(template.Id);
-                marker.UpsertFields(MarkerId, new BsonDocument(MarkerField, seeded), new BsonDocument());
+                marker.UpsertFields(markerId, new BsonDocument(MarkerField, seeded), new BsonDocument());
             }
             return inserted;
         }
