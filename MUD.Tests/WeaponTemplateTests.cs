@@ -13,7 +13,7 @@ namespace MUD.Tests
     public class WeaponTemplateTests
     {
         // The meta collection as the seeder uses it: raw documents by id.
-        private class MarkerStore : MUD.Core.Repositories.Interfaces.ILibraryMetaRepository
+        public class MarkerStore : MUD.Core.Repositories.Interfaces.ILibraryMetaRepository
         {
             public Dictionary<string, BsonDocument> Documents = new Dictionary<string, BsonDocument>();
             public BsonDocument GetRawDocument(string id) { return Documents.TryGetValue(id, out var d) ? d : null; }
