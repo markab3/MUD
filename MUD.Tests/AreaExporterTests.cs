@@ -237,13 +237,14 @@ rooms:
         {
             var store = Seeded();
             var npcs = new FakeNpcTemplateRepository();
-            var importer = new AreaImporter(store, null, null, npcs);
+            var templates = FakeItemTemplateRepository.DefaultAreaSeeded();
+            var importer = new AreaImporter(store, null, templates, npcs);
             var sample = File.ReadAllText(SampleAreaPath());
             Assert.True(importer.Import(sample).Success);
 
-            var exported = new AreaExporter(store, null, npcs).ExportArea("default");
+            var exported = new AreaExporter(store, null, npcs, templates).ExportArea("default");
             Assert.True(exported.Success, string.Join("; ", exported.Errors));
-            Assert.Equal(4, importer.Import(exported.Yaml).Count(ImportAction.Unchanged));
+            Assert.Equal(6, importer.Import(exported.Yaml).Count(ImportAction.Unchanged));
         }
 
         private static string SampleAreaPath()

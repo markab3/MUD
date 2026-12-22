@@ -23,6 +23,9 @@ rooms:
       - dir: up
         to: landing
         reverse: down
+      - dir: south
+        to: city_square
+        reverse: north
     features:
       - short: "a heavy oak table"
         long: "The table is scarred by years of use. Something might be hidden on it."
@@ -97,6 +100,101 @@ rooms:
     exits:
       - dir: up
         to: hall
+
+  # The city square lies south of the hall (the start room). The general store opens east of the square.
+  - key: city_square
+    short: "City Square"
+    long: >
+      A broad square paved with worn grey flagstones opens out under the sky. A dry stone fountain stands at its heart, ringed by benches
+      where townsfolk sit and watch the traffic. Stalls and shopfronts crowd the edges, and a low doorway to the east is hung with a
+      painted sign: the General Store.
+    nightDescription: >
+      The square lies silent and empty under the stars. The dry fountain is a dark shape at its heart, the shopfronts are shuttered, and
+      a single lamp burns above the doorway of the General Store to the east.
+    outside: true
+    coords: {x: 0, y: -1}
+    exits:
+      - dir: east
+        to: general_store
+        reverse: west
+
+  - key: general_store
+    short: "the General Store"
+    long: >
+      Shelves line every wall of this cramped shop, crowded with blades, axes, spears, caps, mail and shields of every make. A long
+      counter runs across the back, and a hand-lettered board there reads: list, buy, sell, value.
+    coords: {x: 1, y: -1}
+    shop:
+      sellPercent: 100
+      buyPercent: 50
+      # The STARTING stock: one of every item template of the default area (applied once; a re-import never restocks).
+      stock:
+        - template: default.leather_cap
+          count: 1
+        - template: default.leather_jerkin
+          count: 1
+        - template: default.leather_bracers
+          count: 1
+        - template: default.leather_gloves
+          count: 1
+        - template: default.leather_greaves
+          count: 1
+        - template: default.leather_boots
+          count: 1
+        - template: default.chain_shirt
+          count: 1
+        - template: default.chain_coif
+          count: 1
+        - template: default.steel_breastplate
+          count: 1
+        - template: default.steel_helm
+          count: 1
+        - template: default.plate_greaves
+          count: 1
+        - template: default.wooden_shield
+          count: 1
+        - template: default.large_wooden_shield
+          count: 1
+        - template: default.steel_tower_shield
+          count: 1
+        - template: default.stiletto
+          count: 1
+        - template: default.hunting_knife
+          count: 1
+        - template: default.cleaver
+          count: 1
+        - template: default.cosh
+          count: 1
+        - template: default.rapier
+          count: 1
+        - template: default.sabre
+          count: 1
+        - template: default.bearded_axe
+          count: 1
+        - template: default.mace
+          count: 1
+        - template: default.estoc
+          count: 1
+        - template: default.greatsword
+          count: 1
+        - template: default.great_axe
+          count: 1
+        - template: default.maul
+          count: 1
+        - template: default.spear
+          count: 1
+        - template: default.glaive
+          count: 1
+        - template: default.lochaber_axe
+          count: 1
+        - template: default.polehammer
+          count: 1
+        - template: default.bread
+          count: 1
+        - template: default.quarterstaff
+          count: 1
+        - template: default.red_robe
+          count: 1
 
 # NPC templates of the default area (specs/NPC_TEMPLATES.md "The default area's templates"). Nothing places them in a room.
 npcs:

@@ -51,6 +51,16 @@ namespace MUD.Tests
     public class FakeItemTemplateRepository : FakeAuthoredRepository<ItemTemplate>, IItemTemplateRepository
     {
         public IReadOnlyList<ItemTemplate> List(string area) { return Search(i => string.IsNullOrEmpty(area) || i.Area == area).ToList(); }
+        // The library as the start-up seeders leave it: the weapon and armor templates of the default area (the shipped default.yaml stocks a shop from it).
+        public static FakeItemTemplateRepository DefaultAreaSeeded()
+        {
+            var library = new FakeItemTemplateRepository();
+            foreach (string json in new[] { MUD.Core.ItemTemplates.WeaponTemplateSeeder.ReadEmbedded(), MUD.Core.ItemTemplates.ArmorTemplateSeeder.ReadEmbedded(), MUD.Core.ItemTemplates.WeaponTemplateSeeder.ReadEmbedded("general-templates.json") })
+            {
+                foreach (BsonValue entry in BsonDocument.Parse(json)["itemTemplates"].AsBsonArray) { var t = MongoDB.Bson.Serialization.BsonSerializer.Deserialize<ItemTemplate>(entry.AsBsonDocument); library.Items[t.Id] = t; }
+            }
+            return library;
+        }
         public int CountInArea(string area) { return Search(i => i.Area == area).Count(); }
     }
 

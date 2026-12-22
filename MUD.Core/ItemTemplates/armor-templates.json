@@ -1,98 +1,98 @@
 {
   "itemTemplates": [
     {
-      "_id": "default.leather_cap", "area": "default", "short": "leather cap",
+      "_id": "default.leather_cap",  "value": 15, "area": "default", "short": "leather cap",
       "long": "A snug cap of boiled leather stitched in panels, with a short brim and a chin strap. It softens a blow to the head more than it stops one.",
       "handles": ["cap"], "adjectives": ["leather", "snug"], "plurals": ["caps"],
       "kind": "armor", "weight": 40, "wearable": true, "slots": ["head armor"], "armor": 30, "covers": ["head"],
       "version": 1
     },
     {
-      "_id": "default.leather_jerkin", "area": "default", "short": "leather jerkin",
+      "_id": "default.leather_jerkin",  "value": 40, "area": "default", "short": "leather jerkin",
       "long": "A sleeveless jerkin of thick, oiled leather that laces up the front. The hide is stiff at the shoulders and worn smooth where a belt sits.",
       "handles": ["jerkin"], "adjectives": ["leather", "sleeveless"], "plurals": ["jerkins"],
       "kind": "armor", "weight": 300, "wearable": true, "slots": ["torso armor"], "armor": 30, "covers": ["torso"],
       "version": 1
     },
     {
-      "_id": "default.leather_bracers", "area": "default", "short": "leather bracers",
+      "_id": "default.leather_bracers",  "value": 20, "area": "default", "short": "leather bracers",
       "long": "A pair of leather bracers, each a wide strap of hardened hide that buckles around the forearm. The edges are rubbed dark from use.",
       "handles": ["bracers", "bracer"], "adjectives": ["leather", "hardened"], "plurals": ["bracers"],
       "kind": "armor", "weight": 80, "wearable": true, "slots": ["arms armor"], "armor": 30, "covers": ["left arm", "right arm"],
       "version": 1
     },
     {
-      "_id": "default.leather_gloves", "area": "default", "short": "leather gloves",
+      "_id": "default.leather_gloves",  "value": 15, "area": "default", "short": "leather gloves",
       "long": "A pair of close-fitting leather gloves with stitched knuckles and a short cuff. They are supple enough to grip a hilt and tough enough to turn a graze.",
       "handles": ["gloves", "glove"], "adjectives": ["leather", "close-fitting"], "plurals": ["gloves"],
       "kind": "armor", "weight": 30, "wearable": true, "slots": ["hands armor"], "armor": 30, "covers": ["hands"],
       "version": 1
     },
     {
-      "_id": "default.leather_greaves", "area": "default", "short": "leather greaves",
+      "_id": "default.leather_greaves",  "value": 35, "area": "default", "short": "leather greaves",
       "long": "A pair of shin guards of hardened leather, laced up the back of the calf and padded inside with felt. They are light and slightly creaky.",
       "handles": ["greaves", "greave"], "adjectives": ["leather", "hardened"], "plurals": ["greaves"],
       "kind": "armor", "weight": 160, "wearable": true, "slots": ["legs armor"], "armor": 30, "covers": ["legs"],
       "version": 1
     },
     {
-      "_id": "default.leather_boots", "area": "default", "short": "leather boots",
+      "_id": "default.leather_boots",  "value": 25, "area": "default", "short": "leather boots",
       "long": "A pair of knee-high leather boots with thick soles and a turned-over top. The leather is stained dark and the heels are well worn.",
       "handles": ["boots", "boot"], "adjectives": ["leather", "knee-high"], "plurals": ["boots"],
       "kind": "armor", "weight": 120, "wearable": true, "slots": ["feet armor"], "armor": 30, "covers": ["feet"],
       "version": 1
     },
     {
-      "_id": "default.chain_shirt", "area": "default", "short": "chain shirt",
+      "_id": "default.chain_shirt",  "value": 250, "area": "default", "short": "chain shirt",
       "long": "A shirt of small riveted iron rings that hangs to the hip, with short sleeves that reach the elbow. It is heavy to lift and jingles softly when it moves.",
       "handles": ["shirt", "hauberk"], "adjectives": ["chain", "riveted", "iron"], "plurals": ["shirts"],
       "kind": "armor", "weight": 1100, "wearable": true, "slots": ["torso armor"], "armor": 50, "covers": ["torso"],
       "version": 1
     },
     {
-      "_id": "default.chain_coif", "area": "default", "short": "chain coif",
+      "_id": "default.chain_coif",  "value": 100, "area": "default", "short": "chain coif",
       "long": "A hood of fine iron rings that covers the head, the throat and the shoulders, open at the face. It is worn over a padded cap.",
       "handles": ["coif", "hood"], "adjectives": ["chain", "iron", "fine"], "plurals": ["coifs"],
       "kind": "armor", "weight": 300, "wearable": true, "slots": ["head armor"], "armor": 50, "covers": ["head", "neck"],
       "version": 1
     },
     {
-      "_id": "default.steel_breastplate", "area": "default", "short": "steel breastplate",
+      "_id": "default.steel_breastplate",  "value": 400, "area": "default", "short": "steel breastplate",
       "long": "A breastplate of polished steel, rounded to turn a blow aside and fastened at the sides with leather straps. A ridge runs down the centre of the chest.",
       "handles": ["breastplate", "plate"], "adjectives": ["steel", "polished"], "plurals": ["breastplates"],
       "kind": "armor", "weight": 1600, "wearable": true, "slots": ["torso armor"], "armor": 70, "covers": ["torso"],
       "version": 1
     },
     {
-      "_id": "default.steel_helm", "area": "default", "short": "steel helm",
+      "_id": "default.steel_helm",  "value": 120, "area": "default", "short": "steel helm",
       "long": "A rounded helm of riveted steel with a nose guard and a short neck flap. The inside is lined with padding gone grey with sweat.",
       "handles": ["helm", "helmet"], "adjectives": ["steel", "rounded", "riveted"], "plurals": ["helms"],
       "kind": "armor", "weight": 500, "wearable": true, "slots": ["head armor"], "armor": 70, "covers": ["head"],
       "version": 1
     },
     {
-      "_id": "default.plate_greaves", "area": "default", "short": "plate greaves",
+      "_id": "default.plate_greaves",  "value": 300, "area": "default", "short": "plate greaves",
       "long": "A pair of steel plates shaped to the whole leg, hinged at the knee and strapped over padding. They clank with every step.",
       "handles": ["greaves", "greave"], "adjectives": ["plate", "steel", "hinged"], "plurals": ["greaves"],
       "kind": "armor", "weight": 900, "wearable": true, "slots": ["legs armor"], "armor": 70, "covers": ["legs"],
       "version": 1
     },
     {
-      "_id": "default.wooden_shield", "area": "default", "short": "wooden shield",
+      "_id": "default.wooden_shield",  "value": 30, "area": "default", "short": "wooden shield",
       "long": "A small round shield of planks glued and bound with a rim of rawhide. A single iron boss sits in the centre, over the handle.",
       "handles": ["shield", "buckler"], "adjectives": ["wooden", "small", "round"], "plurals": ["shields"],
       "kind": "shield", "weight": 300, "hands": 1, "scaling": 80,
       "version": 1
     },
     {
-      "_id": "default.large_wooden_shield", "area": "default", "short": "large wooden shield",
+      "_id": "default.large_wooden_shield",  "value": 60, "area": "default", "short": "large wooden shield",
       "long": "A broad shield of thick boards, faced with hide and rimmed in iron. It is long enough to cover a man from chin to knee.",
       "handles": ["shield"], "adjectives": ["wooden", "large", "broad"], "plurals": ["shields"],
       "kind": "shield", "weight": 600, "hands": 1,
       "version": 1
     },
     {
-      "_id": "default.steel_tower_shield", "area": "default", "short": "steel tower shield",
+      "_id": "default.steel_tower_shield",  "value": 450, "area": "default", "short": "steel tower shield",
       "long": "A tall rectangular shield of steel plate, curved a little at the sides and as high as the one who carries it. It is a wall more than a shield.",
       "handles": ["shield"], "adjectives": ["steel", "tower", "tall"], "plurals": ["shields"],
       "kind": "shield", "weight": 1400, "hands": 1, "scaling": 120,

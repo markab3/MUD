@@ -208,7 +208,7 @@ templates page after the next deploy.
 
 Owner request 2026-12-21 (card t_e6c7e9ad): basic armor and shield templates in the default area. All values are **chosen**; the owner can change any.
 
-- **Repo data and seeding.** `MUD.Core/ItemTemplates/armor-templates.json` (embedded, same stored shape). `ArmorTemplateSeeder` seeds it exactly as `WeaponTemplateSeeder` does the weapons (shared code: once per id, never overwrites, a deleted template stays deleted), with its own document `armor_templates` (field `seeded`) in the library meta collection, and runs in `World.PrepareDefaultArea` right after the weapons. **No `value`**: the shop card adds it.
+- **Repo data and seeding.** `MUD.Core/ItemTemplates/armor-templates.json` (embedded, same stored shape). `ArmorTemplateSeeder` seeds it exactly as `WeaponTemplateSeeder` does the weapons (shared code: once per id, never overwrites, a deleted template stays deleted), with its own document `armor_templates` (field `seeded`) in the library meta collection, and runs in `World.PrepareDefaultArea` right after the weapons. `value` was added by the store card (section "Item values").
 - **Armor** (`kind: armor`, wearable). `armor` is the save percent (specs/COMBAT.md R4); save chance = armor - penetration (R6: blunt 15, slashing 10, cleaving 25, piercing 35). Light 30 (saves 15 blunt, 20 slashing, 5 cleaving, 0 piercing), medium 50 (35, 40, 25, 15), heavy 70 (55, 60, 45, 35). Slot names are `<part> armor`.
 - **Shields** (`kind: shield`, hands 1, not wearable) with the scaling percents of COMBAT.md R3: wooden 80, large wooden 100 (the default, not stored), steel tower 120.
 
@@ -230,3 +230,13 @@ Owner request 2026-12-21 (card t_e6c7e9ad): basic armor and shield templates in 
 | `default.steel_tower_shield` | 1400 | | | scaling 120 |
 
 Together the armors cover all eight body parts (the gloves cover `hands`, the coif the `neck`). Chosen: leather gloves are added beyond the requested list so `hands` is covered; no clothing kind is used.
+
+## Item values and the General Store (card t_f12f85f8)
+
+Owner request 2026-12-21: a general store with a starting stock of one of each item template, and a city square south of the entry. All gold values and the room choices are **chosen**.
+
+- **Rooms** (`MUD.Main/Content/default.yaml`). There is no `default.entry`: the start room is `default.hall` (`WorldSettings:StartRoomKey`), so the **City Square** (`default.city_square`, outside, with a night description, light default) is its **south** exit (way back north). The **General Store** (`default.general_store`, a shop at 100 percent sell and 50 percent buy) is the **east** exit of the square (way back west).
+- **Starting stock**: one of each of the 33 item templates of the default area (16 weapons, 11 armors, 3 shields, and `default.bread`, `default.quarterstaff`, `default.red_robe`), applied once as in specs/SHOPS.md section 5. The last three existed only in the live database (made on the website); their stored shape is now in `MUD.Core/ItemTemplates/general-templates.json`, seeded once per id like the others (never overwriting, so the live ones are untouched).
+- **Values** (gold), in the `value` field of the three seed files: stiletto 25, hunting knife 20, cleaver 30, cosh 15, rapier 150, sabre 120, bearded axe 100, mace 90, estoc 140, greatsword 400, great axe 350, maul 300, spear 60, glaive 200, lochaber axe 220, polehammer 250; leather cap 15, jerkin 40, bracers 20, gloves 15, greaves 35, boots 25; chain shirt 250, coif 100; steel breastplate 400, helm 120; plate greaves 300; wooden shield 30, large wooden shield 60, steel tower shield 450; bread 3, quarterstaff 20, red robe 8.
+- **One-time step** `DefaultItemValueMigration` (start-up, `MUD.Core/Repositories`): a stored default-area template that is in a seed file, has value 0 and version 1 (nobody edited it) gets the seed value; others are left alone; idempotent. To be deleted once it has run on the live database.
+- **No NPC is placed** (the area file has no NPC placement).

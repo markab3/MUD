@@ -287,11 +287,11 @@ rooms:
             Assert.NotNull(path);
 
             var store = new FakeStore();
-            var importer = new AreaImporter(store, null, null, new FakeNpcTemplateRepository());
+            var importer = new AreaImporter(store, null, FakeItemTemplateRepository.DefaultAreaSeeded(), new FakeNpcTemplateRepository());
             var first = importer.Import(File.ReadAllText(path));
             Assert.True(first.Success, string.Join("; ", first.Errors));
-            Assert.Equal(4, first.Count(ImportAction.Insert));
-            Assert.Equal(4, importer.Import(File.ReadAllText(path)).Count(ImportAction.Unchanged));
+            Assert.Equal(6, first.Count(ImportAction.Insert));
+            Assert.Equal(6, importer.Import(File.ReadAllText(path)).Count(ImportAction.Unchanged));
         }
 
         private const string DiscoveryArea = @"

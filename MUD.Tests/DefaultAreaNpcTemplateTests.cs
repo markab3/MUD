@@ -24,7 +24,7 @@ namespace MUD.Tests
         private static FakeNpcTemplateRepository ImportSample(out ImportResult result)
         {
             var npcs = new FakeNpcTemplateRepository();
-            result = new AreaImporter(new FakeStore(), null, null, npcs).Import(File.ReadAllText(SamplePath()));
+            result = new AreaImporter(new FakeStore(), null, FakeItemTemplateRepository.DefaultAreaSeeded(), npcs).Import(File.ReadAllText(SamplePath()));
             return npcs;
         }
 
@@ -36,7 +36,7 @@ namespace MUD.Tests
             Assert.Equal(new[] { "default.dire_wolf", "default.giant_rat", "default.goblin_scout" }, npcs.List("default").Select(t => t.Id));
             Assert.All(npcs.List("default"), t => Assert.Equal(1, t.Version));
 
-            var second = new AreaImporter(new FakeStore(), null, null, npcs).Import(File.ReadAllText(SamplePath()));
+            var second = new AreaImporter(new FakeStore(), null, FakeItemTemplateRepository.DefaultAreaSeeded(), npcs).Import(File.ReadAllText(SamplePath()));
             Assert.True(second.Success, string.Join("; ", second.Errors));
             Assert.All(second.NpcPlan, p => Assert.Equal(ImportAction.Unchanged, p.Action));
             Assert.Equal(3, npcs.List("default").Count);
@@ -89,14 +89,14 @@ namespace MUD.Tests
         {
             var npcs = ImportSample(out _);
             var rooms = new FakeStore();
-            new AreaImporter(rooms, null, null, new FakeNpcTemplateRepository()).Import(File.ReadAllText(SamplePath()));
-            var exported = new AreaExporter(rooms, null, npcs).ExportArea("default");
+            new AreaImporter(rooms, null, FakeItemTemplateRepository.DefaultAreaSeeded(), new FakeNpcTemplateRepository()).Import(File.ReadAllText(SamplePath()));
+            var exported = new AreaExporter(rooms, null, npcs, FakeItemTemplateRepository.DefaultAreaSeeded()).ExportArea("default");
             Assert.True(exported.Success, string.Join("; ", exported.Errors));
             Assert.Contains("missLine: 35", exported.Yaml);
             Assert.Contains("penetration: 20", exported.Yaml);
 
             var again = new FakeNpcTemplateRepository();
-            var result = new AreaImporter(new FakeStore(), null, null, again).Import(exported.Yaml);
+            var result = new AreaImporter(new FakeStore(), null, FakeItemTemplateRepository.DefaultAreaSeeded(), again).Import(exported.Yaml);
             Assert.True(result.Success, string.Join("; ", result.Errors));
             Assert.Equal(npcs.List("default").Select(t => t.Id), again.List("default").Select(t => t.Id));
             var wolf = again.Get("default.dire_wolf");
