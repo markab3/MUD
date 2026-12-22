@@ -97,3 +97,72 @@ rooms:
     exits:
       - dir: up
         to: hall
+
+# NPC templates of the default area (specs/NPC_TEMPLATES.md "The default area's templates"). Nothing places them in a room.
+npcs:
+  - key: dire_wolf
+    short: "a dire wolf"
+    long: "A wolf as big as a pony, with a shaggy grey coat, a scarred muzzle and yellow eyes that never leave you. Its lips are drawn back from teeth as long as your fingers."
+    handles: [wolf]
+    adjectives: [dire, large, grey, shaggy]
+    plurals: [wolves]
+    maxHealth: 800
+    strength: 16
+    dexterity: 14
+    intelligence: 3
+    wisdom: 10
+    constitution: 15
+    charisma: 4
+    innateWeapons:
+      - name: bite
+        damage: piercing
+        missLine: 35
+        penetration: 20
+        woundBands:
+          - { part: any, from: 45, to: 64, wound: puncture }
+          - { part: any, from: 65, to: 100, wound: deep_stab }
+      - name: claws
+        damage: slashing
+        missLine: 25
+        penetration: 5
+        woundBands:
+          - { part: any, from: 25, to: 59, wound: scratch }
+          - { part: any, from: 60, to: 94, wound: gash }
+          - { part: any, from: 95, to: 100, wound: nasty_slash }
+
+  - key: giant_rat
+    short: "a giant rat"
+    long: "A rat the size of a small dog, with matted brown fur, a long naked tail and a nest of yellow teeth. It watches you with small red eyes and sniffs the air."
+    handles: [rat]
+    adjectives: [giant, large, brown, matted]
+    plurals: [rats]
+    maxHealth: 250
+    strength: 6
+    dexterity: 14
+    intelligence: 2
+    wisdom: 8
+    constitution: 8
+    charisma: 2
+    innateWeapons:
+      - name: bite
+        damage: piercing
+        missLine: 40
+        penetration: 0
+        woundBands:
+          - { part: any, from: 50, to: 84, wound: prick }
+          - { part: any, from: 85, to: 100, wound: puncture }
+
+  # Chosen: the scout fights with the default fist and foot (no innateWeapons) and starts in the default stance, dodge (not stored).
+  - key: goblin_scout
+    short: "a goblin scout"
+    long: "A wiry goblin no taller than a child, with greenish skin, long ears and a patchwork of dirty leathers. It crouches low and watches the way ahead with quick, sly eyes."
+    handles: [goblin, scout]
+    adjectives: [wiry, green, goblin]
+    plurals: [goblins, scouts]
+    maxHealth: 450
+    strength: 8
+    dexterity: 15
+    intelligence: 8
+    wisdom: 11
+    constitution: 9
+    charisma: 5

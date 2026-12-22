@@ -134,8 +134,10 @@ namespace MUD.Core.Import
             {
                 var weaponMap = weaponNode as YamlMappingNode;
                 if (weaponMap == null) { _errors.Add(wctx + ": each innate weapon must be a mapping."); continue; }
-                CheckKeys(weaponMap, new[] { "name", "damage", "woundBands" }, wctx);
+                CheckKeys(weaponMap, new[] { "name", "damage", "missLine", "penetration", "woundBands" }, wctx);
                 var weapon = new MUD.Core.Fighting.InnateWeapon { Name = Scalar(weaponMap, "name", wctx, true) ?? string.Empty, Damage = Scalar(weaponMap, "damage", wctx, true) ?? string.Empty };
+                weapon.MissLine = Int(weaponMap, "missLine", wctx) ?? weapon.MissLine;
+                weapon.Penetration = Int(weaponMap, "penetration", wctx) ?? weapon.Penetration;
                 foreach (var bandNode in Sequence(weaponMap, "woundBands", wctx))
                 {
                     var bandMap = bandNode as YamlMappingNode;

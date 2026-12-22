@@ -82,3 +82,17 @@ None of the following exists, and none is to be added without the owner's decisi
 ## Admin API and website
 
 Backend: `specs/ADMIN_API.md` "NPC templates". Pages: `specs/WEB.md` "NPC templates page (`/creator/npcs`)" (the list, with links to create and edit) and "NPC template edit page (`/creator/npcs/edit`)" (all the fields above and the collapsible Innate weapons section). Area files: `npcs:` list, `specs/ROOM_FILES.md` 4.7 (import and export).
+
+## The default area's templates
+
+`MUD.Main/Content/default.yaml` carries an `npcs:` list, so three templates exist in area `default` after the startup import (`default.dire_wolf`, `default.giant_rat`, `default.goblin_scout`). Nothing places them in a room; spawn them with `clone npc`. Values are chosen (COMBAT.md R5/R6 rows scaled to the creature; a wound id is one of `wound-types.json`):
+
+| template | health | innate weapons (miss line / penetration, bands) | stance |
+|---|---|---|---|
+| dire wolf (large wolf) | 800 | `bite` piercing 35 / 20: 45-64 `puncture`, 65-100 `deep_stab` (serious, no impalement); `claws` slashing 25 / 5: 25-59 `scratch`, 60-94 `gash`, 95-100 `nasty_slash` | dodge |
+| giant rat (small) | 250 | `bite` piercing 40 / 0: 50-84 `prick`, 85-100 `puncture` (lowest tiers only) | dodge |
+| goblin scout (humanoid) | 450 | none: keeps the default fist and foot (chosen over a crude blade; a blade would be an item) | dodge (not stored) |
+
+The area file's `innateWeapons` entries now also take `missLine` and `penetration` (COMBAT.md R5; absent = 30 and 0); the exporter writes them when they differ from those defaults, so a template round-trips.
+
+Import rule (section "4.7" of ROOM_FILES.md): the file wins for a template that is in it, so a website edit to one of these three is overwritten by the next startup import, and a deleted one comes back. Chosen (the importer already works this way for NPC templates); a seeder that never re-adds was not written.
