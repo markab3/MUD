@@ -14,7 +14,7 @@ only after a fix for its findings has merged on hermes.
 | Get, drop, inventory | get, drop, inventory (ITEM_KINDS) | **findings fixed**: 2026-12-20, PR in card t_6a3c97c1 (see below); GDI-F1 fixed with the ordinal PR, COM-F1 (confirmed for get and drop) fixed with the casekeyword PR; [get-drop-inventory.md](get-drop-inventory.md) |
 | Containers | put, get ... from, pouch/knapsack weight (ITEM_KINDS) | **covered**: 2026-12-21, PR in card t_b2ff6543; no findings; CON-20 (NPC death drops contents) and CON-21 (e2e harness) not executed; [containers.md](containers.md) |
 | Wear and wield | wear, wield, remove, lower (LIVING_STATS Equipment, ITEM_KINDS) | **covered**: 2026-12-22, PR in card t_d561d9ab; no findings; WW-21 (e2e harness, no case for it) not executed; [wear-and-wield.md](wear-and-wield.md) |
-| Eat, food and wands | eat, wand, read (ITEM_KINDS) | not covered |
+| Eat, food and wands | eat, zap/use (wand verb), read (ITEM_TEMPLATES Usable items, ITEM_KINDS, SPELLS section 6) | **covered**: 2026-12-22, PR in card t_ea7ee880; no findings; EW-20 (e2e harness, no case for it) not executed; [eat-wand-and-read.md](eat-wand-and-read.md) |
 | Fighting | attack, yield, stop, innate weapons, death (COMBAT) | not covered |
 | Wounds and conditions | wound, condition, status, healing (WOUNDS, LIVING_STATS) | not covered |
 | Stances | stance command, NPC starting stance (COMBAT, NPC_TEMPLATES) | not covered |
