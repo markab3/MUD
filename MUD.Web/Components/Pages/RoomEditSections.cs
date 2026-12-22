@@ -5,7 +5,7 @@ namespace MUD.Web.Components.Pages;
 // ForceOpen re-creates a section (a new @key) with `open` set, so a message in it is never hidden.
 public sealed class RoomEditSections
 {
-    public const string Basics = "basics", Exits = "exits", Features = "features", Shop = "shop", Behaviors = "behaviors",
+    public const string Basics = "basics", Exits = "exits", Features = "features", Shop = "shop", Bank = "bank", Behaviors = "behaviors",
         Generated = "generated", Move = "move", Delete = "delete";
 
     private readonly HashSet<string> _forcedOpen = new();

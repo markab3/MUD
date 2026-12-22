@@ -20,13 +20,14 @@ namespace MUD.Core.GameObjects
         public virtual string Kind { get { return PlainKindName; } }
 
         // The words of the kinds, in the order the website lists them.
-        public static readonly IReadOnlyList<string> Kinds = new[] { PlainKindName, ShopRoom.KindName };
+        public static readonly IReadOnlyList<string> Kinds = new[] { PlainKindName, ShopRoom.KindName, BankRoom.KindName };
 
         // A new room of the kind, or null for a word that is no kind.
         public static Room Create(string kind, IRoomRepository roomRepository)
         {
             if (kind == PlainKindName) { return new Room(roomRepository); }
             if (kind == ShopRoom.KindName) { return new ShopRoom(roomRepository); }
+            if (kind == BankRoom.KindName) { return new BankRoom(roomRepository); }
             return null;
         }
 

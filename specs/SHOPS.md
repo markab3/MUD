@@ -8,6 +8,9 @@ optional part of a room (`Room.Shop`); it is a **kind of room**, the class `Shop
 rounding, refusal and message below is as it was built; only where the shop lives changed. Section 3 and the places that say "the shop of the room" are
 read that way: **the room is the shop**.
 
+A bank is the other kind of room (card t_0217a307, specs/BANKS.md): a room is a shop or a bank, never both, so `list`, `buy`, `sell` and `value` say `There is no
+shop here.` in a bank, and `deposit`, `withdraw` and `balance` say `There is no bank here.` in a shop.
+
 Wording marked **(chosen)** is a rule the card had to choose because the owner gave none; the owner may change it.
 
 ## 1. Gold (the purse)

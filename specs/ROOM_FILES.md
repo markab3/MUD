@@ -206,13 +206,14 @@ needs a null guard — follow-up (section 14).
 ### 4a. Room kinds (`type`; card t_4a306a01)
 
 Owner decision 2026-12-21: "Shops and banks shouldn't overlap. Let's make them each subclasses of room." A room has exactly one **kind**, and the kind is a
-concrete class, the pattern of the item kinds (specs/ITEM_KINDS.md): `Room` (a plain room) or `ShopRoom : Room`. A later card adds `BankRoom : Room` and nothing
-else to the mechanism.
+concrete class, the pattern of the item kinds (specs/ITEM_KINDS.md): `Room` (a plain room), `ShopRoom : Room` or `BankRoom : Room` (card t_0217a307, which added
+the bank and nothing else to the mechanism).
 
 | Kind word | Class | Owns (besides the common fields) |
 |---|---|---|
 | `room` | `Room` | nothing |
 | `shop` | `ShopRoom` | `sellPercent`, `buyPercent`, `startingStock` (definition), `stock`, `stocked` (state); specs/SHOPS.md |
+| `bank` | `BankRoom` | `vault`, `balances` (both state, never in a file); specs/BANKS.md |
 
 - **Stored.** The class discriminator `_t` stored with the room document names the kind (the last name is the class, as for items). **A room document with no
   discriminator is a plain `Room`**: the live rooms have none (or the plain chain `["Entity","GameObject","Room"]`) and keep loading. The importer writes no
@@ -221,8 +222,9 @@ else to the mechanism.
 - **`Room.Kinds`** lists the words; `Room.Create(kind, repository)` makes the class of a word (null for a word that is no kind); `Room.KindOfClass(name)` is the
   word of a stored class name. Every creation path makes the room from its kind: the importer's carrier, `AdminApi` create and relocate, and the creator's `build`
   command (a plain `Room`, as before).
-- **Area file key `type`.** `room` (the default; it is omitted by the exporter) or `shop`. Any other value is an import error naming the allowed ones
-  (`room 'hall': 'type' must be one of room, shop.`). The key `shop:` is only for a room of type shop: on a room whose `type` is not shop it is an import error
+- **Area file key `type`.** `room` (the default; it is omitted by the exporter), `shop` or `bank`. Any other value is an import error naming the allowed ones
+  (`room 'hall': 'type' must be one of room, shop, bank.`). A bank has no key of its own: its vault and balances are state (specs/BANKS.md). An import that
+  would change a bank holding money to another kind is refused as a whole (`t.hall: the bank holds 30 gold and cannot become a room of type shop.`). The key `shop:` is only for a room of type shop: on a room whose `type` is not shop it is an import error
   (`room 'hall': 'shop' is only for a room of type shop.`). **Chosen:** a `shop:` key with **no** `type` is read as type shop, so a file written before
   this card still imports; `default.yaml` says `type: shop` now. A shop with no `shop:` key has the default percents (100 and 50) and no starting stock.
 - **Changing the kind of a stored room (chosen).** The importer's field-level upsert of a room that exists as another kind **changes its kind in place**: the

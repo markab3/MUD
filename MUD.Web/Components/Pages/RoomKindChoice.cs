@@ -9,6 +9,7 @@ public sealed record RoomKindChoice(string Value, string Label, bool OwnsShop)
     {
         new RoomKindChoice("room", "Plain room", false),
         new RoomKindChoice("shop", "Shop", true),
+        new RoomKindChoice("bank", "Bank", false),
     };
 
     // The choice for a stored word (null or empty = plain room); null for a word that is not a kind.

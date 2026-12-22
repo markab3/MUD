@@ -36,9 +36,9 @@ namespace MUD.Tests
         // ---------------------------------------------------------------- the class and the discriminator
 
         [Fact]
-        public void TheKindsAreRoomAndShop_EachWithItsOwnConcreteClass_AndAnUnknownWordMakesNothing()
+        public void TheKindsAreRoomShopAndBank_EachWithItsOwnConcreteClass_AndAnUnknownWordMakesNothing()
         {
-            Assert.Equal(new[] { "room", "shop" }, Room.Kinds);
+            Assert.Equal(new[] { "room", "shop", "bank" }, Room.Kinds);
             Assert.Equal(typeof(Room), Room.Create("room", null).GetType());
             Assert.Equal(typeof(ShopRoom), Room.Create("shop", null).GetType());
             Assert.Equal("room", Room.Create("room", null).Kind);
@@ -165,7 +165,7 @@ namespace MUD.Tests
         {
             ImportResult unknown = new AreaImporter(new FakeStore(), null, Library()).Import(Area("    type: castle\n"));
             Assert.False(unknown.Success);
-            Assert.Contains(unknown.Errors, e => e == "room 'hall': 'type' must be one of room, shop.");
+            Assert.Contains(unknown.Errors, e => e == "room 'hall': 'type' must be one of room, shop, bank.");
 
             ImportResult mixed = new AreaImporter(new FakeStore(), null, Library()).Import(Area("    type: room\n    shop:\n      sellPercent: 100\n"));
             Assert.False(mixed.Success);

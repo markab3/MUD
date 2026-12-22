@@ -79,6 +79,11 @@ public sealed class RoomEditPresenter
     {
         get
         {
+            // A bank that holds money does not become another type (core refuses it); say so before saving (chosen).
+            if (Choice != null && Kind != _storedKind && _storedKind == "bank" && VaultTotal > 0)
+            {
+                return "This bank cannot become a " + Choice.Label.ToLowerInvariant() + ": the vault holds " + VaultTotal + " gold in " + Accounts + (Accounts == 1 ? " account." : " accounts.");
+            }
             if (Choice == null || Kind == _storedKind || !RoomKindChoice.Of(_storedKind)!.OwnsShop || Choice.OwnsShop) { return null; }
             return "Saving this room as a " + Choice.Label.ToLowerInvariant() + " keeps its descriptions, exits, features and behaviors and drops the fields that type does not own: the shop's prices, starting stock and the stock in the shop (" + ItemsInStock + " in stock now).";
         }
@@ -90,6 +95,10 @@ public sealed class RoomEditPresenter
         get => Choice?.OwnsShop == true;
         set => Kind = value ? "shop" : "room";
     }
+    // The Bank section (specs/BANKS.md), only for the bank type: what the vault holds and how many depositors have a balance, as stored (read-only).
+    public bool IsBank => Kind == "bank";
+    public long VaultTotal { get; private set; }
+    public int Accounts { get; private set; }
     public string? SellPercent { get; set; } = "100";
     public string? BuyPercent { get; set; } = "50";
     public List<ShopStockInput> ShopStock { get; set; } = new();
@@ -744,6 +753,8 @@ public sealed class RoomEditPresenter
         BuyPercent = (room.Shop?.BuyPercent ?? 50).ToString(System.Globalization.CultureInfo.InvariantCulture);
         ShopStock = (room.Shop?.StartingStock ?? new Google.Protobuf.Collections.RepeatedField<ShopStockLine>()).Select(l => new ShopStockInput { Template = l.Template, Count = l.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ToList();
         ItemsInStock = room.Shop?.ItemsInStock ?? 0;
+        VaultTotal = room.Bank?.VaultTotal ?? 0;
+        Accounts = room.Bank?.Accounts ?? 0;
         Features = room.Features.Select(f => new FeatureInput
         {
             Short = f.Short, Long = f.Long, NightDescription = f.NightDescription, RoomLine = f.RoomLine,
