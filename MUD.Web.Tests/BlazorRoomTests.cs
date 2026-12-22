@@ -315,7 +315,7 @@ public class RoomEditPresenterTests
         Assert.False(props.Single(x => x.Name == "GenMap").SetMethod?.IsPublic ?? false);
         Assert.False(props.Single(x => x.Name == "GenTerrain").SetMethod?.IsPublic ?? false);
         Assert.DoesNotContain(props, x => x.Name is "Rev" or "Password" or "Items");
-        Assert.Equal(new[] { "Area", "BehaviorEdits", "ConfirmDangling", "Exits", "Features", "Light", "Long", "NewArea", "NewLocalKey", "NightDescription", "Notice", "Outside", "Short", "SunriseMessage", "SunsetMessage", "X", "Y", "Z" },
+        Assert.Equal(new[] { "Area", "BehaviorEdits", "BuyPercent", "ConfirmDangling", "Exits", "Features", "IsShop", "Light", "Long", "NewArea", "NewLocalKey", "NightDescription", "Notice", "Outside", "SellPercent", "ShopStock", "Short", "SunriseMessage", "SunsetMessage", "X", "Y", "Z" },
             props.Where(x => x.SetMethod?.IsPublic == true).Select(x => x.Name).OrderBy(x => x).ToArray());
     }
 

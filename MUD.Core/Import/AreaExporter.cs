@@ -37,14 +37,18 @@ namespace MUD.Core.Import
         // areas (optional): the area record gives the file header its name and description. Without it, or without a record for the
         // prefix, the name is the prefix and there is no description.
         // npcs (optional): the NPC templates of the area are written as the file's 'npcs' list. Without it none are written.
-        public AreaExporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcs = null)
+        public AreaExporter(IRoomImportStore store, MUD.Core.Repositories.Interfaces.IAreaRepository areas = null, MUD.Core.Repositories.Interfaces.INpcTemplateRepository npcs = null, MUD.Core.Repositories.Interfaces.IItemTemplateRepository templates = null)
         {
             _store = store;
             _areas = areas;
             _npcs = npcs;
+            _templates = templates;
         }
 
         private readonly MUD.Core.Repositories.Interfaces.INpcTemplateRepository _npcs;
+
+        // templates (optional): the item templates a shop room names in its starting stock, so the export check can see they exist.
+        private readonly MUD.Core.Repositories.Interfaces.IItemTemplateRepository _templates;
 
         // Every room whose Area is the given prefix, as one area file.
         public AreaExportResult ExportArea(string prefix)
@@ -116,7 +120,7 @@ namespace MUD.Core.Import
             var yaml = Serialize(area);
 
             // The same checks a real import makes (duplicates, dangling exits, ownership), without writing.
-            var check = new AreaImporter(_store, null, null, _npcs).Import(yaml, dryRun: true);
+            var check = new AreaImporter(_store, null, _templates, _npcs).Import(yaml, dryRun: true);
             foreach (var error in check.Errors) { result.Errors.Add("Export would not import: " + error); }
 
             if (result.Success)
@@ -177,6 +181,15 @@ namespace MUD.Core.Import
             };
             if (room.Short == null) { errors.Add(ctx + ": ShortDescription is required."); }
             if (room.Long == null) { errors.Add(ctx + ": LongDescription is required."); }
+            if (doc.TryGetValue("shop", out var shopValue) && shopValue.IsBsonDocument)
+            {
+                var shopDoc = shopValue.AsBsonDocument;
+                room.Shop = new MUD.Core.GameObjects.Shop { SellPercent = Int(shopDoc, "sellPercent") ?? MUD.Core.GameObjects.Shop.DefaultSellPercent, BuyPercent = Int(shopDoc, "buyPercent") ?? MUD.Core.GameObjects.Shop.DefaultBuyPercent };
+                foreach (var entryDoc in Docs(shopDoc, "startingStock", ctx, errors))
+                {
+                    room.Shop.StartingStock.Add(new MUD.Core.GameObjects.ShopStockEntry { Template = Str(entryDoc, "template"), Count = Int(entryDoc, "count") ?? 1 });
+                }
+            }
 
             foreach (var exitDoc in Docs(doc, "Exits", ctx, errors))
             {
@@ -286,6 +299,7 @@ namespace MUD.Core.Import
             };
             var stored = new MUD.Core.GameObjects.ItemProperties();
             if (doc.TryGetValue("weight", out var w) && w.IsNumeric) { stored.Weight = w.ToInt32(); }
+            if (doc.TryGetValue("value", out var gv) && gv.IsNumeric) { stored.Value = gv.ToInt32(); }
             if (doc.TryGetValue("hands", out var h) && h.IsNumeric) { stored.Hands = h.ToInt32(); }
             if (doc.TryGetValue("wearable", out var wr) && wr.IsBoolean) { stored.Wearable = wr.AsBoolean; }
             if (doc.TryGetValue("slots", out var sl) && sl.IsBsonArray) { stored.Slots = sl.AsBsonArray.Where(v => v.IsString).Select(v => v.AsString).ToList(); }
@@ -441,6 +455,23 @@ namespace MUD.Core.Import
             WriteFeatures(sb, body, room.Features);
             WriteProperties(sb, body, room.Properties);
             WriteBehaviors(sb, body, room.Behaviors);
+            WriteShop(sb, body, room.Shop);
+        }
+
+        // The room's shop (specs/SHOPS.md): the percents and the starting stock; the items in stock are state and are not exported.
+        private static void WriteShop(StringBuilder sb, string indent, MUD.Core.GameObjects.Shop shop)
+        {
+            if (shop == null) { return; }
+            sb.Append(indent).Append("shop:\n");
+            sb.Append(indent).Append("  sellPercent: ").Append(Num(shop.SellPercent)).Append('\n');
+            sb.Append(indent).Append("  buyPercent: ").Append(Num(shop.BuyPercent)).Append('\n');
+            if (shop.StartingStock.Count == 0) { return; }
+            sb.Append(indent).Append("  stock:\n");
+            foreach (var entry in shop.StartingStock)
+            {
+                sb.Append(indent).Append("    - template: ").Append(Scalar(entry.Template)).Append('\n');
+                sb.Append(indent).Append("      count: ").Append(Num(entry.Count)).Append('\n');
+            }
         }
 
         private static void WriteBehaviors(StringBuilder sb, string indent, List<MUD.Core.Behaviors.BehaviorRef> behaviors)
@@ -576,6 +607,7 @@ namespace MUD.Core.Import
             if (item.Scaling.HasValue && item.Scaling.Value != MUD.Core.GameObjects.ItemProperties.DefaultScaling) { sb.Append(indent).Append("scaling: ").Append(Num(item.Scaling.Value)).Append('\n'); }
             // Item properties: a key is written only when it is not the default.
             if (item.Weight.GetValueOrDefault() != 0) { sb.Append(indent).Append("weight: ").Append(Num(item.Weight.Value)).Append('\n'); }
+            if (item.Value.GetValueOrDefault() != 0) { sb.Append(indent).Append("value: ").Append(Num(item.Value.Value)).Append('\n'); }
             if (item.Hands.GetValueOrDefault() != 0) { sb.Append(indent).Append("hands: ").Append(Num(item.Hands.Value)).Append('\n'); }
             if (item.Wearable == true) { sb.Append(indent).Append("wearable: true\n"); }
             if (item.Wearable == true && item.Slots != null && item.Slots.Count > 0) { WriteList(sb, indent, "slots", item.Slots); }

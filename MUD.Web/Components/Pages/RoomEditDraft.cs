@@ -22,6 +22,12 @@ public sealed class RoomEditDraft
     public bool ConfirmDangling { get; set; }
     public List<ExitInput> Exits { get; set; } = new();
     public List<FeatureInput> Features { get; set; } = new();
+    // The Shop section. A draft saved before it existed has ShopSet false and leaves the stored shop alone.
+    public bool ShopSet { get; set; }
+    public bool IsShop { get; set; }
+    public string? SellPercent { get; set; }
+    public string? BuyPercent { get; set; }
+    public List<ShopStockInput> ShopStock { get; set; } = new();
     // The behavior rows. Null in a draft saved before the behaviors editor existed: such a draft loads fine and leaves the rows alone.
     public List<BehaviorDraftRow>? Behaviors { get; set; }
 
@@ -39,5 +45,7 @@ public sealed class RoomEditDraft
             Short = f.Short, Long = f.Long, NightDescription = f.NightDescription, RoomLine = f.RoomLine, Handles = f.Handles, Adjectives = f.Adjectives, Plurals = f.Plurals,
         }).ToList(),
         Behaviors = p.BehaviorEdits.Select(BehaviorDraftRow.From).ToList(),
+        ShopSet = true, IsShop = p.IsShop, SellPercent = p.SellPercent, BuyPercent = p.BuyPercent,
+        ShopStock = p.ShopStock.Select(l => new ShopStockInput { Template = l.Template, Count = l.Count }).ToList(),
     };
 }

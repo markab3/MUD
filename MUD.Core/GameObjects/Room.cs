@@ -108,6 +108,11 @@ namespace MUD.Core.GameObjects
         public List<InventoryItem> Items { get { return _items ?? (_items = new List<InventoryItem>()); } set { _items = value; } }
         private List<InventoryItem> _items;
 
+        // The shop this room is, or null (specs/SHOPS.md). Stored as "shop" (the percents and starting stock are definition, the stock is state).
+        [BsonElement("shop")]
+        [BsonIgnoreIfNull]
+        public Shop Shop { get; set; }
+
         public List<Feature> Features { get { return _features ?? (_features = new List<Feature>()); } set { _features = value; } }
         private List<Feature> _features;
 
@@ -293,6 +298,7 @@ namespace MUD.Core.GameObjects
             Search.ApplyDefinition(source.Search);
             Features = source.Features;
             Behaviors = source.Behaviors;
+            Shop = Shop == null || source.Shop == null ? source.Shop : Shop.TakeDefinition(source.Shop);
             Gen = source.Gen;
             Exits = source.Exits;
             Area = source.Area;
@@ -406,6 +412,7 @@ namespace MUD.Core.GameObjects
 
                 var whole = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(this);
                 var state = new MongoDB.Bson.BsonDocument("Items", whole["Items"]);
+                if (Shop != null) { state["shop"] = whole["shop"]; }
                 if (Sink != null)
                 {
                     // The worker falls back to replacing the whole document if no stored document matches.

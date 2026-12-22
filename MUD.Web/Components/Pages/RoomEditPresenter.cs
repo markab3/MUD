@@ -60,6 +60,26 @@ public sealed class RoomEditPresenter
     public bool ConfirmDangling { get; set; }
     public List<ExitInput> Exits { get; set; } = new();
     public List<FeatureInput> Features { get; set; } = new();
+    // The Shop section (specs/SHOPS.md): is the room a shop, the two price percents and the STARTING stock as typed. Core makes the items only the first time.
+    public bool IsShop { get; set; }
+    public string? SellPercent { get; set; } = "100";
+    public string? BuyPercent { get; set; } = "50";
+    public List<ShopStockInput> ShopStock { get; set; } = new();
+    public int ItemsInStock { get; private set; }
+    // The item templates a stock line can name, read when the page loads. Empty when they could not be read.
+    public IReadOnlyList<ItemTemplateRecord> ShopTemplates { get; private set; } = Array.Empty<ItemTemplateRecord>();
+
+    public async Task LoadShopTemplatesAsync(IItemTemplateClient client, CancellationToken cancellation = default)
+    {
+        try { ShopTemplates = (await client.ListItemTemplatesAsync(_token, null, cancellation)).OrderBy(t => t.Id, StringComparer.Ordinal).ToList(); }
+        catch (Exception) { ShopTemplates = Array.Empty<ItemTemplateRecord>(); }
+    }
+
+    public const int MaxShopLines = 50;
+
+    public void AddShopLine() { ClearMessages(); if (ShopStock.Count < MaxShopLines) { ShopStock.Add(new ShopStockInput { Template = ShopTemplates.FirstOrDefault()?.Id }); } }
+
+    public void RemoveShopLine(int index) { ClearMessages(); if (index >= 0 && index < ShopStock.Count) { ShopStock.RemoveAt(index); } }
     public string? NewArea { get; set; }
     public string? NewLocalKey { get; set; }
 
@@ -141,6 +161,17 @@ public sealed class RoomEditPresenter
             }
             if (Problems.Count > 0) { return RoomEditOutcome.Problem; }
         }
+        if (IsShop)
+        {
+            var shopWholeNumbers = int.TryParse((SellPercent ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _) && int.TryParse((BuyPercent ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)
+                && ShopStock.All(l => int.TryParse((l.Count ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _));
+            if (!shopWholeNumbers)
+            {
+                Problems.Add(Messages.RoomShopNumbers);
+                ProblemFields.Add("Shop");
+                return RoomEditOutcome.Problem;
+            }
+        }
         try
         {
             var request = new RoomEditRequest
@@ -161,6 +192,13 @@ public sealed class RoomEditPresenter
             if (Y.HasValue) { request.Y = Y.Value; }
             if (Z.HasValue) { request.Z = Z.Value; }
             request.Exits.AddRange(Exits.Select(ToExit));
+            // The form shows the Shop section, so what it holds is what is saved: not a shop sends no shop, and core removes it.
+            request.ShopSet = true;
+            if (IsShop)
+            {
+                request.Shop = new RoomShop { SellPercent = int.Parse(SellPercent!.Trim(), System.Globalization.CultureInfo.InvariantCulture), BuyPercent = int.Parse(BuyPercent!.Trim(), System.Globalization.CultureInfo.InvariantCulture) };
+                request.Shop.StartingStock.AddRange(ShopStock.Select(l => new ShopStockLine { Template = (l.Template ?? string.Empty).Trim(), Count = int.Parse(l.Count!.Trim(), System.Globalization.CultureInfo.InvariantCulture) }));
+            }
             // The whole list in page order: core replaces the Features and keeps the behavior config of those matched by short.
             request.FeaturesPresent = true;
             request.Features.AddRange(Features.Select(ToFeature));
@@ -325,6 +363,7 @@ public sealed class RoomEditPresenter
     public bool OfferDraft(RoomEditDraft? draft)
     {
         if (draft != null && draft.Behaviors == null && _stored != null) { draft.Behaviors = _stored.Behaviors; }
+        if (draft != null && !draft.ShopSet && _stored != null) { draft.IsShop = _stored.IsShop; draft.SellPercent = _stored.SellPercent; draft.BuyPercent = _stored.BuyPercent; draft.ShopStock = _stored.ShopStock; }
         if (draft == null || _stored == null || draft.SameAs(_stored)) { return false; }
         DraftOffer = draft;
         return true;
@@ -351,6 +390,8 @@ public sealed class RoomEditPresenter
         LinkStatus = null;
         LinkWarnings = Array.Empty<string>();
         Features = (d.Features ?? new()).Where(f => f != null).Take(MaxFormFeatures).ToList();
+        // A draft from before the Shop section has ShopSet false: the stored shop stays.
+        if (d.ShopSet) { IsShop = d.IsShop; SellPercent = d.SellPercent; BuyPercent = d.BuyPercent; ShopStock = (d.ShopStock ?? new()).Where(l => l != null).Take(MaxShopLines).ToList(); }
         // A draft from before the editor has no rows (null): the stored rows stay.
         if (d.Behaviors != null) { BehaviorEdits = d.Behaviors.Where(b => b != null).Take(64).Select(b => b.ToRow()).ToList(); }
     }
@@ -659,6 +700,11 @@ public sealed class RoomEditPresenter
         Z = room.HasZ ? room.Z : null;
         ConfirmDangling = false;
         Exits = room.Exits.Select(e => new ExitInput { Dir = e.Name, To = e.To }).ToList();
+        IsShop = room.Shop != null;
+        SellPercent = (room.Shop?.SellPercent ?? 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        BuyPercent = (room.Shop?.BuyPercent ?? 50).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ShopStock = (room.Shop?.StartingStock ?? new Google.Protobuf.Collections.RepeatedField<ShopStockLine>()).Select(l => new ShopStockInput { Template = l.Template, Count = l.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ToList();
+        ItemsInStock = room.Shop?.ItemsInStock ?? 0;
         Features = room.Features.Select(f => new FeatureInput
         {
             Short = f.Short, Long = f.Long, NightDescription = f.NightDescription, RoomLine = f.RoomLine,
@@ -737,4 +783,11 @@ public class FeatureInput
     public string? Handles { get; set; }
     public string? Adjectives { get; set; }
     public string? Plurals { get; set; }
+}
+
+/// <summary>One line of a shop's starting stock on the room edit form: an item template key and a count, as typed.</summary>
+public class ShopStockInput
+{
+    public string? Template { get; set; }
+    public string? Count { get; set; } = "1";
 }

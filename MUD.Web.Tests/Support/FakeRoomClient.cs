@@ -95,6 +95,8 @@ public class FakeRoomClient : IRoomClient
                 current.Features.Clear();
                 current.Features.AddRange(request.Features);
             }
+            // The shop changes only when the caller says it sent it (shop_set), as in core.
+            if (request.ShopSet) { current.Shop = request.Shop?.Clone(); }
             // Behaviors change only when the caller says it sent them (behaviors_set), as in core.
             if (request.BehaviorsSet)
             {

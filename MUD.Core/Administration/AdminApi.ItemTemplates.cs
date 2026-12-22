@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "missLine", "penetration", "scaling", "uses", "maxUses", "capacity" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "value", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "missLine", "penetration", "scaling", "uses", "maxUses", "capacity" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -210,6 +210,7 @@ namespace MUD.Core.Administration
             // Item properties (ItemProperties.Check, the rules of card 1). Each field is judged alone so the message names its field.
             var slots = (record.Slots ?? new Google.Protobuf.Collections.RepeatedField<string>()).Select(s => (s ?? string.Empty).Trim()).ToList();
             Add(errors, "Weight", ItemTemplateRules.CheckProperties(new ItemProperties { Weight = record.Weight }));
+            Add(errors, "Value", ItemTemplateRules.CheckProperties(new ItemProperties { Value = record.Value }));
             Add(errors, "Hands", ItemTemplateRules.CheckProperties(new ItemProperties { Hands = record.Hands }));
             Add(errors, "Slots", ItemTemplateRules.CheckProperties(new ItemProperties { Slots = slots }));
             var covers = (record.Covers ?? new Google.Protobuf.Collections.RepeatedField<string>()).Select(s => (s ?? string.Empty).Trim()).ToList();
@@ -218,11 +219,11 @@ namespace MUD.Core.Administration
             Add(errors, "Armor", ItemTemplateRules.CheckProperties(new ItemProperties { Armor = record.Armor }));
             Add(errors, "Covers", ItemTemplateRules.CheckProperties(new ItemProperties { Covers = covers }));
             Add(errors, "WoundBands", ItemTemplateRules.CheckProperties(new ItemProperties { WoundBands = bands }));
-            if (errors.All(e => e.Field != "Weight" && e.Field != "Hands" && e.Field != "Armor" && e.Field != "Covers" && e.Field != "WoundBands"))
+            if (errors.All(e => e.Field != "Weight" && e.Field != "Value" && e.Field != "Hands" && e.Field != "Armor" && e.Field != "Covers" && e.Field != "WoundBands"))
             {
                 entry.Properties = new ItemProperties
                 {
-                    Weight = record.Weight, Hands = record.Hands, Wearable = record.Wearable, Slots = slots, Armor = record.Armor, Covers = covers, WoundBands = bands,
+                    Weight = record.Weight, Value = record.Value, Hands = record.Hands, Wearable = record.Wearable, Slots = slots, Armor = record.Armor, Covers = covers, WoundBands = bands,
                 };
             }
 
@@ -360,7 +361,7 @@ namespace MUD.Core.Administration
                 Id = e.Id ?? string.Empty, Area = e.Area ?? string.Empty, Short = e.Short ?? string.Empty, Long = e.Long ?? string.Empty,
                 ComponentsJson = e.Components == null ? string.Empty : CompactJson(e.Components), Version = e.Version,
             };
-            record.Weight = e.Weight; record.Hands = e.Hands; record.Wearable = e.Wearable;
+            record.Weight = e.Weight; record.Value = e.Value; record.Hands = e.Hands; record.Wearable = e.Wearable;
             record.Kind = e.Kind ?? string.Empty; record.Polearm = e.Polearm; record.Damage = e.Damage ?? string.Empty;
             record.Uses = e.Uses; record.MaxUses = e.MaxUses; record.Capacity = e.Capacity;
             record.MissLine = e.MissLine; record.Penetration = e.Penetration; record.Scaling = e.Scaling;

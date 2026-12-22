@@ -225,10 +225,37 @@ namespace MUD.Core.Import
             }
         }
 
+
+        // The room's 'shop' key (specs/SHOPS.md): sellPercent, buyPercent (whole numbers, 0 or more) and stock (a list of 'template' and 'count'). The stock is the STARTING stock.
+        private MUD.Core.GameObjects.Shop ParseShop(YamlNode node, string ctx)
+        {
+            var map = node as YamlMappingNode;
+            if (map == null) { _errors.Add(ctx + ": 'shop' must be a mapping."); return null; }
+            var sctx = ctx + ".shop";
+            CheckKeys(map, new[] { "sellPercent", "buyPercent", "stock" }, sctx);
+            var shop = new MUD.Core.GameObjects.Shop();
+            int? sell = Int(map, "sellPercent", sctx);
+            int? buy = Int(map, "buyPercent", sctx);
+            if (sell.HasValue) { shop.SellPercent = sell.Value; }
+            if (buy.HasValue) { shop.BuyPercent = buy.Value; }
+            if (shop.SellPercent < 0 || shop.BuyPercent < 0) { _errors.Add(sctx + ": the percents cannot be negative."); }
+            foreach (var entryNode in Sequence(map, "stock", sctx))
+            {
+                var entryMap = entryNode as YamlMappingNode;
+                if (entryMap == null) { _errors.Add(sctx + ": each stock entry must be a mapping."); continue; }
+                CheckKeys(entryMap, new[] { "template", "count" }, sctx + ".stock");
+                string template = Scalar(entryMap, "template", sctx + ".stock", true);
+                int count = Int(entryMap, "count", sctx + ".stock") ?? 1;
+                if (count < 1) { _errors.Add(sctx + ".stock: count must be 1 or more."); }
+                if (template != null) { shop.StartingStock.Add(new MUD.Core.GameObjects.ShopStockEntry { Template = template, Count = count }); }
+            }
+            return shop;
+        }
+
         private RoomDefinition ParseRoom(YamlMappingNode node, int index, string prefix, int? defaultZ)
         {
             var ctx = string.Format("rooms[{0}]", index);
-            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "light", "nightDescription", "sunsetMessage", "sunriseMessage" }, ctx);
+            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "light", "nightDescription", "sunsetMessage", "sunriseMessage", "shop" }, ctx);
 
             var room = new RoomDefinition();
             room.LocalKey = Scalar(node, "key", ctx, true);
@@ -270,6 +297,7 @@ namespace MUD.Core.Import
                 if (byte.TryParse(light, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var level)) { room.Light = level; }
                 else { _errors.Add(ctx + ": 'light' must be a whole number from 0 to 255."); }
             }
+            if (Get(node, "shop") != null) { room.Shop = ParseShop(Get(node, "shop"), ctx); }
             room.Handles = StringList(node, "handles", ctx);
             room.Adjectives = StringList(node, "adjectives", ctx);
             room.Plurals = StringList(node, "plurals", ctx);
@@ -392,6 +420,7 @@ namespace MUD.Core.Import
         private void ParseItemProperties(YamlMappingNode rewardMap, ItemDefinition reward, string rctx)
         {
             reward.Weight = Int(rewardMap, "weight", rctx);
+            reward.Value = Int(rewardMap, "value", rctx);
             reward.Hands = Int(rewardMap, "hands", rctx);
             if (Get(rewardMap, "wearable") != null)
             {
@@ -567,7 +596,7 @@ namespace MUD.Core.Import
                 if (rewardMap != null)
                 {
                     var rctx = sctx + ".reward";
-                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "hands", "wearable", "slots", "kind", "polearm", "damage", "missLine", "penetration", "scaling" }, rctx);
+                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "value", "hands", "wearable", "slots", "kind", "polearm", "damage", "missLine", "penetration", "scaling" }, rctx);
                     if (Get(rewardMap, "template") != null)
                     {
                         // A reference to an item template (specs/ROOM_FILES.md): the importer copies the template's fields. Only short and

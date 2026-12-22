@@ -59,6 +59,9 @@ namespace MUD.Core.Import
 
         public List<FeatureDefinition> Features { get; set; } = new List<FeatureDefinition>();
 
+        // The shop this room is (file key 'shop'): percents and the STARTING stock (specs/SHOPS.md); null when it is no shop.
+        public MUD.Core.GameObjects.Shop Shop { get; set; }
+
         public List<SearchPropertyDefinition> Properties { get; set; } = new List<SearchPropertyDefinition>();
 
         // Behavior entries from the 'behaviors:' list (owner decisions D5, D53). Features carry none (D14).
@@ -154,6 +157,9 @@ namespace MUD.Core.Import
         // key takes the template's value and a given key wins, as short and long do.
         public int? Weight { get; set; }
 
+        // Gold value; null = the key is absent.
+        public int? Value { get; set; }
+
         public int? Hands { get; set; }
 
         public bool? Wearable { get; set; }
@@ -179,6 +185,7 @@ namespace MUD.Core.Import
         {
             var result = baseProperties == null ? new MUD.Core.GameObjects.ItemProperties() : baseProperties.Copy();
             if (Weight.HasValue) { result.Weight = Weight.Value; }
+            if (Value.HasValue) { result.Value = Value.Value; }
             if (Hands.HasValue) { result.Hands = Hands.Value; }
             if (Wearable.HasValue) { result.Wearable = Wearable.Value; }
             if (Slots != null) { result.Slots = new List<string>(Slots); }
@@ -199,6 +206,7 @@ namespace MUD.Core.Import
         public void SetProperties(MUD.Core.GameObjects.ItemProperties properties)
         {
             Weight = properties.Weight;
+            Value = properties.Value;
             Hands = properties.Hands;
             Wearable = properties.Wearable;
             Slots = new List<string>(properties.Slots);

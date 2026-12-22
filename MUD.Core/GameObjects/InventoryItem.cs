@@ -97,6 +97,12 @@ namespace MUD.Core.GameObjects
         [BsonIgnoreIfDefault]
         public short Weight { get { return (short)_properties.Weight; } set { _properties.Weight = value; } }
 
+        // What the item is worth in gold (specs/SHOPS.md), stored as "value" and omitted when 0.
+        [BsonElement("value")]
+        [BsonDefaultValue(0)]
+        [BsonIgnoreIfDefault]
+        public int Value { get { return _properties.Value; } set { _properties.Value = value; } }
+
         // The weight of this item and of everything inside it, recursively (specs/ITEM_KINDS.md section 3, rules 2 and 3): worked out each time it is
         // asked, never stored. An item that is not an IContainer weighs its own weight. An int: a pack of heavy items exceeds a short.
         [BsonIgnore]

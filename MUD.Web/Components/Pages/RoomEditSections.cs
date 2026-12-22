@@ -5,7 +5,7 @@ namespace MUD.Web.Components.Pages;
 // ForceOpen re-creates a section (a new @key) with `open` set, so a message in it is never hidden.
 public sealed class RoomEditSections
 {
-    public const string Basics = "basics", Exits = "exits", Features = "features", Behaviors = "behaviors",
+    public const string Basics = "basics", Exits = "exits", Features = "features", Shop = "shop", Behaviors = "behaviors",
         Generated = "generated", Move = "move", Delete = "delete";
 
     private readonly HashSet<string> _forcedOpen = new();
@@ -28,6 +28,7 @@ public sealed class RoomEditSections
         if (f.StartsWith("Exits", StringComparison.Ordinal) || f == "ConfirmDangling") { return Exits; }
         if (f.StartsWith("Features", StringComparison.Ordinal)) { return Features; }
         if (f.StartsWith("Behaviors", StringComparison.Ordinal)) { return Behaviors; }
+        if (f.StartsWith("Shop", StringComparison.Ordinal)) { return Shop; }
         if (f == "NewArea" || f == "NewLocalKey") { return Move; }
         return Basics;
     }

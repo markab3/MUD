@@ -30,6 +30,7 @@ public static class Messages
     public const string RoomCreateForbidden = "You are not allowed to create rooms.";
     public const string RoomNotFound = "That room no longer exists.";
     public const string RoomLightInvalid = "Light level must be a whole number from 0 to 255.";
+    public const string RoomShopNumbers = "Shop: the percents and the stock counts must be whole numbers, 0 or more.";
     public const string RoomSaveFailed = "The room could not be saved. Please try again later.";
     public const string RoomAuditFailed = "The change could not be recorded, so nothing was saved. Please try again later.";
     public const string RoomForbidden = "You are not allowed to edit rooms.";

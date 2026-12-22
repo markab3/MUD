@@ -19,6 +19,7 @@ into the game, no `InventoryItem` is created from it, and the inventory runtime 
 | `components` | optional free JSON object, at most `BehaviorRef.MaxConfigBytes` (4096) BSON bytes; stored as a document |
 | `behaviors` | optional list, the `BehaviorRef` shape: `hook`, `module`, `type`, `priority`, `config` (+ `schemaVersion`), at most 20, each validated by `BehaviorRef.Validate`; not checked against the running modules |
 | `weight`, `hands`, `wearable`, `slots` | the item properties below; each omitted from the stored document when it has its default |
+| `value` | whole gold, 0 or more, default 0 (specs/SHOPS.md); stored as `value`, omitted when 0, on every kind; copied to an item made from the template |
 | `version` | integer, 1 on create, +1 on every update that changes a field; so a later copy of a template can be recognised as stale |
 
 Field names and words in this document follow `InventoryItem` / `GameObject` (short, long, handles, adjectives, plurals, components, behaviors).

@@ -62,6 +62,9 @@ public sealed class ItemTemplateEditPresenter
 
     // Units of 0.1 oz, as typed (empty = 0).
     public string? Weight { get; set; }
+    // Gold, as typed (empty = 0).
+    public string? Value { get; set; }
+    public int ValueValue => int.TryParse((Value ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
     // 1 one-handed, 2 two-handed; only a held kind owns it (0 until one is chosen).
     public int Hands { get; set; }
     // Armor and clothing are worn: they own the slots.
@@ -77,10 +80,10 @@ public sealed class ItemTemplateEditPresenter
     public List<string> SlotList => (Slots ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
 
     // The Equipment section starts open when any of its values is set.
-    public bool EquipmentSet => WeightValue > 0 || (Choice?.OwnsHands == true && Hands != 0) || (Wearable && SlotList.Count > 0) || (Choice?.OwnsCapacity == true && CapacityValue > 0);
+    public bool EquipmentSet => WeightValue > 0 || ValueValue > 0 || (Choice?.OwnsHands == true && Hands != 0) || (Wearable && SlotList.Count > 0) || (Choice?.OwnsCapacity == true && CapacityValue > 0);
 
     // True while a problem about the section's fields is listed, so the section is open to show it.
-    public bool EquipmentProblemsShown => Problems.Any(m => m.StartsWith("Weight", StringComparison.Ordinal) || m.StartsWith("Hands", StringComparison.Ordinal) || m.StartsWith("Slots", StringComparison.Ordinal) || m.StartsWith("Capacity", StringComparison.Ordinal));
+    public bool EquipmentProblemsShown => Problems.Any(m => m.StartsWith("Weight", StringComparison.Ordinal) || m.StartsWith("Value", StringComparison.Ordinal) || m.StartsWith("Hands", StringComparison.Ordinal) || m.StartsWith("Slots", StringComparison.Ordinal) || m.StartsWith("Capacity", StringComparison.Ordinal));
 
     // "= 4 oz" for 40; "= 2 lb 3 oz" for 350; "= 0 oz" for none.
     public string WeightHint => "= " + new ItemWeight(WeightValue).Text;
@@ -94,6 +97,8 @@ public sealed class ItemTemplateEditPresenter
         {
             problems.Add("Weight: must be a whole number from 0 to " + ItemWeight.Max + " (units of 0.1 oz).");
         }
+        var value = (Value ?? string.Empty).Trim();
+        if (value.Length > 0 && !int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)) { problems.Add("Value: must be a whole number of gold, 0 or more."); }
         if (Choice?.OwnsHands == true && Hands != 1 && Hands != MaxHands) { problems.Add("Hands: choose one-handed or two-handed."); }
         if (Wearable)
         {
@@ -479,6 +484,7 @@ public sealed class ItemTemplateEditPresenter
             Hook = b.Hook, Module = b.Module, Type = b.Type, Priority = b.Priority, Config = ItemTemplateWords.Pretty(b.ConfigJson),
         }).ToList();
         Weight = item.Weight == 0 ? string.Empty : item.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Value = item.Value == 0 ? string.Empty : item.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Hands = item.Hands;
         Slots = string.Join("\n", item.Slots);
         Armor = item.Armor == 0 ? string.Empty : item.Armor.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -522,7 +528,7 @@ public sealed class ItemTemplateEditPresenter
         {
             Id = FullId, Area = Area, Short = Short ?? string.Empty, Long = Long ?? string.Empty,
             ComponentsJson = (Components ?? string.Empty).Trim(),
-            Kind = Kind, Weight = WeightValue,
+            Kind = Kind, Weight = WeightValue, Value = ValueValue,
         };
         // Only what the kind owns is sent.
         if (Choice!.OwnsHands) { record.Hands = Hands; }
