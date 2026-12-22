@@ -20,7 +20,7 @@ only after a fix for its findings has merged on hermes.
 | Stances | stance command, NPC starting stance (COMBAT, NPC_TEMPLATES) | **findings open**: 2026-12-22, PR in card t_6883641f; ST-F1 (no fix card, waits for the owner); ST-15 (e2e harness, no case for it) not executed; [stances.md](stances.md) |
 | Spells and casting | cast, spells, components, books, teaching (SPELLS) | not covered |
 | Skills and mastery | skills, skill modifiers, mastery, knowledge (SKILLS) | not covered |
-| Stealth | hide, search, reveal (STEALTH) | not covered |
+| Stealth | hide, search, reveal (STEALTH; search component of ROOM_FILES) | **covered**: 2026-12-22, PR in card t_0aa9d1fe; no findings; SL-30 (`hide` through the module host) not executed, SL-31 (e2e harness) blocked by environment: Playwright wants chromium build 1259, only 1228 is installed; [stealth.md](stealth.md) |
 | Day, night and light | world clock, sunrise/sunset messages, night descriptions (WORLD_CLOCK, ROOM_LIGHT); only `time` is covered, by Communication | not covered |
 | Account and session | login, quit, save, score, chpwd, term, help, commands (SESSION_API, API) | not covered |
 | Creator building | create, edit, build, clone, cd, ls, rm, dest, trans, tweak, proto, terraform, genmap, regen (ROOM_FILES, WEB_EDITING) | not covered |
