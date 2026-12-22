@@ -55,14 +55,26 @@ namespace MUD.Core.Commands
                 commandIssuer.ReceiveMessage(string.Format("There is no {0} in {1}.", requested, target.ShortDescription));
                 return;
             }
+            // A count typed in front of coins ('get 4 gold from satchel') takes that many from the first stack.
+            int? count = null;
+            if (found[0] is Coins stack && Coins.CountTyped(requested) is int typed)
+            {
+                string problem = stack.CountProblem(typed, "get");
+                if (problem != null) { commandIssuer.ReceiveMessage(problem); return; }
+                found = new List<InventoryItem> { stack };
+                count = typed;
+            }
+            var taken = new List<InventoryItem>();
             foreach (InventoryItem item in found)
             {
-                container.Contents.Remove(item);
-                commandIssuer.Inventory.Add(item);
+                InventoryItem portion = item.Portion(count);
+                item.TakeOut(container.Contents, portion);
+                portion.AddTo(commandIssuer.Inventory);
+                taken.Add(portion);
             }
             (commandIssuer as Player)?.Save(true);
             commandIssuer.InterruptCasting("you picked something up");
-            string itemList = found.Select(i => i.ShortDescription).GetListText();
+            string itemList = taken.Select(i => i.ShortDescription).GetListText();
             commandIssuer.ReceiveMessage(string.Format("You get {0} from {1}.", itemList, target.ShortDescription));
             commandIssuer.CurrentLocation?.TellRoom(string.Format("{0} gets {1} from {2}.", commandIssuer.DisplayName, itemList, target.ShortDescription), new Living[] { commandIssuer });
         }
@@ -94,6 +106,15 @@ namespace MUD.Core.Commands
                 // commit below is the move as it always was.
                 var candidates = matchedObjects.OfType<InventoryItem>().ToList();
                 string requested = (string)commandArgs[0];
+                // A count typed in front of coins ('get 5 copper') takes that many from the first stack.
+                int? count = null;
+                if (candidates.FirstOrDefault() is Coins stack && Coins.CountTyped(requested) is int typed)
+                {
+                    string problem = stack.CountProblem(typed, "get");
+                    if (problem != null) { commandIssuer.ReceiveMessage(problem); return; }
+                    candidates = new List<InventoryItem> { stack };
+                    count = typed;
+                }
                 new ItemMove(commandIssuer, BehaviorHooks.ItemTake, "get", candidates, allowed =>
                 {
                     // Only move items that were actually removed from the room.
@@ -103,14 +124,15 @@ namespace MUD.Core.Commands
                     foreach (InventoryItem currentItem in allowed)
                     {
                         if (!commandIssuer.CurrentLocation.Items.Contains(currentItem)) { continue; }
-                        if (!CanCarryMore(commandIssuer, currentItem)) { tooHeavy.Add(currentItem); continue; }
-                        commandIssuer.CurrentLocation.Items.Remove(currentItem);
-                        commandIssuer.Inventory.Add(currentItem);
-                        movedObjects.Add(currentItem);
+                        InventoryItem portion = currentItem.Portion(count);
+                        if (!CanCarryMore(commandIssuer, portion)) { tooHeavy.Add(portion); continue; }
+                        currentItem.TakeOut(commandIssuer.CurrentLocation.Items, portion);
+                        portion.AddTo(commandIssuer.Inventory);
+                        movedObjects.Add(portion);
                     }
                     foreach (InventoryItem heavy in tooHeavy)
                     {
-                        commandIssuer.ReceiveMessage(string.Format("You can't carry any more: {0} {1} is too heavy.", heavy.ShortDescription.GetArticle(), heavy.ShortDescription));
+                        commandIssuer.ReceiveMessage(string.Format("You can't carry any more: {0} is too heavy.", heavy.NameWithArticle));
                     }
 
                     if (movedObjects.Count > 0)

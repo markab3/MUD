@@ -113,8 +113,8 @@ namespace MUD.Core.Components
 
             if (Reward != null && !(NextRewardAt.HasValue && now < NextRewardAt.Value))
             {
-                searcher.ReceiveMessage(string.Format("You search the {0} and find {1} {2}!", Target, Reward.ShortDescription.GetArticle(), Reward.ShortDescription));
-                searcher.Inventory.Add(Reward.Clone<InventoryItem>());
+                searcher.ReceiveMessage(string.Format("You search the {0} and find {1}!", Target, Reward.NameWithArticle));
+                Reward.Clone<InventoryItem>().AddTo(searcher.Inventory);
                 NextRewardAt = now.AddMilliseconds(RefreshMilliseconds);
                 found = true;
             }

@@ -1022,6 +1022,9 @@ message ItemTemplateRecord {
   optional int32 scaling = 28;
   // What an item made from this template is worth in gold, 0 or more (specs/SHOPS.md). Added after the first release: a client that does not send it leaves 0.
   int32 value = 29;
+  // The number of coins of a template of the kind coins (specs/ITEM_KINDS.md, Coins), 1 or more; 0 and not stored for any other kind. Added after the
+  // first release: a client that does not send it leaves a template of the kind coins refused (the count must be 1 or more).
+  int32 count = 30;
 }
 
 // One wound band of a weapon: a blow on body_part (a body part name, or "any") with an adjusted roll from first_roll to last_roll

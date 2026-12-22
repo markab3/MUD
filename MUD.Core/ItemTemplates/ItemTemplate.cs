@@ -96,7 +96,7 @@ namespace MUD.Core.ItemTemplates
 
         public bool ShouldSerializeWearable() { return Prototype is IWearable && Wearable; }
 
-        // The kind of the item this template makes (specs/ITEM_KINDS.md section 5): food, wand, weapon, shield, torch, armor, clothing, pouch or knapsack; null = a plain
+        // The kind of the item this template makes (specs/ITEM_KINDS.md section 5): food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack or coins; null = a plain
         // item. Stored as "kind", omitted for a plain template. It replaces the field "usable" (see LegacyUsable).
         [BsonElement("kind", Order = 13)]
         [BsonIgnoreIfNull]
@@ -129,6 +129,13 @@ namespace MUD.Core.ItemTemplates
         public bool Polearm { get; set; }
 
         public bool ShouldSerializePolearm() { return Prototype is Weapon && Polearm; }
+
+
+        // How many coins the stack made from a coins template holds, 1 or more; only for a coins template.
+        [BsonElement("count", Order = 30)]
+        public int Count { get; set; } = 1;
+
+        public bool ShouldSerializeCount() { return Prototype is Coins; }
 
         // TRANSITIONAL: the field "handling" of a template stored before the fighting styles. FightingStylesMigration still reads it, and it is never written.
         [BsonElement("handling", Order = 25)]
@@ -167,6 +174,11 @@ namespace MUD.Core.ItemTemplates
             item.Components = ComponentsForItem();
             item.Behaviors = BehaviorsForItem();
             item.Properties = item.Owned(Properties);
+            // The descriptions of a stack of coins are made from its count.
+            if (item is Coins coins)
+            {
+                coins.Count = Count;
+            }
             return item;
         }
 

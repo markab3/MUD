@@ -17,7 +17,11 @@ public sealed record ItemKindChoice(string Value, string Label, bool OwnsHands, 
         new ItemKindChoice("clothing", "Clothing", false, 0, false, false, true, false, false),
         new ItemKindChoice("pouch", "Pouch", false, 0, false, false, false, false, true),
         new ItemKindChoice("knapsack", "Knapsack", false, 0, false, false, true, false, true),
+        new ItemKindChoice("coins", "Coins", false, 0, false, false, false, false, false),
     };
+
+    // Coins own the count (specs/ITEM_KINDS.md, Coins).
+    public bool OwnsCoins => Value == "coins";
 
     // A shield owns the scaling percent (specs/COMBAT.md R3).
     public bool OwnsShield => Value == "shield";

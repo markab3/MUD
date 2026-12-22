@@ -240,3 +240,7 @@ Owner request 2026-12-21: a general store with a starting stock of one of each i
 - **Values** (gold), in the `value` field of the three seed files: stiletto 25, hunting knife 20, cleaver 30, cosh 15, rapier 150, sabre 120, bearded axe 100, mace 90, estoc 140, greatsword 400, great axe 350, maul 300, spear 60, glaive 200, lochaber axe 220, polehammer 250; leather cap 15, jerkin 40, bracers 20, gloves 15, greaves 35, boots 25; chain shirt 250, coif 100; steel breastplate 400, helm 120; plate greaves 300; wooden shield 30, large wooden shield 60, steel tower shield 450; bread 3, quarterstaff 20, red robe 8.
 - **One-time step** `DefaultItemValueMigration` (start-up, `MUD.Core/Repositories`): a stored default-area template that is in a seed file, has value 0 and version 1 (nobody edited it) gets the seed value; others are left alone; idempotent. To be deleted once it has run on the live database.
 - **No NPC is placed** (the area file has no NPC placement).
+
+## Coins template (card t_8d248a2b)
+
+Kind `coins` (specs/ITEM_KINDS.md section 16) adds one field, `count` (a whole number, 1 or more, default 1), stored only for the kind. `MUD.Core/ItemTemplates/coin-templates.json` seeds `default.gold_coin` (count 1) once, with its own marker (`CoinTemplateSeeder`, marker document `coin_templates`). It is not in the General Store's stock list (a shop does not stock coins), so the store still holds one of each of the 33 other templates. The edit page shows a **Coins** section with the count (specs/WEB_BLAZOR.md item template pages: the kind select lists Coins).

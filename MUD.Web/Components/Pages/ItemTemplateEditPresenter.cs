@@ -215,6 +215,10 @@ public sealed class ItemTemplateEditPresenter
     public string? Penetration { get; set; } = "0";
     public string? Scaling { get; set; } = DefaultScaling.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+    // The number of coins as typed (specs/ITEM_KINDS.md, Coins). Core is the judge; the page applies the same rule before sending.
+    public string? Count { get; set; } = "1";
+    public int CountValue => ParseUses(Count);
+
     private static bool IsWhole(string? text, int fallback, out int value)
     {
         var typed = (text ?? string.Empty).Trim();
@@ -239,7 +243,8 @@ public sealed class ItemTemplateEditPresenter
     // True while a problem about the kind's own fields is listed.
     public bool KindProblemsShown => Problems.Any(m => m.StartsWith("Kind", StringComparison.Ordinal) || m.StartsWith("Uses", StringComparison.Ordinal) || m.StartsWith("Maximum uses", StringComparison.Ordinal)
         || m.StartsWith("Polearm", StringComparison.Ordinal) || m.StartsWith("Damage", StringComparison.Ordinal)
-        || m.StartsWith("Miss line", StringComparison.Ordinal) || m.StartsWith("Penetration", StringComparison.Ordinal) || m.StartsWith("Scaling", StringComparison.Ordinal));
+        || m.StartsWith("Miss line", StringComparison.Ordinal) || m.StartsWith("Penetration", StringComparison.Ordinal) || m.StartsWith("Scaling", StringComparison.Ordinal)
+        || m.StartsWith("Count", StringComparison.Ordinal));
 
     // A plain sentence shown before saving when the kind of a stored template is changed and the form still holds fields the new kind does not own; null otherwise.
     public string? KindChangeNote
@@ -257,6 +262,7 @@ public sealed class ItemTemplateEditPresenter
             if (!Choice.OwnsShield && ScalingValue != DefaultScaling) { dropped.Add("scaling"); }
             if (!Choice.OwnsUses && (UsesValue > 0 || MaxUsesValue > 0)) { dropped.Add("uses"); }
             if (!Choice.OwnsCapacity && CapacityValue > 0) { dropped.Add("capacity"); }
+            if (!Choice.OwnsCoins && CountValue != 1) { dropped.Add("count"); }
             if (dropped.Count == 0) { return null; }
             return "Saving this template as " + Choice.Label.ToLowerInvariant() + " keeps its weight and descriptions and drops the fields that kind does not own: " + string.Join(", ", dropped) + ".";
         }
@@ -294,6 +300,10 @@ public sealed class ItemTemplateEditPresenter
             if (!string.IsNullOrEmpty(Damage) && Damages.All(d => d.Value != Damage)) { problems.Add("Damage: choose one of " + string.Join(", ", Damages.Select(d => d.Value)) + "."); }
             if (!IsWhole(MissLine, DefaultMissLine, out var missLine) || missLine > MaxMissLine) { problems.Add("Miss line: must be a whole number from 0 to " + MaxMissLine + "."); }
             if (!IsWhole(Penetration, 0, out _)) { problems.Add("Penetration: must be a whole number, 0 or more."); }
+        }
+        if (Choice.OwnsCoins)
+        {
+            if (CountValue < 1) { problems.Add("Count: must be a whole number, 1 or more."); }
         }
         if (Choice.OwnsShield && !IsWhole(Scaling, DefaultScaling, out _)) { problems.Add("Scaling: must be a whole number, 0 or more."); }
         return problems;
@@ -498,6 +508,7 @@ public sealed class ItemTemplateEditPresenter
         Penetration = item.Penetration.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Scaling = (item.HasScaling ? item.Scaling : DefaultScaling).ToString(System.Globalization.CultureInfo.InvariantCulture);
         Capacity = item.Capacity == 0 ? string.Empty : item.Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Count = item.Count == 0 ? "1" : item.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Uses = item.Uses == 0 ? string.Empty : item.Uses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         MaxUses = item.MaxUses == 0 ? string.Empty : item.MaxUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Version = item.Version;
@@ -543,6 +554,7 @@ public sealed class ItemTemplateEditPresenter
         }
         if (Choice.OwnsShield) { record.Scaling = ScalingValue; }
         if (Choice.OwnsCapacity) { record.Capacity = CapacityValue; }
+        if (Choice.OwnsCoins) { record.Count = CountValue; }
         if (Choice.OwnsUses) { record.Uses = UsesValue; record.MaxUses = MaxUsesValue; }
         record.Handles.AddRange(ItemTemplateWords.Split(Handles));
         record.Adjectives.AddRange(ItemTemplateWords.Split(Adjectives));

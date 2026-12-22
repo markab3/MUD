@@ -135,7 +135,7 @@ namespace MUD.Tests
             var expected = new Dictionary<string, Type>
             {
                 { "food", typeof(Food) }, { "wand", typeof(Wand) }, { "weapon", typeof(Weapon) }, { "shield", typeof(Shield) }, { "torch", typeof(Torch) },
-                { "armor", typeof(Armor) }, { "clothing", typeof(Clothing) }, { "pouch", typeof(Pouch) }, { "knapsack", typeof(Knapsack) },
+                { "armor", typeof(Armor) }, { "clothing", typeof(Clothing) }, { "pouch", typeof(Pouch) }, { "knapsack", typeof(Knapsack) }, { "coins", typeof(Coins) },
             };
             Assert.Equal(expected.Keys.OrderBy(k => k), InventoryItem.Kinds.OrderBy(k => k));
             foreach (var pair in expected)
@@ -190,9 +190,9 @@ namespace MUD.Tests
         }
 
         [Theory]
-        [InlineData("potion", "kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.")]
-        [InlineData("Weapon", "kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.")]
-        [InlineData("holdable", "kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.")]
+        [InlineData("potion", "kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins.")]
+        [InlineData("Weapon", "kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins.")]
+        [InlineData("holdable", "kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins.")]
         public void AKindThatIsNoKindIsRefusedWithAPlainSentence(string kind, string sentence)
         {
             Assert.Equal(sentence, ItemTemplateRules.CheckKind(kind));

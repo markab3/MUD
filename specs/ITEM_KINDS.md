@@ -30,7 +30,7 @@ choose because the owner gave none; the owner may change it. Everything else is 
 2. **No generic holdable item.** The class `Holdable` is removed. A torch is its own class `Torch : InventoryItem, IHoldable` (kind word `torch`, hands 1,
    no other fields). A tool can be added later.
 3. **Creators pick a concrete class.** The item template page keeps ONE dropdown of the basic objects (the Kind select) and it lists every concrete
-   class: plain item, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack. Creators cannot mix interfaces into a new class.
+   class: plain item, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins. Creators cannot mix interfaces into a new class.
 4. **Containers.** `IContainer` (the items inside; a capacity in WEIGHT units like item weight, 0.1 oz). Two concrete classes (names are the
    concierge's choice, the owner may change them): `Pouch : InventoryItem, IContainer` (carried, not wearable) and `Knapsack : InventoryItem,
    IContainer, IWearable` (wearable, takes the slots its template gives it). A shop that is also a room is **built by specs/SHOPS.md** (card t_f4484e07); only
@@ -84,7 +84,7 @@ There is no `Holdable` class and no class between `InventoryItem` and the ten. E
 | `Knapsack` | `knapsack` | | yes | yes | | `wearable` (always true), `slots`, `contents`, `capacity` |
 
 The list of kind words, in the order of the dropdown (section 8): none (plain item), `food`, `wand`, `weapon`, `shield`, `torch`, `armor`, `clothing`,
-`pouch`, `knapsack`. **The word `holdable` is gone.**
+`pouch`, `knapsack`, `coins` (section 16). **The word `holdable` is gone.**
 
 Common to every class (stay on `InventoryItem`): short, long, handles, adjectives, plurals, components, behaviors, `weight` (the item's OWN weight),
 `templateId`, `templateVersion`.
@@ -359,7 +359,7 @@ container is made **empty** (a template has no contents). `slots` is read for `a
 
 Rules (`ItemTemplateRules`), fixed sentences:
 
-- kind: `kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.` (was: ..., holdable, ...)
+- kind: `kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins.` (`coins` added by section 16) (was: ..., holdable, ...)
 - capacity (new, **chosen**): `capacity cannot be negative.` and `a pouch or knapsack needs a capacity above 0 (units of 0.1 oz).`
 - the other rules are unchanged (uses, weapon hands/polearm/damage).
 
@@ -556,6 +556,52 @@ Everything in sections 2 to 10 is built in `MUD.Core` as written, except as list
 **Not verified.** Nothing ran against a real MongoDB (none is available in the sandbox): the driver round trips are the driver's `ToBsonDocument` /
 `BsonSerializer.Deserialize` in process, not a stored collection. The website (card 3) was not run: `ItemKindChoice` still lists `holdable`, which core now
 refuses, until card 3. The driver's maximum nesting depth was not found. A live database was not read.
+
+## 16. Coins (card t_8d248a2b, card 1 of 2): gold coins as stackable items
+
+Owner request 2026-12-21, revised the same day: coins are items that can be picked up, dropped and put in containers, with descriptions and weight; and
+"Keep it all one denomination, but do the rest of it regarding the coins being items." So there is ONE kind of coin, the **gold coin, worth 1 gold**
+(**chosen** name: gold, because prices, `score` and the shops already say gold). There is no denomination type and no change-making. This card is the item;
+the purse slot, the `coins` command and money through coins are card 2 (the whole number `Living.Gold` is **not touched** here, and item `value` stays in
+gold). Wording marked **(chosen)** is a rule the card had to choose.
+
+- **Class and kind.** `Coins` (`MUD.Core/GameObjects/Coins.cs`), kind word `coins`, derives from `InventoryItem` like the other kinds, stored with its class
+  discriminator `Coins`. It is no `IHoldable`, `IWearable`, `IContainer` or `IUsable`. `InventoryItem.Kinds` ends with `coins` (the kind rule now reads
+  `kind must be empty, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins.`).
+- **One stack is one item (chosen).** A `Coins` item holds a `Count` (a whole number, 1 or more) of gold coins: ONE stack per place, not one item per coin.
+  The value of a stack is its count in gold. Stored flat as `count`; `weight` is never stored for it (a `Coins` item owns no weight).
+- **Weight (chosen).** Each coin weighs 1 unit (0.1 oz); `TotalWeight` of a stack is `Count`, worked out when asked and never stored. A stack counts once in a
+  container's contents (section 3) and in the carry rule (section 6).
+- **Descriptions (chosen)** are made from the count (set again whenever it changes, so what a template or a file says is replaced): short `a gold coin` for
+  one and `12 gold coins` for more; long `A single gold coin.` / `A pile of 12 gold coins.` The article is part of the short description of one coin, so
+  `InventoryItem.NameWithArticle` (the carried-items lines, the search reward line and the "too heavy" line use it) is the short description for a stack and
+  `a`/`an` plus the short description for every other item.
+- **Matching.** A stack matches by name: `coin`, `coins`, `gold`, `gold coin`, `gold coins` and its short description; a stack is never a plural match, so a
+  number before the words is the player's count of coins and never a count of stacks.
+- **Merging.** The one place an item goes into a place is `InventoryItem.AddTo(place)`: a plain item is added to the list, a `Coins` stack adds its count to
+  the stack already in the list (and is added as a stack of its own when there is none). `IContainer.Add` (so `put`, and a container's or a shop's contents),
+  the room floor (`drop`), the carried items (`get`, `get ... from`, and a search reward) all use it; the commands do not copy the merge. The capacity and
+  carry checks work on the portion that moves, so a merge changes no weight rule.
+- **Counts.** `get 5 coins`, `drop 20 coins`, `put 3 coins in satchel`, `get 4 coins from satchel`: a whole number in front of the words, **only meaningful
+  for coins** (for anything else the existing quantity rule of `Living.Match` is unchanged). `InventoryItem.Portion(count)` is the part that moves (the stack
+  itself when the count is the whole stack or more, otherwise a new smaller stack), `TakeOut(place, portion)` takes it out of the place. `get coins` takes
+  the whole stack. Refusals (one plain sentence each, nothing moves): `You can't <get|drop|put> <n> coins.` for a count below 1, and `You can't
+  <get|drop|put> <n> coins: there are only <m> gold coin(s).` for more than the stack holds. A count that makes the stack too heavy to carry is refused by
+  the existing `You can't carry any more: ... is too heavy.` line, and the stack stays where it is. Coins inside a container follow section 3: not found
+  until taken out.
+- **Template (section 8).** Kind `coins` adds the template field `count` (default 1), stored only for the kind; `ToItem` makes a `Coins` of it. Rule: `count
+  must be 1 or more.`; the admin API names the field `Count` in its field error and audits `count`; `ItemTemplateRecord` gains `count` (30) (additive). The
+  website kind select lists **Coins** and shows a **Coins** section (`#it-coins-section` with a number input `#it-count`, min 1). Area file: a reward of
+  `kind: coins` takes `count` (default 1) and a `template:` reward copies it; the key is refused for any other kind and with `template:`; the exporter writes
+  `kind: coins` and `count`, and an export imports again unchanged.
+- **Seeded template.** `MUD.Core/ItemTemplates/coin-templates.json` holds `default.gold_coin` (count 1), seeded once per id by `CoinTemplateSeeder` with its own
+  marker document `coin_templates`, never overwriting and never bringing back a deleted one (the pattern of the weapon seeder).
+- **Shops do not take coins (chosen).** `sell` refuses a stack with `The shop does not buy coins.`; a shop's starting stock skips a coins template
+  (`Shop.StockFrom`); an area file whose shop `stock` names a coins template is an import error (`a shop does not stock coins.`) and so is a room edit
+  through the admin API (`A shop does not stock coins.` on `Shop`). The General Store's stock list in `default.yaml` names no coin template (the coin
+  template is in its own seed file, so the "one of every template" stock of the store card is unchanged).
+- **Not built here.** The purse slot, the `coins` command, paying and being paid in coins (card 2). A stored `Coins` document with a count of 0 is not
+  repaired. Nothing was run against MongoDB.
 
 ## 14. History (earlier versions of this spec, kept for the stored examples they gave)
 

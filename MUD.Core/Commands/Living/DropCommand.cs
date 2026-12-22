@@ -41,16 +41,26 @@ namespace MUD.Core.Commands
                 }
                 if (candidates.Count == 0) { return; }
                 string requested = (string)commandArgs[0];
+                // A count typed in front of coins ('drop 20 brass') drops that many from the first stack.
+                int? count = null;
+                if (candidates[0] is Coins stack && Coins.CountTyped(requested) is int typed)
+                {
+                    string problem = stack.CountProblem(typed, "drop");
+                    if (problem != null) { commandIssuer.ReceiveMessage(problem); return; }
+                    candidates = new List<InventoryItem> { stack };
+                    count = typed;
+                }
                 new ItemMove(commandIssuer, BehaviorHooks.ItemDrop, "drop", candidates, allowed =>
                 {
                     // Only move items that were actually removed from the inventory.
                     var movedObjects = new List<GameObject>();
                     foreach (InventoryItem currentItem in allowed)
                     {
-                        if (commandIssuer.Inventory.Remove(currentItem))
+                        InventoryItem portion = currentItem.Portion(count);
+                        if (currentItem.TakeOut(commandIssuer.Inventory, portion))
                         {
-                            commandIssuer.CurrentLocation.Items.Add(currentItem);
-                            movedObjects.Add(currentItem);
+                            portion.AddTo(commandIssuer.CurrentLocation.Items);
+                            movedObjects.Add(portion);
                         }
                     }
 
