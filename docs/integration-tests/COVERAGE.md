@@ -17,7 +17,7 @@ only after a fix for its findings has merged on hermes.
 | Eat, food and wands | eat, zap/use (wand verb), read (ITEM_TEMPLATES Usable items, ITEM_KINDS, SPELLS section 6) | **covered**: 2026-12-22, PR in card t_ea7ee880; no findings; EW-20 (e2e harness, no case for it) not executed; [eat-wand-and-read.md](eat-wand-and-read.md) |
 | Fighting | attack, yield, stop, innate weapons, death (COMBAT) | not covered |
 | Wounds and conditions | wound, condition, status, healing (WOUNDS, LIVING_STATS) | not covered |
-| Stances | stance command, NPC starting stance (COMBAT, NPC_TEMPLATES) | not covered |
+| Stances | stance command, NPC starting stance (COMBAT, NPC_TEMPLATES) | **findings open**: 2026-12-22, PR in card t_6883641f; ST-F1 (no fix card, waits for the owner); ST-15 (e2e harness, no case for it) not executed; [stances.md](stances.md) |
 | Spells and casting | cast, spells, components, books, teaching (SPELLS) | not covered |
 | Skills and mastery | skills, skill modifiers, mastery, knowledge (SKILLS) | not covered |
 | Stealth | hide, search, reveal (STEALTH) | not covered |
@@ -42,6 +42,8 @@ only after a fix for its findings has merged on hermes.
 | COM-F2 | Communication | `Tell cy hi` throws NullReferenceException in `TellCommand.ParseCommand` (same cause as COM-F1). Confirmed in the test harness. **Fixed with this PR (casekeyword):** same cause as COM-F1, and `ParseCommand` no longer reads a null. | [communication.md](communication.md) |
 | GDI-F1 | Get, drop, inventory | A trailing number (`get sword 2`) is treated as a zero based index with an off-by-one bound in `Living.Match`: with two swords both are taken, `sword 1` means the second. Confirmed. Shared by every command that names an object. **Fixed with this PR (ordinal):** a trailing number N selects the Nth match counting from 1; 0 or a number beyond the count still returns all matches. | [get-drop-inventory.md](get-drop-inventory.md) |
 | COM-F1 (extended) | Get, drop, inventory | Confirmed for `Get rock` / `Drop rock` too (argument lost); see COM-F1. **Fixed with this PR (casekeyword).** | [get-drop-inventory.md](get-drop-inventory.md) |
+| ST-F1 | Stances | Going back to `stance dodge` and saving leaves the old `stance` (block or parry) in the stored player: dodge is omitted from the snapshot and `Player.SavedFields` writes a field-level `$set`, which never removes a field. The next login restores the old stance. Confirmed in the harness; the real Mongo write is read from code. Likely shared with other omitted-when-default player fields (hypothesis). Stance-only fix: one line in `SavedFields` as for the purse; a general fix touches persistence, so no card was filed and the owner is asked. | [stances.md](stances.md) |
 
-Skipped automated cases: none. `GetDropInventoryIntegrationTests.Get_WithTrailingNumber_TakesTheSecondOfTwoSwords` (GDI-F1) is no longer skipped. The COM-F1 and COM-F2 cases
+Skipped automated cases: `StanceIntegrationTests.Stance_GoingBackToDodge_ReplacesTheStoredStance_ThroughTheFieldLevelSave` (ST-06b, finding ST-F1; fails when run unskipped).
+Earlier passes: `GetDropInventoryIntegrationTests.Get_WithTrailingNumber_TakesTheSecondOfTwoSwords` (GDI-F1) is no longer skipped. The COM-F1 and COM-F2 cases
 (`MixedCaseKeyword_RunsTheCommandWithItsArgument`, `Tell_MixedCaseKeyword_DoesNotThrow_AndDelivers`, `Get_MixedCaseKeyword_TakesTheItem`, `Drop_MixedCaseKeyword_DropsTheItem`) are no longer skipped.
