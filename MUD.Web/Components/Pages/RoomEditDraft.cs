@@ -24,6 +24,8 @@ public sealed class RoomEditDraft
     public List<FeatureInput> Features { get; set; } = new();
     // The Shop section. A draft saved before it existed has ShopSet false and leaves the stored shop alone.
     public bool ShopSet { get; set; }
+    // Null in a draft saved before the room type existed: such a draft loads fine and leaves the stored type alone.
+    public string? Kind { get; set; }
     public bool IsShop { get; set; }
     public string? SellPercent { get; set; }
     public string? BuyPercent { get; set; }
@@ -45,7 +47,7 @@ public sealed class RoomEditDraft
             Short = f.Short, Long = f.Long, NightDescription = f.NightDescription, RoomLine = f.RoomLine, Handles = f.Handles, Adjectives = f.Adjectives, Plurals = f.Plurals,
         }).ToList(),
         Behaviors = p.BehaviorEdits.Select(BehaviorDraftRow.From).ToList(),
-        ShopSet = true, IsShop = p.IsShop, SellPercent = p.SellPercent, BuyPercent = p.BuyPercent,
+        ShopSet = true, Kind = p.Kind, IsShop = p.IsShop, SellPercent = p.SellPercent, BuyPercent = p.BuyPercent,
         ShopStock = p.ShopStock.Select(l => new ShopStockInput { Template = l.Template, Count = l.Count }).ToList(),
     };
 }

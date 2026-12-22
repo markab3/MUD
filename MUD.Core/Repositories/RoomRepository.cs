@@ -12,9 +12,18 @@ namespace MUD.Core.Repositories {
         public RoomRepository(IMongoClient dbClient, WorldSettings settings) : base(dbClient, settings.DatabaseName, "room") { }
 
         // Copy authored definition fields onto the live room so players inside it keep their
-        // room object; Items and Occupants (state) are left alone.
+        // room object; Items and Occupants (state) are left alone. A stored room of another kind than the live one
+        // (the importer changed its kind) takes the live room's place: the people and the items move to a room of the new kind.
         protected override void RefreshCached(Room cached, Room fresh)
         {
+            if (cached.GetType() != fresh.GetType())
+            {
+                Room changed = cached.ChangedTo(fresh.Kind);
+                cached.PassPeopleTo(changed);
+                changed.ApplyDefinition(fresh);
+                Recache(changed);
+                return;
+            }
             cached.ApplyDefinition(fresh);
         }
 
@@ -22,8 +31,13 @@ namespace MUD.Core.Repositories {
         {
             return FindDocuments(new BsonDocument(), new BsonDocument
             {
-                { "ShortDescription", 1 }, { "LongDescription", 1 }, { "Area", 1 }, { "X", 1 }, { "Y", 1 }, { "Z", 1 }, { "Exits", 1 },
+                { "_t", 1 }, { "ShortDescription", 1 }, { "LongDescription", 1 }, { "Area", 1 }, { "X", 1 }, { "Y", 1 }, { "Z", 1 }, { "Exits", 1 },
             });
+        }
+
+        public List<BsonDocument> ListWithShopField()
+        {
+            return FindDocuments(new BsonDocument("shop", new BsonDocument("$exists", true)), null);
         }
 
         public List<string> IdsWithExitTo(string key)

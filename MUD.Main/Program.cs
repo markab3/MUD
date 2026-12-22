@@ -213,6 +213,15 @@ namespace MUD.Main
             _gameWorld.PrepareDefaultArea();
             try
             {
+                // One-time step (ShopRoomMigration): delete it, and this call, once it has run on the live database. It runs before the import so a stored shop keeps its stock.
+                new MUD.Core.Repositories.ShopRoomMigration(_gameWorld.GetRoomRepository(), Console.WriteLine).Run();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ShopRoomMigration failed: " + ex.Message);
+            }
+            try
+            {
                 _gameWorld.ImportContent();
             }
             catch (Exception ex)

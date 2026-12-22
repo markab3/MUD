@@ -10,6 +10,9 @@ namespace MUD.Core.Repositories.Interfaces
         // Every stored room, definition fields only (never Items). Stored documents: it never makes a stored room live.
         List<BsonDocument> ListDefinitions();
 
+        // Every stored room (whole documents) that has the old field "shop", for the one-time ShopRoomMigration. Stored documents: it never makes a stored room live.
+        List<BsonDocument> ListWithShopField();
+
         // Ids of the rooms that have an exit leading to the given room key.
         List<string> IdsWithExitTo(string key);
 

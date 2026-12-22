@@ -227,13 +227,13 @@ namespace MUD.Core.Import
 
 
         // The room's 'shop' key (specs/SHOPS.md): sellPercent, buyPercent (whole numbers, 0 or more) and stock (a list of 'template' and 'count'). The stock is the STARTING stock.
-        private MUD.Core.GameObjects.Shop ParseShop(YamlNode node, string ctx)
+        private MUD.Core.GameObjects.ShopRoom ParseShop(YamlNode node, string ctx)
         {
             var map = node as YamlMappingNode;
             if (map == null) { _errors.Add(ctx + ": 'shop' must be a mapping."); return null; }
             var sctx = ctx + ".shop";
             CheckKeys(map, new[] { "sellPercent", "buyPercent", "stock" }, sctx);
-            var shop = new MUD.Core.GameObjects.Shop();
+            var shop = new MUD.Core.GameObjects.ShopRoom(null);
             int? sell = Int(map, "sellPercent", sctx);
             int? buy = Int(map, "buyPercent", sctx);
             if (sell.HasValue) { shop.SellPercent = sell.Value; }
@@ -252,10 +252,30 @@ namespace MUD.Core.Import
             return shop;
         }
 
+        // The room's 'type' (specs/ROOM_FILES.md section 4a): one of Room.Kinds, 'room' when absent. A 'shop' key with no 'type' is read as type shop (old files). The 'shop' key
+        // is only for a shop.
+        private void ParseKind(YamlMappingNode node, RoomDefinition room, string ctx)
+        {
+            string type = Scalar(node, "type", ctx, false);
+            bool hasShop = Get(node, "shop") != null;
+            if (type != null && !MUD.Core.GameObjects.Room.Kinds.Contains(type))
+            {
+                _errors.Add(string.Format("{0}: 'type' must be one of {1}.", ctx, string.Join(", ", MUD.Core.GameObjects.Room.Kinds)));
+                return;
+            }
+            room.Kind = type ?? (hasShop ? MUD.Core.GameObjects.ShopRoom.KindName : MUD.Core.GameObjects.Room.PlainKindName);
+            if (room.Kind != MUD.Core.GameObjects.ShopRoom.KindName)
+            {
+                if (hasShop) { _errors.Add(string.Format("{0}: 'shop' is only for a room of type shop.", ctx)); }
+                return;
+            }
+            room.Shop = (hasShop ? ParseShop(Get(node, "shop"), ctx) : null) ?? new MUD.Core.GameObjects.ShopRoom(null);
+        }
+
         private RoomDefinition ParseRoom(YamlMappingNode node, int index, string prefix, int? defaultZ)
         {
             var ctx = string.Format("rooms[{0}]", index);
-            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "light", "nightDescription", "sunsetMessage", "sunriseMessage", "shop" }, ctx);
+            CheckKeys(node, new[] { "key", "short", "long", "handles", "adjectives", "plurals", "coords", "exits", "features", "properties", "behaviors", "class", "outside", "light", "nightDescription", "sunsetMessage", "sunriseMessage", "type", "shop" }, ctx);
 
             var room = new RoomDefinition();
             room.LocalKey = Scalar(node, "key", ctx, true);
@@ -297,7 +317,7 @@ namespace MUD.Core.Import
                 if (byte.TryParse(light, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var level)) { room.Light = level; }
                 else { _errors.Add(ctx + ": 'light' must be a whole number from 0 to 255."); }
             }
-            if (Get(node, "shop") != null) { room.Shop = ParseShop(Get(node, "shop"), ctx); }
+            ParseKind(node, room, ctx);
             room.Handles = StringList(node, "handles", ctx);
             room.Adjectives = StringList(node, "adjectives", ctx);
             room.Plurals = StringList(node, "plurals", ctx);

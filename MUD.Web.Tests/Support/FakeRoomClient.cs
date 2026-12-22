@@ -21,7 +21,7 @@ public class FakeRoomClient : IRoomClient
 
     public FakeRoomClient AddRoom(string key, string area = "t", int? x = 0, int? y = 0, int? z = 0, params (string Dir, string To)[] exits)
     {
-        var room = new RoomDetail { Key = key, ShortDescription = "short " + key, LongDescription = "long " + key, Area = area, Light = 120 };
+        var room = new RoomDetail { Key = key, ShortDescription = "short " + key, LongDescription = "long " + key, Area = area, Light = 120, Kind = "room" };
         if (x.HasValue) { room.X = x.Value; }
         if (y.HasValue) { room.Y = y.Value; }
         if (z.HasValue) { room.Z = z.Value; }
@@ -96,7 +96,10 @@ public class FakeRoomClient : IRoomClient
                 current.Features.AddRange(request.Features);
             }
             // The shop changes only when the caller says it sent it (shop_set), as in core.
+            // What core does: the kind changes when the caller sent it, and a room that is not a shop has no shop part.
+            if (request.HasKind) { current.Kind = request.Kind; }
             if (request.ShopSet) { current.Shop = request.Shop?.Clone(); }
+            if (current.Kind != "shop") { current.Shop = null; }
             // Behaviors change only when the caller says it sent them (behaviors_set), as in core.
             if (request.BehaviorsSet)
             {

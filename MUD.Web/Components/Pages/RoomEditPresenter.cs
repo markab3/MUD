@@ -60,8 +60,36 @@ public sealed class RoomEditPresenter
     public bool ConfirmDangling { get; set; }
     public List<ExitInput> Exits { get; set; } = new();
     public List<FeatureInput> Features { get; set; } = new();
-    // The Shop section (specs/SHOPS.md): is the room a shop, the two price percents and the STARTING stock as typed. Core makes the items only the first time.
-    public bool IsShop { get; set; }
+    // The type of the room (specs/ROOM_FILES.md section 4a): the word of a RoomKindChoice. The page offers the type select with it.
+    private string _kind = "room";
+    // The type as it was stored, to say what a change drops.
+    private string _storedKind = "room";
+
+    public string Kind
+    {
+        get => _kind;
+        set => _kind = string.IsNullOrEmpty(value) ? "room" : value;
+    }
+
+    // The choice of the current type; null for a word that is not a kind.
+    public RoomKindChoice? Choice => RoomKindChoice.Of(Kind);
+
+    // A plain sentence shown before saving when the type of the room is changed and the room holds what the new type does not own; null otherwise.
+    public string? KindChangeNote
+    {
+        get
+        {
+            if (Choice == null || Kind == _storedKind || !RoomKindChoice.Of(_storedKind)!.OwnsShop || Choice.OwnsShop) { return null; }
+            return "Saving this room as a " + Choice.Label.ToLowerInvariant() + " keeps its descriptions, exits, features and behaviors and drops the fields that type does not own: the shop's prices, starting stock and the stock in the shop (" + ItemsInStock + " in stock now).";
+        }
+    }
+
+    // The Shop section (specs/SHOPS.md), only for the shop type: the two price percents and the STARTING stock as typed. Core makes the items only the first time.
+    public bool IsShop
+    {
+        get => Choice?.OwnsShop == true;
+        set => Kind = value ? "shop" : "room";
+    }
     public string? SellPercent { get; set; } = "100";
     public string? BuyPercent { get; set; } = "50";
     public List<ShopStockInput> ShopStock { get; set; } = new();
@@ -161,6 +189,12 @@ public sealed class RoomEditPresenter
             }
             if (Problems.Count > 0) { return RoomEditOutcome.Problem; }
         }
+        if (Choice == null)
+        {
+            Problems.Add("Room type: choose one of " + string.Join(", ", RoomKindChoice.All.Select(k => k.Label.ToLowerInvariant())) + ".");
+            ProblemFields.Add("Kind");
+            return RoomEditOutcome.Problem;
+        }
         if (IsShop)
         {
             var shopWholeNumbers = int.TryParse((SellPercent ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _) && int.TryParse((BuyPercent ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)
@@ -187,15 +221,16 @@ public sealed class RoomEditPresenter
                 Light = Light.Value,
                 SunsetMessage = (SunsetMessage ?? string.Empty).Trim(),
                 SunriseMessage = (SunriseMessage ?? string.Empty).Trim(),
+                Kind = Kind,
             };
             if (X.HasValue) { request.X = X.Value; }
             if (Y.HasValue) { request.Y = Y.Value; }
             if (Z.HasValue) { request.Z = Z.Value; }
             request.Exits.AddRange(Exits.Select(ToExit));
-            // The form shows the Shop section, so what it holds is what is saved: not a shop sends no shop, and core removes it.
-            request.ShopSet = true;
+            // The Shop section shows only for the shop type, so a shop sends what the section holds; another type sends no shop (core drops it with the type change).
             if (IsShop)
             {
+                request.ShopSet = true;
                 request.Shop = new RoomShop { SellPercent = int.Parse(SellPercent!.Trim(), System.Globalization.CultureInfo.InvariantCulture), BuyPercent = int.Parse(BuyPercent!.Trim(), System.Globalization.CultureInfo.InvariantCulture) };
                 request.Shop.StartingStock.AddRange(ShopStock.Select(l => new ShopStockLine { Template = (l.Template ?? string.Empty).Trim(), Count = int.Parse(l.Count!.Trim(), System.Globalization.CultureInfo.InvariantCulture) }));
             }
@@ -363,6 +398,7 @@ public sealed class RoomEditPresenter
     public bool OfferDraft(RoomEditDraft? draft)
     {
         if (draft != null && draft.Behaviors == null && _stored != null) { draft.Behaviors = _stored.Behaviors; }
+        if (draft != null && draft.Kind == null && _stored != null) { draft.Kind = _stored.Kind; }
         if (draft != null && !draft.ShopSet && _stored != null) { draft.IsShop = _stored.IsShop; draft.SellPercent = _stored.SellPercent; draft.BuyPercent = _stored.BuyPercent; draft.ShopStock = _stored.ShopStock; }
         if (draft == null || _stored == null || draft.SameAs(_stored)) { return false; }
         DraftOffer = draft;
@@ -391,7 +427,9 @@ public sealed class RoomEditPresenter
         LinkWarnings = Array.Empty<string>();
         Features = (d.Features ?? new()).Where(f => f != null).Take(MaxFormFeatures).ToList();
         // A draft from before the Shop section has ShopSet false: the stored shop stays.
-        if (d.ShopSet) { IsShop = d.IsShop; SellPercent = d.SellPercent; BuyPercent = d.BuyPercent; ShopStock = (d.ShopStock ?? new()).Where(l => l != null).Take(MaxShopLines).ToList(); }
+        // A draft from before the room type has none (null): the stored type stays.
+        if (d.Kind != null) { Kind = d.Kind; }
+        if (d.ShopSet) { SellPercent = d.SellPercent; BuyPercent = d.BuyPercent; ShopStock = (d.ShopStock ?? new()).Where(l => l != null).Take(MaxShopLines).ToList(); }
         // A draft from before the editor has no rows (null): the stored rows stay.
         if (d.Behaviors != null) { BehaviorEdits = d.Behaviors.Where(b => b != null).Take(64).Select(b => b.ToRow()).ToList(); }
     }
@@ -700,7 +738,8 @@ public sealed class RoomEditPresenter
         Z = room.HasZ ? room.Z : null;
         ConfirmDangling = false;
         Exits = room.Exits.Select(e => new ExitInput { Dir = e.Name, To = e.To }).ToList();
-        IsShop = room.Shop != null;
+        Kind = room.Kind;
+        _storedKind = Kind;
         SellPercent = (room.Shop?.SellPercent ?? 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
         BuyPercent = (room.Shop?.BuyPercent ?? 50).ToString(System.Globalization.CultureInfo.InvariantCulture);
         ShopStock = (room.Shop?.StartingStock ?? new Google.Protobuf.Collections.RepeatedField<ShopStockLine>()).Select(l => new ShopStockInput { Template = l.Template, Count = l.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ToList();

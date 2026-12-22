@@ -85,7 +85,8 @@ namespace MUD.Core.Administration
             {
                 newBehaviors = CheckSentBehaviors(MUD.Core.Behaviors.Catalogue.BehaviorKinds.Room, request.Behaviors, live.Behaviors, MaxRoomBehaviors, checkedRoom.Errors, behaviorWarnings);
             }
-            Shop newShop = request.ShopSet ? CheckShop(request.Shop, checkedRoom.Errors) : null;
+            string kind = WantedKind(request, live.Kind, checkedRoom.Errors);
+            ShopRoom newShop = request.ShopSet && request.Shop != null && kind == ShopRoom.KindName ? CheckShop(request.Shop, checkedRoom.Errors) : null;
             if (checkedRoom.Errors.Count > 0) { return RoomReply(AdminResult.Invalid, RoomFrom(live), checkedRoom.Errors); }
             FieldError dangling = DanglingError(checkedRoom, request.ConfirmDangling);
             if (dangling != null) { return RoomReply(AdminResult.Invalid, RoomFrom(live), new[] { dangling }); }
@@ -139,15 +140,35 @@ namespace MUD.Core.Administration
                     set["behaviors"] = new BsonArray(newBehaviors.Select(b => (BsonValue)b.ToBsonDocument()));
                 }
             }
+            // The kind: a changed kind is an audit row of its own (the stored class name is written with the whole document, below).
+            bool kindChanged = kind != live.Kind;
+            if (kindChanged) { rows.Add(new FieldChange("kind", live.Kind, kind)); }
+            // The shop part of a shop room: what was sent, or what the room has, or the defaults for a room that has just become a shop.
+            ShopRoom currentShop = live as ShopRoom;
             bool shopChanged = false;
-            if (request.ShopSet)
+            if (kind == ShopRoom.KindName)
             {
-                newShop = ShopWithStock(newShop, live.Shop);
-                BsonValue oldShopDefinition = ShopDefinition(live.Shop), newShopDefinition = ShopDefinition(newShop);
-                if (!oldShopDefinition.Equals(newShopDefinition) || (newShop != null && live.Shop != null && !live.Shop.Stocked))
+                newShop = ShopWithStock(newShop ?? currentShop ?? new ShopRoom(_rooms), currentShop);
+            }
+            else { newShop = null; }
+            if (currentShop != null || newShop != null)
+            {
+                BsonValue oldShopDefinition = ShopDefinition(currentShop), newShopDefinition = ShopDefinition(newShop);
+                if (!oldShopDefinition.Equals(newShopDefinition) || (newShop != null && currentShop != null && !currentShop.Stocked))
                 {
                     shopChanged = true;
-                    new FieldChange("shop", oldShopDefinition, newShopDefinition, newShop == null ? BsonNull.Value : newShop.ToBsonDocument()).Apply(rows, set);
+                    rows.Add(new FieldChange("shop", oldShopDefinition, newShopDefinition));
+                    if (newShop != null)
+                    {
+                        set["sellPercent"] = newShop.SellPercent;
+                        set["buyPercent"] = newShop.BuyPercent;
+                        set["startingStock"] = new BsonArray(newShop.StartingStock.Select(e => (BsonValue)new BsonDocument { { "template", e.Template }, { "count", e.Count } }));
+                        if (currentShop == null || !currentShop.Stocked)
+                        {
+                            set["stock"] = new BsonArray(newShop.Contents.Select(item => (BsonValue)item.ToBsonDocument(typeof(InventoryItem))));
+                            set["stocked"] = newShop.Stocked;
+                        }
+                    }
                 }
             }
             if (rows.Count == 0) { return RoomReplyWith(RoomReply(AdminResult.NoChange, RoomFrom(live)), behaviorWarnings); }
@@ -156,29 +177,58 @@ namespace MUD.Core.Administration
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed, RoomFrom(live)); }
 
             set["WebUpdatedAt"] = Now();
-            bool saved = PersistRoomFields(live, set, () =>
+            // A changed kind is a new object of the new class (the people and the items move to it) and the whole document is rewritten with it.
+            Room target = kindChanged ? live.ChangedTo(kind) : live;
+            Action applyEdits = () =>
             {
-                live.ShortDescription = checkedRoom.Short;
-                live.LongDescription = checkedRoom.Long;
-                if (checkedRoom.NightDescription != null) { live.NightDescription = checkedRoom.NightDescription.Length == 0 ? null : checkedRoom.NightDescription; }
-                if (checkedRoom.SunsetMessage != null) { live.SunsetMessage = checkedRoom.SunsetMessage.Length == 0 ? null : checkedRoom.SunsetMessage; }
-                if (checkedRoom.SunriseMessage != null) { live.SunriseMessage = checkedRoom.SunriseMessage.Length == 0 ? null : checkedRoom.SunriseMessage; }
-                if (checkedRoom.Light.HasValue) { live.Light = checkedRoom.Light.Value; }
-                if (request.HasOutside) { live.Outside = request.Outside; }
-                live.Area = checkedRoom.Area;
-                live.X = x;
-                live.Y = y;
-                live.Z = z;
-                live.Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList();
-                live.RebuildExitCommands();
-                if (featuresChanged) { ApplyFeatures(live, newFeatures); }
-                if (behaviorsChanged) { ApplyBehaviors(live, newBehaviors); }
-                if (shopChanged) { live.Shop = newShop; }
-            });
+                target.ShortDescription = checkedRoom.Short;
+                target.LongDescription = checkedRoom.Long;
+                if (checkedRoom.NightDescription != null) { target.NightDescription = checkedRoom.NightDescription.Length == 0 ? null : checkedRoom.NightDescription; }
+                if (checkedRoom.SunsetMessage != null) { target.SunsetMessage = checkedRoom.SunsetMessage.Length == 0 ? null : checkedRoom.SunsetMessage; }
+                if (checkedRoom.SunriseMessage != null) { target.SunriseMessage = checkedRoom.SunriseMessage.Length == 0 ? null : checkedRoom.SunriseMessage; }
+                if (checkedRoom.Light.HasValue) { target.Light = checkedRoom.Light.Value; }
+                if (request.HasOutside) { target.Outside = request.Outside; }
+                target.Area = checkedRoom.Area;
+                target.X = x;
+                target.Y = y;
+                target.Z = z;
+                target.Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList();
+                target.RebuildExitCommands();
+                if (featuresChanged) { ApplyFeatures(target, newFeatures); }
+                if (behaviorsChanged) { ApplyBehaviors(target, newBehaviors); }
+                if (shopChanged && newShop != null) { ((ShopRoom)target).TakeDefinition(newShop); }
+            };
+            bool saved;
+            if (kindChanged)
+            {
+                applyEdits();
+                ISnapshotRepository snapshots = _rooms as ISnapshotRepository;
+                if (snapshots != null) { snapshots.Evict(key); }
+                saved = _rooms.Update(target);
+                if (saved) { live.PassPeopleTo(target); }
+            }
+            else { saved = PersistRoomFields(live, set, applyEdits); }
             Finish(entries, saved);
             if (!saved) { return RoomReply(AdminResult.Failed, RoomFrom(live)); }
-            live.TellRoom(RoomUpdatedMessage);
-            return RoomReplyWith(RoomReply(AdminResult.Ok, RoomFrom(live)), behaviorWarnings);
+            target.TellRoom(RoomUpdatedMessage);
+            return RoomReplyWith(RoomReply(AdminResult.Ok, RoomFrom(target)), behaviorWarnings);
+        }
+
+        // The kind word the request asks for: the one it names; for a caller that predates `kind`, shop_set with a shop makes a shop and without one a plain room;
+        // else the room's own. A word that is no kind, and a shop sent for a room that is not a shop, add a field error.
+        private static string WantedKind(RoomEditRequest request, string current, List<FieldError> errors)
+        {
+            string kind = request.HasKind ? request.Kind : request.ShopSet ? (request.Shop != null ? ShopRoom.KindName : Room.PlainKindName) : current;
+            if (!Room.Kinds.Contains(kind))
+            {
+                errors.Add(new FieldError { Field = "Kind", Message = "The room type must be one of " + string.Join(", ", Room.Kinds) + "." });
+                return current;
+            }
+            if (request.HasKind && request.ShopSet && request.Shop != null && kind != ShopRoom.KindName)
+            {
+                errors.Add(new FieldError { Field = "Shop", Message = "Only a room of type shop has a shop." });
+            }
+            return kind;
         }
 
         private static RoomEditReply RoomReplyWith(RoomEditReply reply, List<string> warnings)
@@ -213,7 +263,8 @@ namespace MUD.Core.Administration
                 request.HasSunsetMessage ? request.SunsetMessage : null, request.HasSunriseMessage ? request.SunriseMessage : null);
             AdminRoomValidator.CheckLight(checkedRoom, request.HasLight ? request.Light : (int?)null);
             var errors = checkedRoom.Errors.ToList();
-            Shop newShop = request.ShopSet ? CheckShop(request.Shop, errors) : null;
+            string kind = WantedKind(request, Room.PlainKindName, errors);
+            ShopRoom newShop = request.ShopSet && request.Shop != null && kind == ShopRoom.KindName ? CheckShop(request.Shop, errors) : null;
             if (key.IndexOf('.') < 0)
             {
                 // New rooms are always authored: '<area prefix>.<local key>'.
@@ -236,23 +287,21 @@ namespace MUD.Core.Administration
             if (RoomExists(key)) { return RoomReply(AdminResult.AlreadyExists); }
 
             int? x = Optional(request.HasX, request.X), y = Optional(request.HasY, request.Y), z = Optional(request.HasZ, request.Z);
-            var room = new Room(_rooms)
-            {
-                Id = key,
-                ShortDescription = checkedRoom.Short,
-                LongDescription = checkedRoom.Long,
-                NightDescription = string.IsNullOrEmpty(checkedRoom.NightDescription) ? null : checkedRoom.NightDescription,
-                SunsetMessage = string.IsNullOrEmpty(checkedRoom.SunsetMessage) ? null : checkedRoom.SunsetMessage,
-                SunriseMessage = string.IsNullOrEmpty(checkedRoom.SunriseMessage) ? null : checkedRoom.SunriseMessage,
-                Light = checkedRoom.Light ?? Room.DefaultLight,
-                Outside = request.HasOutside && request.Outside,
-                Area = checkedRoom.Area,
-                X = x,
-                Y = y,
-                Z = z,
-                Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList(),
-                Shop = ShopWithStock(newShop, null)
-            };
+            Room room = Room.Create(kind, _rooms);
+            room.Id = key;
+            room.ShortDescription = checkedRoom.Short;
+            room.LongDescription = checkedRoom.Long;
+            room.NightDescription = string.IsNullOrEmpty(checkedRoom.NightDescription) ? null : checkedRoom.NightDescription;
+            room.SunsetMessage = string.IsNullOrEmpty(checkedRoom.SunsetMessage) ? null : checkedRoom.SunsetMessage;
+            room.SunriseMessage = string.IsNullOrEmpty(checkedRoom.SunriseMessage) ? null : checkedRoom.SunriseMessage;
+            room.Light = checkedRoom.Light ?? Room.DefaultLight;
+            room.Outside = request.HasOutside && request.Outside;
+            room.Area = checkedRoom.Area;
+            room.X = x;
+            room.Y = y;
+            room.Z = z;
+            room.Exits = checkedRoom.Exits.Select(e => new Exit { Name = e.Name, DestinationId = e.To }).ToList();
+            if (room is ShopRoom shopRoom) { shopRoom.TakeDefinition(ShopWithStock(newShop ?? new ShopRoom(_rooms), null)); }
             var rows = new List<FieldChange>
             {
                 new FieldChange("ShortDescription", BsonNull.Value, checkedRoom.Short),
@@ -263,7 +312,8 @@ namespace MUD.Core.Administration
                 new FieldChange("Z", BsonNull.Value, ToBson(z)),
                 new FieldChange("Exits", BsonNull.Value, ExitsToBson(checkedRoom.Exits)),
             };
-            if (newShop != null) { rows.Add(new FieldChange("shop", BsonNull.Value, ShopDefinition(newShop))); }
+            if (kind != Room.PlainKindName) { rows.Add(new FieldChange("kind", BsonNull.Value, kind)); }
+            if (room is ShopRoom createdShop) { rows.Add(new FieldChange("shop", BsonNull.Value, ShopDefinition(createdShop))); }
             List<AuditRecord> entries = BuildEntries(actor, "room", key, key, rows);
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed); }
 
@@ -354,30 +404,29 @@ namespace MUD.Core.Administration
             }
             if (!TryAudit(entries)) { return RoomReply(AdminResult.AuditFailed, RoomFrom(old)); }
 
-            var moved = new Room(_rooms)
-            {
-                Id = newKey,
-                ShortDescription = old.ShortDescription,
-                LongDescription = old.LongDescription,
-                NightDescription = old.NightDescription,
-                Light = old.Light,
-                Outside = old.Outside,
-                SunsetMessage = old.SunsetMessage,
-                SunriseMessage = old.SunriseMessage,
-                Plurals = old.Plurals,
-                Adjectives = old.Adjectives,
-                Handles = old.Handles,
-                Components = old.Components,
-                Behaviors = old.Behaviors,
-                Search = old.Search,
-                Area = area,
-                X = old.X,
-                Y = old.Y,
-                Z = old.Z,
-                Items = old.Items,
-                Features = old.Features,
-                Exits = movedExits,
-            };
+            var moved = Room.Create(old.Kind, _rooms);
+            if (old is ShopRoom oldShop) { ((ShopRoom)moved).TakeDefinition(oldShop); }
+            moved.Id = newKey;
+            moved.ShortDescription = old.ShortDescription;
+            moved.LongDescription = old.LongDescription;
+            moved.NightDescription = old.NightDescription;
+            moved.Light = old.Light;
+            moved.Outside = old.Outside;
+            moved.SunsetMessage = old.SunsetMessage;
+            moved.SunriseMessage = old.SunriseMessage;
+            moved.Plurals = old.Plurals;
+            moved.Adjectives = old.Adjectives;
+            moved.Handles = old.Handles;
+            moved.Components = old.Components;
+            moved.Behaviors = old.Behaviors;
+            moved.Search = old.Search;
+            moved.Area = area;
+            moved.X = old.X;
+            moved.Y = old.Y;
+            moved.Z = old.Z;
+            moved.Items = old.Items;
+            moved.Features = old.Features;
+            moved.Exits = movedExits;
             try { _rooms.Insert(moved); }
             catch (DuplicateKeyException)
             {
@@ -794,7 +843,8 @@ namespace MUD.Core.Administration
             {
                 if (entry != null) { detail.Searches.Add(SearchToDetail(entry.EntryId, entry.Target, entry.RefreshMilliseconds, entry.Reward == null ? null : entry.Reward.ShortDescription, entry.Discovery == null ? null : new RoomSearchDiscovery { Id = entry.Discovery.FlagId ?? string.Empty, Found = entry.Discovery.Found ?? string.Empty, Again = entry.Discovery.Again ?? string.Empty })); }
             }
-            if (room.Shop != null) { detail.Shop = ShopToDetail(room.Shop); }
+            detail.Kind = room.Kind;
+            if (room is ShopRoom shop) { detail.Shop = ShopToDetail(shop); }
             if (room.Gen != null)
             {
                 detail.Gen = new RoomGen { Map = room.Gen.Map ?? string.Empty, Terrain = room.Gen.Terrain ?? string.Empty, Seed = room.Gen.Seed ?? string.Empty, LibVersion = room.Gen.LibVersion ?? 0 };
@@ -895,6 +945,7 @@ namespace MUD.Core.Administration
                     LibVersion = Number(gen.AsBsonDocument, "libVersion") ?? 0
                 };
             }
+            detail.Kind = KindOf(document);
             RoomShop shopDetail = ShopToDetail(document);
             if (shopDetail != null) { detail.Shop = shopDetail; }
             return detail;

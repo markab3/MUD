@@ -20,8 +20,7 @@ namespace MUD.Core.Commands
 
         public void DoCommand(Living commandIssuer, object[] commandArgs)
         {
-            Shop shop = commandIssuer.CurrentLocation == null ? null : commandIssuer.CurrentLocation.Shop;
-            if (shop == null) { commandIssuer.ReceiveMessage("There is no shop here."); return; }
+            if (!(commandIssuer.CurrentLocation is ShopRoom shop)) { commandIssuer.ReceiveMessage("There is no shop here."); return; }
             string requested = ((string)commandArgs[0] ?? string.Empty).Trim();
             if (requested.Length == 0) { commandIssuer.ReceiveMessage("Value what? Syntax: value <item>"); return; }
 

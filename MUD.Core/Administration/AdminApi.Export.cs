@@ -103,6 +103,11 @@ namespace MUD.Core.Administration
             {
                 throw new InvalidOperationException("Export is read-only.");
             }
+
+            public void Replace(string id, BsonDocument document)
+            {
+                throw new InvalidOperationException("Export is read-only.");
+            }
         }
     }
 }
