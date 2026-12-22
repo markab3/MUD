@@ -369,7 +369,7 @@ namespace MUD.Core.GameObjects
 
         private static string Named(InventoryItem item)
         {
-            return item.ShortDescription.GetArticle() + " " + item.ShortDescription;
+            return item.NameWithArticle;
         }
 
         private static string HandText(Grip grip)

@@ -26,6 +26,7 @@ namespace MUD.Core.Administration
                 string template = (line.Template ?? string.Empty).Trim();
                 if (line.Count < 1 || line.Count > MaxShopStockCount) { errors.Add(AdminPlayerValidator.Error("Shop", "Each stock count must be a whole number from 1 to " + MaxShopStockCount + ".")); }
                 else if (template.Length == 0 || (_itemTemplates != null && _itemTemplates.Get(template) == null)) { errors.Add(AdminPlayerValidator.Error("Shop", "Each stock line must name an item template that exists.")); }
+                else if (_itemTemplates != null && _itemTemplates.Get(template).Kind == Coins.KindName) { errors.Add(AdminPlayerValidator.Error("Shop", "A shop does not stock coins.")); }
                 else { shop.StartingStock.Add(new ShopStockEntry { Template = template, Count = line.Count }); }
             }
             return shop;

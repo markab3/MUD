@@ -8,7 +8,7 @@ Wording marked **(chosen)** is a rule the card had to choose because the owner g
 ## 1. Gold (the purse)
 
 - A living (player or NPC) has a whole-number purse in one coin unit named **gold**: `Living.Gold`, an `int`, 0 or more (a negative value is stored as 0).
-  Stored with the living as `gold`, omitted from the snapshot when 0. There are no coin items.
+  Stored with the living as `gold`, omitted from the snapshot when 0. Coin items exist (specs/ITEM_KINDS.md section 16: a stack of gold coins, each worth 1 gold) but are not yet the purse: this number is replaced by coins in the purse by the next card.
 - A new player starts with 0 gold **(chosen)**. `score` ends with a line `Gold: <n>`.
 - A player's field-level save writes `gold` even when it is 0 (a `$set` of only the fields that are present would otherwise leave the old amount
   stored after the purse is spent). So a saved player document always has `gold`; the snapshot of a living with 0 does not.
@@ -81,6 +81,7 @@ inside it goes to the shop with its contents **(chosen: no extra rule)**. A purs
   import is refused (and so is an import with no library to check against).
 - `shop` is a definition field (`AreaImporter.DefinitionFields`, an optional one: a file without it clears a stored shop; a room that never had one is
   not given the key). The percents and `startingStock` are written from the file on every import.
+- **No coins in a shop (specs/ITEM_KINDS.md section 16).** A shop does not stock coins: `StockFrom` skips a `coins` template, an import or an admin room edit that names one in `stock` is refused, and `sell` refuses a stack of coins with `The shop does not buy coins.` (a coin is not worth gold to a shop; the purse is card 2).
 - **No duplicate stock on re-import.** The stock list of the file is applied only if the stored shop has not been stocked: the importer reads
   `shop.stocked` of the stored room; when true it keeps the stored `stock` (and `stocked`) exactly and writes only the percents and the starting stock.
   A shop that sold out (`stock` empty, `stocked` true) stays sold out. A file with no `shop` for a stored shop removes the shop and its stock.

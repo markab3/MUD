@@ -61,6 +61,13 @@ namespace MUD.Core.ItemTemplates
             return null;
         }
 
+
+        // The count of a coins template: a whole number, 1 or more. Returns the problem or null.
+        public static string CheckCount(int count)
+        {
+            return count < 1 ? "count must be 1 or more." : null;
+        }
+
         public const string ContainerNeedsCapacity = "a pouch or knapsack needs a capacity above 0 (units of 0.1 oz).";
 
         // The uses of a Food or Wand template: not negative, and uses does not exceed maxUses. Returns the first problem or null.

@@ -1,0 +1,10 @@
+{
+  "itemTemplates": [
+    {
+      "_id": "default.gold_coin", "area": "default", "short": "gold coin",
+      "long": "A small gold coin, worn smooth.",
+      "handles": ["coin"], "adjectives": ["gold"], "plurals": ["coins"],
+      "kind": "coins", "count": 1, "version": 1
+    }
+  ]
+}

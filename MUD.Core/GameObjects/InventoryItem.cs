@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MUD.Core.Formatting;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 using MUD.Core.Behaviors;
@@ -17,7 +18,7 @@ namespace MUD.Core.GameObjects
         public virtual string Kind { get { return PlainKindName; } }
 
         // The words for the kinds in an item template (field "kind"), besides the plain item.
-        public static readonly IReadOnlyList<string> Kinds = new[] { Food.KindName, Wand.KindName, Weapon.KindName, Shield.KindName, Torch.KindName, GameObjects.Armor.KindName, Clothing.KindName, Pouch.KindName, Knapsack.KindName };
+        public static readonly IReadOnlyList<string> Kinds = new[] { Food.KindName, Wand.KindName, Weapon.KindName, Shield.KindName, Torch.KindName, GameObjects.Armor.KindName, Clothing.KindName, Pouch.KindName, Knapsack.KindName, Coins.KindName };
 
         // A new item of the kind, or null for an unknown kind (and for the plain word: a plain item is `new InventoryItem()`).
         public static InventoryItem Create(string kind)
@@ -31,6 +32,7 @@ namespace MUD.Core.GameObjects
             if (kind == Clothing.KindName) { return new Clothing(); }
             if (kind == Pouch.KindName) { return new Pouch(); }
             if (kind == Knapsack.KindName) { return new Knapsack(); }
+            if (kind == Coins.KindName) { return new Coins(); }
             return null;
         }
 
@@ -106,7 +108,22 @@ namespace MUD.Core.GameObjects
         // The weight of this item and of everything inside it, recursively (specs/ITEM_KINDS.md section 3, rules 2 and 3): worked out each time it is
         // asked, never stored. An item that is not an IContainer weighs its own weight. An int: a pack of heavy items exceeds a short.
         [BsonIgnore]
-        public int TotalWeight { get { return Weight + (this is IContainer container ? container.ContentsWeight : 0); } }
+        public virtual int TotalWeight { get { return Weight + (this is IContainer container ? container.ContentsWeight : 0); } }
+
+        // The name with its article, as the carried-items lines and messages say it. A stack of coins has the article in its description already.
+        [BsonIgnore]
+        public virtual string NameWithArticle { get { return ShortDescription.GetArticle() + " " + ShortDescription; } }
+
+        // Moving items between places (a room's floor, a container, a living's carried items). For every item but a stack of coins the whole item
+        // moves; Coins says how a count is split off a stack and how a stack merges (specs/ITEM_KINDS.md, Coins).
+        // The part of this item that moves when the player gave a count: this item.
+        public virtual InventoryItem Portion(int? count) { return this; }
+
+        // Takes the portion out of the place; false when this item is not in it.
+        public virtual bool TakeOut(List<InventoryItem> place, InventoryItem portion) { return place.Remove(this); }
+
+        // Puts this item in the place.
+        public virtual void AddTo(List<InventoryItem> place) { place.Add(this); }
 
         // The description, then (for a container) what is inside it.
         public override string Examine(Living examiner)

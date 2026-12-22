@@ -150,7 +150,7 @@ namespace MUD.Core.Administration
             {
                 BsonDocument before = stored.ToDefinitionDocument();
                 BsonDocument after = entry.ToDefinitionDocument();
-                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "value", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "missLine", "penetration", "scaling", "uses", "maxUses", "capacity" })
+                foreach (string field in new[] { "short", "long", "handles", "adjectives", "plurals", "components", "weight", "value", "hands", "wearable", "slots", "armor", "covers", "woundBands", "kind", "polearm", "damage", "missLine", "penetration", "scaling", "uses", "maxUses", "capacity", "count" })
                 {
                     BsonValue old = before.TryGetValue(field, out BsonValue o) ? o : BsonNull.Value;
                     BsonValue now = after.TryGetValue(field, out BsonValue n) ? n : BsonNull.Value;
@@ -260,6 +260,11 @@ namespace MUD.Core.Administration
                     entry.MissLine = missLine;
                     entry.Penetration = record.Penetration;
                 }
+                if (entry.Prototype is Coins)
+                {
+                    Add(errors, "Count", ItemTemplateRules.CheckCount(record.Count));
+                    entry.Count = record.Count;
+                }
                 if (entry.Prototype is Shield)
                 {
                     int scaling = record.HasScaling ? record.Scaling : ItemProperties.DefaultScaling;
@@ -364,6 +369,7 @@ namespace MUD.Core.Administration
             record.Weight = e.Weight; record.Value = e.Value; record.Hands = e.Hands; record.Wearable = e.Wearable;
             record.Kind = e.Kind ?? string.Empty; record.Polearm = e.Polearm; record.Damage = e.Damage ?? string.Empty;
             record.Uses = e.Uses; record.MaxUses = e.MaxUses; record.Capacity = e.Capacity;
+            record.Count = e.Prototype is Coins ? e.Count : 0;
             record.MissLine = e.MissLine; record.Penetration = e.Penetration; record.Scaling = e.Scaling;
             record.Slots.AddRange(e.Slots ?? new List<string>());
             record.Armor = e.Armor;

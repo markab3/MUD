@@ -330,6 +330,23 @@ public class ItemTemplatePageRenderTests
     }
 
     [Theory]
+    [InlineData("coins", true)]
+    [InlineData("pouch", false)]
+    [InlineData("", false)]
+    public async Task EditPage_ShowsTheCoinsSectionWithACount_OnlyForCoins(string kind, bool coins)
+    {
+        await using var page = await Page<ItemTemplateEdit>.OpenAsync(WithWoundLibrary(Seeded()), Query());
+        page.Presenter.Kind = kind;
+        await page.Invoke("StateHasChanged");
+        var html = await page.Html();
+        Assert.Equal(coins, html.Contains("id=\"it-coins-section\"") && html.Contains("id=\"it-count\" type=\"number\""));
+        if (coins)
+        {
+            Assert.Contains(">Coins</option>", html);
+        }
+    }
+
+    [Theory]
     [InlineData("weapon", true, false)]
     [InlineData("shield", false, true)]
     [InlineData("armor", false, false)]

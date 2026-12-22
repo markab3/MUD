@@ -36,6 +36,11 @@ namespace MUD.Core.Commands
                 commandIssuer.ReceiveMessage(string.Format("You are {0} {1} {2}: {3} it first.", commandIssuer.WornItems.Contains(notCarried) ? "wearing" : "holding", notCarried.ShortDescription.GetArticle(), notCarried.ShortDescription, commandIssuer.WornItems.Contains(notCarried) ? "remove" : "lower"));
             }
             var carried = matched.Where(item => commandIssuer.Inventory.Contains(item)).ToList();
+            if (carried.Any(item => item is Coins))
+            {
+                commandIssuer.ReceiveMessage("The shop does not buy coins.");
+                carried = carried.Where(item => !(item is Coins)).ToList();
+            }
             foreach (InventoryItem worthless in carried.Where(item => shop.PaymentFor(item) <= 0))
             {
                 commandIssuer.ReceiveMessage(string.Format("The shop will not buy {0}: it is worth nothing.", worthless.ShortDescription));

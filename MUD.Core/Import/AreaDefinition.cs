@@ -241,6 +241,10 @@ namespace MUD.Core.Import
 
         public string Damage { get; set; }
 
+        // A coins reward's number of coins (the file key 'count', or copied from a coins template).
+
+        public int Count { get; set; } = 1;
+
         public int Uses { get; set; }
 
         public int MaxUses { get; set; }

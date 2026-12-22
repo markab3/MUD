@@ -36,7 +36,7 @@ namespace MUD.Core.GameObjects
             if (item is IContainer itemContainer && this is InventoryItem self && itemContainer.Holds(self)) { return ContainerAddResult.InsideWhatItHolds; }
             // Compared as a difference so a huge capacity cannot overflow.
             if (item.TotalWeight > Capacity - ContentsWeight) { return ContainerAddResult.TooHeavy; }
-            Contents.Add(item);
+            item.AddTo(Contents);
             return ContainerAddResult.Added;
         }
 

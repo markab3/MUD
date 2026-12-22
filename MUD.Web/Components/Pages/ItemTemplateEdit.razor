@@ -148,6 +148,18 @@ else
             </details>
         }
 
+        @if (p.Choice?.OwnsCoins == true)
+        {
+            <details class="mud-section mud-collapse" id="it-coins-section" open>
+                <summary><h2>Coins</h2></summary>
+                <div class="mud-section-body">
+                    <div class="mud-field"><label for="it-count">Count</label>
+                        <input id="it-count" type="number" inputmode="numeric" min="1" step="1" required value="@p.Count" @oninput="e => p.Count = e.Value?.ToString()" aria-describedby="it-count-hint" />
+                        <span class="mud-hint" id="it-count-hint">(how many coins the stack holds, 1 or more; each coin weighs 1 unit of 0.1 oz)</span></div>
+                </div>
+            </details>
+        }
+
         @if (p.Choice?.OwnsShield == true)
         {
             <details class="mud-section mud-collapse" id="it-shield-section" open="@(p.ScalingValue != ItemTemplateEditPresenter.DefaultScaling || p.KindProblemsShown)">

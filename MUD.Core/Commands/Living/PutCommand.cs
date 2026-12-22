@@ -68,13 +68,24 @@ namespace MUD.Core.Commands
                 return;
             }
 
-            var moved = new List<InventoryItem>();
-            foreach (InventoryItem item in items)
+            // A count typed in front of coins ('put 3 silver in satchel') puts that many from the first stack.
+            int? count = null;
+            if (items[0] is Coins stack && Coins.CountTyped(requested) is int typed)
             {
+                string problem = stack.CountProblem(typed, "put");
+                if (problem != null) { commandIssuer.ReceiveMessage(problem); return; }
+                items = new List<InventoryItem> { stack };
+                count = typed;
+            }
+
+            var moved = new List<InventoryItem>();
+            foreach (InventoryItem carried in items)
+            {
+                InventoryItem item = carried.Portion(count);
                 switch (container.Add(item))
                 {
                     case ContainerAddResult.Added:
-                        commandIssuer.Inventory.Remove(item);
+                        carried.TakeOut(commandIssuer.Inventory, item);
                         moved.Add(item);
                         break;
                     case ContainerAddResult.InsideItself:

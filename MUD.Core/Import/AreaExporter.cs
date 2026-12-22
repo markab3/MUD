@@ -314,6 +314,10 @@ namespace MUD.Core.Import
             if (kindWord != null)
             {
                 item.Kind = kindWord;
+                if (kindWord == MUD.Core.GameObjects.Coins.KindName)
+                {
+                    item.Count = doc.TryGetValue("count", out var coinCount) && coinCount.IsNumeric ? coinCount.ToInt32() : 1;
+                }
                 if (kindWord == MUD.Core.GameObjects.Weapon.KindName) { item.Polearm = doc.TryGetValue("polearm", out var polearm) && polearm.IsBoolean && polearm.AsBoolean ? true : (bool?)null; item.Damage = Str(doc, "damage"); }
             }
             // Provenance of a reward copied from an item template; the copy itself is exported inline (components and behaviors of a
@@ -600,6 +604,10 @@ namespace MUD.Core.Import
             WriteList(sb, indent, "plurals", item.Plurals);
             // The kind and a weapon's skills (specs/ITEM_KINDS.md), when there are any.
             if (!string.IsNullOrEmpty(item.Kind)) { sb.Append(indent).Append("kind: ").Append(item.Kind).Append('\n'); }
+            if (item.Kind == MUD.Core.GameObjects.Coins.KindName)
+            {
+                sb.Append(indent).Append("count: ").Append(Num(item.Count)).Append('\n');
+            }
             if (item.Polearm == true) { sb.Append(indent).Append("polearm: true\n"); }
             if (!string.IsNullOrEmpty(item.Damage)) { sb.Append(indent).Append("damage: ").Append(item.Damage).Append('\n'); }
             if (item.MissLine.HasValue && item.MissLine.Value != MUD.Core.GameObjects.ItemProperties.DefaultMissLine) { sb.Append(indent).Append("missLine: ").Append(Num(item.MissLine.Value)).Append('\n'); }

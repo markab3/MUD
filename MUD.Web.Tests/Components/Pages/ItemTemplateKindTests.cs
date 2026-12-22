@@ -37,8 +37,8 @@ public class ItemTemplateKindTests
     [Fact]
     public void TheChoices_AreThePlainItemAndTheNineKinds_InOrder()
     {
-        Assert.Equal(new[] { "", "food", "wand", "weapon", "shield", "torch", "armor", "clothing", "pouch", "knapsack" }, ItemKindChoice.All.Select(k => k.Value));
-        Assert.Equal(new[] { "Plain item", "Food", "Wand", "Weapon", "Shield", "Torch", "Armor", "Clothing", "Pouch", "Knapsack" }, ItemKindChoice.All.Select(k => k.Label));
+        Assert.Equal(new[] { "", "food", "wand", "weapon", "shield", "torch", "armor", "clothing", "pouch", "knapsack", "coins" }, ItemKindChoice.All.Select(k => k.Value));
+        Assert.Equal(new[] { "Plain item", "Food", "Wand", "Weapon", "Shield", "Torch", "Armor", "Clothing", "Pouch", "Knapsack", "Coins" }, ItemKindChoice.All.Select(k => k.Label));
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public class ItemTemplateKindTests
         var p = await NewForm(core);
         p.Kind = "potion";
         Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
-        Assert.Equal("Kind: choose one of plain item, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack.", Assert.Single(p.Problems));
+        Assert.Equal("Kind: choose one of plain item, food, wand, weapon, shield, torch, armor, clothing, pouch, knapsack, coins.", Assert.Single(p.Problems));
         Assert.True(p.KindProblemsShown);
         Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
     }
@@ -264,6 +264,43 @@ public class ItemTemplateKindTests
         await rock.LoadAsync();
         rock.Kind = "shield";
         Assert.Null(rock.KindChangeNote);
+    }
+
+    [Fact]
+    public async Task ACoinsTemplate_SendsItsCount_AndOtherKindsSendNone()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "coins"; p.Count = "12";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal(("coins", 12), (sent.Kind, sent.Count));
+    }
+
+    [Fact]
+    public async Task ACoinsTemplate_WithABadCount_IsReportedAndNothingIsSent()
+    {
+        var core = Core();
+        var p = await NewForm(core);
+        p.Kind = "coins"; p.Count = "0";
+        Assert.Equal(ItemTemplateEditOutcome.Invalid, await p.SaveAsync());
+        Assert.Equal("Count: must be a whole number, 1 or more.", Assert.Single(p.Problems));
+        Assert.Empty(core.ItemTemplate.ItemTemplateSaves);
+        p.Kind = "pouch"; p.Capacity = "100";
+        Assert.Equal(ItemTemplateEditOutcome.Ok, await p.SaveAsync());
+        var sent = Assert.Single(core.ItemTemplate.ItemTemplateSaves);
+        Assert.Equal(0, sent.Count);
+    }
+
+    [Fact]
+    public async Task ALoadedCoinsTemplate_ShowsItsCount()
+    {
+        var core = Core().AddItemTemplate("t.pile", "a pile");
+        var pile = core.ItemTemplate.ItemTemplates["t.pile"];
+        pile.Kind = "coins"; pile.Count = 40;
+        var p = Make(core, "t.pile");
+        await p.LoadAsync();
+        Assert.Equal("40", p.Count);
     }
 
     [Fact]

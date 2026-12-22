@@ -403,7 +403,12 @@ namespace MUD.Core.Import
                 {
                     var where = string.Format("Room '{0}', shop stock '{1}'", room.FullKey, entry.Template);
                     if (_templates == null) { errors.Add(where + ": the item template library is not available to check it."); continue; }
-                    try { if (_templates.Get(entry.Template) == null) { errors.Add(where + ": the item template does not exist."); } }
+                    try
+                    {
+                        var stocked = _templates.Get(entry.Template);
+                        if (stocked == null) { errors.Add(where + ": the item template does not exist."); }
+                        else if (stocked.Kind == MUD.Core.GameObjects.Coins.KindName) { errors.Add(where + ": a shop does not stock coins."); }
+                    }
                     catch (Exception ex) when (!(ex is OutOfMemoryException)) { errors.Add(string.Format("{0}: the item template could not be read ({1}).", where, ex.GetType().Name)); }
                 }
             }
@@ -440,6 +445,7 @@ namespace MUD.Core.Import
                     reward.Uses = template.Uses;
                     reward.MaxUses = template.MaxUses;
                     reward.Capacity = template.Capacity;
+                    reward.Count = template.Count;
                     if (template.Kind != MUD.Core.GameObjects.Weapon.KindName && (reward.MissLine != null || reward.Penetration != null)) { errors.Add(string.Format("{0}: missLine and penetration are only for a weapon, and template '{1}' is not one.", where, reward.TemplateRef)); continue; }
                     if (template.Kind != MUD.Core.GameObjects.Shield.KindName && reward.Scaling != null) { errors.Add(string.Format("{0}: scaling is only for a shield, and template '{1}' is not one.", where, reward.TemplateRef)); continue; }
                     // The template's item properties, with the keys the file gave on top.
@@ -655,6 +661,11 @@ namespace MUD.Core.Import
             item.TemplateId = def.Reward.TemplateId;
             item.TemplateVersion = def.Reward.TemplateVersion;
             item.Properties = item.Owned(def.Reward.PropertiesOver(null));
+            // The descriptions of a stack of coins are made from its count.
+            if (item is Coins coins)
+            {
+                coins.Count = def.Reward.Count;
+            }
             return item;
         }
 

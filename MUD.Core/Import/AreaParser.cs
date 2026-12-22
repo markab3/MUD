@@ -450,6 +450,14 @@ namespace MUD.Core.Import
                     if (weaponProblem != null) { _errors.Add(rctx + ": " + weaponProblem); }
                 }
                 else if (reward.Polearm != null || reward.Damage != null) { _errors.Add(rctx + ": polearm and damage are only for a weapon."); }
+                var typedCount = Int(rewardMap, "count", rctx);
+                if (reward.Kind == MUD.Core.GameObjects.Coins.KindName)
+                {
+                    reward.Count = typedCount ?? 1;
+                    var countProblem = MUD.Core.ItemTemplates.ItemTemplateRules.CheckCount(reward.Count);
+                    if (countProblem != null) { _errors.Add(rctx + ": " + countProblem); }
+                }
+                else if (typedCount != null) { _errors.Add(rctx + ": count is only for coins."); }
                 if (reward.Kind != MUD.Core.GameObjects.Weapon.KindName && (reward.MissLine != null || reward.Penetration != null)) { _errors.Add(rctx + ": missLine and penetration are only for a weapon."); }
                 if (reward.Kind != MUD.Core.GameObjects.Shield.KindName && reward.Scaling != null) { _errors.Add(rctx + ": scaling is only for a shield."); }
                 var problem = reward.PropertiesOver(null).Check();
@@ -596,12 +604,12 @@ namespace MUD.Core.Import
                 if (rewardMap != null)
                 {
                     var rctx = sctx + ".reward";
-                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "value", "hands", "wearable", "slots", "kind", "polearm", "damage", "missLine", "penetration", "scaling" }, rctx);
+                    CheckKeys(rewardMap, new[] { "short", "long", "handles", "adjectives", "plurals", "template", "weight", "value", "hands", "wearable", "slots", "kind", "polearm", "damage", "missLine", "penetration", "scaling", "count" }, rctx);
                     if (Get(rewardMap, "template") != null)
                     {
                         // A reference to an item template (specs/ROOM_FILES.md): the importer copies the template's fields. Only short and
                         // long may accompany it, as overrides.
-                        foreach (var inline in new[] { "handles", "adjectives", "plurals", "kind", "polearm", "damage" })
+                        foreach (var inline in new[] { "handles", "adjectives", "plurals", "kind", "polearm", "damage", "count" })
                         {
                             if (Get(rewardMap, inline) != null) { _errors.Add(rctx + ": '" + inline + "' cannot be given with 'template' (only 'short' and 'long' override the template; the kind comes from the template)."); }
                         }

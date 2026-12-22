@@ -81,7 +81,8 @@ namespace MUD.Core.GameObjects
             foreach (ShopStockEntry entry in StartingStock)
             {
                 ItemTemplate template = find(entry.Template);
-                if (template == null) { continue; }
+                // A template that does not exist is skipped, and a shop does not stock coins.
+                if (template == null || template.Kind == Coins.KindName) { continue; }
                 for (int i = 0; i < entry.Count; i++) { Contents.Add(template.ToItem()); }
             }
             Stocked = true;

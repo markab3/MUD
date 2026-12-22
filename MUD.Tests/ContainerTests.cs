@@ -675,7 +675,7 @@ namespace MUD.Tests
             Assert.Equal(kind, InventoryItem.KindOfClass(expected.Name));
             Assert.Null(ItemTemplateRules.CheckKind(kind));
             Assert.Null(InventoryItem.Create("holdable"));
-            Assert.Equal(new[] { "food", "wand", "weapon", "shield", "torch", "armor", "clothing", "pouch", "knapsack" }, InventoryItem.Kinds);
+            Assert.Equal(new[] { "food", "wand", "weapon", "shield", "torch", "armor", "clothing", "pouch", "knapsack", "coins" }, InventoryItem.Kinds);
         }
 
         [Fact]

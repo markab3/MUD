@@ -21,6 +21,7 @@
     <EmbeddedResource Include="ItemTemplates\weapon-templates.json" />
     <EmbeddedResource Include="ItemTemplates\armor-templates.json" />
     <EmbeddedResource Include="ItemTemplates\general-templates.json" />
+    <EmbeddedResource Include="ItemTemplates\coin-templates.json" />
   </ItemGroup>
 
 </Project>
