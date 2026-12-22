@@ -236,11 +236,12 @@ rooms:
         public void SampleAreaRoundTripsThroughTheExporter()
         {
             var store = Seeded();
-            var importer = new AreaImporter(store);
+            var npcs = new FakeNpcTemplateRepository();
+            var importer = new AreaImporter(store, null, null, npcs);
             var sample = File.ReadAllText(SampleAreaPath());
             Assert.True(importer.Import(sample).Success);
 
-            var exported = new AreaExporter(store).ExportArea("default");
+            var exported = new AreaExporter(store, null, npcs).ExportArea("default");
             Assert.True(exported.Success, string.Join("; ", exported.Errors));
             Assert.Equal(4, importer.Import(exported.Yaml).Count(ImportAction.Unchanged));
         }

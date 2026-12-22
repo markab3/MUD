@@ -411,6 +411,8 @@ namespace MUD.Core.Import
             {
                 sb.Append(body).Append("  - name: ").Append(Quote(weapon.Name)).Append('\n');
                 sb.Append(body).Append("    damage: ").Append(Scalar(weapon.Damage)).Append('\n');
+                if (weapon.MissLine != MUD.Core.GameObjects.ItemProperties.DefaultMissLine) { sb.Append(body).Append("    missLine: ").Append(Num(weapon.MissLine)).Append('\n'); }
+                if (weapon.Penetration != 0) { sb.Append(body).Append("    penetration: ").Append(Num(weapon.Penetration)).Append('\n'); }
                 if (weapon.WoundBands.Count == 0) { sb.Append(body).Append("    woundBands: []\n"); continue; }
                 sb.Append(body).Append("    woundBands:\n");
                 foreach (var band in weapon.WoundBands)
