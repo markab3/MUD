@@ -15,7 +15,7 @@ only after a fix for its findings has merged on hermes.
 | Containers | put, get ... from, pouch/knapsack weight (ITEM_KINDS) | **covered**: 2026-12-21, PR in card t_b2ff6543; no findings; CON-20 (NPC death drops contents) and CON-21 (e2e harness) not executed; [containers.md](containers.md) |
 | Wear and wield | wear, wield, remove, lower (LIVING_STATS Equipment, ITEM_KINDS) | **covered**: 2026-12-22, PR in card t_d561d9ab; no findings; WW-21 (e2e harness, no case for it) not executed; [wear-and-wield.md](wear-and-wield.md) |
 | Eat, food and wands | eat, zap/use (wand verb), read (ITEM_TEMPLATES Usable items, ITEM_KINDS, SPELLS section 6) | **covered**: 2026-12-22, PR in card t_ea7ee880; no findings; EW-20 (e2e harness, no case for it) not executed; [eat-wand-and-read.md](eat-wand-and-read.md) |
-| Fighting | attack, yield, stop, innate weapons, death (COMBAT) | not covered |
+| Fighting | attack, yield, stop, innate weapons, death (COMBAT) | **covered**: 2026-12-23, PR in card t_3948e861; no findings; FT-30 to FT-33 (dual wielding, offence by skill, NPC template innate weapons, wound command) not executed, FT-34 (e2e harness, no case for it) blocked by environment: Playwright wants chromium build 1259, only 1228 is installed; [fighting.md](fighting.md) |
 | Wounds and conditions | wound, condition, status, healing (WOUNDS, LIVING_STATS) | not covered |
 | Stances | stance command, NPC starting stance (COMBAT, NPC_TEMPLATES) | **findings open**: 2026-12-22, PR in card t_6883641f; ST-F1 (no fix card, waits for the owner); ST-15 (e2e harness, no case for it) not executed; [stances.md](stances.md) |
 | Spells and casting | cast, spells, components, books, teaching (SPELLS) | not covered |
