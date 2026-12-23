@@ -21,7 +21,7 @@ only after a fix for its findings has merged on hermes.
 | Spells and casting | cast, spells, components, books, teaching (SPELLS) | not covered |
 | Skills and mastery | skills, skill modifiers, mastery, knowledge (SKILLS) | not covered |
 | Stealth | hide, search, reveal (STEALTH; search component of ROOM_FILES) | **covered**: 2026-12-22, PR in card t_0aa9d1fe; no findings; SL-30 (`hide` through the module host) not executed, SL-31 (e2e harness) blocked by environment: Playwright wants chromium build 1259, only 1228 is installed; [stealth.md](stealth.md) |
-| Day, night and light | world clock, sunrise/sunset messages, night descriptions (WORLD_CLOCK, ROOM_LIGHT); only `time` is covered, by Communication | not covered |
+| Day, night and light | world clock, sunrise/sunset messages, night descriptions, light at night, `time` (WORLD_CLOCK, ROOM_LIGHT) | **covered**: 2026-12-23, PR in card t_947b27c2; no findings; DN-30 to DN-32 (area file keys, admin API and edit page fields, real heartbeat timer) not executed, DN-33 (e2e harness, no case for it) blocked by environment: Playwright wants chromium build 1259, only 1228 is installed; [day-night-and-light.md](day-night-and-light.md) |
 | Account and session | login, quit, save, score, chpwd, term, help, commands (SESSION_API, API) | not covered |
 | Creator building | create, edit, build, clone, cd, ls, rm, dest, trans, tweak, proto, terraform, genmap, regen (ROOM_FILES, WEB_EDITING) | not covered |
 | Area import and export | import, export, area YAML round trip (ROOM_FILES) | not covered |
