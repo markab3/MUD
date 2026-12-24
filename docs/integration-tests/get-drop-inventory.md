@@ -71,5 +71,15 @@ COM-F1 that other `StripKeyword` commands are affected. Fixed with the casekeywo
 
 ## Not executed
 - `scripts/e2e/run.sh`: not executed. Get, drop and inventory have no website surface and the harness needs a throwaway Mongo, node and the playwright package; not attempted in this pass.
-- Persistence (write-through `Player.Save` / `Room.SaveState` against Mongo): not executed, no Mongo in the sandbox; the in-memory fakes do not verify what is written.
+- Persistence (write-through `Player.Save` / `Room.SaveState` against Mongo): executed in card t_29c1df3a, see the last section. The in-memory fakes in this pass still do not verify what is written.
 - Real Telnet input path: covered by existing `InputSanitiseTests`, not repeated.
+
+## Real database and wire (card t_29c1df3a)
+
+`GDI_CON_Persistence_GetDropAndPutAreWrittenThroughAndSurviveARestart` in `MUD.Tests/RealMongo/RealMongoTests.cs` against a real core and a throwaway mongod (see [README.md](README.md)).
+
+| Id | Purpose | Steps | Expected | Observed | Status |
+|---|---|---|---|---|---|
+| GDI-P1 | `clone item` writes the player through, no `save` typed | creator clones a pouch, a stiletto and a hunting knife | the stored player's `Inventory` holds them | as expected | **passed** |
+| GDI-P2 | `drop` writes the room (`Room.SaveState`) and the player | `drop knife` | the stored room has the knife in `Items`; the stored player no longer has it | as expected | **passed** |
+| GDI-P3 | `get` empties the room again; the state survives a restart | `get knife`, `drop knife`, `save`, restart the core on the same database, log in, `look`, `inventory` | the room list shows the knife after the restart; the pouch is carried | as expected | **passed** |

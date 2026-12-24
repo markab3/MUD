@@ -7,7 +7,7 @@ repositories, no Mongo, no network): Ann and Bob in the hall, Cy in the cellar, 
 `WearCommand`, `WieldCommand`, `EatCommand`. `MUD.Tests/ContainerTests.cs` already unit tests the same rules; this pass adds the multi player, multi
 command flows and the player visible sentences.
 
-Not in this pass: the stored shape and the Mongo round trip (ContainerTests has golden documents; no Mongo here), a dead NPC dropping a pouch with its
+Not in this pass: the stored shape and the Mongo round trip (executed later in card t_29c1df3a, see the table at the end), a dead NPC dropping a pouch with its
 contents (spec rule 12; `NPC.Die` is protected and needs a fight: **not executed**), the website item template page for the pouch and knapsack kinds
 (website pass), the end-to-end harness `scripts/e2e/run.sh` (**not executed**: this machine has no `mongosh` and no `playwright` npm package; the
 harness covers website circuits and has no container case anyway).
@@ -46,3 +46,14 @@ from a production change. No production behavior contradicted the spec.
 | CON-21 | harness `scripts/e2e/run.sh` | run the end-to-end harness | n/a | no `mongosh` and no `playwright` here | **not executed** (blocked by environment) |
 
 Not exercised: spec rule 7 says an item of weight 0 may be put into a capacity 0 container (CON-18 uses weight 1).
+
+## Real database and wire (card t_29c1df3a)
+
+`MUD.Tests/RealMongo/RealMongoTests.cs`, `GDI_CON_Persistence_GetDropAndPutAreWrittenThroughAndSurviveARestart`, against a real core and a throwaway mongod (see [README.md](README.md)).
+
+| Id | Purpose | Steps | Expected | Observed | Status |
+|---|---|---|---|---|---|
+| CON-P1 | `put` writes the player through; stored shape of a pouch | pouch (made through the admin API, kind pouch, capacity 8000) and stiletto carried; `put stiletto in pouch`; read the player | `Inventory` has one item, the pouch (`_t` ending in `Pouch`, `capacity`), whose `contents` list holds the stiletto | as expected | **passed** |
+| CON-P2 | contents survive a restart | `save`, restart the core, log in, `inventory`, `get stiletto from pouch` | the pouch is carried and gives up the stiletto | as expected | **passed** |
+| CON-20 | dead NPC drops a pouch with its contents | unchanged | pouch on the floor with its contents | still needs a fight; not attempted | **not executed** |
+| CON-21 | harness `scripts/e2e/run.sh` | the harness has no container step | n/a | not run | **not executed** (no case) |

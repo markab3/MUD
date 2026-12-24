@@ -72,3 +72,11 @@ removed to confirm that it fails). Whole `MUD.Tests`: 3436 passed, 0 failed, 2 s
 
 Not exercised: skills of an NPC shown through a typed command (an NPC takes no typed input; covered at unit level by `SkillsCommandTests`); the dead mark
 in the `skills` header; the telnet front end; mastery of spells in `commands` (a spell key is not a command word).
+
+## Real database and wire (card t_29c1df3a)
+
+Same test as in stances.md, `STF1_SKF1_StanceAndExpiredModifier_AreRemovedFromTheStoredPlayer`.
+
+| Id | Purpose | Steps | Expected | Observed | Status |
+|---|---|---|---|---|---|
+| SK-F1 / SK-08 (real) | an expired modifier is removed from the stored player | stored player with `skills.dodging` 100 and a `Nebulosity` modifier of +100 with 2 beats; log in; `save` (the modifier is stored); wait for the REAL world heartbeat to run it out (`skills` back to the base level); `save`; read; restart | the second stored document has no `modifiers` field and still `skills.dodging` 100; after the restart `skills` shows no bonus | as expected (the whole test took 12 s, so the beat is short) | **passed** |

@@ -113,3 +113,7 @@ admin player editor: add a skill and set its level; NPC template editor: create;
 - The run was done once to completion on this host (Chromium build chosen by the Playwright package under `~/.npm/_npx`); not repeated on another machine.
 - `E2E_KEEP`, `E2E_SKIP_BUILD` and `E2E_SKIP_GEN` were not exercised in the final run.
 - The step list is the driver's own: the driver's pass/fail is the evidence, not a second review of each screenshot (the map view screenshot was looked at).
+
+## Phase `npcs` (card t_29c1df3a, NT-20)
+
+`E2E_PHASES=npcs E2E_SKIP_GEN=1 bash scripts/e2e/run.sh`. Five steps per viewport on `/creator/npcs` and `/creator/npcs/edit`: sign in, the list shows the three imported default templates, create a template (read back from Mongo with the mongo shell: version 1, maxHealth 321, stance parry), edit it (version 2 in Mongo and on the page after a reload), a 150 character short is refused and the stored version stays 2. Result of the run: 10 steps, 10 passed (desktop and phone360). `run.sh` now exports `E2E_MONGO_PORT` and `E2E_DBNAME` for this phase.
