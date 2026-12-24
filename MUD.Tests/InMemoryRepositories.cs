@@ -25,6 +25,12 @@ namespace MUD.Tests
             foreach (var e in set) { Stored[id][e.Name] = e.Value.DeepClone(); }
             return true;
         }
+        public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset)
+        {
+            if (!UpdateFields(id, set)) { return false; }
+            foreach (string name in unset ?? new string[0]) { Stored[id].Remove(name); }
+            return true;
+        }
         public void Insert(Room model) { Stored[model.Id] = model.ToBsonDocument(); Cache[model.Id] = model; }
         public bool Update(Room model) { Stored[model.Id] = model.ToBsonDocument(); Cache[model.Id] = model; return true; }
         public bool Delete(Room model) { return Stored.Remove(model.Id); }
@@ -85,7 +91,7 @@ namespace MUD.Tests
         public string CollectionName { get { return "room"; } }
         public IPersistSink Sink { get; set; }
         public bool ReplaceDocument(string id, BsonDocument document) { Stored[id] = document; return true; }
-        public bool SetFields(string id, BsonDocument set) { return UpdateFields(id, set); }
+        public bool SetFields(string id, BsonDocument set, IEnumerable<string> unset) { return UpdateFields(id, set, unset); }
         public void Evict(string id) { Evicted.Add(id); Cache.Remove(id); }
         public List<string> CachedIds() { return Cache.Keys.ToList(); }
     }
@@ -111,6 +117,12 @@ namespace MUD.Tests
             if (!Stored.ContainsKey(id)) { return false; }
             FieldWrites.Add(set.DeepClone().AsBsonDocument);
             foreach (var e in set) { Stored[id][e.Name] = e.Value.DeepClone(); }
+            return true;
+        }
+        public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset)
+        {
+            if (!UpdateFields(id, set)) { return false; }
+            foreach (string name in unset ?? new string[0]) { Stored[id].Remove(name); }
             return true;
         }
         public BsonDocument GetRawDocument(string id) { return Stored.ContainsKey(id) ? Stored[id].DeepClone().AsBsonDocument : null; }
@@ -148,7 +160,7 @@ namespace MUD.Tests
         public string CollectionName { get { return "player"; } }
         public IPersistSink Sink { get; set; }
         public bool ReplaceDocument(string id, BsonDocument document) { Stored[id] = document; return true; }
-        public bool SetFields(string id, BsonDocument set) { return UpdateFields(id, set); }
+        public bool SetFields(string id, BsonDocument set, IEnumerable<string> unset) { return UpdateFields(id, set, unset); }
         public void Evict(string id) { Live.RemoveAll(p => p.Id == id); }
         public List<string> CachedIds() { return Live.Select(p => p.Id).ToList(); }
     }

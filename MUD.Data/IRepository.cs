@@ -22,6 +22,9 @@ namespace MUD.Data
         // Returns false if the document does not exist or the write was not acknowledged.
         bool UpdateFields(string id, MongoDB.Bson.BsonDocument set);
 
+        // The same, and $unset the named fields in the same write (a field the live entity no longer has).
+        bool UpdateFields(string id, MongoDB.Bson.BsonDocument set, IEnumerable<string> unset);
+
         // Raw stored document (bypasses the cache), or null.
         MongoDB.Bson.BsonDocument GetRawDocument(string id);
 

@@ -31,6 +31,13 @@ namespace MUD.Tests
             return true;
         }
 
+        public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset)
+        {
+            if (!UpdateFields(id, set)) { return false; }
+            foreach (string name in unset ?? new string[0]) { Docs[id].Remove(name); }
+            return true;
+        }
+
         public bool Delete(T model) { return Docs.Remove(model.Id); }
         public T Get(string id) { return null; }
         public IEnumerable<T> GetAll() { return new T[0]; }

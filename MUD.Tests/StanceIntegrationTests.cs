@@ -204,9 +204,9 @@ namespace MUD.Tests
             Assert.Equal("block", loaded.Stance.Name);
         }
 
-        // ST-06b: finding ST-F1. A save is a field-level $set of the fields present in the snapshot (Player.SavedFields, Repository.UpdateFields); a dodge
-        // stance is omitted from the snapshot, so a stored "block" or "parry" is never removed: the stance comes back after the next login.
-        [Fact(Skip = "Finding ST-F1: going back to dodge does not clear the stored stance (field-level $set never unsets the omitted field); see docs/integration-tests/stances.md")]
+        // ST-06b: finding ST-F1 (fixed). A dodge stance is omitted from the snapshot; the save $unsets the stored "stance" together with the
+        // field-level $set (Player.SavedFields, Player.AbsentFields), so a stored "block" or "parry" does not come back after the next login.
+        [Fact]
         public void Stance_GoingBackToDodge_ReplacesTheStoredStance_ThroughTheFieldLevelSave()
         {
             var s = NewScene();

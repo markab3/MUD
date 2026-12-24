@@ -345,7 +345,7 @@ namespace MUD.Tests
             s.Shop.SellPercent = 50;
             Type(s.Ann, "buy sword");
             Assert.Equal(0, s.Ann.Purse.Total);
-            Assert.Empty(s.Ann.Repo.Docs["p.ann"]["purse"].AsBsonArray);   // the field-level save writes the empty list that the snapshot leaves out
+            Assert.False(s.Ann.Repo.Docs["p.ann"].Contains("purse"));   // the save removes the purse the snapshot leaves out (it used to write an empty list)
         }
 
         // ---------------------------------------------------------------- area files

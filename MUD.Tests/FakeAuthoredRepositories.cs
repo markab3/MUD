@@ -36,6 +36,7 @@ namespace MUD.Tests
         public bool Update(T model) { Check(true); Items[model.Id] = model; return true; }
         public bool Delete(T model) { return Delete(model.Id); }
         public bool UpdateFields(string id, BsonDocument set) { throw new NotSupportedException(); }
+        public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset) { throw new NotSupportedException(); }
         public BsonDocument GetRawDocument(string id) { var item = Get(id); return item == null ? null : item.ToBsonDocument(typeof(T)); }
         public List<string> GetIdsByField(string fieldName, string value) { throw new NotSupportedException(); }
         public void UpsertFields(string id, BsonDocument set, BsonDocument setOnInsert) { throw new NotSupportedException(); }

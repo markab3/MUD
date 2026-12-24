@@ -123,11 +123,25 @@ namespace MUD.Data
 
         public bool UpdateFields(string id, MongoDB.Bson.BsonDocument set)
         {
-            if (string.IsNullOrWhiteSpace(id) || set == null || set.ElementCount == 0) { return false; }
+            return UpdateFields(id, set, null);
+        }
+
+        public bool UpdateFields(string id, MongoDB.Bson.BsonDocument set, IEnumerable<string> unset)
+        {
+            if (string.IsNullOrWhiteSpace(id) || set == null) { return false; }
+            var unsetNames = unset == null ? new List<string>() : unset.ToList();
+            if (set.ElementCount == 0 && unsetNames.Count == 0) { return false; }
 
             lock (_sync)
             {
-                var update = new MongoDB.Bson.BsonDocument("$set", set);
+                var update = new MongoDB.Bson.BsonDocument();
+                if (set.ElementCount > 0) { update["$set"] = set; }
+                if (unsetNames.Count > 0)
+                {
+                    var unsetDocument = new MongoDB.Bson.BsonDocument();
+                    foreach (string name in unsetNames) { unsetDocument[name] = 1; }
+                    update["$unset"] = unsetDocument;
+                }
                 var result = RawCollection.UpdateOne(new MongoDB.Bson.BsonDocument("_id", id), new BsonDocumentUpdateDefinition<MongoDB.Bson.BsonDocument>(update));
                 return result != null && result.IsAcknowledged && result.MatchedCount == 1;
             }
@@ -162,9 +176,9 @@ namespace MUD.Data
             }
         }
 
-        public bool SetFields(string id, MongoDB.Bson.BsonDocument set)
+        public bool SetFields(string id, MongoDB.Bson.BsonDocument set, IEnumerable<string> unset)
         {
-            return UpdateFields(id, set);
+            return UpdateFields(id, set, unset);
         }
 
         public List<string> CachedIds()

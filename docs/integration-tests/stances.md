@@ -22,8 +22,10 @@ gash), against a parry of 70 net 20 (below the miss line 25: a miss), against a 
 are given a roll of 0 so that they miss.
 Run: `dotnet test MUD.Tests --filter StanceIntegrationTests`.
 
-Result of the run on 2026-12-22 (hermes at 305bdb0 plus this branch): **20 passed, 0 failed, 1 skipped** (the skipped case is ST-06b, finding ST-F1, run
-once with the skip removed to confirm that it fails: `the stored stance is still block`). Whole `MUD.Tests`: 3302 passed, 0 failed, 1 skipped.
+Result of the run on 2026-12-22 (hermes at 305bdb0 plus this branch): **20 passed, 0 failed, 1 skipped** (the skipped case was ST-06b, finding ST-F1, run
+once with the skip removed to confirm that it failed: `the stored stance is still block`). Whole `MUD.Tests`: 3302 passed, 0 failed, 1 skipped.
+Update (ST-F1 fixed, branch savedfields): ST-06b is no longer skipped and passes; the save now removes every omitted-when-default player field from the
+stored document (see the finding below).
 
 | Id | Purpose | Steps | Expected | Observed | Status |
 |---|---|---|---|---|---|
@@ -33,7 +35,7 @@ once with the skip removed to confirm that it fails: `the stored stance is still
 | ST-04 | not a stance word | `stance run`, `stance parry now`, `stance dodge,parry`, `stance 1` after `stance parry` | `Syntax: stance <dodge\|parry\|block>`; the stance stays parry; Bob silent | as expected | passed (4 rows) |
 | ST-05 | case and spaces | `Stance block`, `STANCE Block`, `stance BLOCK`, `stance   block  ` | `You take a block stance.` each (the first two are regression checks for COM-F1) | as expected | passed (4 rows) |
 | ST-06 | stored with the player | `save`; `stance block`; `save`; the saved document is deserialised | dodge: no `stance` field; block: `stance` is `block`; the loaded player is in block | as expected | passed |
-| ST-06b | going back to dodge is saved | `stance block`, `save`, `stance dodge`, `save` | the stored document no longer says block (field absent or `dodge`) | the stored document still says `block` | **failed: finding ST-F1**, automated case skipped with the finding named |
+| ST-06b | going back to dodge is saved | `stance block`, `save`, `stance dodge`, `save` | the stored document no longer says block (field absent or `dodge`) | the stored document still said `block` (before the fix) | **was failed (finding ST-F1); fixed, now passing** |
 | ST-07 | the command does not save | `stance parry` | nothing saved by the command itself (stored with the next save) | as expected | passed |
 | ST-08 | parry with no weapon falls back | Duel; Bob `stance parry` (nothing held); one round, roll 50 | `You take a parry stance.`; defence is dodge 30, so net 60 is a gash on Bob; `stance` still says parry | as expected | passed |
 | ST-09 | wield and lower change the defence at once | Duel; Bob parry; Bob `wield sword`, round; `lower sword`, round; `wield sword`, round (roll 50 each) | with the sword: parry 70, net 20, `You miss` to Ann, no wound; after lowering: a gash; wielded again: a miss again; stance stays parry | as expected | passed |
@@ -44,9 +46,14 @@ once with the skip removed to confirm that it fails: `the stored stance is still
 | ST-14 | template with an explicit dodge | clone an NPC from a template with `Stance = "dodge"` | the NPC is in dodge and stores nothing (`ShouldSerializeStoredStance` false) | as expected | passed |
 | ST-15 | harness `scripts/e2e/run.sh` | run the end-to-end harness | n/a: no website surface and no stance step in any phase | not executed (no case; not blocked) | **not executed** |
 
-## Finding ST-F1: a player who goes back to dodge gets the old stance back (confirmed in the harness; the Mongo write is read from code, not run)
+## Finding ST-F1: a player who goes back to dodge gets the old stance back (FIXED with the savedfields PR; the Mongo write is read from code, not run)
 
-- **Case:** ST-06b (`Stance_GoingBackToDodge_ReplacesTheStoredStance_ThroughTheFieldLevelSave`, skipped with this finding named).
+**Fixed (owner decision 2026-12-24, a general fix):** a player save now makes the stored document equal the live player. `Player.AbsentFields` lists the document
+fields of the Player class that the snapshot omits at their default; the save sends them as `PersistRequest.Unset` and the writer `$unset`s them in the same
+update as the `$set`. The hand-written empty-purse patch is gone. Tests: `PlayerSavedFieldsTests` (every omitted-when-default field, both write paths) and
+ST-06b, un-skipped. The text below is the finding as it was found.
+
+- **Case:** ST-06b (`Stance_GoingBackToDodge_ReplacesTheStoredStance_ThroughTheFieldLevelSave`, was skipped with this finding named; now passing).
 - **Expected** (COMBAT.md stored-field table: `stance`, default dodge, omitted when dodge; "persisted with the player's document and saved with the player"): after
   `stance dodge` and a save, the stored player says dodge or says nothing.
 - **Actual:** the stored document still has `stance: "block"` after `stance block`, `save`, `stance dodge`, `save` (the harness's fake repository applies a

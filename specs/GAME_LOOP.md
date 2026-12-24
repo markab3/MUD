@@ -295,7 +295,8 @@ debounce, nothing held back for a timer):
   falls back to `Replace` on the worker if `MatchedCount == 0`, as `Room.SaveState` falls back to `Save`
   today, which needs a snapshot of the whole entity captured at post time). Coalescing (8.3) applies per
   `(collection, id, kind)`; a `Replace` supersedes earlier queued `SetFields` for the same id, but a
-  `SetFields` never supersedes a queued `Replace` (it is applied after it).
+  `SetFields` never supersedes a queued `Replace` (it is applied after it). A `SetFields` request may also carry `Unset`, the names of stored
+  fields the live entity no longer has (a player's omitted-when-default fields); the writer `$unset`s them in the same update as the `$set`.
 - `Room.Save()` used by Build/Terraform (definition edits) is a `Replace` request. Importer
   `UpsertFields` runs from the creator import command and from startup `World.ImportContent`
   (before the game thread exists); the in-game path is a blocking-I/O command (rule 6.2, Q5).

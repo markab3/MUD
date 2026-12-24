@@ -33,6 +33,7 @@ namespace MUD.Tests
             public IEnumerable<LibraryMeta> GetAll() { throw new NotSupportedException(); }
             public IEnumerable<LibraryMeta> Search(System.Linq.Expressions.Expression<Func<LibraryMeta, bool>> m) { throw new NotSupportedException(); }
             public bool UpdateFields(string id, BsonDocument set) { throw new NotSupportedException(); }
+            public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset) { throw new NotSupportedException(); }
             public List<string> GetIdsByField(string f, string v) { throw new NotSupportedException(); }
         }
 

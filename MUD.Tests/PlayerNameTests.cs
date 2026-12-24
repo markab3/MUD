@@ -64,6 +64,8 @@ namespace MUD.Tests
             return true;
         }
 
+        public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset) { return UpdateFields(id, set); }
+
         public BsonDocument GetRawDocument(string id) { return null; }
         public List<string> GetIdsByField(string f, string v) { return new List<string>(); }
         public void UpsertFields(string id, BsonDocument set, BsonDocument setOnInsert) { }
