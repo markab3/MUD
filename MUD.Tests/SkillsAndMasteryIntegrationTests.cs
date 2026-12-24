@@ -236,9 +236,9 @@ namespace MUD.Tests
             Assert.Equal(50, Assert.Single(loaded.SkillModifiers).Remaining);
         }
 
-        // SK-08: finding SK-F1. An empty modifier list is omitted from the snapshot and the save is a field-level $set (Player.SavedFields), so a modifier
+        // SK-08: finding SK-F1 (fixed: the save $unsets the omitted list, Player.AbsentFields). An empty modifier list is omitted from the snapshot and the save is a field-level $set (Player.SavedFields), so a modifier
         // that has run out stays stored and comes back on the next login. Same cause as ST-F1.
-        [Fact(Skip = "Finding SK-F1: an expired modifier is not removed from the stored player (field-level $set never unsets the omitted field); see docs/integration-tests/skills-and-mastery.md")]
+        [Fact]
         public void Modifier_AfterItRanOut_IsNoLongerStoredByTheNextSave()
         {
             var s = NewScene();

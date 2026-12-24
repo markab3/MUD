@@ -65,6 +65,12 @@ namespace MUD.Tests
                 foreach (var e in set) { Docs[id][e.Name] = e.Value.DeepClone(); }
                 return true;
             }
+            public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset)
+            {
+                if (!UpdateFields(id, set)) { return false; }
+                foreach (string name in unset ?? new string[0]) { Docs[id].Remove(name); }
+                return true;
+            }
             public BsonDocument GetRawDocument(string id) { return Docs.ContainsKey(id) ? Docs[id].DeepClone().AsBsonDocument : null; }
             public List<string> GetIdsByField(string f, string v) { return new List<string>(); }
             public void UpsertFields(string id, BsonDocument set, BsonDocument setOnInsert) { }

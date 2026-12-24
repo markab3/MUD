@@ -113,6 +113,7 @@ namespace MUD.Tests
         public IEnumerable<Player> GetAll() { return new Player[0]; }
         public IEnumerable<Player> Search(Expression<Func<Player, bool>> m) { return new Player[0]; }
         public bool UpdateFields(string id, BsonDocument set) { if (!Stored.Contains(id)) { return false; } FieldUpdates++; return UpdateResult; }
+        public bool UpdateFields(string id, BsonDocument set, IEnumerable<string> unset) { return UpdateFields(id, set); }
         public BsonDocument GetRawDocument(string id) { return null; }
         public List<string> GetIdsByField(string fieldName, string value) { return new List<string>(); }
         public void UpsertFields(string id, BsonDocument set, BsonDocument setOnInsert) { }

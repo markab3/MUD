@@ -11,7 +11,7 @@ namespace MUD.Data
     {
         /// <summary>Whole-document upsert by _id.</summary>
         Replace,
-        /// <summary>Field-level $set of Doc; falls back to a Replace of Fallback when no document matched.</summary>
+        /// <summary>Field-level $set of Doc and $unset of Unset in one write; falls back to a Replace of Fallback when no document matched.</summary>
         SetFields
     }
 
@@ -25,6 +25,8 @@ namespace MUD.Data
         public string Id { get; set; }
         public PersistKind Kind { get; set; }
         public BsonDocument Doc { get; set; }
+        /// <summary>SetFields only: names of stored fields the live entity no longer has, removed from the stored document with the $set.</summary>
+        public List<string> Unset { get; set; }
         /// <summary>Whole-entity snapshot used when a SetFields write matches no stored document.</summary>
         public BsonDocument Fallback { get; set; }
         /// <summary>Logout write: never coalesced away, never dropped, retried for as long as the process runs.</summary>
@@ -60,7 +62,7 @@ namespace MUD.Data
         /// <summary>When set, entities hand their saves to this sink instead of writing synchronously.</summary>
         IPersistSink Sink { get; set; }
         bool ReplaceDocument(string id, BsonDocument document);
-        bool SetFields(string id, BsonDocument set);
+        bool SetFields(string id, BsonDocument set, IEnumerable<string> unset);
         /// <summary>Drops the cached live instance so the next load reads the database.</summary>
         void Evict(string id);
         /// <summary>_ids of the live (cached) instances. Safe from any thread.</summary>
@@ -87,7 +89,7 @@ namespace MUD.Data
                 return repository.ReplaceDocument(request.Id, request.Doc);
             }
 
-            if (repository.SetFields(request.Id, request.Doc)) { return true; }
+            if (repository.SetFields(request.Id, request.Doc, request.Unset)) { return true; }
             // No stored document matched: write the whole entity, as Room.SaveState always has.
             return request.Fallback != null && repository.ReplaceDocument(request.Id, request.Fallback);
         }
@@ -117,6 +119,7 @@ namespace MUD.Data
                 { "doc", request.Doc ?? new BsonDocument() }
             };
             if (request.Fallback != null) { wrapper["fallback"] = request.Fallback; }
+            if (request.Unset != null && request.Unset.Count > 0) { wrapper["unset"] = new BsonArray(request.Unset); }
             string path = PathFor(request);
             System.IO.File.WriteAllText(path, wrapper.ToJson(new MongoDB.Bson.IO.JsonWriterSettings { OutputMode = MongoDB.Bson.IO.JsonOutputMode.CanonicalExtendedJson }));
             return path;
@@ -139,6 +142,7 @@ namespace MUD.Data
                         Final = wrapper["final"].AsBoolean,
                         Doc = wrapper["doc"].AsBsonDocument,
                         Fallback = wrapper.Contains("fallback") ? wrapper["fallback"].AsBsonDocument : null,
+                        Unset = wrapper.Contains("unset") ? wrapper["unset"].AsBsonArray.Select(n => n.AsString).ToList() : null,
                         Reason = "spool replay"
                     };
                 }

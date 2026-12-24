@@ -70,7 +70,7 @@ namespace MUD.Core.GameObjects
         public bool ShouldSerializeStoredKnowledge() { return !Knowledge.IsEmpty; }
 
         // Core is the only writer of the player document (D30), so the live object is the truth and a save writes every field
-        // except the immutable _id.
+        // except the immutable _id. A field the snapshot omits is removed by AbsentFields.
         private BsonDocument SavedFields(BsonDocument whole)
         {
             var set = new BsonDocument();
@@ -79,9 +79,19 @@ namespace MUD.Core.GameObjects
                 if (element.Name == PlayerFields.Id) { continue; }
                 set[element.Name] = element.Value;
             }
-            // An empty purse is not in the snapshot, and a field-level $set of what is present would leave the old coins stored: write the empty list.
-            if (!set.Contains(PlayerFields.Purse)) { set[PlayerFields.Purse] = new BsonArray(); }
             return set;
+        }
+
+        // A save must make the stored document equal the live player. A field the snapshot omits at its default (stance dodge, an empty
+        // purse, no skills, ...) is still stored from an earlier save, so a $set alone would leave the old value: these names are $unset
+        // in the same write. They are the document fields of the Player class that the snapshot lacks, so the fields the website writes
+        // that the player does not carry (WebUpdatedAt, ...) and the _id are never in it.
+        private static List<string> AbsentFields(BsonDocument whole)
+        {
+            return MongoDB.Bson.Serialization.BsonClassMap.LookupClassMap(typeof(Player)).AllMemberMaps
+                .Select(member => member.ElementName)
+                .Where(name => name != PlayerFields.Id && !whole.Contains(name))
+                .ToList();
         }
 
         // Input and disconnects reach the player through the game loop (World routes lines to
@@ -185,6 +195,7 @@ namespace MUD.Core.GameObjects
         {
             BsonDocument snapshot;
             BsonDocument gameFields;
+            List<string> absentFields;
             lock (_saveLock)
             {
                 // The Password it carries must not be older than the stored one (the website may have changed it
@@ -192,6 +203,7 @@ namespace MUD.Core.GameObjects
                 SyncPasswordFromStore();
                 snapshot = this.ToBsonDocument();
                 gameFields = SavedFields(snapshot);
+                absentFields = AbsentFields(snapshot);
                 if (passwordChange) { _unconfirmedPasswordWrites++; }
             }
             _lastSave = Clock.Now;
@@ -204,6 +216,7 @@ namespace MUD.Core.GameObjects
                 // yet (a new character).
                 Kind = PersistKind.SetFields,
                 Doc = gameFields,
+                Unset = absentFields,
                 Fallback = snapshot,
                 Final = final,
                 Reason = final ? "logout" : "player save"
@@ -253,7 +266,8 @@ namespace MUD.Core.GameObjects
                     // since this player was loaded). A field-level update is written; the whole document only
                     // when nothing is stored yet.
                     SyncPasswordFromStore();
-                    if (_playerRepository.UpdateFields(Id, SavedFields(this.ToBsonDocument())) || _playerRepository.Update(this))
+                    BsonDocument snapshot = this.ToBsonDocument();
+                    if (_playerRepository.UpdateFields(Id, SavedFields(snapshot), AbsentFields(snapshot)) || _playerRepository.Update(this))
                     {
                         _lastSave = DateTime.Now;
                         return true;
