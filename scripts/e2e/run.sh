@@ -131,6 +131,7 @@ if [ -z "${E2E_NODE_MODULES:-}" ]; then
     E2E_NODE_MODULES="$(ls -d "$HOME"/.npm/_npx/*/node_modules 2>/dev/null | while read -r d; do [ -d "$d/playwright" ] && echo "$d" && break; done || true)"
 fi
 [ -n "${E2E_NODE_MODULES:-}" ] || die "set E2E_NODE_MODULES to a node_modules directory containing playwright"
+export E2E_MONGO_PORT="$MONGO_PORT" E2E_DBNAME="$DBNAME"
 export E2E_NODE_MODULES E2E_BASE="http://127.0.0.1:$WEB_PORT" E2E_WEB_PORT="$WEB_PORT" E2E_PROXY_PORT="$PROXY_PORT"
 export E2E_CORE_STOP="bash $HERE/core.sh stop" E2E_CORE_START="bash $HERE/core.sh start"
 rc=0

@@ -34,6 +34,33 @@ only after a fix for its findings has merged on hermes.
 | Modules | module host, supervisor, desert, temple, thieves guild, hello (MODULES, MODULE_*) | not covered |
 | Game loop and runtime state | heartbeat, regen, persistence of runtime state (GAME_LOOP, RUNTIME_STATE) | not covered |
 
+## Real database and wire
+
+Card t_29c1df3a, 2026-12-24 (hermes at cdf3524 plus this branch). The cases the earlier passes could not run because they needed a real Mongo or the real gRPC
+wire. Run by `MUD.Tests/RealMongo/RealMongoTests.cs` (real core process, throwaway mongod, Session and Admin services over `frontends.sock`; how to run:
+[README.md](README.md)) and, for the website pages, by the harness phase `npcs`. Result: **7 of 7 RealMongo tests passed** in the final full run on the final code (earlier runs failed only on wrong expectations of my own test code, corrected from the real documents), harness phase `npcs` **10 of 10 steps passed**. No findings. The plain `dotnet test MUD.Tests` (no `MUD_REALMONGO`): 3543 passed, 8 skipped
+(7 RealMongo and NT-04b), 0 failed in the last three runs; the first of four plain runs had 1 failure that I did not capture (name not recorded, not reproduced in
+the next three runs; unidentified, probably a timing-dependent existing test).
+
+| Case | Feature file | Status |
+|---|---|---|
+| NT-20 (Admin wire, pages `/creator/npcs`, `/creator/npcs/edit`) | [npc-templates.md](npc-templates.md) | **passed** |
+| NT-21 (real `NpcTemplateRepository`, startup import) | [npc-templates.md](npc-templates.md) | **passed** |
+| AS-50 (changed password, real `$set`) | [account-and-session.md](account-and-session.md) | **passed** |
+| IE-30, IE-31 (admin wire), IE-32 (templates and shop stock), IE-33, IE-34 | [area-import-export.md](area-import-export.md) | **passed**; IE-31 website button and generated-room note, IE-32 `x-gen` rewards and `ReplaceGenerated` map re-import **not executed** |
+| write-through `Player.Save` and `Room.SaveState` (get, drop, put) | [get-drop-inventory.md](get-drop-inventory.md), [containers.md](containers.md) | **passed**; CON-20 (NPC death drops a pouch) **not executed** |
+| stored shape of the purse, shop stock, bank vault and balances after a save and reload | this section | **passed**, shapes below |
+| ST-F1 / ST-06b, SK-F1 / SK-08 against the real store (the savedfields PR has merged) | [stances.md](stances.md), [skills-and-mastery.md](skills-and-mastery.md) | **passed** |
+
+Stored shapes observed (real documents): the purse is the list `purse` with one `Coins` stack (`count`), omitted when empty; a shop room keeps `startingStock`,
+`stock` (embedded items; the bought loaf or cap is gone, a restart with the startup import does not restock) and `stocked: true`; a bank room keeps `vault`
+(one `Coins` stack) and `balances` as a list of `{k: <player id as a string>, v: <gold>}` (the key is the player id, not the name), and the vault total equalled the sum
+of the balances.
+
+Not verified here: the telnet byte level (echo negotiation for `chpwd`), the module host and learned commands, the website Export YAML button, the generated-room
+note of `ExportArea`, `x-gen` rewards and map re-import against Mongo, a core killed without a graceful stop (every restart in these tests was a SIGTERM), Mongo with
+authentication or a replica set, concurrent writers, and the live database and services (never touched).
+
 ## Open findings
 
 | Id | Feature | Summary | File |

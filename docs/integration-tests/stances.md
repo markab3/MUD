@@ -71,3 +71,11 @@ ST-06b, un-skipped. The text below is the finding as it was found.
 
 Not exercised: a stance set by an NPC behavior or script through `Living.ResolveCommand`; the stance of a living in a fight with a dual wielder (two blows
 against one defence, COMBAT.md R8, unit tested); a stored stance word that is not valid on load (`CombatResolutionTests`).
+
+## Real database and wire (card t_29c1df3a)
+
+`STF1_SKF1_StanceAndExpiredModifier_AreRemovedFromTheStoredPlayer` (see [README.md](README.md)), real core and mongod, hermes at the savedfields merge (36fe6d8).
+
+| Id | Purpose | Steps | Expected | Observed | Status |
+|---|---|---|---|---|---|
+| ST-F1 / ST-06b (real) | going back to dodge removes the stored stance | log in; `stance block`; `save`; read the player; `stance dodge`; `save`; read again; restart; `stance` | `stance: "block"` stored, then no `stance` field at all, then `Your stance is dodge.` after the restart | as expected: the `$unset` of the fix works against real Mongo | **passed** |

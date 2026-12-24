@@ -5,7 +5,7 @@ import net from 'net';
 import fs from 'fs';
 import crypto from 'crypto';
 import path from 'path';
-import { execSync } from 'child_process';
+import { execSync, execFileSync } from 'child_process';
 
 const require = createRequire(process.env.E2E_NODE_MODULES.replace(/\/?$/, '/'));
 const { chromium } = require('playwright');
@@ -1129,6 +1129,57 @@ async function shadePhase(browser) {
   fs.writeFileSync(path.join(dir, 'shade.json'), JSON.stringify(report, null, 1));
 }
 
+// ---- NPC templates through the website, the Admin gRPC wire and the real Mongo (NT-20) -------------------------------
+// Reads the stored document with the mongo shell (E2E_MONGO_PORT and E2E_DBNAME come from run.sh); the template lives in the default area.
+function storedNpc(id) {
+  const shell = ['mongosh', 'mongo'].find(b => { try { execFileSync(b, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } });
+  const out = execFileSync(shell, ['--port', process.env.E2E_MONGO_PORT, '--quiet', process.env.E2E_DBNAME, '--eval', `var d = db.npc_template.findOne({_id: ${JSON.stringify(id)}}); print(d ? JSON.stringify({short: d.short, version: d.version, maxHealth: d.maxHealth, stance: d.stance}) : 'null')`], { encoding: 'utf8' });
+  return JSON.parse(out.trim().split('\n').pop());
+}
+async function npcPhase(browser, vp) {
+  const tag = vp === 'desktop' ? 'dk' : 'ph', id = `default.e2enpc${tag}`;
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[vp] });
+  const page = await ctx.newPage();
+  await step(vp, 'npc: login', page, async () => { await login(page, USER, PW); });
+  await step(vp, 'npc: list shows the imported default templates', page, async () => {
+    await open(page, '/creator/npcs', '#npc-count');
+    const html = await page.content();
+    for (const want of ['default.dire_wolf', 'default.giant_rat', 'default.goblin_scout']) if (!html.includes(want)) throw new Error('missing ' + want);
+    return await page.locator('#npc-count').innerText();
+  });
+  await step(vp, 'npc: create a template, stored in Mongo', page, async () => {
+    await open(page, '/creator/npcs/edit?area=default', '#npc-short');
+    await page.fill('#npc-local', `e2enpc${tag}`);
+    await page.fill('#npc-short', `an e2e rat ${tag}`); await page.fill('#npc-long', 'A rat made by the browser.');
+    await page.click('#npc-stats-section > summary'); await page.fill('#npc-maxhealth', '321'); await page.selectOption('#npc-stance', 'parry');
+    await page.click('#npc-save'); await expectText(page, 'NPC template created.');
+    const stored = storedNpc(id);
+    if (!stored || stored.short !== `an e2e rat ${tag}` || stored.maxHealth !== 321 || stored.version !== 1 || stored.stance !== 'parry') throw new Error('stored: ' + JSON.stringify(stored));
+    return JSON.stringify(stored);
+  });
+  await step(vp, 'npc: edit it, version 2 in Mongo and on the page after a reload', page, async () => {
+    await open(page, `/creator/npcs/edit?id=${encodeURIComponent(id)}`, '#npc-short');
+    await page.fill('#npc-short', `a bigger e2e rat ${tag}`);
+    await page.click('#npc-save'); await expectText(page, 'NPC template saved.');
+    const stored = storedNpc(id);
+    if (stored.version !== 2 || stored.short !== `a bigger e2e rat ${tag}`) throw new Error('stored: ' + JSON.stringify(stored));
+    await open(page, `/creator/npcs/edit?id=${encodeURIComponent(id)}`, '#npc-short');
+    if ((await page.inputValue('#npc-short')) !== `a bigger e2e rat ${tag}`) throw new Error('page shows an old value after reload');
+    return JSON.stringify(stored);
+  });
+  await step(vp, 'npc: a short that is too long is refused and nothing is stored', page, async () => {
+    await open(page, `/creator/npcs/edit?id=${encodeURIComponent(id)}`, '#npc-short');
+    await page.evaluate(() => { document.querySelector('#npc-short').removeAttribute('maxlength'); });
+    await page.fill('#npc-short', 'x'.repeat(150));
+    await page.click('#npc-save');
+    await page.waitForSelector('[role=alert], .mud-error', { timeout: 8000 });
+    const stored = storedNpc(id);
+    if (stored.version !== 2) throw new Error('version changed to ' + stored.version);
+    return 'refused; stored version still 2';
+  });
+  await ctx.close();
+}
+
 // ---- run ------------------------------------------------------------------------------------------------------------
 const browser = await chromium.launch();
 try {
@@ -1144,6 +1195,7 @@ try {
   if (PHASES.includes('shade')) await shadePhase(browser);
   if (PHASES.includes('mapcss')) await mapCssPhase(browser, 'phone360');
   if (PHASES.includes('roles')) await rolesPhase(browser, 'desktop');
+  if (PHASES.includes('npcs')) for (const vp of Object.keys(VIEWPORTS)) await npcPhase(browser, vp);
   if (PHASES.includes('coredown')) await coreDownPhase(browser, 'desktop');
 } finally {
   await browser.close();

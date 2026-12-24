@@ -34,4 +34,4 @@ jobs:
           fi
 
       - name: Test
-        run: dotnet test MUD.sln --no-build --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none
+        run: dotnet test MUD.sln --no-build --filter "Category!=RealMongo" --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none
