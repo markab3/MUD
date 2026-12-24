@@ -63,6 +63,14 @@ The run on hermes 5f68a83 failed 12 checks on both viewports. Reading the pages 
 | core down: user is not signed out while core is away | pass | n/a |
 | core restarted: state observed after the revalidation window | pass (observation: session ended, now at /login) | n/a |
 
+## Disconnect phase: `save works after reconnect` was intermittent, driver fixed
+
+The reviewer's run failed phone360 `disconnect: save works after reconnect` ("The Long description field is required."): the driver cut the connection right
+after the last `fill` + Tab, so the textarea's `@onchange` may not have reached the server (Creator.razor:53; cause not proven). The driver now waits, before
+the cut, until the server has written the draft containing the long text to `localStorage` (the server saves the draft after handling each change). Since
+then: 1 full run (55 steps, 53 passed, 2 failed, only the map view checks) and 3 runs of `E2E_PHASES=disconnect E2E_SKIP_GEN=1` all passed this step on both
+viewports. Not proven that the race is gone: it was seen failing once in three earlier runs and has passed 8 of 8 step executions since.
+
 ## Findings
 
 ### WE-F1: the world page crashes when two rooms of an area share a coordinate (website defect, confirmed)

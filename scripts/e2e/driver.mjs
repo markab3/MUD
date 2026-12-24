@@ -273,6 +273,8 @@ async function disconnectPhase(browser, vp) {
   await page.goto(url('/creator')); await page.waitForSelector('#cr-key');
   await setv(page, '#cr-key', key); await setv(page, '#cr-short', 'Typed before the drop');
   await setv(page, '#cr-long', 'Long text typed before the drop.');
+  // The server saves the draft to localStorage after it has handled each change event, so the text appearing there proves it arrived before the cut.
+  await page.waitForFunction(() => Object.keys(localStorage).some(k => k.startsWith('draft:') && localStorage.getItem(k).includes('Long text typed before the drop.')), null, { timeout: 15000 });
   const vals = () => page.evaluate(() => ['#cr-key', '#cr-short', '#cr-long'].map(s => document.querySelector(s)?.value));
   const state = () => page.evaluate(() => document.getElementById('components-reconnect-modal')?.className || '');
 
