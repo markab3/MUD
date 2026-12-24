@@ -59,12 +59,12 @@ async function login(page, user, pw) {
   await page.fill('#login-name', user);
   await page.fill('#login-password', pw);
   await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
-  await expectText(page, `Hello (${user})!`);
+  await page.waitForSelector(`h1:has-text("${user}")`, { timeout: 15000 });   // the Character page's h1 is the name
 }
 async function logout(page) {
-  const btn = page.locator('button:has-text("Log out")');
-  if (!(await btn.first().isVisible())) { await page.locator('button:has-text("More")').click(); }
-  await Promise.all([page.waitForURL('**/login', { timeout: 15000 }), btn.first().click()]);
+  // The menu is a drawer at every width; Log out is in it.
+  await page.click('#mud-menu-button'); await page.waitForSelector('.mud-drawer-wrap.mud-open');
+  await Promise.all([page.waitForURL('**/login', { timeout: 15000 }), page.locator('.mud-drawer button:has-text("Log out")').click()]);
 }
 async function open(page, url, sel) { await page.goto(BASE + url); await page.waitForSelector(sel, { timeout: 15000 }); }
 
@@ -78,31 +78,63 @@ async function mainPhase(browser, vp) {
   const roomKey = `e2eroom${tag}`, area = `e2earea${tag}`, full = `${area}.${roomKey}`;
 
   await step(vp, 'login', page, async () => { await login(page, USER, PW); });
-  await step(vp, 'character page', page, async () => { await expectText(page, `Hello (${USER})!`); });
+  await step(vp, 'character page', page, async () => {
+    await page.waitForSelector(`h1:has-text("${USER}")`, { timeout: 15000 });
+    const t = await mainText(page);
+    if (!t.includes('Role') || !t.includes('Short description')) throw new Error('character facts missing: ' + t.slice(0, 120));
+  });
   await step(vp, 'creator: create room', page, async () => {
+    // The Area is a native select of existing areas: make the area first, then create the room in it.
+    await open(page, '/creator/areas/new', '#ar-id');
+    await setv(page, '#ar-id', area); await setv(page, '#ar-name', `E2E area ${tag}`);
+    await page.click('#ar-save'); await page.waitForURL('**/creator/areas', { timeout: 15000 });
     await open(page, '/creator', '#cr-key');
+    await page.selectOption('#cr-area', area);
     await setv(page, '#cr-key', roomKey); await setv(page, '#cr-short', `E2E room ${tag}`);
-    await setv(page, '#cr-long', 'A room made by the end to end run.'); await setv(page, '#cr-area', area);
+    await setv(page, '#cr-long', 'A room made by the end to end run.');
     await setv(page, '#cr-x', '1'); await setv(page, '#cr-y', '1'); await setv(page, '#cr-z', '0');
-    await page.click('button:has-text("Create room")');
+    await page.click('#cr-save');
+    // Creating returns to the world page of the area, with a Created line that links to the room.
+    await page.waitForSelector('#map-created', { timeout: 15000 });
+    await page.click('#map-created a:has-text("Edit room")');
     await page.waitForURL(`**/creator/rooms/${full}`, { timeout: 15000 });
     await page.waitForSelector('#re-short');
     return 'created ' + full;
   });
   await step(vp, 'room edit: save', page, async () => {
     await setv(page, '#re-short', `E2E room ${tag} edited`);
-    await page.click('button:has-text("Save room")');
-    await expectText(page, 'Saved.');
+    await page.click('#re-save');
+    await expectText(page, 'Saved.');   // saving returns to the world page of the room's area, with the notice
     await open(page, `/creator/rooms/${full}`, '#re-short');
     const v = await page.inputValue('#re-short');
     if (v !== `E2E room ${tag} edited`) throw new Error('value not persisted after reload: ' + v);
     return 'persisted across reload';
   });
+  await step(vp, 'room edit: world clock fields', page, async () => {
+    await open(page, `/creator/rooms/${full}`, '#re-night');
+    await setv(page, '#re-night', 'Dark and quiet at night.'); await page.check('#re-outside'); await setv(page, '#re-light', '77');
+    await setv(page, '#re-sunset', 'The sun sets e2e.'); await setv(page, '#re-sunrise', 'The sun rises e2e.');
+    await page.click('#re-save'); await expectText(page, 'Saved.');
+    await open(page, `/creator/rooms/${full}`, '#re-night');
+    const v = [await page.inputValue('#re-night'), await page.isChecked('#re-outside'), await page.inputValue('#re-light'), await page.inputValue('#re-sunset'), await page.inputValue('#re-sunrise')];
+    if (v.join('|') !== 'Dark and quiet at night.|true|77|The sun sets e2e.|The sun rises e2e.') throw new Error('not persisted: ' + v.join('|'));
+  });
+  await step(vp, 'room edit: shop and bank room types', page, async () => {
+    await open(page, `/creator/rooms/${full}`, '#re-kind');
+    await page.selectOption('#re-kind', 'shop'); await page.click('#re-shop-h'); await setv(page, '#re-sell', '130'); await setv(page, '#re-buy', '30');
+    await page.click('#re-save'); await expectText(page, 'Saved.');
+    await open(page, `/creator/rooms/${full}`, '#re-kind'); await page.click('#re-shop-h');
+    if ((await page.inputValue('#re-kind')) !== 'shop' || (await page.inputValue('#re-sell')) !== '130') throw new Error('shop not persisted');
+    await page.selectOption('#re-kind', 'bank'); await page.click('#re-save'); await expectText(page, 'Saved.');
+    await open(page, `/creator/rooms/${full}`, '#re-kind'); await page.click('#re-bank-h');
+    if ((await page.inputValue('#re-kind')) !== 'bank') throw new Error('bank not persisted'); await page.waitForSelector('#re-bank-vault');
+  });
   const gen = 'default.x03y02';
   await step(vp, 'generated room: update', page, async () => {
-    await open(page, `/creator/rooms/${gen}`, 'h2:has-text("Generated room")');
+    await open(page, `/creator/rooms/${gen}`, '#re-generated-h');
+    await page.click('#re-generated-h');   // the section is closed at first
     await page.click('button:has-text("Update")');
-    await page.waitForFunction(() => /updated|nothing|unchanged|refreshed|generated|Saved/i.test(document.querySelector('main').innerText.split('Generated room')[0] || ''), null, { timeout: 15000 }).catch(() => { });
+    await expectText(page, 'Updated:', 15000);   // "Updated: N features updated, ..."
     return (await mainText(page)).slice(0, 160);
   });
   await step(vp, 'generated room: regen (confirm)', page, async () => {
@@ -111,6 +143,7 @@ async function mainPhase(browser, vp) {
     await snap(page, vp, 'regen-confirm');
     await page.locator('[aria-label="Confirm regen"] button:has-text("Regen")').click();
     await page.waitForSelector('[aria-label="Confirm regen"]', { state: 'detached', timeout: 15000 });
+    await expectText(page, 'Regenerated:', 15000);   // "Regenerated: N room replaced, ..."
     return (await mainText(page)).slice(0, 160);
   });
   await step(vp, 'map view', page, async () => {
@@ -131,33 +164,57 @@ async function mainPhase(browser, vp) {
     await page.click('button:has-text("Save player")');
     await expectText(page, 'Saved.');
   });
+  await step(vp, 'player edit: skills', page, async () => {
+    await open(page, `/creator/players/${USER2}`, '#pe-skills'); await page.evaluate(() => { document.querySelector('#pe-skills').open = true; });
+    const add = page.locator('[id^="pe-skill-"][id$="-add"]').first(); const key = (await add.getAttribute('id')).replace(/^pe-skill-|-add$/g, '');
+    await add.click(); await setv(page, `#pe-skill-${key}-level`, '3');
+    await page.click('button:has-text("Save player")'); await expectText(page, 'Saved.');
+    await open(page, `/creator/players/${USER2}`, '#pe-skills'); await page.evaluate(() => { document.querySelector('#pe-skills').open = true; });
+    if ((await page.inputValue(`#pe-skill-${key}-level`)) !== '3') throw new Error(`skill ${key} not persisted at level 3`);
+  });
   await step(vp, 'modules page', page, async () => {
     await open(page, '/creator/modules', 'h1:has-text("Modules")');
     return (await mainText(page)).includes('No modules found') ? 'loads; no module executables in this run' : 'loads with modules';
   });
-  const tid = `e2e-${tag}`, terr = `e2eterrain${tag}`;
+  // A terrain entry belongs to a terrain type of an area; saving returns to that area's terrain types list.
+  const tid = `e2e-${tag}`, terr = 'default.forest';
   await step(vp, 'terrain: create', page, async () => {
-    await open(page, '/creator/terrain/edit?kind=fragment', '#te-id');
-    await setv(page, '#te-id', tid); await page.fill('#te-extra', terr);
+    await open(page, '/creator/terrain/edit?kind=fragment&area=default&terrain=' + terr, '#te-id');
+    await setv(page, '#te-id', tid);
     await setv(page, '#te-slot', 'ground'); await setv(page, '#te-text', 'Created by the e2e run.');
-    await page.click('button:has-text("Save")');
-    await page.waitForURL(/terrain\/edit\?.*id=/, { timeout: 15000 });
+    await page.click('#te-save');
+    await page.waitForURL('**/creator/terrain-types?area=default', { timeout: 15000 });
     await expectText(page, 'Saved.');
   });
   await step(vp, 'terrain: edit', page, async () => {
+    await open(page, `/creator/terrain/edit?kind=fragment&id=${tid}`, '#te-text');
     await setv(page, '#te-text', 'Edited by the e2e run.');
-    await page.click('button:has-text("Save")');
+    await page.click('#te-save');
+    await page.waitForURL('**/creator/terrain-types?area=default', { timeout: 15000 });
     await expectText(page, 'Saved.');
     await open(page, `/creator/terrain/edit?kind=fragment&id=${tid}`, '#te-text');
     if ((await page.inputValue('#te-text')) !== 'Edited by the e2e run.') throw new Error('edit not persisted');
   });
   await step(vp, 'terrain: delete', page, async () => {
-    await open(page, `/creator/terrain?tab=fragment&terrain=${terr}`, 'h1');
-    await page.waitForSelector(`text=${tid} >> visible=true`, { timeout: 15000 });
-    await page.locator('button:has-text("Delete"):visible').first().click();
+    await open(page, `/creator/terrain?area=default&terrain=${terr}&tab=fragment`, '#tl-fragments');
+    const row = page.locator(`:is(tr, li):has-text("${tid}")`);   // the table row on a wide screen, the card under 600px
+    await row.locator('button:has-text("Delete"):visible').click();
     await page.waitForSelector('[aria-label="Confirm delete"]');
     await page.locator('[aria-label="Confirm delete"] button:has-text("Delete")').click();
-    await page.waitForFunction(i => !document.querySelector('main').innerText.includes(i + '\n') && !document.querySelector('main').innerText.includes(i + '\t'), tid, { timeout: 15000 });
+    await page.waitForFunction(i => !document.querySelector('#tl-fragments').innerText.includes(i), tid, { timeout: 15000 });
+  });
+  await step(vp, 'npc template: create', page, async () => {
+    await open(page, `/creator/npcs/edit?area=${area}`, '#npc-local');
+    await setv(page, '#npc-local', `e2enpc${tag}`); await setv(page, '#npc-short', 'an e2e guard'); await setv(page, '#npc-long', 'A guard made by the e2e run.');
+    await page.click('#npc-save'); await page.waitForURL(`**/creator/npcs?area=${area}`, { timeout: 15000 });
+    await expectText(page, 'NPC template created.');
+  });
+  await step(vp, 'item template: kinds', page, async () => {
+    for (const kind of ['food', 'torch', 'weapon']) {   // a pouch or knapsack also needs a capacity
+      await open(page, `/creator/items/edit?area=${area}`, '#it-kind'); await page.selectOption('#it-kind', kind);
+      await setv(page, '#it-local', `e2e${kind}${tag}`); await setv(page, '#it-short', `an e2e ${kind}`); await setv(page, '#it-long', `A ${kind} made by the e2e run.`);
+      await page.click('#it-save'); await page.waitForURL(`**/creator/items?area=${area}`, { timeout: 15000 }); await expectText(page, 'Item template created.');
+    }
   });
   await step(vp, 'password change (and back)', page, async () => {
     const tmp = PW + 'x9';
@@ -205,13 +262,19 @@ async function disconnectPhase(browser, vp) {
   const ctx = await browser.newContext({ viewport: VIEWPORTS[vp] });
   const page = await ctx.newPage();
   const url = p => `http://127.0.0.1:${PROXY_PORT}${p}`;
-  const key = 'e2edisc' + (vp === 'desktop' ? 'dk' : 'ph');
+  const key = 'e2edisc' + (vp === 'desktop' ? 'dk' : 'ph'), area = key;
   await page.goto(url('/login'));
   await page.fill('#login-name', USER); await page.fill('#login-password', PW);
   await Promise.all([page.waitForURL('**/character'), page.click('button[type=submit]')]);
+  // The room's area must exist (the Area field is a select of areas).
+  await page.goto(url('/creator/areas/new')); await page.waitForSelector('#ar-id');
+  await setv(page, '#ar-id', area); await setv(page, '#ar-name', 'E2E disconnect area');
+  await Promise.all([page.waitForURL('**/creator/areas'), page.click('#ar-save')]);
   await page.goto(url('/creator')); await page.waitForSelector('#cr-key');
   await setv(page, '#cr-key', key); await setv(page, '#cr-short', 'Typed before the drop');
   await setv(page, '#cr-long', 'Long text typed before the drop.');
+  // The server saves the draft to localStorage after it has handled each change event, so the text appearing there proves it arrived before the cut.
+  await page.waitForFunction(() => Object.keys(localStorage).some(k => k.startsWith('draft:') && localStorage.getItem(k).includes('Long text typed before the drop.')), null, { timeout: 15000 });
   const vals = () => page.evaluate(() => ['#cr-key', '#cr-short', '#cr-long'].map(s => document.querySelector(s)?.value));
   const state = () => page.evaluate(() => document.getElementById('components-reconnect-modal')?.className || '');
 
@@ -243,9 +306,10 @@ async function disconnectPhase(browser, vp) {
     return 'same circuit resumed, all three fields intact';
   });
   await step(vp, 'disconnect: save works after reconnect', page, async () => {
-    await setv(page, '#cr-area', 'e2edisc');
-    await page.click('button:has-text("Create room")');
-    await page.waitForURL(`**/creator/rooms/e2edisc.${key}`, { timeout: 15000 });
+    await page.selectOption('#cr-area', area);
+    await page.click('#cr-save');
+    await page.waitForSelector('#map-created', { timeout: 15000 });
+    await expectText(page, `Created ${area}.${key}`);
   });
   await ctx.close(); proxy.close();
 }
@@ -256,9 +320,10 @@ async function rolesPhase(browser, vp) {
   const ctxB = await browser.newContext({ viewport: VIEWPORTS[vp] });
   const admin = await ctxA.newPage(), victim = await ctxB.newPage();
   await login(victim, USER2, PW2);
-  await open(victim, '/creator/players', 'h1:has-text("Players")');
+  // The player pages are admin-only now: the creator-level pages stand in (Modules for the menu, a room editor for the core call).
+  await open(victim, '/creator/modules', 'h1:has-text("Modules")');
   await step(vp, 'roles: creator sees creator navigation', victim, async () => {
-    if (!(await victim.locator('nav a[href="/creator/players"]').count())) throw new Error('no Players link for a creator');
+    if (!(await victim.locator('nav a[href="/creator/world"]').count())) throw new Error('no World link for a creator');
   });
   await login(admin, USER, PW);
   await step(vp, 'roles: admin lowers the creator to player', admin, async () => {
@@ -268,15 +333,15 @@ async function rolesPhase(browser, vp) {
     await expectText(admin, 'Saved.');
   });
   await step(vp, 'roles: stale circuit call is refused by core', victim, async () => {
-    await victim.locator(`a[href="/creator/players/${USER}"]:visible`).first().click();
-    await victim.waitForFunction(u => !document.querySelector('#pe-short') || document.body.innerText.length > 0, USER, { timeout: 5000 });
+    await victim.evaluate(() => window.Blazor.navigateTo('/creator/rooms/default.hall'));   // inside the old circuit
+    await victim.waitForFunction(() => document.body.innerText.length > 0, null, { timeout: 5000 });
     await sleep(1500);
-    const editable = await victim.locator('#pe-short').count();
-    if (editable) throw new Error('a lowered role could still open the player editor before revalidation');
+    const editable = await victim.locator('#re-short').count();
+    if (editable) throw new Error('a lowered role could still open the room editor before revalidation');
     return (await mainText(victim)).slice(0, 140);
   });
   await step(vp, 'roles: within one revalidation interval creator UI is gone', victim, async () => {
-    await victim.waitForFunction(() => !document.querySelector('nav a[href="/creator/players"]'), null, { timeout: 60000 });
+    await victim.waitForFunction(() => !document.querySelector('nav a[href="/creator/world"]'), null, { timeout: 60000 });
     return (await mainText(victim)).slice(0, 140);
   });
   await step(vp, 'roles: creator pages now refused after navigation', victim, async () => {
@@ -300,20 +365,22 @@ async function coreDownPhase(browser, vp) {
   await open(page, '/creator/players', 'h1:has-text("Players")');
   execSync(process.env.E2E_CORE_STOP, { stdio: 'inherit' });
   await step(vp, 'core down: an action shows the fixed unreachable sentence', page, async () => {
-    await page.click('button:has-text("Filter")');
+    await page.fill('#pl-q', 'ee');   // the filter applies as you type, which asks core
     await expectText(page, 'The game is not reachable right now', 15000);
   });
   await step(vp, 'core down: shared core-down banner on an idle page', page, async () => {
     // WEB_BLAZOR 3.1 / 7.2 promise a shell banner while core is unavailable. Look on a page that made no call.
     // Navigate INSIDE the circuit: a full page load while core is down is an anonymous request by design (cookie kept).
-    await page.click('nav a[href="/character"]'); await page.waitForSelector('text=Hello'); await sleep(35000);
+    // The Change password page makes no call to core (the Character page does, and would show its own sentence).
+    await page.evaluate(() => window.Blazor.navigateTo('/account/password')); await page.waitForSelector('#pw-current'); await sleep(35000);
     const t = await page.evaluate(() => document.body.innerText);
     if (!/not reachable/i.test(t)) throw new Error('no core-down banner on an idle signed-in page (only per-action sentences exist)');
   });
   await step(vp, 'core down: user is not signed out while core is away', page, async () => {
     await sleep(2000);
     if (/login/.test(page.url())) throw new Error('signed out while core was down');
-    await expectText(page, 'Hello');
+    await page.waitForSelector(`#pw-current`);
+    await page.waitForSelector(`a.mud-username:has-text("${USER}")`);
   });
   execSync(process.env.E2E_CORE_START, { stdio: 'inherit' });
   await step(vp, 'core restarted: state observed after the revalidation window', page, async () => {
@@ -322,7 +389,7 @@ async function coreDownPhase(browser, vp) {
     const path = new URL(page.url()).pathname;
     const text = await page.evaluate(() => document.body.innerText);
     if (path === '/login') return 'session ended: now at /login';
-    if (/Hello/.test(text)) return 'still signed in at ' + path + ' (session not ended)';
+    if (await page.locator(`a.mud-username:has-text("${USER}")`).count()) return 'still signed in at ' + path + ' (session not ended)';
     throw new Error('unexpected state at ' + path + ': ' + text.slice(0, 80));
   });
   await ctx.close();
@@ -394,7 +461,7 @@ async function worldNavPhase(browser, vp) {
   fs.mkdirSync(shotsDir, { recursive: true });
   const shotTo = async name => { await page.screenshot({ path: path.join(shotsDir, `${vp}-${name}.png`) }); };
   const openMenu = async () => { await page.click('#mud-menu-button'); await page.waitForSelector('.mud-drawer-wrap.mud-open'); await page.waitForTimeout(400); };
-  // Own login: the shared helper still waits for the old "Hello (name)!" text, which the Character page no longer shows (existing drift, not part of this card).
+  // Own login (the shared login helper also waits for the Character page's h1).
   await step(vp, 'worldnav: login', page, async () => {
     await page.goto(BASE + '/login'); await page.fill('#login-name', USER); await page.fill('#login-password', PW);
     await Promise.all([page.waitForURL('**/character', { timeout: 15000 }), page.click('button[type=submit]')]);
