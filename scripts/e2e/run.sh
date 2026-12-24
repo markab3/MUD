@@ -7,7 +7,10 @@
 # live run directory or any service. Passwords exist only in this process's environment: they are never printed or written to a file.
 #
 # Needs: dotnet 8 SDK, mongod and the mongo/mongosh shell, python3, node and the 'playwright' npm package with a Chromium
-# (npm i playwright && npx playwright install chromium). Set E2E_NODE_MODULES to the node_modules directory holding playwright.
+# (npm i playwright && npx playwright install chromium). The Chromium build is the one the playwright package found expects.
+# Without E2E_NODE_MODULES the script uses the first ~/.npm/_npx/*/node_modules that holds playwright; otherwise set
+# E2E_NODE_MODULES to the node_modules directory holding it. Needs no login: the accounts are seeded here. A full run takes about
+# 10 minutes (publish, then the driver); the report is $E2E_OUT/report.md, the exit code is non-zero when a check failed.
 #
 # Environment (all optional):
 #   E2E_OUT            screenshots and report directory   (default scripts/e2e/out, git-ignored)
@@ -15,7 +18,8 @@
 #   E2E_SKIP_BUILD=1   reuse the publish output from a previous run with E2E_KEEP=1
 #   E2E_SKIP_GEN=1     skip the generated-land step (phases that only need the imported sample rooms)
 #   E2E_KEEP=1         keep the work directory (published binaries, logs, db); mongod and the others are always stopped
-#   E2E_PHASES         comma list of driver phases (main,roles,disconnect,coredown); default all
+#   E2E_PHASES         comma list of driver phases; default main,disconnect,roles,coredown (the driver has more: worldnav, filters,
+#                      spacing, shots, sweep, pinbar, seams, shade, mapcss; they are not part of the default run)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
