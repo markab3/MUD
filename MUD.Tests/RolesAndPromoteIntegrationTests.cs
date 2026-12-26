@@ -303,7 +303,7 @@ namespace MUD.Tests
         }
 
         // RP-22
-        [Fact(Skip = "Finding RP-F1: the invalid rank message names the player (\"bob is not a valid rank\") instead of the rank; see docs/integration-tests/roles-and-promote.md")]
+        [Fact]
         public void PromoteToAnInvalidRank_NamesTheRankAndListsTheValidOnes()
         {
             var s = NewScene();

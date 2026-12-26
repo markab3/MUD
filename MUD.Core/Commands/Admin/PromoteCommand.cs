@@ -63,7 +63,7 @@ namespace MUD.Core.Commands
 
             if (!_ranks.Contains(commandArgs[1]))
             {
-                commandIssuer.ReceiveMessage(string.Format("{0} is not a valid rank. Available ranks include {1}.", commandArgs[0], _ranks.GetListText()));
+                commandIssuer.ReceiveMessage(string.Format("{0} is not a valid rank. Available ranks include {1}.", commandArgs[1], _ranks.GetListText()));
                 return;
             }
 
