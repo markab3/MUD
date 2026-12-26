@@ -17,7 +17,7 @@ seeded templates; "seeded library" means the 33 shipped ones.
 Run: `dotnet test MUD.Tests --filter ItemTemplatesIntegrationTests`.
 
 Result of the run on 2026-12-25 (hermes at 93803ed plus this branch): **24 passed (15 methods; IT-03 is a theory with 10 rows), 0 failed, 1 skipped
-(IT-08b, finding IT-F1; fails when run unskipped)**.
+(IT-08b, finding IT-F1; fails when run unskipped)**. Since then IT-F1 is fixed and IT-08b is unskipped and passes.
 
 | Id | Purpose | Steps | Expected | Observed | Status |
 |---|---|---|---|---|---|
@@ -29,7 +29,7 @@ Result of the run on 2026-12-25 (hermes at 93803ed plus this branch): **24 passe
 | IT-06 | clone refusals | Bob `clone default.sabre`; Ann `clone`, `clone item`, `clone item default.nothing`, `clone default.nothing`, `clone npc default.sabre` | Bob `Command not recognized.` and no item; `Syntax: clone [item\|npc] <area>.<local key>` twice; `No such item template.`; `No such item or NPC template.`; `No such NPC template.`; no item appears, nobody else hears anything | as expected | passed |
 | IT-07 | clone | Ann `clone default.sabre`, then `clone item default.sabre` | `You clone sabre (default.sabre, version 1).`; Bob hears nothing; a `Weapon` in the inventory with weight 400, hands 1, value 120, damage slashing, handles and adjectives of the template; no template id on the item; player saved; second clone is a separate item | as expected | passed |
 | IT-08 | cloned kinds work | clone sabre, leather jerkin, bread, wooden shield; `wield sabre`, `wear jerkin`, `wield shield` | kinds `Weapon`, `Armor`, `Food`, `Shield`; `You hold a sabre in your right hand.`; `You wear ...`; `You hold ...` | as expected | passed |
-| IT-08b | cloned shipped bread can be eaten | clone `default.bread`; `eat bread` | `You eat some of the loaf of bread.` (a cloned food starts with the uses of its template) | `There is nothing left of the loaf of bread.`: the template has no `uses` | **skipped, finding IT-F1** (fails when run unskipped) |
+| IT-08b | cloned shipped bread can be eaten | clone `default.bread`; `eat bread` | `You eat some of the loaf of bread.` (a cloned food starts with the uses of its template) | `There is nothing left of the loaf of bread.`: the template has no `uses` | **passed** (finding IT-F1 fixed) |
 | IT-09 | copy not link | create `lib.lamp`; clone; edit short and weight; clone again; delete the template; clone again | first copy unchanged; second clone says `version 2` and carries the new text and weight; after the delete `No such item or NPC template.` and the two copies stay | as expected | passed |
 | IT-10 | fields the kind does not own | food template with count and capacity; a non-wearable cloak with slots, armor and covers | count and capacity not stored, uses stored; the cloned cloak is not wearable, has no slots and armor 0; `wear cloak` answers `That can't be worn.` | as expected | passed |
 | IT-11 | pouch template | create a pouch template with capacity 100 through the API; clone it, a stiletto (60) and a sabre (400); `put stiletto in pouch`, `put sabre in pouch` | a `Pouch` item; the stiletto goes in; the sabre is refused with the capacity sentence | as expected | passed |
@@ -41,7 +41,7 @@ Result of the run on 2026-12-25 (hermes at 93803ed plus this branch): **24 passe
 
 ## Finding
 
-**IT-F1 (confirmed in the harness; data only): the shipped template `default.bread` cannot be eaten.** `MUD.Core/ItemTemplates/general-templates.json` defines
+**IT-F1 (FIXED: `default.bread` now has `"uses": 3, "maxUses": 3`; IT-08b is unskipped and passes. Originally confirmed in the harness; data only): the shipped template `default.bread` cannot be eaten.** `MUD.Core/ItemTemplates/general-templates.json` defines
 `default.bread` with `"kind": "food"` and no `uses` / `maxUses`. `ToItem()` copies the template's uses (ITEM_TEMPLATES "Usable items"), so a clone, a search reward
 or a shop item made from it has 0 uses and `eat bread` answers `There is nothing left of the loaf of bread.` Expected: a loaf can be eaten (the unit tests in
 `FoodWandTests` use 3 servings). Steps: seeded library, creator types `clone default.bread` then `eat bread`. Likely cause: the template was made on the website

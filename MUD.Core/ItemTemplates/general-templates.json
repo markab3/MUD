@@ -4,7 +4,7 @@
       "_id": "default.bread",  "value": 3, "area": "default", "short": "loaf of bread",
       "long": "A tasty loaf of fresh bread.",
       "handles": ["bread", "loaf"], "adjectives": [], "plurals": ["loaves", "breads"],
-      "kind": "food", "version": 1
+      "kind": "food", "uses": 3, "maxUses": 3, "version": 1
     },
     {
       "_id": "default.quarterstaff",  "value": 20, "area": "default", "short": "quarterstaff",
