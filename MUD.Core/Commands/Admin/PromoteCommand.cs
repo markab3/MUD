@@ -26,7 +26,7 @@ namespace MUD.Core.Commands
 
         public object[] ParseCommand(Living commandIssuer, string input)
         {
-            Match m = Regex.Match(input, "^promote (.+) to (\\w+)$"); // Neat.
+            Match m = Regex.Match(input, "^promote (.+) to (\\w+)$", RegexOptions.IgnoreCase); // Neat.
             if (m.Success)
             {
                 return new object[] { ((string)m.Groups[1].Value).ToLower(), ((string)m.Groups[2].Value).ToLower() };
