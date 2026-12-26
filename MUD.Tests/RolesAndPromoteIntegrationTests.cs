@@ -342,7 +342,7 @@ namespace MUD.Tests
         }
 
         // RP-25 (RP-F2: PromoteCommand matches the keyword with a case-sensitive regex, so a capital keyword is resolved and then not parsed)
-        [Fact(Skip = "Finding RP-F2: PromoteCommand.ParseCommand matches 'promote' with a case-sensitive regex, so 'Promote bob to creator' answers 'Could not match input'; see docs/integration-tests/roles-and-promote.md")]
+        [Fact]
         public void PromoteWithACapitalKeyword_RunsLikeThelowercaseLine()
         {
             var s = NewScene();
