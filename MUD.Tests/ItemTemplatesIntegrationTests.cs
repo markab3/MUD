@@ -319,7 +319,7 @@ rooms:
         }
 
         // IT-08b
-        [Fact(Skip = "Finding IT-F1: the shipped template default.bread (MUD.Core/ItemTemplates/general-templates.json) has no uses, so a cloned loaf answers 'There is nothing left of the loaf of bread.'")]
+        [Fact]
         public void AClonedLoafOfShippedBread_CanBeEaten()
         {
             var s = NewScene();
