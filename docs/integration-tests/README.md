@@ -47,6 +47,7 @@ is `core.log` in the temporary work directory `mud-realmongo-*` under `$TMPDIR` 
 | `GDI_CON_Persistence_...` | the persistence cases of get-drop-inventory.md and containers.md |
 | `PurseShopAndBank_StoredShapeAfterASaveAndAReload` | purse, shop stock, bank vault and balances |
 | `STF1_SKF1_...` | ST-F1, ST-06b, SK-F1, SK-08 against the real store |
+| `AdminApiWireTests` (`AW01_...` to `AW14_AW15_...`, `AW10b_...` skipped) | AW-01 to AW-15 of [admin-api-round-trips.md](admin-api-round-trips.md) |
 
 ## 3. The end-to-end harness (website in a browser)
 
