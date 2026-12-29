@@ -81,7 +81,7 @@ namespace MUD.Tests.RealMongo
         public void WriteAreaFile(string area, string yaml) { File.WriteAllText(Path.Combine(ContentDirectory, area + ".yaml"), yaml); }
 
         /// <summary>Starts the core against the throwaway database, optionally with the startup import. Returns when it reports started.</summary>
-        public void StartCore(bool importOnStartup)
+        public void StartCore(bool importOnStartup, IDictionary<string, string> environment = null)
         {
             if (_corePid != 0) { throw new InvalidOperationException("core already running"); }
             try { File.Delete(SocketPath); } catch (IOException) { }
@@ -95,7 +95,8 @@ namespace MUD.Tests.RealMongo
             start.Environment["MUD_WorldSettings__DatabaseName"] = DatabaseName;
             start.Environment["MUD_WorldSettings__ContentDirectory"] = ContentDirectory;
             start.Environment["MUD_WorldSettings__ImportOnStartup"] = importOnStartup ? "true" : "false";
-            start.Environment["MUD_ModuleHost__EnabledModules"] = string.Empty;              // no module processes
+            start.Environment["MUD_ModuleHost__EnabledModules"] = string.Empty;              // no module processes, unless the caller names some
+            if (environment != null) { foreach (var pair in environment) { start.Environment[pair.Key] = pair.Value; } }
             var process = Process.Start(start);
             _corePid = process.Id;
             for (int i = 0; i < 240; i++)
@@ -117,7 +118,7 @@ namespace MUD.Tests.RealMongo
             if (Directory.Exists("/proc/" + pid)) { Process.Start("kill", "-9 " + pid)?.WaitForExit(); }
         }
 
-        public void RestartCore(bool importOnStartup) { StopCore(); StartCore(importOnStartup); }
+        public void RestartCore(bool importOnStartup, IDictionary<string, string> environment = null) { StopCore(); StartCore(importOnStartup, environment); }
 
         public string ReadLog()
         {
@@ -206,9 +207,17 @@ namespace MUD.Tests.RealMongo
         public List<bool> EchoHidden { get; } = new List<bool>();
         public LoginResult Result { get; }
 
-        public PlayerSession(RealMongoCore core, string name, string password)
+        private readonly bool _ownsApi;
+
+        public PlayerSession(RealMongoCore core, string name, string password) : this(core.ConnectFrontEnd(), name, password, true) { }
+
+        /// <summary>Several characters at once: they share ONE front end connection, because a newer connection with the same front end name replaces the older one and ends its sessions (SESSION_API).</summary>
+        public PlayerSession(GrpcCoreApi sharedFrontEnd, string name, string password) : this(sharedFrontEnd, name, password, false) { }
+
+        private PlayerSession(GrpcCoreApi api, string name, string password, bool ownsApi)
         {
-            _api = core.ConnectFrontEnd();
+            _api = api;
+            _ownsApi = ownsApi;
             Id = _api.OpenSession("telnet", "realmongo-" + name, this);
             Result = _api.Authenticate(Id, name, password);
             Settle(1500);
@@ -244,6 +253,6 @@ namespace MUD.Tests.RealMongo
         public void Close(SessionId id, string farewellMarkup, bool flush) { Add(farewellMarkup); }
         public void SessionEnded(SessionId id, SessionEndReason reason) { Add("[ended " + reason + "]"); }
 
-        public void Dispose() { try { _api.Dispose(); } catch (Exception) { } }
+        public void Dispose() { if (!_ownsApi) { return; } try { _api.Dispose(); } catch (Exception) { } }
     }
 }
