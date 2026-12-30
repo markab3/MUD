@@ -65,8 +65,7 @@ namespace MUD.Core.Commands
             newRoom.Exits = new List<Exit>() {
                 new Exit() { Name = "out", DestinationId= _settings.StartRoomKey }
             };
-            newRoom.Save();
-            commandIssuer.ReceiveMessage("Room built! Id: " + newRoom.Id);
+            commandIssuer.ReceiveMessage(newRoom.Save() ? "Room built! Id: " + newRoom.Id : "The room could not be saved.");
         }
     }
 }

@@ -149,7 +149,7 @@ namespace MUD.Tests
         }
 
         // CB-03: finding CB-F1. A room the store refuses (here the real RoomRepository with no database behind it) is announced as built.
-        [Fact(Skip = "Finding CB-F1: build says 'Room built!' when the room could not be saved (BuildCommand ignores the result of Room.Save)")]
+        [Fact]
         public void Build_WhenTheRoomCannotBeSaved_DoesNotSayItWasBuilt()
         {
             var real = new RoomRepository(new MongoDB.Driver.MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=300&connectTimeoutMS=300"), new WorldSettings { DatabaseName = "cbint" });
