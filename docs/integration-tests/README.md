@@ -33,7 +33,7 @@ cd <repository>
 MUD_REALMONGO=1 dotnet test MUD.Tests --filter "Category=RealMongo"
 ```
 
-Takes about two minutes (seven tests, each starts the core at least once). Without `MUD_REALMONGO=1` every RealMongo test is reported as skipped, so a plain
+Takes about four minutes (25 tests, of which 1 is skipped for AW-F1; each starts the core at least once). Without `MUD_REALMONGO=1` every RealMongo test is reported as skipped, so a plain
 `dotnet test` needs no Mongo. The CI run (`.github/workflows/ci.yml`) has no Mongo and also excludes the category: `--filter "Category!=RealMongo"`.
 To see what a test stored, add `--logger "console;verbosity=detailed"`: the tests print the documents they read. The core's log of the last start
 is `core.log` in the temporary work directory `mud-realmongo-*` under `$TMPDIR` (removed when the run ends).
@@ -49,6 +49,7 @@ is `core.log` in the temporary work directory `mud-realmongo-*` under `$TMPDIR` 
 | `STF1_SKF1_...` | ST-F1, ST-06b, SK-F1, SK-08 against the real store |
 | `ModulesRealProcessTests` (`MOD01_...` to `MOD12_...`) | MOD-01 to MOD-12 of [modules.md](modules.md): real module processes started by the core, needs `dotnet` and the built module projects |
 | `AdminApiWireTests` (`AW01_...` to `AW14_AW15_...`, `AW10b_...` skipped) | AW-01 to AW-15 of [admin-api-round-trips.md](admin-api-round-trips.md) |
+| `TelnetHostRealMongoTests` (`TF70_...` to `TF72_...`) | TF-70 to TF-72 of [telnet-front-end.md](telnet-front-end.md): starts the real `MUD.Telnet.Host.dll` as its own process next to the core (the only test that does) and plays through a raw TCP client |
 
 ## 3. The end-to-end harness (website in a browser)
 
