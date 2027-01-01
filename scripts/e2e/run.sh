@@ -51,6 +51,9 @@ export E2E_PW="$(rand)" E2E_PW2="$(rand)"          # environment only, never pri
 export E2E_USER=eetocreator E2E_USER2=eetolowered
 
 MONGO_URI="mongodb://127.0.0.1:$MONGO_PORT"
+# The core, the website and the telnet host each write a running record under the deploy root (running/<component>.json); without this they
+# would overwrite the live ones in ~/.local/share/mud. Everything started below inherits it.
+export MUD_DEPLOY_ROOT="$WORK/deploy"
 SHELLBIN="$(command -v mongosh || command -v mongo || true)"
 [ -n "$SHELLBIN" ] || die "no mongo shell (mongosh or mongo) on PATH"
 command -v mongod >/dev/null || die "mongod not on PATH"
@@ -60,6 +63,7 @@ cat > "$WORK/env" <<EOF
 export MUD_MONGO_URI="$MONGO_URI"
 export MUD_RUN_DIRECTORY="$WORK/run"
 export MUD_FRONTEND_TOKEN_FILE="$WORK/run/token"
+export MUD_DEPLOY_ROOT="$WORK/deploy"
 export DOTNET_ROOT="$DOTNET_ROOT"
 export REL="$WORK/rel"
 export WORK="$WORK"

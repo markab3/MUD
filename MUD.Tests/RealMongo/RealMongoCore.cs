@@ -92,6 +92,7 @@ namespace MUD.Tests.RealMongo
             start.Environment["MUD_MONGO_URI"] = MongoUri;                                   // never the live one
             start.Environment["MUD_RUN_DIRECTORY"] = Path.Combine(Work, "run");
             start.Environment["MUD_FRONTEND_TOKEN_FILE"] = Path.Combine(Work, "run", "token");
+            start.Environment["MUD_DEPLOY_ROOT"] = Path.Combine(Work, "deploy");               // the running record (running/core.json) goes here, never to ~/.local/share/mud (finding CF-F1)
             start.Environment["MUD_WorldSettings__DatabaseName"] = DatabaseName;
             start.Environment["MUD_WorldSettings__ContentDirectory"] = ContentDirectory;
             start.Environment["MUD_WorldSettings__ImportOnStartup"] = importOnStartup ? "true" : "false";
