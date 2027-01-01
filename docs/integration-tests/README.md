@@ -49,6 +49,7 @@ is `core.log` in the temporary work directory `mud-realmongo-*` under `$TMPDIR` 
 | `STF1_SKF1_...` | ST-F1, ST-06b, SK-F1, SK-08 against the real store |
 | `ModulesRealProcessTests` (`MOD01_...` to `MOD12_...`) | MOD-01 to MOD-12 of [modules.md](modules.md): real module processes started by the core, needs `dotnet` and the built module projects |
 | `AdminApiWireTests` (`AW01_...` to `AW14_AW15_...`, `AW10b_...` skipped) | AW-01 to AW-15 of [admin-api-round-trips.md](admin-api-round-trips.md) |
+| `CoreStartupConfigurationTests` (`CF01_...` to `CF13_...`) | CF-01 to CF-13 of [core-startup-and-configuration.md](core-startup-and-configuration.md): the real core process started with different environments; every process gets its own run directory, deploy root and database and no inherited `MUD_*` variable |
 | `TelnetHostRealMongoTests` (`TF70_...` to `TF72_...`) | TF-70 to TF-72 of [telnet-front-end.md](telnet-front-end.md): starts the real `MUD.Telnet.Host.dll` as its own process next to the core (the only test that does) and plays through a raw TCP client |
 
 ## 3. The end-to-end harness (website in a browser)

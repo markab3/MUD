@@ -47,6 +47,7 @@ namespace MUD.Tests.RealMongo
                 start.Environment["MUD_TELNET_PORT"] = Port.ToString();
                 start.Environment["MUD_RUN_DIRECTORY"] = Path.Combine(core.Work, "run");
                 start.Environment["MUD_FRONTEND_TOKEN_FILE"] = Path.Combine(core.Work, "run", "token");
+                start.Environment["MUD_DEPLOY_ROOT"] = Path.Combine(core.Work, "deploy");   // never the live deploy root (finding CF-F1)
                 _process = Process.Start(start);
             }
 
